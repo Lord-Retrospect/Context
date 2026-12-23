@@ -7,8 +7,11 @@ on:
       - 'Source/App/**'
       - 'Docs/**'
       - '.github/workflows/build-05.yml'
+concurrency:
+  group: context-05-package
+  cancel-in-progress: true
 permissions:
-  contents: write
+  contents: read
 jobs:
   validate-package:
     runs-on: ubuntu-latest
@@ -78,13 +81,6 @@ jobs:
           print(f'Archive: {archive.stat().st_size} bytes')
           print(f'SHA-256: {digest}')
           PY
-      - name: Commit release archive
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Source/Releases/Context_0.5.zip Source/Releases/Context_0.5.sha256
-          git commit -m "Build Context 0.5 test release" || echo "Release files unchanged"
-          git push origin context-0.5-dev
       - uses: actions/upload-artifact@v4
         with:
           name: Context-0.5-test-build
