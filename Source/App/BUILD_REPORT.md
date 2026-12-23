@@ -25,6 +25,12 @@
 - Archive packaging and SHA-256 generation are automated.
 - The latest completed GitHub Actions run passed JavaScript syntax validation, Python syntax validation, HTML parsing and all structural assertions. It also generated the release ZIP and a separate SHA-256 manifest in `Source/Releases`. This verifies static checks and packaging only; it does not verify live-provider or browser interaction behaviour.
 
+## Scope items not fully implemented in this test build
+- Geographic synchronisation retains the 0.4.5 selective-cache implementation. The requested broader provider-health/cooldown, bounded retry/backoff, detailed per-tile diagnostics and measured optimisation work is not complete. No faster end-to-end sync time is claimed.
+- The four report panels now support native vertical resizing; they remain inside the movable Event Reports dashboard widget. Independent drag/reordering of each report panel is not implemented.
+- The existing infrastructure request concurrency and provider behaviour have not been comprehensively reworked. Do not assume the 0.5 build resolves public Overpass throttling or timeouts.
+- Live World Bank, Frankfurter, commodity and exchange-stream provider responses have not been exercised in the user's Edge environment.
+
 ## Known limitations / acceptance tests still required
 - Confirm actual World Bank observations for World, Uganda and other selected countries, especially CO₂ emissions, total energy use and energy use per capita. A valid no-observation result must remain distinct from a provider error.
 - Confirm map pan, zoom, resize and dashboard widget movement no longer trigger `infraMoveTimer` errors.
