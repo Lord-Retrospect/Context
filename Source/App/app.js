@@ -778,8 +778,7 @@ function switchView(view) {
   document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id===`view-${view}`));
   document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active',el.dataset.view===view));
   $('crumb-title').textContent=viewLabels[view]||'SITUATION MAP';
-  if(view==='statistics'&&!state.worldMetrics.WLD)loadStats('WLD');
-  if(view==='countries'&&!state.countryMetrics[$('country-select').value])loadCountryProfile($('country-select').value||'UG');
+  if(view==='statistics'&&!state.worldMetrics[$('stats-country').value||'WLD'])loadStats($('stats-country').value||'WLD');
   if(view==='news'&&$('news-results').dataset.searched!=='1')$('news-meta').textContent='Enter a search query and press SEARCH. Requests are rate-limited and cached.';
   if(view==='space'){if(!state.loaded.satellites)loadSatellites();}
   if(view==='finances'){loadCurrencyPage();}
@@ -788,6 +787,9 @@ function switchView(view) {
   if(view==='sources')updateCacheStatus();
   if(view==='overview')requestAnimationFrame(()=>{mapSize();state.map.instance?.triggerRepaint();});
 }
+$('load-statistics').addEventListener('click',()=>loadStats($('stats-country').value));
+$('stats-country').addEventListener('change',()=>loadStats($('stats-country').value));
+$('stats-country-search').addEventListener('input',filterCountryOptions);
 document.querySelectorAll('.nav-item').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
 function setupDashboardWorkspace(){
  document.querySelectorAll('#selected-location-panel,.selected-location-panel,.map-info-panel,[data-panel-id="map-centre"]').forEach(el=>el.remove());
