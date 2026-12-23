@@ -57,3 +57,9 @@ Infrastructure retrieval now enumerates the geographic 18° × 12° tiles inters
 
 ## 0.4.5 geographic cache diagnostics and retry behaviour
 Infrastructure data remains keyed by category and geographic tile. A synchronisation run queues missing records only; successful infrastructure records are retained and skipped regardless of age. The public Overpass queries used for these categories do not provide a general delta feed, so the scheduled 24-hour check does not re-download successful records. Failed checks are retained as a list and retried on the next run. Cache replacement occurs only after a valid GeoJSON FeatureCollection response. Cache payload size is calculated from stored records; browser-origin usage/quota is reported separately because it includes all storage for the origin.
+
+
+## Context 0.5 changes
+- World Bank WDI source 2 is requested explicitly first for indicator retrieval; default source selection is a fallback. Indicator observations are displayed with their reporting year; unavailable values must not be invented.
+- Added total energy use (EG.USE.COMM.KT.OE) alongside energy use per capita (EG.USE.PCAP.KG.OE). The total energy-use series is sourced from IEA Statistics and carries its applicable IEA terms; do not assume it is unrestricted merely because the World Bank API is public.
+- Frankfurter v2 currency metadata is wrapped as an `items` collection by the local server and normalised by the client.
