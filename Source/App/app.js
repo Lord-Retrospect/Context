@@ -535,19 +535,16 @@ $('refresh-space').addEventListener('click', loadSatellites);
 async function loadCountries() {
   try {
     const d = await getJSON('/api/countries'); state.countries = d.items || []; state.loaded.countries = true;
-    const options = state.countries.map(c => `<option value="${escapeAttr(c.code)}">${escapeHTML(c.name)}</option>`).join('');
-    $('stats-country').innerHTML = '<option value="WLD">World</option>' + options;
-    $('country-select').innerHTML = options;
-    if (state.countries.some(c => c.code === 'UG')) $('country-select').value = 'UG';
-    $('country-search').addEventListener('input', filterCountryOptions);
+    filterCountryOptions();
+    $('stats-country').value = state.countries.some(c => c.code === 'UG') ? 'UG' : 'WLD';
   } catch (e) { console.warn('Country metadata unavailable', e); }
 }
 function filterCountryOptions() {
-  const q = $('country-search').value.trim().toLowerCase();
-  const current = $('country-select').value;
+  const q = ($('stats-country-search')?.value || '').trim().toLowerCase();
+  const current = $('stats-country').value || 'WLD';
   const matches = state.countries.filter(c => !q || c.name.toLowerCase().includes(q) || c.code.toLowerCase() === q);
-  $('country-select').innerHTML = matches.map(c => `<option value="${escapeAttr(c.code)}">${escapeHTML(c.name)}</option>`).join('') || '<option value="">No matching country</option>';
-  if (matches.some(c => c.code === current)) $('country-select').value = current;
+  $('stats-country').innerHTML = '<option value="WLD">World</option>' + matches.map(c => `<option value="${escapeAttr(c.code)}">${escapeHTML(c.name)}</option>`).join('');
+  $('stats-country').value = current === 'WLD' || matches.some(c => c.code === current) ? current : 'WLD';
 }
 const indicatorIcons = { 'Population':'POPULATION', 'GDP, current US$':'GDP', 'GDP per capita, current US$':'GDP / PERSON', 'GDP growth':'GROWTH', 'Inflation, consumer prices':'INFLATION', 'Unemployment':'LABOUR', 'Life expectancy at birth':'LIFE EXPECTANCY', 'Under-five mortality':'HEALTH', 'Current health expenditure':'HEALTH SPENDING', 'Renewable energy consumption':'RENEWABLES', 'Access to electricity':'ELECTRICITY', 'CO₂ emissions per capita':'EMISSIONS', 'Forest area':'FORESTS', 'Agricultural freshwater withdrawals':'WATER', 'Individuals using the Internet':'CONNECTIVITY', 'Adult literacy rate':'LITERACY', 'Urban population':'URBANISATION', 'Fertility rate':'FERTILITY', 'Agriculture value added':'AGRICULTURE', 'Food production index':'FOOD PRODUCTION', 'Arable land':'ARABLE LAND', 'Cereal yield':'CEREAL YIELD', 'Agricultural land':'AGRICULTURAL LAND', 'Exports of goods and services':'EXPORTS', 'Imports of goods and services':'IMPORTS', 'Central government debt':'PUBLIC DEBT', 'Maternal mortality ratio':'MATERNAL HEALTH', 'Physicians':'HEALTHCARE', 'Energy use per capita':'ENERGY USE', 'Renewable electricity output':'RENEWABLE ELECTRICITY' };
 function formatIndicator(metric) {
@@ -575,24 +572,36 @@ function renderIndicators(data, hostId, chartId, chartSelectId, countryName) {
 function svgNode(tag, attrs={}) { const el=document.createElementNS('http://www.w3.org/2000/svg',tag); for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,String(v)); return el; }
 function drawIndicatorChart(metric, hostId, countryName) {
   const host = $(hostId); host.replaceChildren();
-  if (!metric || !metric.series?.length) { host.innerHTML = '<div class="empty-state">No historical observations are available for this indicator.</div>'; return; }
-  const w = 1000, h = 205, pad = { l: 48, r: 20, t: 15, b: 30 };
-  const values = metric.series.map(x => Number(x.value)).filter(Number.isFinite);
-  let min = Math.min(...values), max = Math.max(...values); if (min === max) { min -= 1; max += 1; }
-  const pts = metric.series.map((p, i) => { const x = pad.l + (i / Math.max(1, metric.series.length - 1)) * (w - pad.l - pad.r); const y = pad.t + (1 - (Number(p.value) - min) / (max - min)) * (h - pad.t - pad.b); return { x, y, year: p.year, value: p.value }; });
-  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ');
-  const area = `${line} L${pts[pts.length - 1].x},${h - pad.b} L${pts[0].x},${h - pad.b} Z`;
-  const svg = svgNode('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': `${metric.label} historical trend` });
-  for (let i = 0; i < 4; i++) { const y = pad.t + i * (h - pad.t - pad.b) / 3; svg.appendChild(svgNode('line', { x1: pad.l, x2: w - pad.r, y1: y, y2: y, stroke: '#30382b', 'stroke-width': 1 })); }
-  svg.appendChild(svgNode('path', { d: area, fill: 'rgba(61,187,112,.08)' })); svg.appendChild(svgNode('path', { d: line, fill: 'none', stroke: '#c8a64b', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-  for (const p of [pts[0], pts[Math.floor(pts.length / 2)], pts[pts.length - 1]]) { const text = svgNode('text', { x: p.x, y: h - 7, fill: '#858d7e', 'font-size': 12, 'text-anchor': 'middle' }); text.textContent = p.year; svg.appendChild(text); }
-  const end = pts[pts.length - 1]; svg.appendChild(svgNode('circle', { cx: end.x, cy: end.y, r: 5, fill: '#3dbb70', stroke: '#10140f', 'stroke-width': 2 }));
-  host.appendChild(svg); const titleId = hostId === 'indicator-chart' ? 'chart-title' : 'country-chart-title'; $(titleId).textContent = `${metric.label} · ${countryName}`;
+  if (!metric || !metric.series?.length) { host.innerHTML = `<div class="empty-state">${metric?.error ? 'Provider error: '+escapeHTML(metric.error) : 'No historical observations are available for this indicator.'}</div>`; return; }
+  const w=1000,h=260,pad={l:78,r:24,t:18,b:48},values=metric.series.map(x=>Number(x.value)).filter(Number.isFinite);
+  let min=Math.min(...values),max=Math.max(...values);if(min===max){min-=1;max+=1;}
+  const pts=metric.series.map((p,i)=>({x:pad.l+(i/Math.max(1,metric.series.length-1))*(w-pad.l-pad.r),y:pad.t+(1-(Number(p.value)-min)/(max-min))*(h-pad.t-pad.b),year:p.year,value:p.value}));
+  const line=pts.map((p,i)=>`${i?'L':'M'}${p.x},${p.y}`).join(' ');
+  const svg=svgNode('svg',{viewBox:`0 0 ${w} ${h}`,role:'img','aria-label':`${metric.label} in ${countryName}; horizontal axis year; vertical axis ${metric.unit}`});
+  for(let i=0;i<5;i++){const y=pad.t+i*(h-pad.t-pad.b)/4,val=max-i*(max-min)/4;svg.appendChild(svgNode('line',{x1:pad.l,x2:w-pad.r,y1:y,y2:y,stroke:'#30382b','stroke-width':1}));const tick=svgNode('text',{x:pad.l-10,y:y+4,fill:'#a0a896','font-size':12,'text-anchor':'end'});tick.textContent=Number(val).toLocaleString('en-US',{maximumFractionDigits:2});svg.appendChild(tick);}
+  svg.appendChild(svgNode('path',{d:line,fill:'none',stroke:'#c8a64b','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'}));
+  for(const p of pts){const c=svgNode('circle',{cx:p.x,cy:p.y,r:4,fill:'#3dbb70',stroke:'#10140f','stroke-width':1,tabindex:0});const title=svgNode('title',{});title.textContent=`${p.year}: ${Number(p.value).toLocaleString('en-US')} ${metric.unit}`;c.appendChild(title);svg.appendChild(c);}
+  for(const p of [pts[0],pts[Math.floor(pts.length/2)],pts[pts.length-1]]){const t=svgNode('text',{x:p.x,y:h-23,fill:'#a0a896','font-size':12,'text-anchor':'middle'});t.textContent=p.year;svg.appendChild(t);}
+  const xLabel=svgNode('text',{x:(pad.l+w-pad.r)/2,y:h-4,fill:'#c0c6b9','font-size':13,'text-anchor':'middle'});xLabel.textContent='Year';svg.appendChild(xLabel);
+  const yLabel=svgNode('text',{x:16,y:h/2,fill:'#c0c6b9','font-size':13,'text-anchor':'middle',transform:`rotate(-90 16 ${h/2})`});yLabel.textContent=metric.unit;svg.appendChild(yLabel);
+  host.appendChild(svg);const titleId=hostId==='indicator-chart'?'chart-title':'country-chart-title';if($(titleId))$(titleId).textContent=`${metric.label} · ${countryName}`;
 }
 async function loadStats(code, hostId = 'indicator-grid') {
+  code = code || 'WLD';
   $('stats-status').textContent = 'Loading published data…';
-  try { const d = await getJSON(`/api/indicators?country=${encodeURIComponent(code)}`); state.worldMetrics[code] = d; const name = code === 'WLD' ? 'World' : state.countries.find(c => c.code === code)?.name || code; renderIndicators(d, hostId, 'indicator-chart', 'chart-indicator', name); $('stats-status').textContent = `Retrieved ${safeDate(d.retrieved_at)} · latest year varies by indicator`; }
-  catch (e) { $('stats-status').textContent = `Unavailable: ${e.message}`; $(hostId).innerHTML = `<div class="panel empty-state">World Bank request failed: ${escapeHTML(e.message)}</div>`; }
+  const country = state.countries.find(c => c.code === code);
+  const profile = $('statistics-country-meta');
+  if (profile) profile.textContent = code === 'WLD' ? 'World aggregate · World Bank regional aggregate' : [country?.region, country?.income, country?.capital ? 'Capital: '+country.capital : null].filter(Boolean).join(' · ') || 'Country metadata unavailable';
+  try {
+    const d = await getJSON(`/api/indicators?country=${encodeURIComponent(code)}`);
+    state.worldMetrics[code] = d;
+    const name = code === 'WLD' ? 'World' : country?.name || code;
+    renderIndicators(d, hostId, 'indicator-chart', 'chart-indicator', name);
+    $('stats-status').textContent = `Retrieved ${safeDate(d.retrieved_at)} · ${d.published_count ?? '—'} indicators with published observations · latest year varies by indicator`;
+  } catch (e) {
+    $('stats-status').textContent = `Unavailable: ${e.message}`;
+    $(hostId).innerHTML = `<div class="panel empty-state">World Bank request failed: ${escapeHTML(e.message)}</div>`;
+  }
 }
 async function loadCountryProfile(code) {
   if (!code) return;
@@ -778,7 +787,7 @@ async function loadSources() {
     }
   } catch (e) { $('source-list').innerHTML = `<div class="empty-state">Source register unavailable: ${escapeHTML(e.message)}</div>`; }
 }
-const viewLabels = { overview:'SITUATION MAP',statistics:'WORLD STATISTICS',countries:'COUNTRY PROFILES',news:'NEWS',space:'SPACE & AIR',finances:'CURRENCY',commodities:'COMMODITIES',research:'DOMAIN QUERY',sources:'DATA' };
+const viewLabels = { overview:'SITUATION MAP',statistics:'STATISTICS',news:'NEWS',space:'SPACE & AIR',finances:'CURRENCY',commodities:'COMMODITIES',research:'DOMAIN QUERY',sources:'DATA' };
 function switchView(view) {
   document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id===`view-${view}`));
   document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active',el.dataset.view===view));
