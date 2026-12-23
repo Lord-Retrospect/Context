@@ -415,7 +415,7 @@ async function runInfrastructurePrefetch(){
  return{total:allTasks.length,checked:total,success:success+retained,failed:failedNow,failedCurrent:failed,tiles:tiles.length,categories:active.length,retained};
 }
 async function refreshDataCache(){const btn=$('refresh-data-cache');if(btn)btn.disabled=true;try{const result=await runInfrastructurePrefetch();const message=`Visible map coverage: ${result.tiles} geographic tiles · ${result.success}/${result.total} successful · ${result.retained} retained without redownload.`;notify(result.failed.length?`${message} ${result.failed.length} incomplete checks remain; retry when the source is available.`:message);}catch(e){notify(`Synchronisation interrupted: ${e.message}. Previously cached data was retained.`);}finally{if(btn)btn.disabled=false;await updateCacheStatus();}}
-let infrastructureSyncTimer=null;
+let infraMoveTimer=null; let infrastructureSyncTimer=null;
 function scheduleInfrastructureSync(){if(infrastructureSyncTimer)clearTimeout(infrastructureSyncTimer);infrastructureSyncTimer=setTimeout(async()=>{try{await runInfrastructurePrefetch();}catch(e){console.warn('Scheduled geographic cache check failed',e);}scheduleInfrastructureSync();},24*60*60*1000);}
 
 function initMap(){installPersistentMapTileCache();if(!window.WebGLRenderingContext){$('map-loading').textContent='This browser does not support WebGL map rendering.';return;}const style=LOCAL.getItem('context.mapStyle')||'dark';state.map.style=style;state.map.language=LOCAL.getItem('context.mapLanguage')||'en';if(!LOCAL.getItem('context.mapLanguage'))LOCAL.setItem('context.mapLanguage','en');$('map-style').value=style;$('map-language').value=state.map.language;$('toggle-bathymetry').classList.toggle('active',state.map.bathymetry);const map=new maplibregl.Map({container:'maplibre-map',style:MAP_STYLES[style]||MAP_STYLES.dark,center:[18,5],zoom:2,attributionControl:false,renderWorldCopies:true,maxPitch:70});state.map.instance=map;map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:MAP_ATTR}),'bottom-right');map.addControl(new maplibregl.ScaleControl({maxWidth:120,unit:'metric'}),'bottom-left');map.on('load',()=>{state.map.loaded=true;$('map-loading').classList.add('hidden');state.map.language=LOCAL.getItem('context.mapLanguage')||'en';$('map-language').value=state.map.language;installMapSources();renderLayerControls();bindInfrastructureClicks();updateMapCentre(5,18);restoreInfrastructureCache().then(async()=>{await updateCacheStatus();await runInfrastructurePrefetch();scheduleInfrastructureSync();});requestAnimationFrame(()=>{if(state.map.language==='en')changeMapLanguage('en');});});map.on('style.load',()=>{if(state.map.loaded){installMapSources();requestAnimationFrame(()=>{applyMapLanguage();});}});map.on('error',e=>{const msg=e?.error?.message||'Map resource failed to load.';if($('map-loading')&&!state.map.loaded){$('map-loading').textContent=`Map resource error: ${msg}`;}});map.on('move',()=>{const c=map.getCenter();updateMapCentre(c.lat,c.lng,false);});map.on('moveend',()=>{const c=map.getCenter();state.map.lat=c.lat;state.map.lon=c.lng;state.map.zoom=map.getZoom();clearTimeout(infraMoveTimer);infraMoveTimer=setTimeout(()=>{for(const key of INFRA_KEYS){if(state.layerEnabled[key])loadInfrastructure(key);}},280); });map.on('zoomend',()=>{state.map.zoom=map.getZoom();});map.on('mousemove',e=>{$('map-coords').textContent=`LAT ${e.lngLat.lat.toFixed(4)} · LON ${e.lngLat.lng.toFixed(4)}`;if(state.map.drawStart){const d=haversine(state.map.drawStart,{lat:e.lngLat.lat,lon:e.lngLat.lng});state.map.previewCircle={lat:state.map.drawStart.lat,lon:state.map.drawStart.lon,radiusKm:d};updateCircles();}});map.on('mousedown',e=>{if(state.map.mode!=='radius')return;state.map.drawStart={lat:e.lngLat.lat,lon:e.lngLat.lng};state.map.previewCircle={lat:e.lngLat.lat,lon:e.lngLat.lng,radiusKm:0.01};map.dragPan.disable();});map.on('mouseup',e=>{if(!state.map.drawStart)return;const start=state.map.drawStart,end={lat:e.lngLat.lat,lon:e.lngLat.lng},km=haversine(start,end);state.map.drawStart=null;state.map.previewCircle=null;map.dragPan.enable();if(km>=0.05)createCircle(start.lat,start.lon,km);else updateCircles();});map.on('click',e=>{if(state.map.mode!=='radius')updateMapCentre(e.lngLat.lat,e.lngLat.lng,false);});map.once('idle',()=>{if(style==='topographic')toggleTerrain(true);});}
@@ -521,7 +521,7 @@ $('refresh-all').addEventListener('click', () => {
   const view = document.querySelector('.view.active')?.id;
   if (view === 'view-overview') { loadCoreFeeds(); loadConflicts(true); if (state.layerEnabled.aircraft) loadAircraft(); if (state.layerEnabled.satellite) loadSatellites(); }
   else if (view === 'view-statistics') loadStats($('stats-country').value, 'indicator-grid');
-  else if (view === 'view-countries') loadCountryProfile($('country-select').value);
+  
   else if (view === 'view-news') searchNews();
   else if (view === 'view-space') { loadSatellites(); if ($('aircraft-list').dataset.loaded === '1') loadAircraft(); }
   else if (view === 'view-finances') { loadCurrencyPage(true); }
@@ -603,20 +603,6 @@ async function loadStats(code, hostId = 'indicator-grid') {
     $(hostId).innerHTML = `<div class="panel empty-state">World Bank request failed: ${escapeHTML(e.message)}</div>`;
   }
 }
-async function loadCountryProfile(code) {
-  if (!code) return;
-  try {
-    const country = state.countries.find(c => c.code === code); $('country-hero').innerHTML = `<div><div class="panel-kicker">COUNTRY PROFILE</div><h2>${escapeHTML(country?.name || code)}</h2><p>Retrieving published indicators…</p></div>`;
-    const d = await getJSON(`/api/indicators?country=${encodeURIComponent(code)}`); state.countryMetrics[code] = d;
-    $('country-hero').innerHTML = `<div><div class="panel-kicker">COUNTRY PROFILE · ${escapeHTML(code)}</div><h2>${escapeHTML(country?.name || code)}</h2><p>${escapeHTML(country?.region || '')} · ${escapeHTML(country?.income || '')}</p><div class="country-meta"><span>Capital: ${escapeHTML(country?.capital || 'Not listed')}</span><span>World Bank country metadata</span></div></div>`;
-    renderIndicators(d, 'country-indicators', 'country-chart', 'country-chart-indicator', country?.name || code);
-  } catch (e) { $('country-indicators').innerHTML = `<div class="panel empty-state">Country data unavailable: ${escapeHTML(e.message)}</div>`; $('country-hero').innerHTML = `<div><div class="panel-kicker">COUNTRY PROFILE</div><h2>${escapeHTML(code)}</h2><p>World Bank request failed: ${escapeHTML(e.message)}</p></div>`; }
-}
-$('load-statistics').addEventListener('click', () => loadStats($('stats-country').value));
-$('load-country').addEventListener('click', () => loadCountryProfile($('country-select').value));
-$('stats-country').addEventListener('change', () => loadStats($('stats-country').value));
-$('country-select').addEventListener('change', () => loadCountryProfile($('country-select').value));
-
 // ---------- GDELT news search ----------
 async function searchNews() {
   const q = $('news-query').value.trim() || 'world'; const days = $('news-window').value; $('news-results').dataset.searched='1';
