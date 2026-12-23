@@ -1,0 +1,32 @@
+CONTEXT DOCUMENTATION BUNDLE — 23 DECEMBER 2026
+
+Files in this bundle: - CONTEXT_MASTER_DESIGN.md -
+CONTEXT_CURRENT_STATE.md - CONTEXT_CHANGELOG.md -
+CONTEXT_0.5_IMPLEMENTATION_BRIEF.md - CONTEXT_THREAD_HANDOVER.md -
+CONTEXT_RELEASE_MANIFEST.txt
+
+Current recorded source baseline: - Context_0.4.5.zip - Project Library
+path: /Context App/Context_0.4.5.zip - Library file ID:
+libfile_82830990306881918b0189caf9cce769 - Library version: 2 - Recorded
+size: 589,139 bytes - Recorded sidecar SHA-256:
+3974c619b5bc30d90cdbe50fc2aa25ea8769ac408615cca6bd0408462263dd15 -
+IMPORTANT: digest not independently recomputed from archive bytes in
+this conversation.
+
+0.4.5 source package recorded in its build report: - Context_0.4.4.zip -
+SHA-256:
+c30d143d87b15a9e6020aa5ad3a9e97e3921afbeb94e096e3608030a9e3eb075
+
+Historical Library archive metadata: - Context_0.4.2.zip: 644,591
+bytes - Context_0.4.3.zip: 579,729 bytes - Context_0.4.4.zip: 582,934
+bytes - Context_0.4.5.zip: 589,139 bytes
+
+These sizes and metadata do not prove that archive bytes are currently
+retrievable by the Files materialisation interface.
+
+Document status: - Master design: consolidated from available Project
+Library docs and prior conversation summaries. - Changelog:
+evidence-limited; 0.0.1–0.4.0 and full 0.4.4 change history pending
+source archive review. - 0.5 implementation brief: user-authorised
+scope. - Thread handover: ready to use after adding the consolidated
+historical source ZIP to the new thread/project context.

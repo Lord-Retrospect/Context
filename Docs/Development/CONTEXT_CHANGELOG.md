@@ -1,0 +1,93 @@
+# Context --- Consolidated Changelog
+
+This is an evidence-limited chronology. Earlier releases are not to be
+invented; complete history is to be reconciled against the user's
+consolidated historical archive.
+
+## 0.0.1--0.4.0
+
+Project history confirmed by user, but detailed release deltas have not
+yet been reconstructed from original source archives and first long
+conversation. Pending historical archive review.
+
+## 0.4.1
+
+Prior project notes record: - Regional zoom-independent infrastructure
+cache. - Draggable/resizable dashboard with map and synchronisation
+first. - Domain Query save/reopen/delete replaced Caseboard. - Exchange
+prices plus Blockstream recent Bitcoin blocks replaced mempool
+overview. - Uganda/GDACS/NOAA alerts. - Exact user-supplied logo
+preserved. - Removed LeoLabs link and mempool overview. - Local
+compile/syntax/routes/save checks reportedly passed. - Live
+infrastructure, MapLibre performance, weather/aircraft/block retrieval
+unverified.
+
+## 0.4.2
+
+Built from 0.4.1. - Shared map navigation for Domain Query nameserver
+locations and Space Station Finder. - Typed Point Weather search using
+Open-Meteo geocoding and map-centre forecasts. - Map Centre coordinates,
+zoom and reverse place context. - Permanently visible Map Controls,
+collapsible groups and map/control side-by-side layout. - Layout
+migration retained other saved widget settings. - Currency market-pair
+selector, Coinbase ticker, historical price/volume chart, intervals,
+recent trades and bid/ask order book. - All-time historical candle
+retrieval paginated and bounded to 20 API windows. - Sync diagnostics
+separated geographic infrastructure cache from event feeds. - Preserved
+existing Space and Air, Global News, Country Profiles, Market Statistics
+and Commodity features. - Local Python/JS/HTML/route checks reportedly
+passed; live providers and full browser tests unverified.
+
+## 0.4.3
+
+Built from 0.4.2. - Fixed repeated Domain Query map navigation using
+immutable target coordinates, cancellation of superseded navigation, map
+resize and independent destination application. - Removed Selected
+Location dashboard window while retaining internal context fields. -
+Currency chart gained TIME and PRICE axes, currency label, adaptive time
+ticks, gridlines and separate volume. - Infrastructure retrieval
+expanded to all geographic 18° × 12° tiles intersecting visible map
+bounds. - Bounded parallel workers, IndexedDB tile cache, merge for
+rendering and cross-zoom reuse. - Sync reports visible viewport coverage
+per layer. - Public Overpass limits/timeouts and uneven geographic
+coverage remained. - Local structural checks reportedly passed; live
+provider throughput and full Edge tests unverified.
+
+## 0.4.4
+
+-   Used as the source baseline for 0.4.5.
+-   Source ZIP SHA-256 recorded by 0.4.5 report:
+    `c30d143d87b15a9e6020aa5ad3a9e97e3921afbeb94e096e3608030a9e3eb075`.
+-   Full 0.4.4 feature delta pending archive/source inspection.
+
+## 0.4.5
+
+Built from the user's existing 0.4.4 ZIP. - Navigation reordered to
+eight pages: Situation Map, World Statistics, Country Profiles, Domain
+Query, Commodities, Currency, News, Data. - Renamed Global News to News
+and Data Sources to Data. - Map groups reordered; first launch collapses
+groups while preserving layer selection. - Situation Map dashboard
+reorganised: sync top, map/control side-by-side, operational tools
+below, reports lower. - Selective infrastructure retry of
+missing/failed/expired records; valid cache retained and skipped. -
+Valid GeoJSON FeatureCollection required before cache replacement;
+failed refresh preserves old record. - Persistent raster cache for NASA
+GIBS, Mapzen Terrain Tiles and GEBCO 2026 in existing IndexedDB store. -
+Added provider/version/MIME/size/source/stored/expiry metadata and cache
+diagnostics. - EIA bulk-download ETA when content length is known. -
+World Bank single-indicator retrieval and WDI source 2 fallback. - Build
+report says Python/JS/HTML/navigation/local HTTP/mock fallback/ZIP
+checks passed. - User later reported sync remained impractically slow
+and several defects remained.
+
+## 0.5 --- authorised, not yet built
+
+Planned changes: - Navigation consolidation and Statistics page merge. -
+Statistics country-selection binding and World Bank indicator fixes. -
+Situation Map movable/resizable windows. - Fix `infraMoveTimer` runtime
+exception. - Optimise selective geographic sync without clearing or
+re-downloading valid cache. - Improve provider-specific
+retry/backoff/cooldown and diagnostics. - Maintain raster cache and data
+preservation. - Commodity ETA on every applicable progress bar. - Fix
+Currency FX HTTP 400 and investigate WebSocket BFCache lifecycle. -
+Preserve all accepted existing functionality.
