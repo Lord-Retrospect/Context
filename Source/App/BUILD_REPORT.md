@@ -23,7 +23,7 @@
 ## Automated validation
 - GitHub Actions workflow performs JavaScript syntax validation, Python syntax validation, HTML parsing and structural regression assertions.
 - Archive packaging and SHA-256 generation are automated.
-- The latest completed GitHub Actions run passed JavaScript syntax validation, Python syntax validation, HTML parsing and all structural assertions. It also generated a 587,782-byte ZIP archive with SHA-256 `2e0886b73ca96951b34981fa577a468c447b336439509749dbf0db8da4471653`. This verifies static checks and packaging only; it does not verify live-provider or browser interaction behaviour.
+- The latest completed GitHub Actions run passed JavaScript syntax validation, Python syntax validation, HTML parsing and all structural assertions. It also generated the release ZIP and a separate SHA-256 manifest in `Source/Releases`. This verifies static checks and packaging only; it does not verify live-provider or browser interaction behaviour.
 
 ## Known limitations / acceptance tests still required
 - Confirm actual World Bank observations for World, Uganda and other selected countries, especially CO₂ emissions, total energy use and energy use per capita. A valid no-observation result must remain distinct from a provider error.
