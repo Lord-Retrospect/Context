@@ -47,3 +47,7 @@ Local Python/JavaScript syntax, HTML structure, unique IDs, local server routes,
 
 ## Cache policy note
 The 24-hour and 30-day periods are Context's local freshness/revalidation settings, not claims that NASA, GEBCO or AWS require those exact expiry periods. Provider terms, attribution and dataset versioning remain controlling. NASA GIBS imagery is time-keyed; GEBCO's `latest` WMS layer is periodically revalidated; the Mapzen terrain dataset may be updated through community feedback. No map cache is redistributed by Context.
+
+
+## Context 0.5 test build
+This is a development test build. See `BUILD_REPORT.md` for changes, automated checks and remaining acceptance tests. Preserve the existing browser profile and local origin when upgrading so the geographic IndexedDB cache remains available.
