@@ -68,6 +68,7 @@ INDICATORS = {
     "GC.DOD.TOTL.GD.ZS": ("Central government debt", "% of GDP", "Public finance"),
     "SH.STA.MMRT": ("Maternal mortality ratio", "per 100,000 live births", "Health"),
     "SH.MED.PHYS.ZS": ("Physicians", "per 1,000 people", "Health"),
+    "EG.USE.COMM.KT.OE": ("Energy use", "thousand tonnes of oil equivalent", "Energy"),
     "EG.USE.PCAP.KG.OE": ("Energy use per capita", "kg oil equivalent per person", "Energy"),
     "EG.ELC.RNEW.ZS": ("Renewable electricity output", "% of total", "Energy"),
 }
@@ -1239,7 +1240,7 @@ class Handler(BaseHTTPRequestHandler):
                 base = (qs.get("base") or ["USD"])[0]
                 self.send_json(cached("fx-" + base.upper(), 21600, lambda: load_fx(base))); return
             if path == "/api/fx-currencies":
-                self.send_json(cached("fx-currencies", 86400, lambda: fetch_json("https://api.frankfurter.dev/v2/currencies", timeout=30))); return
+                self.send_json(cached("fx-currencies", 86400, lambda: {"items": fetch_json("https://api.frankfurter.dev/v2/currencies", timeout=30)})); return
             if path == "/api/commodities":
                 force = (qs.get("refresh") or ["0"])[0] == "1"
                 self.send_json(load_commodities(force=force)); return
