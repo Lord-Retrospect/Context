@@ -407,18 +407,25 @@ def load_wb_indicators(country: str) -> dict[str, Any]:
     params = "?format=json&per_page=1000"
     by_id: dict[str, list[dict[str, Any]]] = {k: [] for k in INDICATORS}
     errors: dict[str, str] = {}
-    # Request one indicator at a time. The API can select its source automatically;
-    # if that request returns a parameter/source error, retry explicitly against WDI source 2.
+    # Explicitly request WDI source 2 first. The API's automatic source selection
+    # can return an invalid-source parameter error for otherwise valid indicators.
     def one(iid: str):
+        explicit = base + iid + "?format=json&source=2&per_page=1000"
         try:
-            d = fetch_json(base + iid + params, timeout=30)
-            return iid, _parse_wb_rows(d)
+            d = fetch_json(explicit, timeout=30)
+            rows = _parse_wb_rows(d)
+            if rows:
+                return iid, rows
+            # A valid empty WDI response is not an error; try the API's default source
+            # only to check whether it publishes this series elsewhere.
+            fallback = fetch_json(base + iid + params, timeout=30)
+            return iid, _parse_wb_rows(fallback)
         except Exception as primary:
             try:
-                fallback = fetch_json(base + iid + "?format=json&source=2&per_page=1000", timeout=30)
+                fallback = fetch_json(base + iid + params, timeout=30)
                 return iid, _parse_wb_rows(fallback)
             except Exception as secondary:
-                raise RuntimeError(f"Default source request failed ({primary}); explicit WDI source 2 fallback failed ({secondary})") from secondary
+                raise RuntimeError(f"WDI source 2 request failed ({primary}); default source fallback failed ({secondary})") from secondary
     with ThreadPoolExecutor(max_workers=5) as pool:
         futures = {pool.submit(one, iid): iid for iid in INDICATORS}
         for future, iid in list(futures.items()):
