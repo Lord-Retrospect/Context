@@ -77,7 +77,7 @@ jobs:
                   if p.is_file() and p.name != 'context.sqlite3' and '__pycache__' not in p.parts and p.suffix != '.pyc':
                       z.write(p,Path('Context_0.5')/p.relative_to(src))
           digest=hashlib.sha256(archive.read_bytes()).hexdigest()
-          (out/'Context_0.5.sha256').write_text(f'{digest}  Context_0.5.zip\\n',encoding='utf-8')
+          (out/'Context_0.5.sha256').write_text(f'{digest}  Context_0.5.zip\n',encoding='utf-8')
           print(f'Archive: {archive.stat().st_size} bytes')
           print(f'SHA-256: {digest}')
           PY
