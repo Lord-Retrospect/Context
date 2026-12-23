@@ -1,0 +1,862 @@
+import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.23.0/dist/maplibre-gl.mjs';
+import * as satellitejs from 'https://cdn.jsdelivr.net/npm/satellite.js@7.2.0/+esm';
+'use strict';
+
+const $ = (id) => document.getElementById(id);
+const nf = new Intl.NumberFormat('en-US');
+const LOCAL = window.localStorage;
+// Persistent browser cache for geographic data. Cache is separate from the app bundle and survives upgrades.
+const CACHE_DB='context-local-cache-v1', CACHE_STORE='datasets', CACHE_TTL=Number.MAX_SAFE_INTEGER;
+function openCacheDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(CACHE_DB,1);req.onupgradeneeded=()=>req.result.createObjectStore(CACHE_STORE,{keyPath:'key'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+async function cacheGet(key){try{const db=await openCacheDB();return await new Promise((resolve,reject)=>{const r=db.transaction(CACHE_STORE).objectStore(CACHE_STORE).get(key);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error);});}catch(e){console.warn('Cache read failed',e);return null;}}
+async function cachePut(key,value){try{const db=await openCacheDB();await new Promise((resolve,reject)=>{const tx=db.transaction(CACHE_STORE,'readwrite');tx.objectStore(CACHE_STORE).put({key,value,savedAt:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}catch(e){console.warn('Cache write failed',e);}}
+async function cacheCount(){try{const db=await openCacheDB();return await new Promise((resolve,reject)=>{const r=db.transaction(CACHE_STORE).objectStore(CACHE_STORE).count();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}catch{return 0;}}
+async function cacheAll(){try{const db=await openCacheDB();return await new Promise((resolve,reject)=>{const r=db.transaction(CACHE_STORE).objectStore(CACHE_STORE).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error);});}catch(e){console.warn('Cache enumeration failed',e);return [];}}
+
+const MAP_TILE_CACHE_POLICY={
+ nasa:{ttl:24*60*60*1000,label:'NASA GIBS satellite imagery',version:'date-keyed GIBS product'},
+ gebco:{ttl:30*24*60*60*1000,label:'GEBCO bathymetry/elevation',version:'GEBCO latest WMS; revalidated monthly'},
+ terrain:{ttl:30*24*60*60*1000,label:'Mapzen/AWS terrain tiles',version:'Terrarium tile URL; revalidated monthly'}
+};
+function mapTileProvider(url){if(url.includes('gibs.earthdata.nasa.gov'))return'nasa';if(url.includes('wms.gebco.net'))return'gebco';if(url.includes('elevation-tiles-prod.s3.amazonaws.com'))return'terrain';return null;}
+function installPersistentMapTileCache(){
+ if(!maplibregl?.addProtocol||window.__contextTileProtocolInstalled)return;
+ maplibregl.addProtocol('ctxcache',async(params,abortController)=>{
+  const remote=params.url.replace(/^ctxcache:\/\/tile\//,'');
+  const provider=mapTileProvider(remote);
+  if(!provider)throw new Error('Unregistered map tile provider.');
+  const policy=MAP_TILE_CACHE_POLICY[provider],key=`maptile:${remote}`,cached=await cacheGet(key),now=Date.now();
+  if(cached?.value?.bytes&&cached.value.expiresAt>now)return{data:cached.value.bytes};
+  try{
+   const response=await fetch(remote,{signal:abortController?.signal,mode:'cors',credentials:'omit'});
+   if(!response.ok)throw new Error(`Tile request failed: HTTP ${response.status}`);
+   const mime=response.headers.get('content-type')||'';
+   if(!/^image\\/(jpeg|png|webp|avif)/i.test(mime))throw new Error(`Unexpected tile content type: ${mime||'unknown'}`);
+   const bytes=await response.arrayBuffer();
+   if(!bytes.byteLength||bytes.byteLength>8*1024*1024)throw new Error('Tile response was empty or exceeded the 8 MB cache limit.');
+   const cacheControl=response.headers.get('cache-control')||'';
+   const expiresHeader=Date.parse(response.headers.get('expires')||'');
+   let expiresAt=now+policy.ttl;
+   const maxAge=cacheControl.match(/(?:^|,)\s*max-age=(\d+)/i);
+   if(maxAge)expiresAt=Math.min(expiresAt,now+Number(maxAge[1])*1000);
+   if(Number.isFinite(expiresHeader))expiresAt=Math.min(expiresAt,expiresHeader);
+   if(!/\bno-store\b|\bno-cache\b/i.test(cacheControl)&&expiresAt>now){
+    const value={bytes,mime,provider,providerLabel:policy.label,version:policy.version,storedAt:now,expiresAt,byteLength:bytes.byteLength,sourceUrl:remote,cacheControl};
+    await cachePut(key,value);
+   }
+   return{data:bytes};
+  }catch(error){throw error;}
+ });
+ window.__contextTileProtocolInstalled=true;
+}
+
+const safeParse = (key, fallback) => { try { const v = JSON.parse(LOCAL.getItem(key)); return v ?? fallback; } catch { return fallback; } };
+let cacheSyncFailureDetails=safeParse('context.cacheSyncFailureDetails',{});
+function recordInfrastructureFailure(key,tileKey,error){const id=`${key}:${tileKey}`;cacheSyncFailureDetails[id]=String(error?.message||error||'Unknown provider error');LOCAL.setItem('context.cacheSyncFailureDetails',JSON.stringify(cacheSyncFailureDetails));}
+function clearInfrastructureFailure(key,tileKey){const id=`${key}:${tileKey}`;if(Object.prototype.hasOwnProperty.call(cacheSyncFailureDetails,id)){delete cacheSyncFailureDetails[id];LOCAL.setItem('context.cacheSyncFailureDetails',JSON.stringify(cacheSyncFailureDetails));}}
+const defaultLayerColors = {
+  earthquake:'#e3a445','natural-event':'#5bc58c','conflict-event':'#e56a57','weather-alert':'#72b5df',
+  aircraftCommercial:'#38c977',aircraftPrivate:'#a78bfa',aircraftMilitary:'#ef625d',aircraftUnknown:'#e6d8a1',
+  satellite:'#bfc8d5','space-station':'#e2bd57',airports:'#65b9df',seaports:'#56c6c5',
+  'power-plants':'#8dcf6b','power-lines':'#6fbd78',substations:'#b8d68b',renewables:'#a9d65e',pipelines:'#e18b48','oil-facilities':'#d58b44','fuel-stations':'#c5a36a',
+  'submarine-cables':'#9c82d4','cable-landings':'#b9a1e7','fibre-networks':'#80b8e8','internet-exchanges':'#63d2c0','data-centres':'#68b7c7','telecom-sites':'#b48dd8'
+};
+const state = {
+  feeds:{earthquake:[],'natural-event':[],'conflict-event':[],'weather-alert':[],aircraft:[],satellite:[]},
+  layerEnabled:{earthquake:true,'natural-event':true,'conflict-event':true,'weather-alert':false,aircraft:false,satellite:false,...safeParse('context.layerEnabled',{})},
+  layerColors:{...defaultLayerColors,...safeParse('context.layerColors',{})},
+  layerOpacity:safeParse('context.layerOpacity',{}), infrastructure:{}, infraBounds:{}, infraLoading:new Set(), infraTileCache:{}, mapItemsByKey:new Map(), mapRenderSeq:0,
+  sourceList:[],countries:[],countryMetrics:{},worldMetrics:{},
+  map:{lat:5,lon:18,zoom:2,mode:'pan',instance:null,markers:[],loaded:false,style:'dark',language:'en',satellite:false,terrain:false,bathymetry:safeParse('context.bathymetry',false),globe:false,drawStart:null,previewCircle:null},
+  circles:safeParse('context.circles',[]),lastMapPoint:{lat:5,lon:18},
+  activeEventTab:'conflict-event',eventTabs:safeParse('context.eventTabs',[{key:'conflict-event',visible:true},{key:'earthquake',visible:true},{key:'weather-alert',visible:true},{key:'natural-event',visible:true},{key:'aircraft',visible:true},{key:'satellite',visible:true}]),
+  loaded:{core:false,conflicts:false,satellites:false,aircraft:false,countries:false,bitcoin:false,crypto:false,fx:false,commodities:false}, pinnedAssets:safeParse('context.pinnedAssets',[]), pinnedAssetData:safeParse('context.pinnedAssetData',{}), onlyPinned:false, orbitalTypes:safeParse('context.orbitalTypes',{stations:true,satellites:true}), stationFinderOpen:false, trackedAssetKey:LOCAL.getItem('context.trackedAssetKey')||null
+};
+function fmt(value){return Number(value||0).toLocaleString('en-US');}
+function number(value,digits=1){return Number(value).toLocaleString('en-US',{maximumFractionDigits:digits});}
+function notify(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(notify.timer);notify.timer=setTimeout(()=>el.classList.remove('show'),4200);}
+async function getJSON(url,options={}){const response=await fetch(url,{cache:'no-store',...options});let payload;try{payload=await response.json();}catch{throw new Error(`Server returned an unreadable response (${response.status}).`);}if(!response.ok||payload.status==='error'||(payload.status==='unavailable'&&payload.error))throw new Error(payload.error||`Request failed (${response.status}).`);return payload;}
+async function postJSON(url,body){return getJSON(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}
+function safeDate(value){if(!value)return'Date unavailable';const d=new Date(value);return Number.isNaN(d.getTime())?String(value):d.toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',hour12:false});}
+function compact(value,prefix=''){if(value===null||value===undefined||Number.isNaN(Number(value)))return'—';const v=Number(value);if(Math.abs(v)>=1e12)return prefix+(v/1e12).toFixed(2)+'T';if(Math.abs(v)>=1e9)return prefix+(v/1e9).toFixed(2)+'B';if(Math.abs(v)>=1e6)return prefix+(v/1e6).toFixed(2)+'M';if(Math.abs(v)>=1e3)return prefix+nf.format(Math.round(v));return prefix+number(v,2);}
+function clamp(v,lo,hi){return Math.min(hi,Math.max(lo,v));}
+function normalizeLon(lon){return((lon+540)%360)-180;}
+function escapeHTML(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function safeHttpUrl(v){try{const u=new URL(String(v));return['http:','https:'].includes(u.protocol)?u.href:null;}catch{return null;}}
+function escapeAttr(v){return escapeHTML(v);}
+
+// ---------- MapLibre map, layer registry and map tools ----------
+const MAP_STYLES={dark:'https://tiles.openfreemap.org/styles/dark',liberty:'https://tiles.openfreemap.org/styles/liberty',bright:'https://tiles.openfreemap.org/styles/bright',positron:'https://tiles.openfreemap.org/styles/positron',fiord:'https://tiles.openfreemap.org/styles/fiord','3d':'https://tiles.openfreemap.org/styles/3d',topographic:'https://tiles.openfreemap.org/styles/bright'};
+const LAYER_GROUPS=[
+ {title:'Events',items:[['earthquake','Earthquakes'],['natural-event','Natural events'],['conflict-event','Conflict records'],['weather-alert','Global weather events']]},
+ {title:'Aircraft & Space',items:[['aircraft','Aircraft'],['satellite','Tracked orbital objects']]},
+ {title:'Energy Infrastructure',items:[['power-plants','Power plants & generators'],['power-lines','Power transmission lines'],['substations','Substations'],['renewables','Renewable energy'],['pipelines','Pipelines'],['oil-facilities','Oil facilities & storage'],['fuel-stations','Fuel stations']]},
+ {title:'Comms Infrastructure',items:[['submarine-cables','Submarine cables'],['cable-landings','Cable landing points'],['fibre-networks','Terrestrial fibre networks'],['internet-exchanges','Internet exchanges'],['data-centres','Data centres'],['telecom-sites','Telecommunications sites']]},
+ {title:'Transport Infrastructure',items:[['airports','Airports & airfields'],['seaports','Seaports & harbours']]}
+];
+const INFRA_KEYS=new Set(LAYER_GROUPS.flatMap(g=>g.items.map(x=>x[0])).filter(k=>!['earthquake','natural-event','conflict-event','weather-alert','aircraft','satellite'].includes(k)));
+const LAYER_LABELS=Object.fromEntries(LAYER_GROUPS.flatMap(g=>g.items));
+const MAP_ATTR='© OpenStreetMap contributors · OpenFreeMap · NASA GIBS · GEBCO 2026';
+function persistMapSettings(){LOCAL.setItem('context.layerEnabled',JSON.stringify(state.layerEnabled));LOCAL.setItem('context.layerColors',JSON.stringify(state.layerColors));LOCAL.setItem('context.layerOpacity',JSON.stringify(state.layerOpacity));LOCAL.setItem('context.circles',JSON.stringify(state.circles));}
+function haversine(a,b){const R=6371.0088,rad=Math.PI/180,dLat=(b.lat-a.lat)*rad,dLon=(b.lon-a.lon)*rad,h=Math.sin(dLat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+function destination(center,distanceKm,bearing){const R=6371.0088,d=distanceKm/R,br=bearing*Math.PI/180,p1=center.lat*Math.PI/180,l1=center.lon*Math.PI/180,p2=Math.asin(Math.sin(p1)*Math.cos(d)+Math.cos(p1)*Math.sin(d)*Math.cos(br)),l2=l1+Math.atan2(Math.sin(br)*Math.sin(d)*Math.cos(p1),Math.cos(d)-Math.sin(p1)*Math.sin(p2));return{lat:p2*180/Math.PI,lon:normalizeLon(l2*180/Math.PI)};}
+function circleCoords(circle,steps=96){const points=Array.from({length:steps},(_,i)=>{const p=destination(circle,circle.radiusKm,i*360/steps);return[p.lon,p.lat];});points.push(points[0]);return points;}
+function circleAreaKm2(radiusKm){const R=6371.0088;return 2*Math.PI*R*R*(1-Math.cos(Number(radiusKm)/R));}
+function circleCollection(){const list=[...state.circles,...(state.map.previewCircle?[state.map.previewCircle]:[])];return{type:'FeatureCollection',features:list.map((c,i)=>({type:'Feature',properties:{label:`${number(c.radiusKm,1)} km`,index:i},geometry:{type:'Polygon',coordinates:[circleCoords(c)]}}))};}
+function addCircleLayers(){const m=state.map.instance;if(!m||!m.isStyleLoaded())return;if(!m.getSource('context-circles'))m.addSource('context-circles',{type:'geojson',data:circleCollection()});if(!m.getLayer('context-circle-fill'))m.addLayer({id:'context-circle-fill',type:'fill',source:'context-circles',paint:{'fill-color':'#d9b65c','fill-opacity':0.10}});if(!m.getLayer('context-circle-line'))m.addLayer({id:'context-circle-line',type:'line',source:'context-circles',paint:{'line-color':'#f0d47c','line-width':2,'line-dasharray':[2,2]}});}
+function updateCircles(){const m=state.map.instance;if(!m||!m.isStyleLoaded())return;addCircleLayers();m.getSource('context-circles')?.setData(circleCollection());}
+function svgIcon(kind,color,heading=0){
+ const common=`fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"`;
+ let paths='';
+ if(kind.startsWith('aircraft')){
+   if(kind==='aircraftMilitary')paths='<path d="M24 4 28 17 44 25 44 30 28 27 26 42 31 46 31 49 24 47 17 49 17 46 22 42 20 27 4 30 4 25 20 17Z"/>';
+   else if(kind==='aircraftPrivate')paths='<path d="M24 4 27 18 43 25 43 29 27 27 26 41 31 45 31 48 24 46 17 48 17 45 22 41 21 27 5 29 5 25 21 18Z"/><path d="M18 24 12 28M30 24 36 28"/>';
+   else paths='<path d="M24 3 29 19 45 25 45 30 29 28 27 43 33 47 33 50 24 48 15 50 15 47 21 43 19 28 3 30 3 25 19 19Z"/>';
+   paths=`<g transform="rotate(${Number(heading)||0} 24 24)">${paths}</g>`;
+ }else if(kind==='space-station')paths='<path d="M24 17v14M17 24h14M8 19l8 5-8 5M40 19l-8 5 8 5M17 9l7 8 7-8M17 39l7-8 7 8"/><rect x="18" y="18" width="12" height="12" rx="2"/>';
+ else if(kind==='satellite')paths='<path d="m20 20 8 8M15 11l7 7-7 7-7-7Z M33 29l7 7-7 7-7-7Z M24 24l-5 5M29 19l-5 5M24 10l-3 3M38 38l-3 3"/><path d="m26 9 4 4-4 4-4-4Z"/>';
+ else paths='<circle cx="24" cy="24" r="8"/><path d="M24 2v7M24 39v7M2 24h7M39 24h7"/>';
+ return `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#09100b" fill-opacity=".94" stroke="#f0dfaa" stroke-width="1.4"/><g ${common}>${paths}</g></svg>`;
+}
+function eventSvgIcon(kind,color){
+ const shapes={
+  earthquake:'<path d="M5 26h8l4-12 7 23 5-17 4 6h10"/>',
+  'conflict-event':'<path d="M24 4 40 10v12c0 10-7 17-16 22C15 39 8 32 8 22V10Z"/><path d="m16 25 5 5 11-12"/>',
+  'weather-alert':'<path d="M12 33h22a8 8 0 0 0 0-16 11 11 0 0 0-21-2 9 9 0 0 0-1 18Z"/><path d="m25 20-5 8h6l-2 8 8-12h-7l2-4"/>',
+  wildfire:'<path d="M25 5c2 8-4 9-2 15 2-3 5-5 7-9 7 7 9 13 6 21-2 6-7 9-13 9S12 37 12 29c0-6 4-12 8-16-1 6 1 8 3 10 3-6 4-11 2-18Z"/>',
+  flood:'<path d="M7 17c5-6 10 6 15 0s10 6 19 0M7 27c5-6 10 6 15 0s10 6 19 0M7 37c5-6 10 6 15 0s10 6 19 0"/>',
+  volcano:'<path d="m6 40 12-24 6 8 6-8 12 24Z"/><path d="M24 7c-4 5 4 5 0 10M31 4c-3 4 3 4 0 8"/>',
+  satellite:'<path d="m19 19 10 10M15 10l8 8-8 8-8-8Z M33 30l8 8-8 8-8-8Z M24 24l-6 6M30 18l-6 6"/>',
+  'space-station':'<path d="M24 17v14M17 24h14M8 19l8 5-8 5M40 19l-8 5 8 5M17 9l7 8 7-8M17 39l7-8 7 8"/><rect x="18" y="18" width="12" height="12" rx="2"/>',
+  'natural-event':'<circle cx="24" cy="24" r="17"/><path d="M24 12v13l8 5"/>',
+  'weather-alert':'<path d="M12 33h22a8 8 0 0 0 0-16 11 11 0 0 0-21-2 9 9 0 0 0-1 18Z"/><path d="m25 20-5 8h6l-2 8 8-12h-7l2-4"/>'
+ };
+ let icon=kind;
+ if(kind==='natural-event'){const c=(window.__ctxNaturalCategory||'').toLowerCase();icon=c.includes('fire')?'wildfire':c.includes('flood')?'flood':c.includes('volcan')?'volcano':'natural-event';}
+ const path=shapes[icon]||shapes['natural-event'];
+ return `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#08100b" fill-opacity=".96" stroke="#f2e4b8" stroke-width="1.6"/><path d="${''}" fill="none"/><g fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${path}</g></svg>`;
+}
+function assetKey(item){return `${item.kind}:${String(item.id||item.callsign||item.registration||item.name||'unknown')}`;}
+function isPinned(item){return state.pinnedAssets.includes(assetKey(item));}
+function togglePinned(item){const key=assetKey(item);if(isPinned(item)){state.pinnedAssets=state.pinnedAssets.filter(x=>x!==key);delete state.pinnedAssetData[key];}else{state.pinnedAssets=[...state.pinnedAssets,key];state.pinnedAssetData[key]={...item,_pinnedSnapshot:true,_stalePin:false};}LOCAL.setItem('context.pinnedAssets',JSON.stringify(state.pinnedAssets));LOCAL.setItem('context.pinnedAssetData',JSON.stringify(state.pinnedAssetData));renderMap();notify(isPinned(item)?'Asset pinned.':'Asset unpinned.');}
+function classifyAircraft(item){if(item.military_flag)return'aircraftMilitary';const category=String(item.category_code||'').toUpperCase();if(/^A[1-2]$/.test(category)&&!item.operator)return'aircraftPrivate';if(item.operator||/^[A-Z]{3,4}\d{1,5}[A-Z]?$/.test(item.callsign||''))return'aircraftCommercial';return'aircraftUnknown';}
+function markerKind(item){if(item.kind==='aircraft')return classifyAircraft(item);if(item.kind==='satellite'){const n=String(item.name||'').toUpperCase();return item.group==='stations'||/ISS|TIANGONG|CSS|SPACE STATION/.test(n)?'space-station':'satellite';}if(item.kind==='natural-event'){const c=String(item.category||'').toLowerCase();if(c.includes('fire'))return'wildfire';if(c.includes('flood'))return'flood';if(c.includes('volcan'))return'volcano';return'natural-event';}return item.kind;}
+function markerColorKey(item){const k=markerKind(item);return state.layerColors[k]||state.layerColors[item.kind]||'#d8c16b';}
+const mapIconPromises=new Map();
+function ensureMapIcon(kind,color,heading=0){
+ const m=state.map.instance;if(!m||!m.isStyleLoaded())return Promise.resolve(null);
+ const id=`ctx-icon-${kind}-${String(color).replace('#','')}`;if(m.hasImage(id))return Promise.resolve(id);if(mapIconPromises.has(id)&&m.hasImage(id))return mapIconPromises.get(id);if(mapIconPromises.has(id)&&!m.hasImage(id))mapIconPromises.delete(id);
+ const svg=kind.startsWith('aircraft')||kind==='satellite'||kind==='space-station'?svgIcon(kind,color,heading):eventSvgIcon(kind,color);
+ const promise=new Promise(resolve=>{const img=new Image();img.onload=()=>{try{if(!m.hasImage(id))m.addImage(id,img,{pixelRatio:2});resolve(id);}catch{resolve(null);}};img.onerror=()=>resolve(null);img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});mapIconPromises.set(id,promise);return promise;
+}
+function ensureMapFeatureLayers(){const m=state.map.instance;if(!m||!m.isStyleLoaded())return;
+ if(!m.getSource('context-event-points'))m.addSource('context-event-points',{type:'geojson',data:{type:'FeatureCollection',features:[]},cluster:true,clusterRadius:48,clusterMaxZoom:5});
+ if(!m.getLayer('context-event-clusters'))m.addLayer({id:'context-event-clusters',type:'circle',source:'context-event-points',filter:['has','point_count'],paint:{'circle-color':'#c9a64b','circle-opacity':.88,'circle-stroke-color':'#11160e','circle-stroke-width':2,'circle-radius':['step',['get','point_count'],13,10,17,50,22,200,28]}});
+ if(!m.getLayer('context-event-cluster-count'))m.addLayer({id:'context-event-cluster-count',type:'symbol',source:'context-event-points',filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':11,'text-font':['Open Sans Bold','Arial Unicode MS Bold'],'text-allow-overlap':true},paint:{'text-color':'#10140d'}});
+ if(!m.getLayer('context-event-symbol'))m.addLayer({id:'context-event-symbol',type:'symbol',source:'context-event-points',filter:['!', ['has','point_count']],layout:{'icon-image':['get','icon'],'icon-size':['interpolate',['linear'],['zoom'],1,.27,3,.34,6,.48,10,.66,15,.82],'icon-allow-overlap':false,'icon-ignore-placement':false,'icon-padding':2}});
+ if(!m.getSource('context-asset-points'))m.addSource('context-asset-points',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+ if(!m.getLayer('context-asset-symbol'))m.addLayer({id:'context-asset-symbol',type:'symbol',source:'context-asset-points',layout:{'icon-image':['get','icon'],'icon-size':['interpolate',['linear'],['zoom'],1,.22,3,.3,6,.44,10,.62,15,.82],'icon-rotate':['get','heading'],'icon-rotation-alignment':'map','icon-allow-overlap':false,'icon-ignore-placement':false,'icon-padding':2}});
+ if(state.map.mapClickHandlersBound)return;state.map.mapClickHandlersBound=true;
+ m.on('click','context-event-clusters',e=>{const f=m.queryRenderedFeatures(e.point,{layers:['context-event-clusters']})[0];if(!f)return;const id=f.properties.cluster_id;m.getSource('context-event-points').getClusterExpansionZoom(id,(err,zoom)=>{if(!err)m.easeTo({center:f.geometry.coordinates,zoom:zoom+0.3,duration:500});});});
+ for(const layer of ['context-event-symbol','context-asset-symbol']){m.on('click',layer,e=>{const f=m.queryRenderedFeatures(e.point,{layers:[layer]})[0];if(!f)return;const item=state.mapItemsByKey.get(f.properties.key);if(!item)return;if(item.kind==='conflict-event')openConflictReport(item);else showItem(item);});m.on('mouseenter',layer,()=>{m.getCanvas().style.cursor='pointer';});m.on('mouseleave',layer,()=>{m.getCanvas().style.cursor=state.map.mode==='radius'?'crosshair':'grab';});}
+}
+async function renderMapMarkers(){const m=state.map.instance;if(!m||!state.map.loaded||!m.isStyleLoaded())return;ensureMapFeatureLayers();const renderId=++state.map.mapRenderSeq;
+ const liveItems=Object.values(state.feeds).flat();for(const item of liveItems){if(isPinned(item))state.pinnedAssetData[assetKey(item)]={...item,_pinnedSnapshot:true,_stalePin:false};}LOCAL.setItem('context.pinnedAssetData',JSON.stringify(state.pinnedAssetData));
+ const snapshots=Object.values(state.pinnedAssetData||{}).filter(x=>!liveItems.some(l=>assetKey(l)===assetKey(x))).map(x=>({...x,_stalePin:true}));
+ const eventFeatures=[],assetFeatures=[],itemsByKey=new Map(),imageJobs=[];
+ const all=[...liveItems,...snapshots];for(const item of all){const pinned=isPinned(item);if(item._stalePin&&!pinned)continue;const kind=item.kind;if(!pinned&&!state.layerEnabled[kind])continue;if(state.onlyPinned&&!pinned)continue;const lat=Number(item.lat),lon=Number(item.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)continue;const mk=markerKind(item);if(kind==='satellite'&&((mk==='space-station'&&!state.orbitalTypes.stations)||(mk==='satellite'&&!state.orbitalTypes.satellites)))continue;
+  const color=markerColorKey(item),key=assetKey(item),iconKind=mk;itemsByKey.set(key,item);const promise=ensureMapIcon(iconKind,color,item.track||0).then(icon=>({item,key,lat,lon,icon,kind,mk,color,pinned}));imageJobs.push(promise);
+ }
+ const prepared=await Promise.all(imageJobs);if(renderId!==state.map.mapRenderSeq)return;for(const x of prepared){if(!x.icon)continue;const properties={key:x.key,kind:x.kind,icon:x.icon,heading:Number(x.item.track)||0,pinned:x.pinned?1:0,title:eventTitle(x.item)};const feature={type:'Feature',id:x.key,properties,geometry:{type:'Point',coordinates:[x.lon,x.lat]}};if(['aircraft','satellite'].includes(x.kind))assetFeatures.push(feature);else eventFeatures.push(feature);}
+ state.mapItemsByKey=itemsByKey;
+ const ev=m.getSource('context-event-points'),as=m.getSource('context-asset-points');if(ev)ev.setData({type:'FeatureCollection',features:eventFeatures});if(as)as.setData({type:'FeatureCollection',features:assetFeatures});
+ $('mapped-count').textContent=fmt(eventFeatures.length+assetFeatures.length);renderMapLegend();
+}
+
+function renderMapLegend(){const host=$('map-legend');if(!host)return;const current=[];for(const group of LAYER_GROUPS){for(const[key,label]of group.items){if(state.layerEnabled[key]&&(state.feeds[key]?.length||state.infrastructure[key]))current.push([key,label]);}}host.innerHTML=current.slice(0,12).map(([k,l])=>`<span><i style="background:${escapeAttr(state.layerColors[k]||'#c8a64b')}"></i>${escapeHTML(l)}</span>`).join('');}
+function renderNaturalGeometry(){const m=state.map.instance;if(!m||!m.isStyleLoaded())return;const features=[];for(const item of state.feeds['natural-event']||[]){const g=item.geometry;if(!g||!g.type||!g.coordinates)continue;if(!['Polygon','MultiPolygon'].includes(g.type))continue;features.push({type:'Feature',properties:{id:item.id,title:item.title,category:item.category},geometry:{type:g.type,coordinates:g.coordinates}});}const data={type:'FeatureCollection',features};if(!m.getSource('context-natural-geometry'))m.addSource('context-natural-geometry',{type:'geojson',data});else m.getSource('context-natural-geometry').setData(data);const color=state.layerColors['natural-event']||'#5bc58c';if(!m.getLayer('context-natural-fill'))m.addLayer({id:'context-natural-fill',type:'fill',source:'context-natural-geometry',paint:{'fill-color':color,'fill-opacity':0.17}});if(!m.getLayer('context-natural-line'))m.addLayer({id:'context-natural-line',type:'line',source:'context-natural-geometry',paint:{'line-color':color,'line-width':2,'line-opacity':0.95}});for(const id of ['context-natural-fill','context-natural-line']){m.setPaintProperty(id,id.endsWith('fill')?'fill-color':'line-color',color);m.setLayoutProperty(id,'visibility',state.layerEnabled['natural-event']?'visible':'none');}}
+function renderMap(){renderMapMarkers();renderNaturalGeometry();updateCircles();}
+let mapPlaceLookupTimer=null;function updateMapCentre(lat,lon,move=false){state.map.lat=clamp(Number(lat),-85,85);state.map.lon=normalizeLon(Number(lon));state.lastMapPoint={lat:state.map.lat,lon:state.map.lon};$('map-coords').textContent=`LAT ${state.map.lat.toFixed(4)} · LON ${state.map.lon.toFixed(4)}`;$('map-center-readout').textContent=`${state.map.lat.toFixed(5)}° · ${state.map.lon.toFixed(5)}°`;$('map-center-detail').textContent=`Latitude ${state.map.lat.toFixed(5)}° · Longitude ${state.map.lon.toFixed(5)}° · Zoom ${state.map.instance?state.map.instance.getZoom().toFixed(1):state.map.zoom} · EPSG:3857`;if(!move){clearTimeout(mapPlaceLookupTimer);mapPlaceLookupTimer=setTimeout(async()=>{try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${state.map.lat}&lon=${state.map.lon}&zoom=10&addressdetails=1`);if(r.ok){const d=await r.json(),a=d.address||{},place=d.name||[a.city||a.town||a.village||a.county,a.state,a.country].filter(Boolean).join(', ');if(place)$('map-center-detail').textContent=`${place} · ${state.map.lat.toFixed(5)}°, ${state.map.lon.toFixed(5)}° · Zoom ${state.map.instance?.getZoom().toFixed(1)||state.map.zoom}`;}}catch{}},1400);}
+ if(move&&state.map.instance)state.map.instance.easeTo({center:[state.map.lon,state.map.lat],duration:900});}
+let mapNavigationSequence=0;function navigateMapTo(lat,lon,zoom=7,label='Selected location'){const targetLat=clamp(Number(lat),-85,85),targetLon=normalizeLon(Number(lon)),targetZoom=clamp(Number(zoom)||7,1,16),m=state.map.instance;if(!Number.isFinite(Number(lat))||!Number.isFinite(Number(lon))||Math.abs(Number(lat))>90||Math.abs(Number(lon))>180){notify('The selected record does not contain valid geographic coordinates.');return false;}const sequence=++mapNavigationSequence;state.map.lat=targetLat;state.map.lon=targetLon;state.lastMapPoint={lat:targetLat,lon:targetLon};switchView('overview');const fly=()=>{if(sequence!==mapNavigationSequence||!m)return;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(sequence!==mapNavigationSequence)return;mapSize();m.stop();m.flyTo({center:[targetLon,targetLat],zoom:targetZoom,duration:850,essential:true});}));};if(m){if(m.loaded())fly();else m.once('load',fly);}updateMapCentre(targetLat,targetLon,false);const detail=$('map-center-detail');if(detail)detail.textContent=`${label} · ${targetLat.toFixed(5)}°, ${targetLon.toFixed(5)}° · Zoom ${targetZoom.toFixed(1)}`;return true;}
+function setMapCenter(lat,lon){return navigateMapTo(lat,lon,Math.max(7,state.map.instance?.getZoom()||7));}
+function setMapMode(mode){state.map.mode=mode;document.querySelectorAll('.tool-btn[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===mode));$('maplibre-map').style.cursor=mode==='radius'?'crosshair':'grab';if(state.map.instance){if(mode==='radius')state.map.instance.dragPan.disable();else state.map.instance.dragPan.enable();}notify(mode==='radius'?'Radius tool active: drag on the map to draw a circle.':'Pan mode active.');}
+function unitToKm(value,unit){const n=Number(value);if(!Number.isFinite(n)||n<=0)throw new Error('Enter a radius greater than zero.');return unit==='mi'?n*1.609344:unit==='m'?n/1000:n;}
+function createCircle(lat,lon,km){state.circles.push({lat:Number(lat),lon:Number(lon),radiusKm:km});persistMapSettings();updateCircles();const area=circleAreaKm2(km);const detail=`Radius ${number(km,2)} km · diameter ${number(2*km,2)} km · spherical area estimate ${number(area,2)} km²`;$('map-center-detail').textContent=detail;notify(`Circle added · ${detail}`);}
+function exportCircles(format){if(!state.circles.length){notify('There are no radius circles to export.');return;}let content,type,filename;if(format==='geojson'){const geo={type:'FeatureCollection',features:state.circles.map((c,i)=>({type:'Feature',properties:{name:`Context radius ${i+1}`,radius_km:c.radiusKm,diameter_km:c.radiusKm*2,area_km2:circleAreaKm2(c.radiusKm)},geometry:{type:'Polygon',coordinates:[circleCoords(c)]}}))};content=JSON.stringify(geo,null,2);type='application/geo+json';filename='context-radius-circles.geojson';}else{const p=state.circles.map((c,i)=>{const ring=circleCoords(c);return`<Placemark><name>Context radius ${i+1}</name><description>Radius ${c.radiusKm.toFixed(3)} km</description><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring.map(x=>`${x[0]},${x[1]},0`).join(' ')}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;}).join('');content=`<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>${p}</Document></kml>`;type='application/vnd.google-earth.kml+xml';filename='context-radius-circles.kml';}const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);}
+function addRasterOverlays(){
+ const m=state.map.instance;if(!m||!m.isStyleLoaded())return;
+ const layers=m.getStyle().layers||[];const anchor=layers.find(x=>x.type==='symbol')?.id||layers.find(x=>x.id==='context-circle-fill'||x.id.startsWith('infra-'))?.id;
+ if(state.map.satellite&&!m.getSource('context-nasa-satellite')){
+  const day=new Date(Date.now()-86400000).toISOString().slice(0,10);
+  m.addSource('context-nasa-satellite',{type:'raster',tiles:[`ctxcache://tile/https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${day}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`],tileSize:256,maxzoom:9,attribution:'NASA GIBS'});
+  m.addLayer({id:'context-nasa-satellite-layer',type:'raster',source:'context-nasa-satellite',paint:{'raster-opacity':0.88}},anchor);
+ }
+ if(!state.map.satellite&&m.getLayer('context-nasa-satellite-layer'))m.removeLayer('context-nasa-satellite-layer');
+ if(!state.map.satellite&&m.getSource('context-nasa-satellite'))m.removeSource('context-nasa-satellite');
+ if(state.map.bathymetry&&!m.getSource('context-gebco')){
+  m.addSource('context-gebco',{type:'raster',tiles:['ctxcache://tile/https://wms.gebco.net/mapserv?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=gebco_latest_3&STYLES=&FORMAT=image/jpeg&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox-epsg-3857}'],tileSize:256,attribution:'GEBCO_2026 Grid · GEBCO Compilation Group · BODC'});
+  m.addLayer({id:'context-gebco-layer',type:'raster',source:'context-gebco',paint:{'raster-opacity':0.86}},anchor);
+ }
+ if(!state.map.bathymetry&&m.getLayer('context-gebco-layer'))m.removeLayer('context-gebco-layer');
+ if(!state.map.bathymetry&&m.getSource('context-gebco'))m.removeSource('context-gebco');
+ if(state.map.terrain){
+  if(!m.getSource('context-dem'))m.addSource('context-dem',{type:'raster-dem',tiles:['ctxcache://tile/https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'],tileSize:256,maxzoom:15,encoding:'terrarium',attribution:'Mapzen Terrain Tiles · SRTM / 3DEP / GMTED / ETOPO1'});
+  if(!m.getLayer('context-hillshade'))m.addLayer({id:'context-hillshade',type:'hillshade',source:'context-dem',paint:{'hillshade-exaggeration':0.55,'hillshade-shadow-color':'#171b16','hillshade-highlight-color':'#c9bd9c','hillshade-accent-color':'#8c967b'}},anchor);
+  try{m.setTerrain({source:'context-dem',exaggeration:1.15});}catch{}
+ }else{
+  try{m.setTerrain(null);}catch{}
+  if(m.getLayer('context-hillshade'))m.removeLayer('context-hillshade');
+  if(m.getSource('context-dem'))m.removeSource('context-dem');
+ }
+}
+function applyMapLanguage(){const m=state.map.instance;if(!m||!m.isStyleLoaded())return;const lang=state.map.language||'en';for(const layer of m.getStyle().layers||[]){if(layer.type!=='symbol'||!layer.layout?.['text-field'])continue;const original=JSON.stringify(layer.layout['text-field']);if(!/name(?=[:_"])/i.test(original))continue;const nonLatin=/name:nonlatin|name_nonlatin/i.test(original);if(lang==='en'&&nonLatin){try{m.setLayoutProperty(layer.id,'visibility','none');}catch{}continue;}let field;if(lang==='local')field=['coalesce',['get','name'],['get','name:latin'],['get','name:en']];else field=['coalesce',['get',`name:${lang}`],['get','name:latin'],['get','name:en'],['get','name']];try{m.setLayoutProperty(layer.id,'text-field',field);if(nonLatin&&lang!=='en')m.setLayoutProperty(layer.id,'visibility','visible');}catch{}}}
+function installMapSources(){const m=state.map.instance;if(!m||!m.isStyleLoaded())return;addRasterOverlays();addCircleLayers();ensureMapFeatureLayers();for(const [key,fc] of Object.entries(state.infrastructure)){if(!fc)continue;addInfrastructureLayers(key,fc,false);}applyMapLanguage();renderMap();}
+function setMapStyle(style){const m=state.map.instance;if(!m)return;state.map.style=style;if(style==='topographic')state.map.terrain=true;else state.map.terrain=false;LOCAL.setItem('context.mapStyle',style);$('map-style').value=style;$('toggle-terrain').classList.toggle('active',state.map.terrain);m.setStyle(MAP_STYLES[style]||MAP_STYLES.dark);$('map-loading').classList.remove('hidden');$('map-loading').textContent=`Loading ${style} map…`;m.once('style.load',()=>{state.map.loaded=true;installMapSources();$('map-loading').classList.add('hidden');if(style==='topographic')notify('Topographical shading enabled.');});}
+function changeMapLanguage(lang){state.map.language=lang;LOCAL.setItem('context.mapLanguage',lang);applyMapLanguage();}
+function setMapProjection(){const m=state.map.instance;if(!m)return;state.map.globe=!state.map.globe;try{m.setProjection({type:state.map.globe?'globe':'mercator'});}catch{try{m.setProjection(state.map.globe?'globe':'mercator');}catch{}}$('toggle-globe').classList.toggle('active',state.map.globe);}
+const INFRA_GLYPHS={airports:'✈',seaports:'⚓','power-plants':'⚡','power-lines':'⌁',substations:'▦',renewables:'☼',pipelines:'◆','oil-facilities':'▤','fuel-stations':'⛽','submarine-cables':'≋','cable-landings':'⚓','fibre-networks':'⌁','internet-exchanges':'⇄','data-centres':'▣','telecom-sites':'⌖'};
+function ensureInfraGlyph(key,color){const m=state.map.instance;if(!m||!m.isStyleLoaded())return;const id=`ctx-infra-icon-${key}`;if(m.hasImage(id))return;const glyph=INFRA_GLYPHS[key]||'•';const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#080a08" fill-opacity=".94" stroke="#d2ad53" stroke-width="3"/><text x="32" y="43" text-anchor="middle" font-family="Arial,sans-serif" font-size="31" font-weight="700" fill="${color}">${glyph}</text></svg>`;const img=new Image();img.onload=()=>{if(!m.hasImage(id))m.addImage(id,img,{pixelRatio:2});const source=`infra-${key}`,layer=`${source}-symbol`;if(m.getSource(source)&&!m.getLayer(layer)){m.addLayer({id:layer,type:'symbol',source,filter:['==',['geometry-type'],'Point'],layout:{'icon-image':id,'icon-size':['interpolate',['linear'],['zoom'],1,.42,5,.55,10,.72,16,.9],'icon-allow-overlap':true,'icon-ignore-placement':true}});m.setLayoutProperty(layer,'visibility',state.layerEnabled[key]?'visible':'none');}};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);}
+function addInfrastructureLayers(key,fc,replace=true){const m=state.map.instance;if(!m||!m.isStyleLoaded())return;state.infrastructure[key]=fc;const sourceId=`infra-${key}`;if(m.getSource(sourceId)){if(replace)m.getSource(sourceId).setData(fc);}else m.addSource(sourceId,{type:'geojson',data:fc,cluster:false});const color=state.layerColors[key]||'#c8a64b',opacity=Number(state.layerOpacity[key]??.85);const lineId=`${sourceId}-line`,pointId=`${sourceId}-point`,fillId=`${sourceId}-fill`;if(!m.getLayer(lineId))m.addLayer({id:lineId,type:'line',source:sourceId,filter:['==',['geometry-type'],'LineString'],paint:{'line-color':color,'line-opacity':opacity,'line-width':['interpolate',['linear'],['zoom'],4,1.2,10,3.5,16,5.5]}});else{m.setPaintProperty(lineId,'line-color',color);m.setPaintProperty(lineId,'line-opacity',opacity);}if(!m.getLayer(fillId))m.addLayer({id:fillId,type:'fill',source:sourceId,filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':color,'fill-opacity':opacity*.28,'fill-outline-color':color}});else{m.setPaintProperty(fillId,'fill-color',color);m.setPaintProperty(fillId,'fill-opacity',opacity*.28);}if(!m.getLayer(pointId))m.addLayer({id:pointId,type:'circle',source:sourceId,filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,3,12,6,16,9],'circle-color':color,'circle-stroke-color':'#10150f','circle-stroke-width':1.5,'circle-opacity':opacity}});else{m.setPaintProperty(pointId,'circle-color',color);m.setPaintProperty(pointId,'circle-opacity',opacity);}const visibility=state.layerEnabled[key]?'visible':'none';for(const id of[lineId,pointId,fillId])if(m.getLayer(id))m.setLayoutProperty(id,'visibility',visibility);ensureInfraGlyph(key,color);const symbolId=`${sourceId}-symbol`;if(m.getLayer(symbolId))m.setLayoutProperty(symbolId,'visibility',visibility);}
+function infrastructureTileFor(center){
+ const lonStep=18,latStep=12;const west=Math.floor((center.lon+180)/lonStep)*lonStep-180;const south=Math.floor((center.lat+90)/latStep)*latStep-90;
+ return {west,south,east:Math.min(180,west+lonStep),north:Math.min(85,south+latStep)};
+}
+function mergeInfrastructureTile(key,tileKey,fc){
+ state.infraTileCache[key]=state.infraTileCache[key]||{};state.infraTileCache[key][tileKey]=fc;
+ const byId=new Map();for(const collection of Object.values(state.infraTileCache[key]))for(const f of (collection?.features||[])){const p=f.properties||{};const id=`${p.osm_type||''}:${p.osm_id||JSON.stringify(f.geometry).slice(0,120)}`;byId.set(id,f);}
+ const merged={type:'FeatureCollection',features:[...byId.values()]};state.infrastructure[key]=merged;addInfrastructureLayers(key,merged);return merged;
+}
+async function restoreInfrastructureCache(){
+ const records=await cacheAll(),groups={};for(const record of records){if(!String(record.key||'').startsWith('infra:')||!record.value?.geojson)continue;const parts=record.key.split(':');const key=parts[1],tileKey=parts.slice(2).join(':');if(!INFRA_KEYS.has(key))continue;(groups[key]??=[]).push({tileKey,fc:record.value.geojson,savedAt:record.savedAt||0});}
+ for(const [key,rows] of Object.entries(groups)){state.infraTileCache[key]={};for(const row of rows)state.infraTileCache[key][row.tileKey]=row.fc;const byId=new Map();for(const row of rows)for(const f of row.fc.features||[]){const p=f.properties||{};byId.set(`${p.osm_type||''}:${p.osm_id||JSON.stringify(f.geometry).slice(0,120)}`,f);}state.infrastructure[key]={type:'FeatureCollection',features:[...byId.values()]};if(state.layerEnabled[key]&&state.map.loaded)addInfrastructureLayers(key,state.infrastructure[key]);}
+ await updateCacheStatus();
+}
+function infrastructureTilesForViewport(){
+ const m=state.map.instance;if(!m)return[];const b=m.getBounds();let west=Math.max(-180,b.getWest()),east=Math.min(180,b.getEast()),south=Math.max(-85,b.getSouth()),north=Math.min(85,b.getNorth());if(b.getEast()-b.getWest()>=359){west=-180;east=180;}if(east<=west){west=-180;east=180;}const tiles=new Map();const x0=Math.floor((west+180)/18),x1=Math.floor((Math.min(179.999999,east)+180)/18),y0=Math.floor((south+90)/12),y1=Math.floor((Math.min(84.999999,north)+90)/12);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const tile={west:-180+x*18,south:Math.max(-85,-90+y*12),east:Math.min(180,-180+(x+1)*18),north:Math.min(85,-90+(y+1)*12)};if(tile.north>tile.south&&tile.east>tile.west){const key=[tile.west,tile.south,tile.east,tile.north].map(v=>Number(v).toFixed(0)).join('_');tiles.set(key,{...tile,key});}}return [...tiles.values()];
+}
+async function loadInfrastructureTile(key,tile,force=false){
+ const tileKey=tile.key||[tile.west,tile.south,tile.east,tile.north].map(v=>Number(v).toFixed(0)).join('_'),cacheKey=`infra:${key}:${tileKey}`;if(state.infraLoading.has(cacheKey))return false;state.infraLoading.add(cacheKey);
+ try{const cached=await cacheGet(cacheKey);if(cached?.value?.geojson){mergeInfrastructureTile(key,tileKey,cached.value.geojson);if(!force&&Date.now()-cached.savedAt<CACHE_TTL){clearInfrastructureFailure(key,tileKey);return true;}}const q=`/api/infrastructure?layer=${encodeURIComponent(key)}&bbox=${[tile.west,tile.south,tile.east,tile.north].map(v=>v.toFixed(4)).join(',')}`;const d=await getJSON(q);if(!d.geojson||!Array.isArray(d.geojson.features))throw new Error('Infrastructure response did not contain a valid feature collection.');const previous=cached?.value?.geojson;const changed=!previous||JSON.stringify(previous)!==JSON.stringify(d.geojson);mergeInfrastructureTile(key,tileKey,d.geojson);await cachePut(cacheKey,{...d,cache_change:changed?'updated':'unchanged'});clearInfrastructureFailure(key,tileKey);return true;}catch(e){recordInfrastructureFailure(key,tileKey,e);console.warn('Infrastructure tile sync failed',key,tileKey,e);return false;}finally{state.infraLoading.delete(cacheKey);}
+}
+async function loadInfrastructure(key,force=false,allowDisabled=false){
+ if((!state.layerEnabled[key]&&!force&&!allowDisabled))return false;const tiles=infrastructureTilesForViewport();if(!tiles.length)return false;const signature=tiles.map(t=>t.key).join('|');if(!force&&state.infraBounds[key]===signature&&state.infrastructure[key])return true;state.infraBounds[key]=signature;let cursor=0,success=0,failed=0;const workers=Array.from({length:2},async()=>{while(cursor<tiles.length){const tile=tiles[cursor++];const ok=await loadInfrastructureTile(key,tile,force);if(ok)success++;else failed++;}});await Promise.all(workers);if(success)LOCAL.setItem('context.cacheLastSync',String(Date.now()));await updateCacheStatus();return failed===0&&success===tiles.length;
+}
+
+function refreshInfrastructureVisibility(key){const m=state.map.instance;if(!m||!m.isStyleLoaded())return;const sourceId=`infra-${key}`;for(const suffix of['line','point','fill','symbol']){const id=`${sourceId}-${suffix}`;if(m.getLayer(id))m.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');}if(state.layerEnabled[key]&&!state.infrastructure[key])loadInfrastructure(key);}
+function renderLayerControls(){
+ if(LOCAL.getItem('context.layerGroupsVersion')!=='045'){LOCAL.removeItem('context.layerGroupsOpen');LOCAL.setItem('context.layerGroupsVersion','045');}
+ const host=$('map-layer-groups');if(!host)return;host.innerHTML='';
+ const makeSubColor=(key,label)=>{const row=document.createElement('div');row.className='layer-subcolor';const text=document.createElement('span');text.textContent=label;const color=document.createElement('input');color.type='color';color.value=state.layerColors[key]||'#c8a64b';color.title=`${label} symbol colour`;color.addEventListener('input',()=>{state.layerColors[key]=color.value;persistMapSettings();renderMap();});row.append(text,color);return row;};
+ for(const group of LAYER_GROUPS){
+  const details=document.createElement('details');details.className='layer-group';const groupOpen=safeParse('context.layerGroupsOpen',{});details.open=!!groupOpen[group.title];details.addEventListener('toggle',()=>{const current=safeParse('context.layerGroupsOpen',{});current[group.title]=details.open;LOCAL.setItem('context.layerGroupsOpen',JSON.stringify(current));});
+  const summary=document.createElement('summary');summary.textContent=group.title;details.appendChild(summary);const groupActions=document.createElement('div');groupActions.className='layer-group-actions';const allBtn=document.createElement('button');allBtn.type='button';allBtn.textContent='SELECT ALL';const noneBtn=document.createElement('button');noneBtn.type='button';noneBtn.textContent='DESELECT ALL';allBtn.addEventListener('click',async()=>{for(const[k]of group.items)state.layerEnabled[k]=true;persistMapSettings();renderLayerControls();for(const[k]of group.items){if(k==='conflict-event')loadConflicts();else if(k==='aircraft')loadAircraft();else if(k==='satellite')loadSatellites();else if(INFRA_KEYS.has(k))refreshInfrastructureVisibility(k);}renderMap();});noneBtn.addEventListener('click',()=>{for(const[k]of group.items)state.layerEnabled[k]=false;persistMapSettings();renderLayerControls();for(const[k]of group.items)if(INFRA_KEYS.has(k))refreshInfrastructureVisibility(k);renderMap();});groupActions.append(allBtn,noneBtn);details.appendChild(groupActions);
+  for(const[key,label]of group.items){
+   const row=document.createElement('div');row.className='layer-setting';const top=document.createElement('div');top.className='layer-setting-top';
+   const name=document.createElement('label');name.className='layer-setting-name';const check=document.createElement('input');check.type='checkbox';check.checked=!!state.layerEnabled[key];
+   check.addEventListener('change',async()=>{state.layerEnabled[key]=check.checked;persistMapSettings();if(key==='conflict-event'&&check.checked)await loadConflicts();if(key==='aircraft'&&check.checked&&!state.loaded.aircraft)await loadAircraft();if(key==='satellite'&&check.checked&&!state.loaded.satellites)await loadSatellites();if(INFRA_KEYS.has(key))refreshInfrastructureVisibility(key);else renderMap();renderLayerControls();});
+   const text=document.createElement('span');text.textContent=label;name.append(check,text);
+   const color=document.createElement('input');color.type='color';color.className='layer-color';color.value=state.layerColors[key]||'#c8a64b';color.title=`Colour for ${label}`;
+   color.addEventListener('input',()=>{state.layerColors[key]=color.value;persistMapSettings();if(INFRA_KEYS.has(key)&&state.infrastructure[key])addInfrastructureLayers(key,state.infrastructure[key]);renderMap();});top.append(name,color);
+   const opacity=document.createElement('input');opacity.type='range';opacity.min='0.15';opacity.max='1';opacity.step='0.05';opacity.value=state.layerOpacity[key]??0.9;opacity.className='layer-opacity';opacity.title=`Opacity for ${label}`;
+   opacity.addEventListener('input',()=>{state.layerOpacity[key]=Number(opacity.value);persistMapSettings();if(INFRA_KEYS.has(key)&&state.infrastructure[key])addInfrastructureLayers(key,state.infrastructure[key]);renderMap();});row.append(top,opacity);details.appendChild(row);
+   if(key==='aircraft'){const sub=document.createElement('div');sub.className='layer-subcolors';sub.append(makeSubColor('aircraftCommercial','Commercial'),makeSubColor('aircraftPrivate','Private / general'),makeSubColor('aircraftMilitary','Military'),makeSubColor('aircraftUnknown','Unknown'));details.appendChild(sub);}
+   if(key==='satellite'){const sub=document.createElement('div');sub.className='layer-subcolors';sub.append(makeSubColor('satellite','Satellite'),makeSubColor('space-station','Space station'));const types=document.createElement('div');types.className='orbital-type-toggles';types.innerHTML=`<label><input type="checkbox" data-orbital-type="stations" ${state.orbitalTypes.stations?'checked':''}> Stations</label><label><input type="checkbox" data-orbital-type="satellites" ${state.orbitalTypes.satellites?'checked':''}> Satellites</label>`;types.querySelectorAll('[data-orbital-type]').forEach(c=>c.addEventListener('change',()=>{state.orbitalTypes[c.dataset.orbitalType]=c.checked;LOCAL.setItem('context.orbitalTypes',JSON.stringify(state.orbitalTypes));renderMap();}));details.append(sub,types);}
+  }
+  host.appendChild(details);
+ }
+ $('enabled-layers').textContent=`${Object.values(state.layerEnabled).filter(Boolean).length} ACTIVE`;let pinBar=$('asset-pin-filter');if(!pinBar){pinBar=document.createElement('div');pinBar.id='asset-pin-filter';pinBar.className='asset-pin-filter';$('map-layer-groups').after(pinBar);}pinBar.innerHTML=`<label><input type="checkbox" id="only-pinned-assets" ${state.onlyPinned?'checked':''}> SHOW ONLY PINNED AIRCRAFT / SPACE OBJECTS</label><button type="button" id="clear-all-asset-pins" class="btn subtle small">CLEAR ALL PINS (${state.pinnedAssets.length})</button>`;$('only-pinned-assets').addEventListener('change',e=>{state.onlyPinned=e.target.checked;renderMap();});$('clear-all-asset-pins').addEventListener('click',()=>{state.pinnedAssets=[];LOCAL.setItem('context.pinnedAssets','[]');renderMap();renderLayerControls();});
+}
+function renderEventTabs(){const host=$('event-tabs');if(!host)return;const config={'conflict-event':'Conflict events',earthquake:'Earthquakes','weather-alert':'Weather alerts','natural-event':'Natural events',aircraft:'Aircraft',satellite:'Space objects'};const visible=state.eventTabs.filter(t=>t.visible);host.innerHTML='';for(const t of visible){const b=document.createElement('button');b.className=`event-tab ${state.activeEventTab===t.key?'active':''}`;b.draggable=true;b.dataset.tab=t.key;b.dataset.sortId=t.key;b.innerHTML=`<span class="drag-handle" title="Drag to reorder; use arrow keys while focused" aria-label="Reorder tab" role="button" tabindex="0">⠿</span><span>${escapeHTML(config[t.key]||t.key)}</span>`;b.addEventListener('click',()=>{if(host.dataset.suppressClick==='1'){host.dataset.suppressClick='0';return;}state.activeEventTab=t.key;renderEventTabs();renderEventStream();});host.appendChild(b);}renderEventTabManager();installSortable(host,'.event-tab','.drag-handle','context.eventTabs',()=>{const keys=[...host.querySelectorAll('.event-tab')].map(x=>x.dataset.tab);const shown=keys.map(k=>({key:k,visible:true}));const hidden=state.eventTabs.filter(x=>!x.visible);state.eventTabs=[...shown,...hidden];LOCAL.setItem('context.eventTabs',JSON.stringify(state.eventTabs));});}
+function renderEventTabManager(){const host=$('event-tab-manager');if(!host)return;const names={'conflict-event':'Conflict events',earthquake:'Earthquakes','weather-alert':'Weather alerts','natural-event':'Natural events',aircraft:'Aircraft',satellite:'Space objects'};host.innerHTML='<b>SHOW DASHBOARD TABS</b>'+state.eventTabs.map(t=>`<label><input type="checkbox" data-tab-visible="${t.key}" ${t.visible?'checked':''}>${names[t.key]}</label>`).join('');host.querySelectorAll('[data-tab-visible]').forEach(c=>c.addEventListener('change',()=>{const t=state.eventTabs.find(x=>x.key===c.dataset.tabVisible);t.visible=c.checked;if(!t.visible&&state.activeEventTab===t.key)state.activeEventTab=state.eventTabs.find(x=>x.visible)?.key||'earthquake';LOCAL.setItem('context.eventTabs',JSON.stringify(state.eventTabs));renderEventTabs();renderEventStream();}));}
+function renderEventStream(){
+ const panels=[
+  {key:'conflict-event',host:'stream-conflicts',count:'count-conflicts',name:'Conflict events'},
+  {key:'earthquake',host:'stream-earthquakes',count:'count-earthquakes',name:'Earthquakes'},
+  {key:'natural-event',host:'stream-natural',count:'count-natural',name:'Natural events'},
+  {key:'weather-alert',host:'stream-weather',count:'count-weather',name:'Global weather alerts'}
+ ];
+ for(const cfg of panels){const host=$(cfg.host);if(!host)continue;const items=state.feeds[cfg.key]||[];const count=$(cfg.count);if(count)count.textContent=fmt(items.length);host.innerHTML='';if(!items.length){host.innerHTML=`<div class="empty-state">No ${escapeHTML(cfg.name.toLowerCase())} are currently available. The source may still be loading or may have returned no records.</div>`;continue;}
+  for(const item of items.slice(0,80)){const b=document.createElement('button');b.type='button';b.className='event-record';const title=document.createElement('b');title.textContent=eventTitle(item);const meta=document.createElement('small');meta.textContent=cfg.key==='earthquake'?`${item.place||'Location unavailable'} · ${safeDate(item.time)}`:cfg.key==='conflict-event'?`${item.country||''} · ${item.date||'Date unavailable'} · ${item.code_status||'Candidate'}`:cfg.key==='weather-alert'?`${item.area||''} · ${item.severity||''} · ${safeDate(item.effective||item.sent)}`:`${item.category||'Natural event'} · ${safeDate(item.time)}`;b.append(title,meta);b.addEventListener('click',()=>{if(Number.isFinite(Number(item.lat))&&Number.isFinite(Number(item.lon)))state.map.instance?.easeTo({center:[Number(item.lon),Number(item.lat)],duration:650});if(cfg.key==='conflict-event')openConflictReport(item);else showItem(item);});host.appendChild(b);}
+ }
+}
+
+function setupMapTabs(){/* Dashboard event categories are independent movable widgets. */}
+function installSortable(container, selector, handleSelector, storageKey, onSorted) {
+  if (!container) return;
+  const prepare = () => container.querySelectorAll(selector).forEach((item, i) => {
+    item.dataset.sortId = item.dataset.sortId || item.dataset.tab || item.dataset.panelId || item.dataset.metricId || String(i);
+    item.removeAttribute('draggable');
+  });
+  prepare();
+  if (container.dataset.sortableInstalled === '1') return;
+  container.dataset.sortableInstalled = '1';
+  let active = null;
+  const isHorizontal = () => container.classList.contains('event-tabs') || container.classList.contains('sortable-metrics');
+  const saveOrder = () => {
+    const order = [...container.querySelectorAll(selector)].map(item => item.dataset.tab || item.dataset.panelId || item.dataset.metricId || item.dataset.sortId);
+    LOCAL.setItem(storageKey, JSON.stringify(order));
+    if (typeof onSorted === 'function') onSorted();
+  };
+  const reorderRelativeTo = (item, target, x, y) => {
+    if (!target || target === item || target.parentElement !== container) return;
+    const rect = target.getBoundingClientRect();
+    let after;
+    if (isHorizontal()) after = x > rect.left + rect.width / 2;
+    else if (Math.abs(y - (rect.top + rect.height / 2)) < rect.height * 0.28) after = x > rect.left + rect.width / 2;
+    else after = y > rect.top + rect.height / 2;
+    if (after && item.previousElementSibling === target) return;
+    if (!after && item.nextElementSibling === target) return;
+    if (after) container.insertBefore(item, target.nextElementSibling);
+    else container.insertBefore(item, target);
+  };
+  container.addEventListener('pointerdown', event => {
+    const handle = event.target.closest(handleSelector);
+    if (!handle || event.button !== 0 || active) return;
+    const item = handle.closest(selector);
+    if (!item || item.parentElement !== container) return;
+    event.preventDefault();
+    active = { item, handle, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false };
+    item.classList.add('dragging', 'pointer-sort-dragging');
+    try { handle.setPointerCapture(event.pointerId); } catch {}
+  });
+  document.addEventListener('pointermove', event => {
+    if (!active || event.pointerId !== active.pointerId) return;
+    if (!active.moved && Math.hypot(event.clientX - active.startX, event.clientY - active.startY) < 4) return;
+    active.moved = true;
+    const under = document.elementFromPoint(event.clientX, event.clientY);
+    const target = under?.closest(selector);
+    reorderRelativeTo(active.item, target, event.clientX, event.clientY);
+  }, { passive: true });
+  const finish = event => {
+    if (!active || (event && event.pointerId !== active.pointerId)) return;
+    const completed = active;
+    completed.item.classList.remove('dragging', 'pointer-sort-dragging');
+    if (completed.moved) {
+      container.dataset.suppressClick = '1';
+      saveOrder();
+      window.setTimeout(() => { container.dataset.suppressClick = '0'; }, 260);
+    }
+    try { completed.handle.releasePointerCapture(completed.pointerId); } catch {}
+    active = null;
+  };
+  document.addEventListener('pointerup', finish);
+  document.addEventListener('pointercancel', finish);
+  container.addEventListener('keydown', event => {
+    const handle = event.target.closest(handleSelector);
+    if (!handle || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key)) return;
+    const item = handle.closest(selector);
+    if (!item) return;
+    const siblings = [...container.querySelectorAll(selector)];
+    const idx = siblings.indexOf(item);
+    let target = null;
+    if (event.key === 'Home') target = siblings[0];
+    else if (event.key === 'End') target = siblings[siblings.length - 1];
+    else if (['ArrowLeft','ArrowUp'].includes(event.key)) target = siblings[Math.max(0, idx - 1)];
+    else target = siblings[Math.min(siblings.length - 1, idx + 1)];
+    if (target && target !== item) {
+      event.preventDefault();
+      if (['ArrowLeft','ArrowUp','Home'].includes(event.key)) container.insertBefore(item, target);
+      else container.insertBefore(item, target.nextElementSibling);
+      saveOrder();
+      handle.focus();
+    }
+  });
+}
+
+async function updateCacheStatus(){
+ const records=await cacheAll(),infra=records.filter(x=>String(x.key||'').startsWith('infra:')&&x.value?.geojson),tiles=records.filter(x=>String(x.key||'').startsWith('maptile:')&&x.value?.bytes);
+ const featureCount=infra.reduce((n,x)=>n+(x.value.geojson.features?.length||0),0),infraBytes=infra.reduce((n,x)=>n+new TextEncoder().encode(JSON.stringify(x.value.geojson)).length,0),tileBytes=tiles.reduce((n,x)=>n+(x.value.byteLength||x.value.bytes?.byteLength||0),0),totalBytes=infraBytes+tileBytes;
+ const visibleTiles=infrastructureTilesForViewport(),tileKeys=new Set(visibleTiles.map(t=>t.key)),failed=safeParse('context.cacheSyncFailedTasks',[]);
+ const a=$('cache-infra-status');if(a)a.textContent=infra.length?`${infra.length} cached geographic tile/layer sets`:'No cached infrastructure tiles yet';
+ const b=$('cache-record-count');if(b)b.textContent=`${infra.length} sets · ${fmt(featureCount)} features`;
+ const c=$('cache-last-sync');if(c){const saved=Number(LOCAL.getItem('context.cacheLastSync')||0);c.textContent=saved?new Date(saved).toLocaleString():'Not yet synced';}
+ const d=$('cache-detail');if(d){const perLayer={},coverage={};for(const row of infra){const parts=String(row.key).split(':'),key=parts[1]||'other',tile=parts.slice(2).join(':');perLayer[key]=(perLayer[key]||0)+(row.value.geojson.features?.length||0);if(tileKeys.has(tile)){coverage[key]??=new Set();coverage[key].add(tile);}}
+  const label=Object.entries(perLayer).map(([k,n])=>`${LAYER_LABELS[k]||k}: ${fmt(n)}`).join(' · '),viewport=visibleTiles.length?Object.entries(coverage).map(([k,set])=>`${LAYER_LABELS[k]||k} ${set.size}/${visibleTiles.length} visible tiles`).join(' · '):'Map viewport unavailable',eventCounts=`Events: ${Object.entries(state.feeds).map(([k,v])=>`${LAYER_LABELS[k]||k} ${v.length}`).join(' · ')}`;
+  d.textContent=(infra.length?`${infra.length} infrastructure tile/layer sets · ${fmt(featureCount)} stored features · ${label}.`:'No infrastructure has been stored yet.')+` Visible-map coverage: ${viewport||'0 cached tiles for the current view'}. ${tiles.length} cached imagery/elevation tiles (${(tileBytes/1048576).toFixed(2)} MB). ${eventCounts}.`;
+ }
+ const set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
+ set('cache-size-total',`${(totalBytes/1048576).toFixed(2)} MB measured cache payload`);
+ set('cache-size-infra',`${(infraBytes/1048576).toFixed(2)} MB · ${infra.length} tile/layer sets · ${fmt(featureCount)} features`);
+ const uniqueInfraTiles=new Set(infra.map(x=>String(x.key).split(':').slice(2).join(':'))).size;set('cache-size-tiles',`${uniqueInfraTiles} infrastructure tiles · ${tiles.length} raster overlay tiles`);
+ const featureCategories={};for(const row of infra){const key=String(row.key).split(':')[1]||'other';featureCategories[key]=(featureCategories[key]||0)+(row.value.geojson.features?.length||0);}set('cache-feature-categories',Object.entries(featureCategories).map(([k,n])=>`${LAYER_LABELS[k]||k}: ${fmt(n)}`).join(' · ')||'No cached features yet');
+ const datasetStorage={};for(const row of infra){const key=String(row.key).split(':')[1]||'other';datasetStorage[key]=(datasetStorage[key]||0)+new TextEncoder().encode(JSON.stringify(row.value.geojson)).length;}for(const row of tiles){const key=row.value.provider||'overlay';datasetStorage[key]=(datasetStorage[key]||0)+(row.value.byteLength||row.value.bytes?.byteLength||0);}set('cache-storage-by-dataset',Object.entries(datasetStorage).map(([k,n])=>`${LAYER_LABELS[k]||MAP_TILE_CACHE_POLICY[k]?.label||k}: ${(n/1048576).toFixed(2)} MB`).join(' · ')||'No geographic cache records yet');
+ set('cache-size-overlays',`${(tileBytes/1048576).toFixed(2)} MB · ${tiles.length} imagery / terrain tiles`);
+ set('cache-last-sync-data',LOCAL.getItem('context.cacheLastSync')?new Date(Number(LOCAL.getItem('context.cacheLastSync'))).toLocaleString():'Not yet synced');
+ set('cache-last-attempt',LOCAL.getItem('context.cacheLastAttempt')?new Date(Number(LOCAL.getItem('context.cacheLastAttempt'))).toLocaleString():'Not yet attempted');
+ set('cache-failed-count',`${failed.length} failed or incomplete tile/layer checks`);
+ const details=safeParse('context.cacheSyncFailureDetails',{}),failText=failed.length?failed.slice(0,250).map(x=>{const split=x.indexOf(':');const key=x.slice(0,split),tile=x.slice(split+1);return `${key} · ${tile} · ${details[x]||'No error detail recorded'}`;}).join('\\n'):'No failed or incomplete checks are recorded.';const failList=$('cache-failed-list');if(failList)failList.textContent=failText;const failListData=$('cache-failed-list-data');if(failListData)failListData.textContent=failText;
+ try{const estimate=await navigator.storage?.estimate?.();if(estimate){set('cache-origin-usage',`${(estimate.usage/1048576).toFixed(2)} MB used of ${(estimate.quota/1048576).toFixed(0)} MB estimated origin quota`);}}catch{}
+}
+
+function updateSyncProgress(done,total,stage,startedAt,detail=''){
+ const pct=total?Math.min(100,Math.round(done/total*100)):0,elapsed=(Date.now()-startedAt)/1000,rate=done>0?elapsed/done:0,remaining=done>0?Math.max(0,(total-done)*rate):null;
+ const fill=$('cache-sync-fill'),percent=$('cache-sync-percent'),stageEl=$('cache-sync-stage'),detailEl=$('cache-sync-detail'),eta=$('cache-sync-eta');
+ if(fill)fill.style.width=`${pct}%`;if(percent)percent.textContent=`${pct}%`;if(stageEl)stageEl.textContent=stage;if(detailEl)detailEl.textContent=detail||`${done} of ${total} tile/layer checks completed`;
+ if(eta){if(remaining===null)eta.textContent='Estimating remaining time…';else if(remaining<5)eta.textContent='Less than 5 seconds';else{const secs=Math.ceil(remaining);eta.textContent=`Estimated remaining: ${Math.floor(secs/60)}m ${secs%60}s`;}}
+}
+async function runInfrastructurePrefetch(){
+ const progress=$('cache-sync-progress'),active=[...INFRA_KEYS],tiles=infrastructureTilesForViewport(),allTasks=active.flatMap(key=>tiles.map(tile=>({key,tile}))),records=await cacheAll(),recordMap=new Map(records.filter(x=>String(x.key||'').startsWith('infra:')).map(x=>[x.key,x]));
+ const now=Date.now(),tasks=allTasks.filter(({key,tile})=>{const cacheKey=`infra:${key}:${tile.key}`,row=recordMap.get(cacheKey);return !row?.value?.geojson||now-(row.savedAt||0)>=CACHE_TTL;});
+ const retained=allTasks.length-tasks.length,total=tasks.length,startedAt=Date.now();LOCAL.setItem('context.cacheLastAttempt',String(startedAt));
+ if(progress)progress.hidden=false;
+ if(!total){updateSyncProgress(0,0,'Geographic cache is current',startedAt,`${retained} cached tile/layer checks retained · no incomplete or expired checks require retrieval.`);if($('cache-sync-fill'))$('cache-sync-fill').style.width='100%';if($('cache-sync-percent'))$('cache-sync-percent').textContent='100%';if($('cache-sync-eta'))$('cache-sync-eta').textContent='No work required';await updateCacheStatus();return{total:allTasks.length,checked:0,success:retained,failed:safeParse('context.cacheSyncFailedTasks',[]),failedCurrent:[],tiles:tiles.length,categories:active.length,retained};}
+ updateSyncProgress(0,total,'Preparing selective geographic synchronisation',startedAt,`${retained} successful cached checks retained · ${total} missing, failed or expired checks queued`);
+ let done=0,success=0,failed=[];let cursor=0;
+ const workers=Array.from({length:2},async()=>{while(cursor<tasks.length){const {key,tile}=tasks[cursor++];updateSyncProgress(done,total,`Synchronising ${LAYER_LABELS[key]||key}`,startedAt,`Checking ${tile.key} · ${done} of ${total} queued checks · ${retained} retained`);const ok=await loadInfrastructureTile(key,tile,false);done++;if(ok)success++;else failed.push(`${key}:${tile.key}`);updateSyncProgress(done,total,`Synchronising ${LAYER_LABELS[key]||key}`,startedAt,`${done} of ${total} queued checks completed · ${success} successful · ${failed.length} failed · ${retained} cached checks retained`);}});
+ await Promise.all(workers);
+ const previousFailed=safeParse('context.cacheSyncFailedTasks',[]),checkedKeys=new Set(tasks.map(({key,tile})=>`${key}:${tile.key}`)),failedNow=[...previousFailed.filter(x=>!checkedKeys.has(x)),...failed];
+ LOCAL.setItem('context.cacheSyncFailedTasks',JSON.stringify(failedNow));
+ if(success)LOCAL.setItem('context.cacheLastSync',String(Date.now()));
+ LOCAL.setItem('context.cacheSyncLastResult',JSON.stringify({completedAt:Date.now(),total:allTasks.length,checked:total,success:success+retained,retained,failed:failedNow.length,tiles:tiles.length,categories:active.length}));
+ await updateCacheStatus();
+ updateSyncProgress(total,total,failedNow.length?'Synchronisation completed with errors':'Synchronisation complete',startedAt,`${success} updated or validated · ${retained} successful cached checks retained · ${failedNow.length} failed or incomplete checks remain in the recorded cache`);
+ if($('cache-sync-eta'))$('cache-sync-eta').textContent=failedNow.length?'Retry incomplete checks; successful cached tiles will be skipped.':'Complete';
+ return{total:allTasks.length,checked:total,success:success+retained,failed:failedNow,failedCurrent:failed,tiles:tiles.length,categories:active.length,retained};
+}
+async function refreshDataCache(){const btn=$('refresh-data-cache');if(btn)btn.disabled=true;try{const result=await runInfrastructurePrefetch();const message=`Visible map coverage: ${result.tiles} geographic tiles · ${result.success}/${result.total} successful · ${result.retained} retained without redownload.`;notify(result.failed.length?`${message} ${result.failed.length} incomplete checks remain; retry when the source is available.`:message);}catch(e){notify(`Synchronisation interrupted: ${e.message}. Previously cached data was retained.`);}finally{if(btn)btn.disabled=false;await updateCacheStatus();}}
+let infrastructureSyncTimer=null;
+function scheduleInfrastructureSync(){if(infrastructureSyncTimer)clearTimeout(infrastructureSyncTimer);infrastructureSyncTimer=setTimeout(async()=>{try{await runInfrastructurePrefetch();}catch(e){console.warn('Scheduled geographic cache check failed',e);}scheduleInfrastructureSync();},24*60*60*1000);}
+
+function initMap(){installPersistentMapTileCache();if(!window.WebGLRenderingContext){$('map-loading').textContent='This browser does not support WebGL map rendering.';return;}const style=LOCAL.getItem('context.mapStyle')||'dark';state.map.style=style;state.map.language=LOCAL.getItem('context.mapLanguage')||'en';if(!LOCAL.getItem('context.mapLanguage'))LOCAL.setItem('context.mapLanguage','en');$('map-style').value=style;$('map-language').value=state.map.language;$('toggle-bathymetry').classList.toggle('active',state.map.bathymetry);const map=new maplibregl.Map({container:'maplibre-map',style:MAP_STYLES[style]||MAP_STYLES.dark,center:[18,5],zoom:2,attributionControl:false,renderWorldCopies:true,maxPitch:70});state.map.instance=map;map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:MAP_ATTR}),'bottom-right');map.addControl(new maplibregl.ScaleControl({maxWidth:120,unit:'metric'}),'bottom-left');map.on('load',()=>{state.map.loaded=true;$('map-loading').classList.add('hidden');state.map.language=LOCAL.getItem('context.mapLanguage')||'en';$('map-language').value=state.map.language;installMapSources();renderLayerControls();bindInfrastructureClicks();updateMapCentre(5,18);restoreInfrastructureCache().then(async()=>{await updateCacheStatus();await runInfrastructurePrefetch();scheduleInfrastructureSync();});requestAnimationFrame(()=>{if(state.map.language==='en')changeMapLanguage('en');});});map.on('style.load',()=>{if(state.map.loaded){installMapSources();requestAnimationFrame(()=>{applyMapLanguage();});}});map.on('error',e=>{const msg=e?.error?.message||'Map resource failed to load.';if($('map-loading')&&!state.map.loaded){$('map-loading').textContent=`Map resource error: ${msg}`;}});map.on('move',()=>{const c=map.getCenter();updateMapCentre(c.lat,c.lng,false);});map.on('moveend',()=>{const c=map.getCenter();state.map.lat=c.lat;state.map.lon=c.lng;state.map.zoom=map.getZoom();clearTimeout(infraMoveTimer);infraMoveTimer=setTimeout(()=>{for(const key of INFRA_KEYS){if(state.layerEnabled[key])loadInfrastructure(key);}},280); });map.on('zoomend',()=>{state.map.zoom=map.getZoom();});map.on('mousemove',e=>{$('map-coords').textContent=`LAT ${e.lngLat.lat.toFixed(4)} · LON ${e.lngLat.lng.toFixed(4)}`;if(state.map.drawStart){const d=haversine(state.map.drawStart,{lat:e.lngLat.lat,lon:e.lngLat.lng});state.map.previewCircle={lat:state.map.drawStart.lat,lon:state.map.drawStart.lon,radiusKm:d};updateCircles();}});map.on('mousedown',e=>{if(state.map.mode!=='radius')return;state.map.drawStart={lat:e.lngLat.lat,lon:e.lngLat.lng};state.map.previewCircle={lat:e.lngLat.lat,lon:e.lngLat.lng,radiusKm:0.01};map.dragPan.disable();});map.on('mouseup',e=>{if(!state.map.drawStart)return;const start=state.map.drawStart,end={lat:e.lngLat.lat,lon:e.lngLat.lng},km=haversine(start,end);state.map.drawStart=null;state.map.previewCircle=null;map.dragPan.enable();if(km>=0.05)createCircle(start.lat,start.lon,km);else updateCircles();});map.on('click',e=>{if(state.map.mode!=='radius')updateMapCentre(e.lngLat.lat,e.lngLat.lng,false);});map.once('idle',()=>{if(style==='topographic')toggleTerrain(true);});}
+function mapSize(){const m=state.map.instance;if(!m)return;try{m.resize();m.triggerRepaint();}catch(e){console.debug('Map resize deferred',e);}}
+window.addEventListener('resize',mapSize);
+function toggleMapControls(open){const host=$('map-control-popover'),trigger=$('toggle-map-controls');const show=typeof open==='boolean'?open:host.hidden;host.hidden=!show;trigger.setAttribute('aria-expanded',String(show));trigger.textContent=show?'HIDE CONTROLS ▴':'SHOW CONTROLS ▾';}
+function bindMapControls(){
+ $('map-style').addEventListener('change',e=>setMapStyle(e.target.value));$('map-language').addEventListener('change',e=>changeMapLanguage(e.target.value));$('find-space-station').addEventListener('click',async()=>{const panel=$('station-finder-window');panel.hidden=!panel.hidden;$('find-space-station').setAttribute('aria-expanded',String(!panel.hidden));if(!state.loaded.satellites)await loadSatellites();if(!panel.hidden)$('space-station-select').focus();});$('close-station-finder')?.addEventListener('click',()=>{$('station-finder-window').hidden=true;$('find-space-station').setAttribute('aria-expanded','false');});$('refresh-space-station-list').addEventListener('click',loadSatellites);
+ $('tool-pan').addEventListener('click',()=>setMapMode('pan'));$('tool-radius').addEventListener('click',()=>setMapMode('radius'));
+ $('toggle-satellite-imagery').addEventListener('click',()=>{state.map.satellite=!state.map.satellite;addRasterOverlays();$('toggle-satellite-imagery').classList.toggle('active',state.map.satellite);notify(state.map.satellite?'NASA satellite imagery overlay enabled.':'Satellite imagery overlay disabled.');});
+ $('toggle-bathymetry').addEventListener('click',()=>{state.map.bathymetry=!state.map.bathymetry;LOCAL.setItem('context.bathymetry',JSON.stringify(state.map.bathymetry));addRasterOverlays();$('toggle-bathymetry').classList.toggle('active',state.map.bathymetry);notify(state.map.bathymetry?'GEBCO global depth/elevation overlay enabled.':'GEBCO overlay disabled.');});
+ $('toggle-terrain').addEventListener('click',()=>toggleTerrain());$('toggle-globe').addEventListener('click',setMapProjection);
+ $('zoom-in').addEventListener('click',()=>state.map.instance?.zoomIn());$('zoom-out').addEventListener('click',()=>state.map.instance?.zoomOut());$('reset-map').addEventListener('click',()=>{state.map.instance?.easeTo({center:[18,5],zoom:2,duration:700,pitch:0});});
+ $('add-radius-center').addEventListener('click',()=>{try{createCircle(state.map.lat,state.map.lon,unitToKm($('radius-value').value,$('radius-unit').value));}catch(e){notify(e.message);}});$('clear-radii').addEventListener('click',()=>{state.circles=[];persistMapSettings();updateCircles();notify('All radius circles cleared.');});$('export-geojson').addEventListener('click',()=>exportCircles('geojson'));$('export-kml').addEventListener('click',()=>exportCircles('kml'));
+ $('locate-user').addEventListener('click',()=>{if(!navigator.geolocation){notify('Location sharing is unavailable in this browser.');return;}navigator.geolocation.getCurrentPosition(pos=>{const lat=Number(pos.coords.latitude),lon=Number(pos.coords.longitude),accuracy=Number(pos.coords.accuracy);setMapCenter(lat,lon);state.map.instance?.easeTo({center:[lon,lat],zoom:Math.max(8,state.map.instance?.getZoom()||8),duration:1000});$('map-center-detail').textContent=`Browser-reported location · accuracy approximately ${Math.round(accuracy)} m · ${lat.toFixed(6)}, ${lon.toFixed(6)}`;notify(`Map centred on your reported location (±${Math.round(accuracy)} m).`);},err=>notify(`Location not available: ${err.message}`),{enableHighAccuracy:true,maximumAge:0,timeout:30000});});
+ $('copy-map-centre')?.addEventListener('click',()=>{const txt=`${state.map.lat.toFixed(6)}, ${state.map.lon.toFixed(6)}`;navigator.clipboard?.writeText(txt).then(()=>notify('Map coordinates copied.')).catch(()=>notify(txt));});
+ $('space-station-select').addEventListener('change',()=>{const selected=String($('space-station-select').selectedOptions?.[0]?.value||'');const item=state.feeds.satellite.find(x=>String(x.id)===selected&&(x.group==='stations'||/ISS|TIANGONG|CSS|SPACE STATION/i.test(x.name)));if(item){$('station-finder-selected').textContent=`${item.name} · NORAD ${item.id} · ${item.lat.toFixed(3)}°, ${item.lon.toFixed(3)}°`;showItem(item);}});$('jump-space-station').addEventListener('click',()=>{const selected=String($('space-station-select').selectedOptions?.[0]?.value||$('space-station-select').value||'');const item=state.feeds.satellite.find(x=>String(x.id)===selected&&(x.group==='stations'||/ISS|TIANGONG|CSS|SPACE STATION/i.test(x.name)));if(!item){notify('Select a station from the populated station list first.');return;}state.layerEnabled.satellite=true;renderLayerControls();navigateMapTo(item.lat,item.lon,5,item.name);renderMap();showItem(item);});
+ $('load-aircraft').addEventListener('click',loadAircraft);$('load-satellites').addEventListener('click',loadSatellites);
+ $('refresh-events').addEventListener('click',async()=>{await loadCoreFeeds();if(!state.loaded.conflicts)await loadConflicts();renderEventStream();});$('weather-at-centre').addEventListener('click',loadWeatherAtCenter);
+}
+function toggleTerrain(force){
+ state.map.terrain=typeof force==='boolean'?force:!state.map.terrain;
+ if(state.map.instance?.isStyleLoaded())addRasterOverlays();
+ $('toggle-terrain').classList.toggle('active',state.map.terrain);
+ notify(state.map.terrain?'Terrain shading enabled.':'Terrain shading disabled.');
+}
+function renderLayerPopup(props,layer){const lines=[['Name',props.name],['Operator',props.operator],['Owner',props.owner],['Brand',props.brand],['Network',props.network],['Voltage',props.voltage],['Substance',props.substance],['Reference',props.ref]].filter(x=>x[1]);const html=`<div class="infra-popup"><b>${escapeHTML(props.name||layer)}</b>${lines.map(([k,v])=>`<div><span>${k}</span><b>${escapeHTML(v)}</b></div>`).join('')}<small>OpenStreetMap · ${escapeHTML(props.osm_type||'feature')} ${escapeHTML(props.osm_id||'')}</small>${props.name?`<button class="peeringdb-popup-search" data-facility="${escapeAttr(props.name)}">LOOK UP NETWORK PRESENCE</button>`:''}</div>`;const popup=new maplibregl.Popup({closeButton:true,maxWidth:'320px'}).setLngLat(state.map.lastPopupLngLat||[state.map.lon,state.map.lat]).setHTML(html).addTo(state.map.instance);popup.on('open',()=>{popup.getElement().querySelector('.peeringdb-popup-search')?.addEventListener('click',()=>searchPeeringDb(props.name));});}
+async function searchPeeringDb(name){notify(`Searching PeeringDB for ${name}…`);try{const d=await getJSON(`/api/peeringdb?name=${encodeURIComponent(name)}`);if(!d.items?.length){notify('No public PeeringDB facility record matched this name.');return;}const text=d.items.map(x=>`${x.name} · ${x.city||''}, ${x.country||''}\n${(x.networks||[]).map(n=>`${n.name||'Network'} (AS${n.asn||'?'})`).join(', ')||'No public network presences listed'}`).join('\n\n');alert(text);}catch(e){notify(`PeeringDB lookup unavailable: ${e.message}`);}}
+function bindInfrastructureClicks(){const m=state.map.instance;if(!m)return;m.on('click',e=>{const ids=[...INFRA_KEYS].flatMap(k=>[`infra-${k}-line`,`infra-${k}-point`,`infra-${k}-fill`]).filter(id=>m.getLayer(id));if(!ids.length)return;const f=m.queryRenderedFeatures(e.point,{layers:ids})[0];if(!f)return;state.map.lastPopupLngLat=e.lngLat.toArray();renderLayerPopup(f.properties||{},f.properties?.layer||'Infrastructure feature');});}
+// ---------- Data feeds ----------
+function normalise(kind, result) { state.feeds[kind] = Array.isArray(result.items) ? result.items : []; return result; }
+function eventTitle(item) {
+  if (item.kind === 'earthquake') return `${item.title || 'Earthquake'} · M${item.magnitude ?? '—'}`;
+  if (item.kind === 'aircraft') return `${item.callsign || item.registration || item.id || 'Aircraft'} · ${item.aircraft_type || 'Aircraft'}`;
+  if (item.kind === 'satellite') return item.name || 'Space station';
+  return item.title || item.headline || item.kind;
+}
+function isTracked(item){return state.trackedAssetKey===assetKey(item);}
+function toggleTracking(item){state.trackedAssetKey=isTracked(item)?null:assetKey(item);if(state.trackedAssetKey)LOCAL.setItem('context.trackedAssetKey',state.trackedAssetKey);else LOCAL.removeItem('context.trackedAssetKey');if(state.trackedAssetKey&&Number.isFinite(Number(item.lat))&&Number.isFinite(Number(item.lon)))state.map.instance?.easeTo({center:[Number(item.lon),Number(item.lat)],duration:650});showItem(item);notify(state.trackedAssetKey?'Following selected asset.':'Asset tracking stopped.');}
+function showItem(item) {
+  const detail = item.kind === 'earthquake' ? `${item.place || 'Location unavailable'} · Magnitude ${item.magnitude ?? '—'} · Depth ${item.depth_km ?? '—'} km`
+    : item.kind === 'weather-alert' ? `${item.area || 'United States'} · ${item.severity || 'Unknown severity'} · Expires ${safeDate(item.expires)}`
+      : item.kind === 'conflict-event' ? `${item.country || ''} · ${item.event_type || 'Candidate event'} · ${item.date || 'Date unavailable'} · ${item.place || ''}`
+        : item.kind === 'aircraft' ? `${item.registration || ''} · ${item.aircraft_type || 'Aircraft'} · ${item.altitude_ft ?? 'Altitude unavailable'} ft · ${item.ground_speed_kt ?? '—'} kt · Classification: ${aircraftClassName(classifyAircraft(item))}`
+          : item.kind === 'satellite' ? `${item.id || ''} · Calculated orbital position from public elements`
+            : `${item.category || 'Natural event'} · ${item.source || ''}`;
+  if (Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon))) updateMapCentre(Number(item.lat), Number(item.lon), false);
+  const host = $('map-center-detail');
+  if (host) {const url=safeHttpUrl(item.url);const pinKinds=['aircraft','satellite'].includes(item.kind);host.innerHTML=`<b>${escapeHTML(eventTitle(item))}</b><br>${escapeHTML(detail)}${url?` · <a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer">SOURCE</a>`:''}${pinKinds?`<div class="asset-actions"><button id="pin-selected-asset" class="btn subtle small">${isPinned(item)?'UNPIN ASSET':'PIN ASSET'}</button><button id="track-selected-asset" class="btn subtle small">${isTracked(item)?'STOP TRACKING':'TRACK ASSET'}</button><button id="clear-asset-pins" class="btn subtle small">CLEAR ALL PINS</button></div>`:''}`;if(pinKinds){$('pin-selected-asset').addEventListener('click',()=>{togglePinned(item);$('pin-selected-asset').textContent=isPinned(item)?'UNPIN ASSET':'PIN ASSET';});$('track-selected-asset').addEventListener('click',()=>toggleTracking(item));$('clear-asset-pins').addEventListener('click',()=>{state.pinnedAssets=[];state.pinnedAssetData={};LOCAL.setItem('context.pinnedAssets','[]');LOCAL.setItem('context.pinnedAssetData','{}');renderMap();notify('All asset pins cleared.');$('pin-selected-asset').textContent='PIN ASSET';});}}
+  notify(`${eventTitle(item)} · ${detail}`);
+}
+async function openConflictReport(item){
+ const dlg=$('conflict-report-dialog');$('conflict-report-title').textContent=item.title||`${item.event_type||'Conflict event'} · ${item.country||'Location not supplied'}`;
+ const facts=[['Country',item.country],['Location',item.place],['Date',item.date],['Event type',item.event_type],['Actors',[item.actor1,item.actor2].filter(Boolean).join(' · ')],['Fatalities',item.fatalities],['Source status',item.code_status],['Dataset',item.source||'UCDP']].filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1])!=='');
+ $('conflict-report-body').innerHTML=`<div class="detail-grid">${facts.map(([k,v])=>`<span>${escapeHTML(k)}</span><span>${escapeHTML(v)}</span>`).join('')}</div><p class="report-caveat">Structured conflict records are source-reported dataset entries. They are not necessarily independently verified real-time reports. Consult the originating dataset and linked publishers for context.</p>${item.url?`<p><a target="_blank" rel="noopener" href="${escapeAttr(safeHttpUrl(item.url)||'#')}">OPEN SOURCE RECORD ↗</a></p>`:''}`;
+ $('conflict-related-news').innerHTML='<div class="empty-state">Searching for related publisher coverage…</div>';$('conflict-news-status').textContent='';dlg.showModal();
+ const q=[item.event_type,item.country,item.place].filter(Boolean).join(' ');
+ try{const d=await getJSON(`/api/news-rss?q=${encodeURIComponent(q||'conflict')}&window=7d`);$('conflict-news-status').textContent=`${d.count} related articles · ${d.source}`;const host=$('conflict-related-news');host.replaceChildren();if(!d.items?.length){host.innerHTML='<div class="empty-state">No related publisher articles were returned.</div>';return;}for(const article of d.items.slice(0,12)){const card=document.createElement('div');card.className='conflict-news-item';const link=document.createElement('a');link.href=safeHttpUrl(article.url)||'#';link.target='_blank';link.rel='noopener noreferrer';link.textContent=article.title||'Untitled article';const meta=document.createElement('small');meta.textContent=`${article.domain||article.source_name||'Publisher'} · ${safeDate(article.seendate)}`;card.append(link,meta);host.append(card);}}
+ catch(e){$('conflict-news-status').textContent='Related coverage unavailable';$('conflict-related-news').innerHTML=`<div class="empty-state">Publisher search failed: ${escapeHTML(e.message)}</div>`;}
+}
+$('close-conflict-report').addEventListener('click',()=>$('conflict-report-dialog').close());
+function aircraftClassName(kind) {
+  return ({aircraftCommercial:'Commercial',aircraftPrivate:'Private / general aviation',aircraftMilitary:'Military',aircraftUnknown:'Unknown'})[kind] || 'Unknown';
+}
+function renderStream() { renderEventStream(); }
+async function loadCoreFeeds() {
+  const status = $('map-center-detail'); if (status) status.textContent = 'Refreshing event feeds in the background…';
+  const tasks = [
+    ['/api/earthquakes', 'earthquake', 'metric-quakes'],
+    ['/api/natural-events', 'natural-event', 'metric-natural'],
+    ['/api/weather-alerts', 'weather-alert', 'metric-alerts']
+  ];
+  await Promise.all(tasks.map(async ([url, kind, metric]) => {
+    try { const d = await getJSON(url); normalise(kind, d); $(metric).textContent = fmt(d.count ?? d.items?.length); }
+    catch (e) { console.warn(url, e); $(metric).textContent = 'Unavailable'; }
+  }));
+  state.loaded.core = true;
+  $('updated-at').textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
+  renderEventStream(); renderMap();
+  if (status && !status.dataset.userSelection) status.textContent = 'Event feeds refreshed. Select a record for details.';
+}
+async function loadConflicts(force = false) {
+  if (state.loaded.conflicts && !force) return;
+  $('metric-conflicts').textContent = '…';
+  try {
+    const d = await getJSON('/api/conflicts'); normalise('conflict-event', d); state.loaded.conflicts = true;
+    $('metric-conflicts').textContent = fmt(d.count);
+    renderEventStream(); renderMap();
+    if ($('map-center-detail')) $('map-center-detail').textContent = d.coverage || 'UCDP candidate records loaded.';
+  } catch (e) {
+    $('metric-conflicts').textContent = 'Unavailable';
+    if ($('map-center-detail')) $('map-center-detail').textContent = `Conflict dataset unavailable: ${e.message}`;
+  }
+}
+async function loadWeatherForCoordinates(lat,lon,label='Selected location'){const la=Number(lat),lo=Number(lon);if(!Number.isFinite(la)||!Number.isFinite(lo))throw new Error('Invalid location coordinates.');$('weather-summary').innerHTML='<div class="empty-state">Retrieving point forecast…</div>';try{const d=await getJSON(`/api/weather?lat=${encodeURIComponent(la)}&lon=${encodeURIComponent(lo)}`),cur=d.data.current||{},daily=d.data.daily||{},max=daily.temperature_2m_max?.[0],min=daily.temperature_2m_min?.[0];$('weather-summary').innerHTML=`<div class="weather-main"><div class="weather-temp">${cur.temperature_2m??'—'}°</div><div><div class="weather-desc">${weatherText(cur.weather_code)}</div><div class="weather-desc">Feels like ${cur.apparent_temperature??'—'}°</div></div></div><div class="weather-details">${cur.relative_humidity_2m??'—'}% humidity · Wind ${cur.wind_speed_10m??'—'} km/h · Gusts ${cur.wind_gusts_10m??'—'} km/h<br>Today ${min??'—'}° / ${max??'—'}° · Rain chance ${daily.precipitation_probability_max?.[0]??'—'}%</div><div class="small-status">${escapeHTML(label)} · ${la.toFixed(3)}, ${lo.toFixed(3)} · ${escapeHTML(cur.time||'')}</div>`;}catch(e){$('weather-summary').innerHTML=`<div class="empty-state">Weather unavailable: ${escapeHTML(e.message)}</div>`;throw e;}}
+async function searchWeatherLocation(){const q=$('weather-location-query').value.trim(),status=$('weather-location-status');if(!q){status.textContent='Enter a place name or coordinates.';return;}status.textContent='Searching geographical names…';try{let lat,lon,label=q;const pair=q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)\s*$/);if(pair){lat=Number(pair[1]);lon=Number(pair[2]);if(Math.abs(lat)>90||Math.abs(lon)>180)throw new Error('Coordinates are outside valid latitude/longitude ranges.');}else{const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=en&format=json`);if(!r.ok)throw new Error(`Geocoding service returned ${r.status}.`);const d=await r.json();if(!d.results?.length)throw new Error('No matching locations found.');const x=d.results[0];lat=x.latitude;lon=x.longitude;label=[x.name,x.admin1,x.country].filter(Boolean).join(', ');}await loadWeatherForCoordinates(lat,lon,label);navigateMapTo(lat,lon,8,label);status.textContent=`Forecast loaded for ${label}.`;}catch(e){status.textContent=`Location search failed: ${e.message}`;}}
+$('weather-location-search')?.addEventListener('click',searchWeatherLocation);$('weather-location-query')?.addEventListener('keydown',e=>{if(e.key==='Enter')searchWeatherLocation();});
+async function loadWeatherAtCenter(){const{lat,lon}=state.map;try{await loadWeatherForCoordinates(lat,lon,'Map centre');}catch{}}
+
+function weatherText(code) { const codes = {0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Depositing rime fog',51:'Light drizzle',53:'Drizzle',55:'Dense drizzle',61:'Slight rain',63:'Rain',65:'Heavy rain',71:'Slight snow',73:'Snow',75:'Heavy snow',80:'Rain showers',81:'Rain showers',82:'Violent rain showers',95:'Thunderstorm',96:'Thunderstorm with hail',99:'Thunderstorm with hail'}; return codes[code] || 'Weather conditions'; }
+$('refresh-events').addEventListener('click', async () => { await loadCoreFeeds(); await loadConflicts(true); renderEventStream(); });
+$('refresh-all').addEventListener('click', () => {
+  const view = document.querySelector('.view.active')?.id;
+  if (view === 'view-overview') { loadCoreFeeds(); loadConflicts(true); if (state.layerEnabled.aircraft) loadAircraft(); if (state.layerEnabled.satellite) loadSatellites(); }
+  else if (view === 'view-statistics') loadStats($('stats-country').value, 'indicator-grid');
+  else if (view === 'view-countries') loadCountryProfile($('country-select').value);
+  else if (view === 'view-news') searchNews();
+  else if (view === 'view-space') { loadSatellites(); if ($('aircraft-list').dataset.loaded === '1') loadAircraft(); }
+  else if (view === 'view-finances') { loadCurrencyPage(true); }
+  else if (view === 'view-commodities') loadCommodities(true);
+  else if (view === 'view-research') loadSavedDomainQueries();
+});
+$('refresh-aircraft').addEventListener('click', loadAircraft);$('aircraft-query-radius-space')?.addEventListener('change',e=>{const x=$('aircraft-query-radius');if(x)x.value=e.target.value;});$('aircraft-query-radius')?.addEventListener('change',e=>{const x=$('aircraft-query-radius-space');if(x)x.value=e.target.value;});
+$('refresh-space').addEventListener('click', loadSatellites);
+
+// ---------- Country and statistical indicators ----------
+async function loadCountries() {
+  try {
+    const d = await getJSON('/api/countries'); state.countries = d.items || []; state.loaded.countries = true;
+    const options = state.countries.map(c => `<option value="${escapeAttr(c.code)}">${escapeHTML(c.name)}</option>`).join('');
+    $('stats-country').innerHTML = '<option value="WLD">World</option>' + options;
+    $('country-select').innerHTML = options;
+    if (state.countries.some(c => c.code === 'UG')) $('country-select').value = 'UG';
+    $('country-search').addEventListener('input', filterCountryOptions);
+  } catch (e) { console.warn('Country metadata unavailable', e); }
+}
+function filterCountryOptions() {
+  const q = $('country-search').value.trim().toLowerCase();
+  const current = $('country-select').value;
+  const matches = state.countries.filter(c => !q || c.name.toLowerCase().includes(q) || c.code.toLowerCase() === q);
+  $('country-select').innerHTML = matches.map(c => `<option value="${escapeAttr(c.code)}">${escapeHTML(c.name)}</option>`).join('') || '<option value="">No matching country</option>';
+  if (matches.some(c => c.code === current)) $('country-select').value = current;
+}
+const indicatorIcons = { 'Population':'POPULATION', 'GDP, current US$':'GDP', 'GDP per capita, current US$':'GDP / PERSON', 'GDP growth':'GROWTH', 'Inflation, consumer prices':'INFLATION', 'Unemployment':'LABOUR', 'Life expectancy at birth':'LIFE EXPECTANCY', 'Under-five mortality':'HEALTH', 'Current health expenditure':'HEALTH SPENDING', 'Renewable energy consumption':'RENEWABLES', 'Access to electricity':'ELECTRICITY', 'CO₂ emissions per capita':'EMISSIONS', 'Forest area':'FORESTS', 'Agricultural freshwater withdrawals':'WATER', 'Individuals using the Internet':'CONNECTIVITY', 'Adult literacy rate':'LITERACY', 'Urban population':'URBANISATION', 'Fertility rate':'FERTILITY', 'Agriculture value added':'AGRICULTURE', 'Food production index':'FOOD PRODUCTION', 'Arable land':'ARABLE LAND', 'Cereal yield':'CEREAL YIELD', 'Agricultural land':'AGRICULTURAL LAND', 'Exports of goods and services':'EXPORTS', 'Imports of goods and services':'IMPORTS', 'Central government debt':'PUBLIC DEBT', 'Maternal mortality ratio':'MATERNAL HEALTH', 'Physicians':'HEALTHCARE', 'Energy use per capita':'ENERGY USE', 'Renewable electricity output':'RENEWABLE ELECTRICITY' };
+function formatIndicator(metric) {
+  if (!metric.latest) return metric.error ? 'Retrieval failed' : 'No published value';
+  const v = metric.latest.value;
+  if (metric.id === 'SP.POP.TOTL') return compact(v);
+  if (metric.id === 'NY.GDP.MKTP.CD' || metric.id === 'NV.AGR.TOTL.CD') return compact(v, '$');
+  if (metric.id === 'NY.GDP.PCAP.CD') return '$' + number(v, 0);
+  return `${number(v, 2)}${metric.unit.startsWith('%') ? '%' : ''}`;
+}
+function renderIndicators(data, hostId, chartId, chartSelectId, countryName) {
+  const host = $(hostId); host.replaceChildren();
+  if (!data.metrics?.length) { host.innerHTML = '<div class="panel empty-state">No indicators were returned.</div>'; return; }
+  for (const m of data.metrics) {
+    const card = document.createElement('article'); card.className = 'panel indicator-card';
+    const cat = document.createElement('div'); cat.className = 'indicator-category'; cat.textContent = indicatorIcons[m.label] || m.category.toUpperCase();
+    const label = document.createElement('div'); label.className = 'indicator-label'; label.textContent = m.label;
+    const value = document.createElement('div'); value.className = 'indicator-value'; value.textContent = formatIndicator(m);
+    const year = document.createElement('div'); year.className = 'indicator-year'; year.textContent = m.latest ? `${m.latest.year} · ${m.unit}` : (m.error ? `Source error · ${m.error}` : 'No reported observation');
+    card.append(cat, label, value, year); host.appendChild(card);
+  }
+  const select = $(chartSelectId); drawIndicatorChart(data.metrics.find(m => m.id === select.value) || data.metrics[0], chartId, countryName);
+  select.onchange = () => drawIndicatorChart(data.metrics.find(m => m.id === select.value), chartId, countryName);
+}
+function svgNode(tag, attrs={}) { const el=document.createElementNS('http://www.w3.org/2000/svg',tag); for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,String(v)); return el; }
+function drawIndicatorChart(metric, hostId, countryName) {
+  const host = $(hostId); host.replaceChildren();
+  if (!metric || !metric.series?.length) { host.innerHTML = '<div class="empty-state">No historical observations are available for this indicator.</div>'; return; }
+  const w = 1000, h = 205, pad = { l: 48, r: 20, t: 15, b: 30 };
+  const values = metric.series.map(x => Number(x.value)).filter(Number.isFinite);
+  let min = Math.min(...values), max = Math.max(...values); if (min === max) { min -= 1; max += 1; }
+  const pts = metric.series.map((p, i) => { const x = pad.l + (i / Math.max(1, metric.series.length - 1)) * (w - pad.l - pad.r); const y = pad.t + (1 - (Number(p.value) - min) / (max - min)) * (h - pad.t - pad.b); return { x, y, year: p.year, value: p.value }; });
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ');
+  const area = `${line} L${pts[pts.length - 1].x},${h - pad.b} L${pts[0].x},${h - pad.b} Z`;
+  const svg = svgNode('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': `${metric.label} historical trend` });
+  for (let i = 0; i < 4; i++) { const y = pad.t + i * (h - pad.t - pad.b) / 3; svg.appendChild(svgNode('line', { x1: pad.l, x2: w - pad.r, y1: y, y2: y, stroke: '#30382b', 'stroke-width': 1 })); }
+  svg.appendChild(svgNode('path', { d: area, fill: 'rgba(61,187,112,.08)' })); svg.appendChild(svgNode('path', { d: line, fill: 'none', stroke: '#c8a64b', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+  for (const p of [pts[0], pts[Math.floor(pts.length / 2)], pts[pts.length - 1]]) { const text = svgNode('text', { x: p.x, y: h - 7, fill: '#858d7e', 'font-size': 12, 'text-anchor': 'middle' }); text.textContent = p.year; svg.appendChild(text); }
+  const end = pts[pts.length - 1]; svg.appendChild(svgNode('circle', { cx: end.x, cy: end.y, r: 5, fill: '#3dbb70', stroke: '#10140f', 'stroke-width': 2 }));
+  host.appendChild(svg); const titleId = hostId === 'indicator-chart' ? 'chart-title' : 'country-chart-title'; $(titleId).textContent = `${metric.label} · ${countryName}`;
+}
+async function loadStats(code, hostId = 'indicator-grid') {
+  $('stats-status').textContent = 'Loading published data…';
+  try { const d = await getJSON(`/api/indicators?country=${encodeURIComponent(code)}`); state.worldMetrics[code] = d; const name = code === 'WLD' ? 'World' : state.countries.find(c => c.code === code)?.name || code; renderIndicators(d, hostId, 'indicator-chart', 'chart-indicator', name); $('stats-status').textContent = `Retrieved ${safeDate(d.retrieved_at)} · latest year varies by indicator`; }
+  catch (e) { $('stats-status').textContent = `Unavailable: ${e.message}`; $(hostId).innerHTML = `<div class="panel empty-state">World Bank request failed: ${escapeHTML(e.message)}</div>`; }
+}
+async function loadCountryProfile(code) {
+  if (!code) return;
+  try {
+    const country = state.countries.find(c => c.code === code); $('country-hero').innerHTML = `<div><div class="panel-kicker">COUNTRY PROFILE</div><h2>${escapeHTML(country?.name || code)}</h2><p>Retrieving published indicators…</p></div>`;
+    const d = await getJSON(`/api/indicators?country=${encodeURIComponent(code)}`); state.countryMetrics[code] = d;
+    $('country-hero').innerHTML = `<div><div class="panel-kicker">COUNTRY PROFILE · ${escapeHTML(code)}</div><h2>${escapeHTML(country?.name || code)}</h2><p>${escapeHTML(country?.region || '')} · ${escapeHTML(country?.income || '')}</p><div class="country-meta"><span>Capital: ${escapeHTML(country?.capital || 'Not listed')}</span><span>World Bank country metadata</span></div></div>`;
+    renderIndicators(d, 'country-indicators', 'country-chart', 'country-chart-indicator', country?.name || code);
+  } catch (e) { $('country-indicators').innerHTML = `<div class="panel empty-state">Country data unavailable: ${escapeHTML(e.message)}</div>`; $('country-hero').innerHTML = `<div><div class="panel-kicker">COUNTRY PROFILE</div><h2>${escapeHTML(code)}</h2><p>World Bank request failed: ${escapeHTML(e.message)}</p></div>`; }
+}
+$('load-statistics').addEventListener('click', () => loadStats($('stats-country').value));
+$('load-country').addEventListener('click', () => loadCountryProfile($('country-select').value));
+$('stats-country').addEventListener('change', () => loadStats($('stats-country').value));
+$('country-select').addEventListener('change', () => loadCountryProfile($('country-select').value));
+
+// ---------- GDELT news search ----------
+async function searchNews() {
+  const q = $('news-query').value.trim() || 'world'; const days = $('news-window').value; $('news-results').dataset.searched='1';
+  $('news-results').innerHTML = '<div class="panel empty-state">Searching indexed news…</div>';
+  try {
+    let d;try{d=await getJSON(`/api/news?q=${encodeURIComponent(q)}&window=${encodeURIComponent(days)}`);}catch(gdeltErr){d=await getJSON(`/api/news-rss?q=${encodeURIComponent(q)}&window=${encodeURIComponent(days)}`);d.provider_warning=`GDELT fallback: ${gdeltErr.message}`;}
+    $('news-meta').textContent = `${fmt(d.count)} articles · ${d.query||q} · ${d.source} · Retrieved ${safeDate(d.retrieved_at)}. These are media reports, not independent verification.${d.provider_warning?' '+d.provider_warning:''}`;
+    const host = $('news-results'); host.replaceChildren();
+    if (!d.items?.length) { host.innerHTML = '<div class="panel empty-state">No articles matched this query and time window.</div>'; return; }
+    for (const item of d.items) {
+      const card = document.createElement('article'); card.className = 'panel news-card';
+      const body = document.createElement('div'); const h = document.createElement('h3'); const a = document.createElement('a'); a.href = safeHttpUrl(item.url) || '#'; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = item.title || 'Untitled article'; h.appendChild(a);
+      const meta = document.createElement('div'); meta.className = 'news-card-meta'; meta.textContent = `${safeDate(item.date)} · ${item.country || item.language || 'Source country not supplied'}`; body.append(h, meta);
+      const domain = document.createElement('div'); domain.className = 'news-domain'; domain.textContent = item.domain || 'Publisher'; card.append(body, domain); host.appendChild(card);
+    }
+  } catch (e) { $('news-results').innerHTML = `<div class="panel empty-state">News search unavailable: ${escapeHTML(e.message)}</div>`; }
+}
+$('news-form').addEventListener('submit', e => { e.preventDefault(); searchNews(); });
+
+// ---------- Satellite Kepler estimates and ADS-B ----------
+function orbitalPosition(om, date = new Date()) {
+  try {
+    const satrec = satellitejs.json2satrec(om);
+    const propagated = satellitejs.propagate(satrec, date);
+    if (!propagated?.position) return null;
+    const geodetic = satellitejs.eciToGeodetic(propagated.position, satellitejs.gstime(date));
+    const epoch = new Date(om.EPOCH || om.epoch || date).getTime();
+    return {
+      lat: satellitejs.radiansToDegrees(geodetic.latitude),
+      lon: normalizeLon(satellitejs.radiansToDegrees(geodetic.longitude)),
+      altitudeKm: geodetic.height,
+      elementEpoch: new Date(epoch).toISOString(),
+      elementAgeHours: Math.max(0, (date.getTime() - epoch) / 3600000),
+      propagation: 'SGP4/SDP4'
+    };
+  } catch (error) {
+    return null;
+  }
+}
+async function loadSatellites() {
+  $('satellite-list').innerHTML = '<div class="empty-state">Retrieving public orbital elements…</div>';
+  try {
+    const d = await getJSON('/api/satellites'); const now = new Date(); const items = [];
+    for (const om of d.items || []) {
+      const pos = orbitalPosition(om, now); if (!pos) continue;
+      const name = om.OBJECT_NAME || om.name || 'Space station';
+      items.push({ ...pos, id: om.NORAD_CAT_ID || om.catalog_number || '', name, group:om._context_group||'stations', kind:'satellite', title:name, source:'CelesTrak', time:now.toISOString(), _tle:om });
+    }
+    state.feeds.satellite = items; state.loaded.satellites = true;
+    const stations = items.filter(x => x.group === 'stations' || /ISS|TIANGONG|CSS|SPACE STATION/i.test(x.name));
+    const select = $('space-station-select'); const previous = String(select.value||'');
+    select.innerHTML = stations.length ? '<option value="">Select a station…</option>' + stations.map(x=>`<option value="${escapeAttr(x.id)}">${escapeHTML(x.name)} · NORAD ${escapeHTML(x.id)}</option>`).join('') : '<option value="">No station records returned</option>'; if(previous&&stations.some(x=>String(x.id)===previous))select.value=previous; $('station-finder-status').textContent=`${stations.length} stations in current orbital catalogue`;
+    const host = $('satellite-list'); host.replaceChildren();
+    if (!items.length) host.innerHTML = '<div class="empty-state">No station orbital elements were returned.</div>';
+    for (const item of items) {
+      const row=document.createElement('button'); row.type='button'; row.className='data-row';
+      const left=document.createElement('div'), b=document.createElement('b'), small=document.createElement('small'); b.textContent=item.name; small.textContent=`NORAD ${item.id} · ${item.lat.toFixed(1)}°, ${item.lon.toFixed(1)}° · orbital elements ${number(item.elementAgeHours,1)}h old · SGP4`;  left.append(b,small);
+      const right=document.createElement('span'); right.className='data-value'; right.textContent=`${Math.round(item.altitudeKm).toLocaleString()} km`; row.append(left,right);
+      row.addEventListener('click',()=>{switchView('overview');state.layerEnabled.satellite=true;renderLayerControls();navigateMapTo(item.lat,item.lon,5,item.name);renderMap();showItem(item);}); host.appendChild(row);
+    }
+    renderLayerControls(); renderMap(); renderEventStream();
+    $('map-center-detail').textContent=`${items.length} calculated orbital positions loaded from CelesTrak.`;
+  } catch (e) { $('satellite-list').innerHTML = `<div class="empty-state">Orbital data unavailable: ${escapeHTML(e.message)}</div>`; $('map-center-detail').textContent=`Orbital source error: ${e.message}`; }
+}
+async function loadAircraft() {
+  const host=$('aircraft-list'); host.innerHTML='<div class="empty-state">Querying ADS-B receiver coverage around the selected map centre…</div>';
+  const {lat,lon}=state.map;
+  try {
+    const radius=Number($('aircraft-query-radius')?.value||$('aircraft-query-radius-space')?.value||250);const d=await getJSON(`/api/aircraft?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&radius=${encodeURIComponent(radius)}`);
+    state.feeds.aircraft=(d.items||[]).map(x=>({...x,title:x.callsign||x.registration||'Aircraft'})); state.loaded.aircraft=true; state.layerEnabled.aircraft=true; const followed=state.trackedAssetKey?state.feeds.aircraft.find(x=>assetKey(x)===state.trackedAssetKey):null;if(followed&&state.map.instance&&document.getElementById('view-overview')?.classList.contains('active'))state.map.instance.easeTo({center:[followed.lon,followed.lat],duration:500});
+    host.dataset.loaded='1'; host.replaceChildren();
+    if(!d.items?.length)host.innerHTML=`<div class="empty-state">No aircraft positions were returned within ${radius} nautical miles of ${lat.toFixed(3)}, ${lon.toFixed(3)}. This is a receiver-coverage result, not evidence that no aircraft are present.<br><small>Provider: ${escapeHTML(d.source||'ADS-B community feeds')} · ${escapeHTML((d.provider_errors||[]).join(' · '))}</small></div>`;
+    for(const item of state.feeds.aircraft.slice(0,150)){
+      const row=document.createElement('button');row.type='button';row.className='data-row';const left=document.createElement('div'),b=document.createElement('b'),sm=document.createElement('small');b.textContent=item.callsign||item.registration||item.id;sm.textContent=`${item.aircraft_type||'Type unavailable'} · ${aircraftClassName(classifyAircraft(item))} · ${item.lat.toFixed(2)}, ${item.lon.toFixed(2)}`;left.append(b,sm);const val=document.createElement('span');val.className='data-value';val.textContent=item.altitude_ft==='ground'?'GROUND':`${item.altitude_ft??'—'} ft`;row.append(left,val);row.addEventListener('click',()=>{switchView('overview');setMapCenter(item.lat,item.lon);showItem(item);});host.appendChild(row);
+    }
+    renderLayerControls();renderMap();renderEventStream();
+    $('map-center-detail').textContent=`${d.count} aircraft returned by ${d.source||'ADS-B network'} · query radius ${radius} NM · ${d.coverage||''}`;
+  } catch(e){host.innerHTML=`<div class="empty-state">Aircraft data unavailable: ${escapeHTML(e.message)}</div>`;$('map-center-detail').textContent=`Aircraft query failed at ${lat.toFixed(4)}, ${lon.toFixed(4)}: ${e.message}`;}
+}
+
+// ---------- Domain Query and Bitcoin block records ----------
+let currentDomainResult=null;
+function renderDomainResult(d){
+ currentDomainResult=d;const rows=[['Domain',d.domain],['Registry handle',d.handle],['Status',(d.status_codes||[]).join(', ')||'Not supplied'],['Nameservers',(d.nameservers||[]).join(', ')||'Not supplied'],...((d.events||[]).map(x=>[x.action,safeDate(x.date)])),...((d.entities||[]).map(x=>[x.role,x.handle||'Not supplied']))];
+ $('rdap-results').innerHTML=`<div class="detail-grid">${rows.map(r=>`<span>${escapeHTML(r[0])}</span><span>${escapeHTML(r[1])}</span>`).join('')}</div><h3>Nameserver network locations</h3><div class="nameserver-locations">${(d.nameserver_details||[]).map(n=>{const loc=n.location||{};const lat=loc.latitude??n.lat,lon=loc.longitude??n.lon;return `<div class="nameserver-location"><div><b>${escapeHTML(n.hostname||n.nameserver)}</b><small>${escapeHTML(n.ip||'IP not resolved')} · ${escapeHTML(loc.asn||n.asn||'ASN unavailable')} · ${escapeHTML(loc.city||'Location approximate')}${loc.country?`, ${escapeHTML(loc.country)}`:''}</small></div>${Number.isFinite(Number(lat))&&Number.isFinite(Number(lon))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lon))<=180?`<button class="btn subtle small go-ns-map" data-lat="${escapeAttr(lat)}" data-lon="${escapeAttr(lon)}">SHOW ON MAP</button>`:''}</div>`;}).join('')||'<div class="empty-state">No nameserver IP locations were returned.</div>'}</div><div class="domain-save-actions"><input id="domain-query-label" type="text" maxlength="160" placeholder="Optional label for this saved lookup"><button class="btn gold" id="save-domain-query" type="button">SAVE QUERY</button></div>`;
+ $('rdap-results').querySelectorAll('.go-ns-map').forEach(b=>b.addEventListener('click',()=>navigateMapTo(b.dataset.lat,b.dataset.lon,8,'Nameserver network location')));
+ $('save-domain-query').addEventListener('click',async()=>{const btn=$('save-domain-query');btn.disabled=true;try{await postJSON('/api/domain-queries',{domain:d.domain,label:$('domain-query-label').value.trim(),result:d});notify(`${d.domain} saved locally.`);await loadSavedDomainQueries();btn.textContent='SAVED';}catch(e){notify(`Could not save domain query: ${e.message}`);btn.disabled=false;}});
+}
+async function loadSavedDomainQueries(){const host=$('saved-domain-queries');if(!host)return;try{const d=await getJSON('/api/domain-queries');host.innerHTML='';if(!d.items?.length){host.innerHTML='<div class="empty-state">No saved domain queries. Complete a lookup and select SAVE QUERY.</div>';return;}for(const row of d.items){const card=document.createElement('div');card.className='saved-domain-row';const info=document.createElement('div');const b=document.createElement('b');b.textContent=row.label||row.domain;const small=document.createElement('small');small.textContent=`${row.domain} · Saved ${safeDate(row.saved_at)}`;info.append(b,small);const actions=document.createElement('div');actions.className='saved-domain-actions';const open=document.createElement('button');open.className='btn subtle small';open.textContent='OPEN';open.addEventListener('click',()=>{ $('rdap-domain').value=row.domain;renderDomainResult(row.result);window.scrollTo({top:0,behavior:'smooth'});});const del=document.createElement('button');del.className='btn subtle small';del.textContent='DELETE';del.addEventListener('click',async()=>{if(!confirm(`Delete saved query for ${row.domain}?`))return;try{await fetch(`/api/domain-queries/${row.id}`,{method:'DELETE'}).then(async r=>{const p=await r.json();if(!r.ok||p.status!=='ok')throw new Error(p.error||'Delete failed');return p;});await loadSavedDomainQueries();notify('Saved domain query deleted.');}catch(e){notify(e.message);}});actions.append(open,del);card.append(info,actions);host.append(card);}}catch(e){host.innerHTML=`<div class="empty-state">Saved queries unavailable: ${escapeHTML(e.message)}</div>`;}}
+$('rdap-form').addEventListener('submit',async e=>{e.preventDefault();const domain=$('rdap-domain').value.trim();if(!domain)return;$('rdap-results').innerHTML='<div class="empty-state">Looking up domain registration…</div>';currentDomainResult=null;try{const d=await getJSON(`/api/rdap?domain=${encodeURIComponent(domain)}`);renderDomainResult(d);}catch(err){$('rdap-results').innerHTML=`<div class="empty-state">Lookup unavailable: ${escapeHTML(err.message)}</div>`;}});
+$('refresh-saved-domains')?.addEventListener('click',loadSavedDomainQueries);
+
+let currencyData={crypto:null,fx:null,fxByBase:{}};
+let cryptoStreamState={started:false,sockets:{},channels:{},reconnect:{},lastUpdate:null};
+const CRYPTO_PAIRS=['BTC-USD','ETH-USD','SOL-USD','XRP-USD','DOGE-USD','ADA-USD','LTC-USD'];
+function mergeCryptoQuote(record){
+ if(!currencyData.crypto)currencyData.crypto={items:[],provider_errors:[],retrieved_at:new Date().toISOString()};
+ const rows=currencyData.crypto.items||[];const key=`${record.provider}|${record.pair}`;const idx=rows.findIndex(x=>`${x.provider}|${x.pair}`===key);if(idx>=0)rows[idx]={...rows[idx],...record};else rows.push(record);currencyData.crypto.items=rows;currencyData.crypto.retrieved_at=new Date().toISOString();cryptoStreamState.lastUpdate=Date.now();renderCryptoMarketGrid();
+}
+function renderCryptoMarketGrid(){const allRows=currencyData.crypto?.items||[];const visiblePairs=safeParse('context.cryptoVisiblePairs',null);const rows=visiblePairs?allRows.filter(r=>visiblePairs.includes(String(r.pair).split('-')[0])):allRows;if(!allRows.length)return;const groups={};for(const r of rows)(groups[r.pair]??=[]).push(r);const pairs=Object.keys(groups).sort((a,b)=>CRYPTO_PAIRS.indexOf(a)-CRYPTO_PAIRS.indexOf(b));$('crypto-market-grid').innerHTML=pairs.map(pair=>`<article class="crypto-pair-card"><div class="crypto-pair-title"><b>${escapeHTML(pair)}</b><span>${groups[pair].length} exchange${groups[pair].length===1?'':'s'}</span></div>${groups[pair].map(r=>`<div class="crypto-quote-row"><span>${escapeHTML(r.provider)}</span><b>$${number(r.price,2)}</b><small>Bid ${r.bid==null?'—':'$'+number(r.bid,4)} · Ask ${r.ask==null?'—':'$'+number(r.ask,4)}</small><small>${r.time?escapeHTML(safeDate(r.time)):'Latest tick'}</small></div>`).join('')}</article>`).join('');}
+function renderCryptoVisibility(){const host=$('crypto-market-grid');if(!host)return;const all=[...new Set((currencyData.crypto?.items||[]).map(r=>String(r.pair).split('-')[0]))];if(!all.length)return;const selected=safeParse('context.cryptoVisiblePairs',all);document.querySelectorAll('.crypto-visibility').forEach(x=>x.remove());const bar=document.createElement('div');bar.className='crypto-visibility';bar.innerHTML='<b>VISIBLE MARKETS</b>'+all.map(x=>`<label><input type="checkbox" data-crypto-visible="${escapeAttr(x)}" ${selected.includes(x)?'checked':''}>${escapeHTML(x)}</label>`).join('')+'<button type="button" class="btn subtle small" id="crypto-select-all">ALL</button><button type="button" class="btn subtle small" id="crypto-select-none">NONE</button>';host.before(bar);bar.querySelectorAll('[data-crypto-visible]').forEach(c=>c.addEventListener('change',()=>{let v=safeParse('context.cryptoVisiblePairs',all);v=c.checked?[...new Set([...v,c.dataset.cryptoVisible])]:v.filter(x=>x!==c.dataset.cryptoVisible);LOCAL.setItem('context.cryptoVisiblePairs',JSON.stringify(v));renderCryptoMarketGrid();renderCryptoVisibility();}));bar.querySelector('#crypto-select-all').addEventListener('click',()=>{LOCAL.setItem('context.cryptoVisiblePairs',JSON.stringify(all));renderCryptoMarketGrid();renderCryptoVisibility();});bar.querySelector('#crypto-select-none').addEventListener('click',()=>{LOCAL.setItem('context.cryptoVisiblePairs','[]');renderCryptoMarketGrid();renderCryptoVisibility();});}
+
+async function loadFx(base='USD'){
+ base=String(base||'USD').trim().toUpperCase();
+ if(!/^[A-Z]{3}$/.test(base))throw new Error('Use a three-letter ISO currency code.');
+ const selectedBase=$('fx-base')?.value?.toUpperCase()===base;
+ if(selectedBase)$('fx-meta').textContent=`Retrieving published ${base} reference rates…`;
+ const d=await getJSON(`/api/fx?base=${encodeURIComponent(base)}`);
+ if(!d||!d.rates||!d.date)throw new Error('The reference-rate provider returned an incomplete response.');
+ currencyData.fxByBase[base]=d;
+ state.loaded.fx=true;
+ if(selectedBase)currencyData.fx=d;
+ if(selectedBase)$('fx-meta').textContent=`Reference rates dated ${d.date} · ${d.source||'Frankfurter'} · These are published reference rates, not dealer quotes.`;
+ return d;
+}
+async function getFxRate(from,to){from=String(from).toUpperCase();to=String(to).toUpperCase();if(from===to)return{rate:1,date:null};let data=currencyData.fxByBase[from];if(!data)data=await loadFx(from);let rate=Number(data?.rates?.[to]);if(Number.isFinite(rate)&&rate>0)return{rate,date:data.rate_dates?.[to]||data.date};let inverse=currencyData.fxByBase[to];if(!inverse)inverse=await loadFx(to);const inverseRate=Number(inverse?.rates?.[from]);if(Number.isFinite(inverseRate)&&inverseRate>0)return{rate:1/inverseRate,date:inverse.rate_dates?.[from]||inverse.date};throw new Error(`No reference exchange rate is available for ${from}/${to}.`);}
+const CRYPTO_CODES=['BTC','ETH','SOL','XRP','DOGE','ADA','LTC'];let unifiedCurrencyOptions=[];let unifiedConverterBound=false;
+function cryptoPriceUSD(symbol){const pair=`${String(symbol).toUpperCase()}-USD`;const rows=(currencyData.crypto?.items||[]).filter(x=>x.pair===pair&&Number.isFinite(Number(x.price))&&Number(x.price)>0);if(!rows.length)return null;const prices=rows.map(x=>Number(x.price)).sort((a,b)=>a-b);return{price:prices[Math.floor(prices.length/2)],providers:[...new Set(rows.map(x=>x.provider))].join(', '),time:rows.map(x=>x.time).filter(Boolean).sort().slice(-1)[0]||null};}
+async function populateUnifiedCurrencies(){const from=$('fx-base'),to=$('fx-quote');try{const raw=await getJSON('/api/fx-currencies');if(Array.isArray(raw))unifiedCurrencyOptions=raw.filter(x=>!x.type||x.type==='currency').map(x=>({code:String(x.iso_code||x.code||'').toUpperCase(),name:x.name||x.symbol||x.iso_code||x.code})).filter(x=>/^[A-Z]{3}$/.test(x.code));else unifiedCurrencyOptions=Object.entries(raw||{}).map(([code,x])=>({code:code.toUpperCase(),name:x?.name||x?.symbol||code})).filter(x=>/^[A-Z]{3}$/.test(x.code));}catch{unifiedCurrencyOptions=['USD','EUR','GBP','UGX','KES','TZS','RWF','ZAR','JPY','CNY','CHF','CAD','AUD'].map(code=>({code,name:code}));}const prevFrom=from.value||'USD',prevTo=to.value||'UGX';const fiat=unifiedCurrencyOptions.map(x=>`<option value="${escapeAttr(x.code)}">${escapeHTML(x.code)} · ${escapeHTML(x.name)}</option>`).join('');const crypto=CRYPTO_CODES.map(x=>`<option value="${x}">${x} · Cryptocurrency</option>`).join('');from.innerHTML=`<optgroup label="Foreign currencies">${fiat}</optgroup><optgroup label="Cryptocurrencies">${crypto}</optgroup>`;to.innerHTML=`<optgroup label="Foreign currencies">${fiat}</optgroup><optgroup label="Cryptocurrencies">${crypto}</optgroup>`;from.value=[...from.options].some(o=>o.value===prevFrom)?prevFrom:'USD';to.value=[...to.options].some(o=>o.value===prevTo)?prevTo:'UGX';}
+async function convertUnified(){const amount=Number($('fx-amount').value),from=$('fx-base').value.toUpperCase(),to=$('fx-quote').value.toUpperCase(),isCrypto=x=>CRYPTO_CODES.includes(x);if(!Number.isFinite(amount)||amount<0){$('fx-result').textContent='Enter a valid non-negative amount.';return;}if(from===to){$('fx-result').textContent=`${amount.toLocaleString()} ${from} = ${amount.toLocaleString()} ${to}`;$('fx-meta').textContent='Same-unit conversion.';return;}$('fx-result').textContent='Calculating with current exchange quotes and published FX rates…';try{let usdValue,sourceParts=[],dates=[];if(isCrypto(from)){let q=cryptoPriceUSD(from);if(!q){await loadCryptoMarkets();q=cryptoPriceUSD(from);}if(!q)throw new Error(`No live USD market price is available for ${from}.`);usdValue=amount*q.price;sourceParts.push(`${from} market quote (${q.providers})`);if(q.time)dates.push(`${from} tick ${safeDate(q.time)}`);}else{const q=await getFxRate(from,'USD');usdValue=amount*q.rate;sourceParts.push(`${from}/USD Frankfurter reference rate`);if(q.date)dates.push(`FX ${q.date}`);}let result;if(isCrypto(to)){let q=cryptoPriceUSD(to);if(!q){await loadCryptoMarkets();q=cryptoPriceUSD(to);}if(!q)throw new Error(`No live USD market price is available for ${to}.`);result=usdValue/q.price;sourceParts.push(`${to} market quote (${q.providers})`);if(q.time)dates.push(`${to} tick ${safeDate(q.time)}`);}else{const q=await getFxRate('USD',to);result=usdValue*q.rate;sourceParts.push(`USD/${to} Frankfurter reference rate`);if(q.date)dates.push(`FX ${q.date}`);}$('fx-result').textContent=`${amount.toLocaleString(undefined,{maximumFractionDigits:8})} ${from} = ${result.toLocaleString(undefined,{maximumFractionDigits:8})} ${to}`;$('fx-meta').textContent=`Conversion via USD · ${sourceParts.join(' → ')} · ${dates.join(' · ')}. Exchange prices are venue-specific; FX values are official reference rates.`;}catch(e){$('fx-result').textContent=`Conversion unavailable: ${e.message}`;$('fx-meta').textContent='One or more required exchange/reference feeds may be unavailable.';}}
+async function loadCurrencyPage(force=false){if(!marketTerminalStarted){setupMarketTerminal();marketTerminalStarted=true;}if(force||!state.loaded.crypto)loadCryptoMarkets(force);else startCryptoStreams();loadRecentBitcoinBlocks();await populateUnifiedCurrencies();if(!unifiedConverterBound){$('fx-base').addEventListener('change',convertUnified);$('fx-quote').addEventListener('change',convertUnified);$('fx-amount').addEventListener('input',convertUnified);$('convert-fx').addEventListener('click',convertUnified);$('refresh-fx').addEventListener('click',async()=>{try{currencyData.fxByBase={};await populateUnifiedCurrencies();await convertUnified();}catch(e){$('fx-meta').textContent=e.message;}});unifiedConverterBound=true;}convertUnified();}
+$('refresh-crypto').addEventListener('click',()=>{loadCryptoMarkets(true);loadRecentBitcoinBlocks();});
+function updateCryptoStatus(){const connected=Object.entries(cryptoStreamState.sockets).filter(([k,v])=>v&&v.readyState===WebSocket.OPEN).map(([k])=>k);const last=cryptoStreamState.lastUpdate?new Date(cryptoStreamState.lastUpdate).toLocaleTimeString(): 'awaiting first tick';$('crypto-provider-status').textContent=`Live exchange streams: ${connected.length?connected.join(', '):'connecting'} · Last tick ${last}. Exchange prices are venue-specific.`;}
+function scheduleCryptoReconnect(name,fn){if(cryptoStreamState.reconnect[name])clearTimeout(cryptoStreamState.reconnect[name]);cryptoStreamState.reconnect[name]=setTimeout(()=>{if(cryptoStreamState.started)fn();},8000);}
+function connectCoinbase(){try{const ws=new WebSocket('wss://ws-feed.exchange.coinbase.com');cryptoStreamState.sockets.Coinbase=ws;ws.onopen=()=>{ws.send(JSON.stringify({type:'subscribe',product_ids:CRYPTO_PAIRS,channels:['ticker']}));updateCryptoStatus();};ws.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='ticker'&&d.product_id&&d.price){mergeCryptoQuote({provider:'Coinbase',pair:d.product_id,price:Number(d.price),bid:d.best_bid==null?null:Number(d.best_bid),ask:d.best_ask==null?null:Number(d.best_ask),volume_24h:d.volume_24h==null?null:Number(d.volume_24h),time:d.time||new Date().toISOString()});updateCryptoStatus();}}catch{}};ws.onerror=()=>{};ws.onclose=()=>{updateCryptoStatus();scheduleCryptoReconnect('Coinbase',connectCoinbase);};}catch{scheduleCryptoReconnect('Coinbase',connectCoinbase);}}
+function connectKraken(){try{const ws=new WebSocket('wss://ws.kraken.com/v2');cryptoStreamState.sockets.Kraken=ws;ws.onopen=()=>{ws.send(JSON.stringify({method:'subscribe',params:{channel:'ticker',symbol:CRYPTO_PAIRS.map(x=>x.replace('-','/')),snapshot:true}}));updateCryptoStatus();};ws.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.channel==='ticker'&&Array.isArray(d.data)){for(const q of d.data){const pair=String(q.symbol||'').replace('/','-');if(q.last!=null)mergeCryptoQuote({provider:'Kraken',pair,price:Number(q.last),bid:q.bid==null?null:Number(q.bid),ask:q.ask==null?null:Number(q.ask),volume_24h:q.volume==null?null:Number(q.volume),time:q.timestamp||new Date().toISOString()});}updateCryptoStatus();}}catch{}};ws.onerror=()=>{};ws.onclose=()=>{updateCryptoStatus();scheduleCryptoReconnect('Kraken',connectKraken);};}catch{scheduleCryptoReconnect('Kraken',connectKraken);}}
+function connectBitfinex(){try{const ws=new WebSocket('wss://api-pub.bitfinex.com/ws/2');cryptoStreamState.sockets.Bitfinex=ws;const reverse={'tBTCUSD':'BTC-USD','tETHUSD':'ETH-USD','tSOLUSD':'SOL-USD','tXRPUSD':'XRP-USD','tDOGEUSD':'DOGE-USD','tLTCUSD':'LTC-USD'};ws.onopen=()=>{for(const sym of Object.keys(reverse))ws.send(JSON.stringify({event:'subscribe',channel:'ticker',symbol:sym}));updateCryptoStatus();};ws.onmessage=e=>{try{const d=JSON.parse(e.data);if(d&&d.event==='subscribed'&&d.chanId&&d.symbol)cryptoStreamState.channels[d.chanId]=d.symbol;if(Array.isArray(d)&&typeof d[0]==='number'&&Array.isArray(d[1])){const sym=cryptoStreamState.channels[d[0]],pair=reverse[sym],a=d[1];if(pair&&a.length>=10)mergeCryptoQuote({provider:'Bitfinex',pair,price:Number(a[6]),bid:Number(a[0]),ask:Number(a[2]),volume_24h:Number(a[7]),time:new Date().toISOString()});updateCryptoStatus();}}catch{}};ws.onerror=()=>{};ws.onclose=()=>{updateCryptoStatus();scheduleCryptoReconnect('Bitfinex',connectBitfinex);};}catch{scheduleCryptoReconnect('Bitfinex',connectBitfinex);}}
+function startCryptoStreams(){if(cryptoStreamState.started)return;cryptoStreamState.started=true;connectCoinbase();connectKraken();connectBitfinex();}
+function stopCryptoStreams(){cryptoStreamState.started=false;for(const ws of Object.values(cryptoStreamState.sockets))try{ws?.close();}catch{};cryptoStreamState.sockets={};for(const t of Object.values(cryptoStreamState.reconnect))clearTimeout(t);cryptoStreamState.reconnect={};updateCryptoStatus();}
+async function loadCryptoMarkets(force=false){$('crypto-market-grid').innerHTML='<div class="empty-state">Loading the first exchange snapshot; live market streams will follow…</div>';try{const d=await getJSON('/api/crypto');currencyData.crypto=d;state.loaded.crypto=true;renderCryptoMarketGrid();renderCryptoVisibility();if(!d.items?.length)$('crypto-market-grid').innerHTML='<div class="empty-state">Waiting for public exchange ticker feeds…</div>';startCryptoStreams();loadRecentBitcoinBlocks();updateCryptoStatus();}catch(e){$('crypto-market-grid').innerHTML=`<div class="empty-state">Initial exchange snapshot unavailable: ${escapeHTML(e.message)}. Live WebSocket connections will still be attempted.</div>`;startCryptoStreams();loadRecentBitcoinBlocks();updateCryptoStatus();}}
+
+
+const marketState={pair:'BTC-USD',range:'1h',socket:null,trades:[],bids:[],asks:[],candles:[],lastPrice:null,bookSnapshot:false,bookLastMessage:0,bookTimeout:null,bookPollTimer:null,bookSource:null};
+const marketRanges={'10m':{gran:60,seconds:600},'1h':{gran:60,seconds:3600},'3h':{gran:300,seconds:10800},'6h':{gran:300,seconds:21600},'12h':{gran:900,seconds:43200},'24h':{gran:3600,seconds:86400},'7d':{gran:21600,seconds:604800},'30d':{gran:86400,seconds:2592000},all:{gran:86400,seconds:31536000}};
+function renderMarketChart(){const host=$('market-chart');if(!host)return;const rows=marketState.candles;if(!rows.length){host.innerHTML='<div class="empty-state">Historical candles are not available from the selected source.</div>';return;}const w=1100,h=360,left=92,right=28,top=24,bottom=70,plotW=w-left-right,plotH=235,lo=Math.min(...rows.map(x=>x.low)),hi=Math.max(...rows.map(x=>x.high)),span=hi-lo||Math.max(Math.abs(hi)*.001,1),maxVol=Math.max(...rows.map(x=>x.volume),1),xAt=i=>left+i*plotW/Math.max(1,rows.length-1),yAt=v=>top+(hi-v)/span*plotH,priceFmt=v=>number(v,marketState.pair.includes('BTC')?2:marketState.pair.includes('ETH')?2:5);const pts=rows.map((x,i)=>`${xAt(i).toFixed(2)},${yAt(x.close).toFixed(2)}`).join(' '),pointTips=rows.map((x,i)=>{const d=new Date(x.time*1000),dateLabel=(marketState.range==='10m'||marketState.range==='1h'||marketState.range==='3h'||marketState.range==='6h'||marketState.range==='12h')?d.toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'medium',hour12:false}):d.toLocaleString('en-GB',{dateStyle:'full',timeStyle:'short',hour12:false});return `<circle cx="${xAt(i).toFixed(2)}" cy="${yAt(x.close).toFixed(2)}" r="7" fill="transparent" stroke="transparent" class="market-point-hit"><title>${escapeHTML(dateLabel)} · Close: ${escapeHTML(priceFmt(x.close))} · High: ${escapeHTML(priceFmt(x.high))} · Low: ${escapeHTML(priceFmt(x.low))} · Volume: ${escapeHTML(number(x.volume,6))}</title></circle>`;}).join('');const bars=rows.map((x,i)=>{const bw=Math.max(1,plotW/rows.length*.72),bh=(x.volume/maxVol)*54;return `<rect x="${(left+i*plotW/rows.length).toFixed(2)}" y="${top+plotH+12+54-bh}" width="${bw.toFixed(2)}" height="${bh.toFixed(2)}" rx="1" class="volume-bar"/>`;}).join('');const yTicks=Array.from({length:5},(_,i)=>{const v=hi-(span*i/4),y=yAt(v);return `<line x1="${left}" y1="${y}" x2="${w-right}" y2="${y}" class="chart-grid"/><text x="${left-12}" y="${y+4}" text-anchor="end" class="chart-label">${priceFmt(v)}</text>`;}).join('');const xIndices=[0,Math.floor((rows.length-1)/4),Math.floor((rows.length-1)/2),Math.floor((rows.length-1)*3/4),rows.length-1].filter((v,i,a)=>a.indexOf(v)===i);const xTicks=xIndices.map(i=>{const d=new Date(rows[i].time*1000),label=marketState.range==='10m'||marketState.range==='1h'||marketState.range==='3h'||marketState.range==='6h'||marketState.range==='12h'?d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'});return `<line x1="${xAt(i)}" y1="${top+plotH+68}" x2="${xAt(i)}" y2="${top+plotH+73}" class="chart-axis"/><text x="${xAt(i)}" y="${top+plotH+91}" text-anchor="middle" class="chart-label">${label}</text>`;}).join('');host.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeAttr(marketState.pair)} price and volume chart with labelled time and price axes"><text x="${left}" y="13" class="chart-axis-title">PRICE (${escapeHTML(marketState.pair.split('-')[1]||'QUOTE')})</text>${yTicks}<line x1="${left}" y1="${top}" x2="${left}" y2="${top+plotH+68}" class="chart-axis"/><line x1="${left}" y1="${top+plotH+68}" x2="${w-right}" y2="${top+plotH+68}" class="chart-axis"/><polyline points="${pts}" class="price-line" fill="none"/><g>${bars}</g><g>${pointTips}</g>${xTicks}<text x="${(left+w-right)/2}" y="${h-8}" text-anchor="middle" class="chart-axis-title">TIME</text><text x="${left}" y="${top+plotH+9}" class="chart-axis-title">VOLUME</text></svg><div class="chart-range-meta">${rows.length} candles · ${safeDate(new Date(rows[0].time*1000).toISOString())} — ${safeDate(new Date(rows.at(-1).time*1000).toISOString())} · ${marketState.range.toUpperCase()} · Price in ${escapeHTML(marketState.pair.split('-')[1]||'quote currency')}</div>`;}
+async function loadMarketCandles(){const cfg=marketRanges[marketState.range],endNow=Math.floor(Date.now()/1000),host=$('market-chart');host.innerHTML='<div class="empty-state">Loading historical market candles…</div>';try{let raw=[];if(marketState.range==='all'){let cursor=endNow;for(let page=0;page<20;page++){const start=cursor-300*cfg.gran,url=`https://api.exchange.coinbase.com/products/${encodeURIComponent(marketState.pair)}/candles?granularity=${cfg.gran}&start=${new Date(start*1000).toISOString()}&end=${new Date(cursor*1000).toISOString()}`,r=await fetch(url,{headers:{Accept:'application/json'}});if(!r.ok)throw new Error(`Coinbase candle endpoint returned ${r.status}.`);const chunk=await r.json();if(!Array.isArray(chunk)||!chunk.length)break;raw.push(...chunk);if(chunk.length<300)break;cursor=Math.min(...chunk.map(x=>Number(x[0])))-1;}}else{const start=endNow-cfg.seconds,url=`https://api.exchange.coinbase.com/products/${encodeURIComponent(marketState.pair)}/candles?granularity=${cfg.gran}&start=${new Date(start*1000).toISOString()}&end=${new Date(endNow*1000).toISOString()}`,r=await fetch(url,{headers:{Accept:'application/json'}});if(!r.ok)throw new Error(`Coinbase candle endpoint returned ${r.status}.`);raw=await r.json();}const unique=new Map();for(const x of (Array.isArray(raw)?raw:[]))unique.set(Number(x[0]),{time:Number(x[0]),low:Number(x[1]),high:Number(x[2]),open:Number(x[3]),close:Number(x[4]),volume:Number(x[5])});marketState.candles=[...unique.values()].sort((x,y)=>x.time-y.time);renderMarketChart();}catch(e){host.innerHTML=`<div class="empty-state">Chart unavailable: ${escapeHTML(e.message)}</div>`;}}
+function renderMarketTrades(){const host=$('market-trades');if(!host)return;host.innerHTML=marketState.trades.slice(0,30).map(t=>`<div class="market-trade-row ${t.side==='buy'?'buy':'sell'}"><span>${escapeHTML(safeDate(t.time))}</span><b>${t.side==='buy'?'BUY':'SELL'}</b><span>$${number(t.price,4)}</span><span>${number(t.size,6)}</span></div>`).join('')||'<div class="empty-state">Waiting for executed trades…</div>';}
+async function loadMarketBookRest(){try{const r=await fetch(`https://api.exchange.coinbase.com/products/${encodeURIComponent(marketState.pair)}/book?level=2`,{headers:{Accept:'application/json'}});if(!r.ok)throw new Error(`Coinbase order-book REST endpoint returned ${r.status}.`);const d=await r.json();if(!Array.isArray(d.bids)||!Array.isArray(d.asks))throw new Error('The REST response did not contain bid and ask levels.');marketState.bids=d.bids.map(x=>[Number(x[0]),Number(x[1])]).sort((x,y)=>y[0]-x[0]);marketState.asks=d.asks.map(x=>[Number(x[0]),Number(x[1])]).sort((x,y)=>x[0]-y[0]);marketState.bookSnapshot=true;marketState.bookSource='REST';renderMarketBook();$('market-terminal-status').textContent=`Order book loaded through Coinbase REST fallback · ${marketState.pair} · refreshed periodically.`;return true;}catch(e){$('market-orderbook').innerHTML=`<div class="empty-state">Order book unavailable: ${escapeHTML(e.message)}</div>`;$('market-terminal-status').textContent=`Neither the WebSocket snapshot nor REST order-book fallback is available: ${e.message}`;return false;}}
+function renderMarketBook(){const host=$('market-orderbook');if(!host)return;const bids=marketState.bids.slice(0,12),asks=marketState.asks.slice(0,12),rows=Math.max(bids.length,asks.length);host.innerHTML=Array.from({length:rows},(_,i)=>`<div class="market-book-row"><span class="bid">${bids[i]?`$${number(bids[i][0],4)} · ${number(bids[i][1],5)}`:'—'}</span><span class="ask">${asks[i]?`$${number(asks[i][0],4)} · ${number(asks[i][1],5)}`:'—'}</span></div>`).join('')||(marketState.bookSnapshot?'<div class="empty-state">Order-book snapshot received, but no levels were returned.</div>':'<div class="empty-state">Waiting for order-book snapshot…</div>');}
+function connectMarketSocket(){if(marketState.socket)try{marketState.socket.close();}catch{};if(marketState.bookTimeout)clearTimeout(marketState.bookTimeout);if(marketState.bookPollTimer)clearInterval(marketState.bookPollTimer);marketState.bookPollTimer=null;marketState.bookSource=null;marketState.trades=[];marketState.bids=[];marketState.asks=[];marketState.bookSnapshot=false;marketState.bookLastMessage=0;renderMarketTrades();renderMarketBook();const ws=new WebSocket('wss://ws-feed.exchange.coinbase.com');marketState.socket=ws;ws.onopen=()=>{ws.send(JSON.stringify({type:'subscribe',product_ids:[marketState.pair],channels:['ticker','matches','level2']}));$('market-terminal-status').textContent=`Coinbase public feed connected · ${marketState.pair} · awaiting level-2 snapshot.`;marketState.bookTimeout=setTimeout(async()=>{if(!marketState.bookSnapshot&&marketState.socket===ws){await loadMarketBookRest();if(marketState.socket===ws)marketState.bookPollTimer=setInterval(loadMarketBookRest,15000);}},10000);};ws.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='error'){$('market-terminal-status').textContent=`Exchange feed error: ${d.message||d.reason||'subscription rejected'}`;return;}if(d.product_id&&d.product_id!==marketState.pair)return;marketState.bookLastMessage=Date.now();if(d.type==='ticker'&&d.price){marketState.lastPrice=Number(d.price);$('market-ticker').innerHTML=`<b>${escapeHTML(marketState.pair)}</b><strong>$${number(d.price,4)}</strong><span>Bid $${number(d.best_bid,4)} · Ask $${number(d.best_ask,4)} · 24h volume ${number(d.volume_24h,2)}</span><small>${safeDate(d.time)}</small>`;}if(d.type==='match'){marketState.trades.unshift({price:Number(d.price),size:Number(d.size),side:d.side,time:d.time});marketState.trades=marketState.trades.slice(0,50);renderMarketTrades();}if(d.type==='snapshot'&&(d.product_id===marketState.pair||d.product_id===undefined)){marketState.bookSnapshot=true;marketState.bookSource='WEBSOCKET';if(marketState.bookTimeout)clearTimeout(marketState.bookTimeout);if(marketState.bookPollTimer)clearInterval(marketState.bookPollTimer);marketState.bookPollTimer=null;marketState.bids=(d.bids||[]).map(x=>[Number(x[0]),Number(x[1])]).sort((a,b)=>b[0]-a[0]);marketState.asks=(d.asks||[]).map(x=>[Number(x[0]),Number(x[1])]).sort((a,b)=>a[0]-b[0]);renderMarketBook();}if(d.type==='l2update'&&marketState.bookSource==='WEBSOCKET'){for(const [side,price,size] of d.changes||[]){const arr=side==='buy'?marketState.bids:marketState.asks,idx=arr.findIndex(x=>x[0]===Number(price));if(Number(size)===0){if(idx>=0)arr.splice(idx,1);}else if(idx>=0)arr[idx][1]=Number(size);else arr.push([Number(price),Number(size)]);arr.sort((a,b)=>side==='buy'?b[0]-a[0]:a[0]-b[0]);}marketState.bids=marketState.bids.slice(0,50);marketState.asks=marketState.asks.slice(0,50);renderMarketBook();}}catch{}};ws.onerror=()=>{if(marketState.socket===ws)$('market-terminal-status').textContent='Coinbase market stream encountered a connection error; attempting REST order-book fallback if needed.';};ws.onclose=async()=>{if(marketState.socket!==ws)return;if(marketState.bookTimeout)clearTimeout(marketState.bookTimeout);if(!marketState.bookSnapshot){await loadMarketBookRest();if(marketState.socket===ws)marketState.bookPollTimer=setInterval(loadMarketBookRest,15000);}else $('market-terminal-status').textContent='Market WebSocket disconnected; order-book data may be stale until the REST refresh completes.';};}
+function setupMarketTerminal(){if(!$('market-pair'))return;$('market-pair').value=marketState.pair; $('market-pair').addEventListener('change',()=>{marketState.pair=$('market-pair').value;loadMarketCandles();connectMarketSocket();});$('market-timeframes').querySelectorAll('[data-market-range]').forEach(b=>b.addEventListener('click',()=>{marketState.range=b.dataset.marketRange;$('market-timeframes').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));loadMarketCandles();}));loadMarketCandles();connectMarketSocket();}
+
+let marketTerminalStarted=false;
+let commodityItems=[];const commoditySelectionKey='context.commoditySelection';let commoditySelection=new Set(safeParse(commoditySelectionKey,[]));let commoditySelectionInitialised=LOCAL.getItem(commoditySelectionKey)!==null;let commodityProgressTimer=null;
+function saveCommoditySelection(){LOCAL.setItem(commoditySelectionKey,JSON.stringify([...commoditySelection]));commoditySelectionInitialised=true;}
+function commodityGrouped(){const groups={};for(const x of commodityItems)(groups[x.category||'Other commodities']??=[]).push(x);return groups;}
+function renderCommodityPickerSummary(){const count=commoditySelection.size,total=commodityItems.length,cats=new Set(commodityItems.filter(x=>commoditySelection.has(x.id)).map(x=>x.category)).size;$('commodity-selected-summary').textContent=`${count} of ${total} available series selected across ${cats} categories.`;}
+function renderCommodityCards(){const selected=commodityItems.filter(x=>commoditySelection.has(x.id));const groups={};for(const x of selected)(groups[x.category||'Other commodities']??=[]).push(x);$('commodities-grid').innerHTML=selected.length?Object.entries(groups).map(([category,list])=>`<section class="commodity-group"><h2>${escapeHTML(category)}</h2><div class="commodity-cards">${list.map(x=>`<article class="panel commodity-card ${x.fresh?'':'commodity-stale'}"><div class="commodity-name">${escapeHTML(x.name)}</div><div class="commodity-price">${number(x.latest?.value,4)}</div><div class="commodity-unit">${escapeHTML(x.unit||'')}</div><div class="commodity-date">Latest observation: <b>${escapeHTML(x.latest?.date||'Date unavailable')}</b></div><div class="commodity-source">${escapeHTML(x.source||'Public source')} · ${escapeHTML(x.frequency||'Daily')}</div><div class="commodity-freshness ${x.fresh?'fresh':'stale'}">${x.fresh?'RECENT OBSERVATION':`STALE · ${x.age_days==null?'age unavailable':x.age_days+' days old'}`}</div></article>`).join('')}</div></section>`).join(''):'<div class="panel empty-state">No commodity series are selected. Open Choose Commodities to select the information you want to display.</div>';renderCommodityPickerSummary();}
+function renderCommodityPicker(){const host=$('commodity-picker-groups');if(!host)return;const groups=commodityGrouped();host.innerHTML=Object.entries(groups).map(([cat,items])=>`<details class="commodity-picker-group" open><summary><span>${escapeHTML(cat)}</span><span>${items.filter(x=>commoditySelection.has(x.id)).length}/${items.length} selected</span></summary><div class="commodity-group-actions"><button type="button" data-category-all="${escapeAttr(cat)}">SELECT ALL</button><button type="button" data-category-none="${escapeAttr(cat)}">DESELECT ALL</button></div><div class="commodity-options">${items.map(x=>`<label data-commodity-option data-name="${escapeAttr((x.name+' '+x.id).toLowerCase())}"><input type="checkbox" data-commodity-id="${escapeAttr(x.id)}" ${commoditySelection.has(x.id)?'checked':''}><span>${escapeHTML(x.name)}</span><small>${escapeHTML(x.unit||'')} · ${escapeHTML(x.frequency||'Daily')} · ${escapeHTML(x.latest?.date||'')}</small></label>`).join('')}</div></details>`).join('')||'<div class="empty-state">No eligible commodity series were returned.</div>';host.querySelectorAll('[data-commodity-id]').forEach(c=>c.addEventListener('change',()=>{if(c.checked)commoditySelection.add(c.dataset.commodityId);else commoditySelection.delete(c.dataset.commodityId);saveCommoditySelection();renderCommodityPicker();renderCommodityCards();}));host.querySelectorAll('[data-category-all]').forEach(b=>b.addEventListener('click',()=>{for(const x of groups[b.dataset.categoryAll]||[])commoditySelection.add(x.id);saveCommoditySelection();renderCommodityPicker();renderCommodityCards();}));host.querySelectorAll('[data-category-none]').forEach(b=>b.addEventListener('click',()=>{for(const x of groups[b.dataset.categoryNone]||[])commoditySelection.delete(x.id);saveCommoditySelection();renderCommodityPicker();renderCommodityCards();}));}
+async function pollCommodityProgress(){try{const p=await getJSON('/api/commodities/progress');$('commodity-progress-stage').textContent=p.stage||'Working…';$('commodity-progress-detail').textContent=p.detail||'';const fill=$('commodity-progress-fill'),percent=Number(p.percent);if(Number.isFinite(percent)&&percent>=0){fill.classList.remove('indeterminate');fill.style.width=`${clamp(percent,0,100)}%`;$('commodity-progress-percent').textContent=`${Math.round(percent)}%`;}else{fill.classList.add('indeterminate');fill.style.width='34%';$('commodity-progress-percent').textContent='Working…';}if(['complete','error','idle'].includes(p.status)&&commodityProgressTimer){clearInterval(commodityProgressTimer);commodityProgressTimer=null;}}catch{}}
+async function loadCommodities(force=false){$('commodities-status').textContent=force?'Refreshing all available commodity series…':'Checking available commodity data…';$('commodity-progress-stage').textContent='Starting';$('commodity-progress-detail').textContent='Retrieving public datasets and checking their series metadata.';$('commodity-progress-fill').style.width='4%';$('commodity-progress-percent').textContent='4%';if(commodityProgressTimer)clearInterval(commodityProgressTimer);commodityProgressTimer=setInterval(pollCommodityProgress,800);pollCommodityProgress();try{const d=await getJSON('/api/commodities'+(force?'?refresh=1':''));commodityItems=d.items||[];$('commodities-status').textContent=`Data available · ${commodityItems.length} eligible daily series · ${d.fresh_count||0} recent observations · Retrieved ${safeDate(d.retrieved_at)}`;if(!commodityItems.length){$('commodities-grid').innerHTML=`<div class="panel empty-state">No eligible daily commodity observations were returned. ${(d.errors||[]).map(escapeHTML).join(' · ')||escapeHTML(d.note||'Try updating the source data again.')}</div>`;renderCommodityPicker();renderCommodityPickerSummary();return;}const available=new Set(commodityItems.map(x=>x.id));if(!commoditySelectionInitialised){commoditySelection=new Set(available);}else{commoditySelection=new Set([...commoditySelection].filter(x=>available.has(x)));}saveCommoditySelection();renderCommodityPicker();renderCommodityCards();$('commodity-progress-stage').textContent='Data available';$('commodity-progress-fill').classList.remove('indeterminate');$('commodity-progress-fill').style.width='100%';$('commodity-progress-percent').textContent='100%';$('commodity-progress-detail').textContent=`${commodityItems.length} eligible series are available. Choose categories and individual commodities to control which appear below.`;if(d.errors?.length)$('commodities-status').textContent+=` · ${d.errors.length} source dataset(s) unavailable; see source notes.`;}catch(e){$('commodities-status').textContent='Data retrieval failed';$('commodity-progress-stage').textContent='Download failed';$('commodity-progress-detail').textContent=e.message;$('commodity-progress-fill').style.width='0%';$('commodity-progress-percent').textContent='—';$('commodities-grid').innerHTML=`<div class="panel empty-state">Commodity data unavailable: ${escapeHTML(e.message)}</div>`;}finally{if(commodityProgressTimer){clearInterval(commodityProgressTimer);commodityProgressTimer=null;}pollCommodityProgress();}}
+$('toggle-commodity-picker').addEventListener('click',()=>{const panel=$('commodity-picker');panel.hidden=!panel.hidden;$('toggle-commodity-picker').setAttribute('aria-expanded',String(!panel.hidden));});$('commodities-select-all').addEventListener('click',()=>{commoditySelection=new Set(commodityItems.map(x=>x.id));saveCommoditySelection();renderCommodityPicker();renderCommodityCards();});$('commodities-select-none').addEventListener('click',()=>{commoditySelection.clear();saveCommoditySelection();renderCommodityPicker();renderCommodityCards();});$('commodity-filter').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();document.querySelectorAll('[data-commodity-option]').forEach(el=>{el.hidden=!!q&&!el.dataset.name.includes(q);});});$('refresh-commodities').addEventListener('click',()=>loadCommodities(true));
+// ---------- Source register and navigation ----------
+
+$('refresh-cache-diagnostics')?.addEventListener('click',updateCacheStatus);
+async function testInfrastructureConnections(){const button=$('test-infrastructure-connections'),host=$('infrastructure-diagnostics-results');button.disabled=true;button.textContent='TESTING…';host.innerHTML='<div class="empty-state">Testing certificate-verified HTTPS connections…</div>';try{const d=await getJSON('/api/infrastructure-diagnostics');host.innerHTML=(d.items||[]).map(x=>`<div class="infra-diagnostic-row"><div><b>${escapeHTML(x.name)}</b><small>${escapeHTML(x.host)}</small></div><span class="diagnostic-status ${x.status==='verified'?'ok':'fail'}">${x.status==='verified'?'TLS VERIFIED':'TLS FAILED'}</span><div class="diagnostic-detail">${x.status==='verified'?`${escapeHTML(x.tls_version||'TLS')} · ${escapeHTML(x.trust_store||'')} · Issuer: ${escapeHTML(x.issuer||'Not supplied')}${x.not_after?` · Expires ${escapeHTML(x.not_after)}`:''}`:escapeHTML((x.errors||[]).join(' · '))}</div></div>`).join('')||'<div class="empty-state">No endpoint results were returned.</div>';}catch(e){host.innerHTML=`<div class="empty-state">Diagnostics unavailable: ${escapeHTML(e.message)}</div>`;}finally{button.disabled=false;button.textContent='TEST CONNECTIONS';}}
+async function loadSources() {
+  try {
+    const d = await getJSON('/api/sources'); state.sourceList = d.items || []; $('source-total').textContent = fmt(d.count); $('source-active').textContent = fmt(d.count);
+    const host = $('source-list'); host.replaceChildren();
+    for (const s of d.items || []) {
+      const row = document.createElement('div'); row.className = 'source-row';
+      const name = document.createElement('div'); const b = document.createElement('b'); b.textContent = s.name; const small = document.createElement('small'); small.textContent = s.category; name.append(b, small);
+      const access = document.createElement('div'); access.className = 'source-cell'; access.textContent = s.access;
+      const coverage = document.createElement('div'); coverage.className = 'source-cell'; coverage.textContent = s.coverage;
+      const licence = document.createElement('div'); licence.className = 'source-licence'; licence.textContent = s.licence;
+      row.append(name, access, coverage, licence); host.appendChild(row);
+    }
+  } catch (e) { $('source-list').innerHTML = `<div class="empty-state">Source register unavailable: ${escapeHTML(e.message)}</div>`; }
+}
+const viewLabels = { overview:'SITUATION MAP',statistics:'WORLD STATISTICS',countries:'COUNTRY PROFILES',news:'NEWS',space:'SPACE & AIR',finances:'CURRENCY',commodities:'COMMODITIES',research:'DOMAIN QUERY',sources:'DATA' };
+function switchView(view) {
+  document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id===`view-${view}`));
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active',el.dataset.view===view));
+  $('crumb-title').textContent=viewLabels[view]||'SITUATION MAP';
+  if(view==='statistics'&&!state.worldMetrics.WLD)loadStats('WLD');
+  if(view==='countries'&&!state.countryMetrics[$('country-select').value])loadCountryProfile($('country-select').value||'UG');
+  if(view==='news'&&$('news-results').dataset.searched!=='1')$('news-meta').textContent='Enter a search query and press SEARCH. Requests are rate-limited and cached.';
+  if(view==='space'){if(!state.loaded.satellites)loadSatellites();}
+  if(view==='finances'){loadCurrencyPage();}
+  if(view==='commodities')loadCommodities();
+  if(view==='research')loadSavedDomainQueries();
+  if(view==='sources')updateCacheStatus();
+  if(view==='overview')requestAnimationFrame(()=>{mapSize();state.map.instance?.triggerRepaint();});
+}
+document.querySelectorAll('.nav-item').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
+function setupDashboardWorkspace(){
+ document.querySelectorAll('#selected-location-panel,.selected-location-panel,.map-info-panel,[data-panel-id="map-centre"]').forEach(el=>el.remove());
+ const overview=$('view-overview');if(!overview||$('dashboard-workspace'))return;
+ const heading=overview.querySelector('.map-page-heading');const workspace=document.createElement('div');workspace.id='dashboard-workspace';workspace.className='dashboard-workspace';heading.after(workspace);
+ const map=overview.querySelector('.map-panel'),sync=$('sync-panel'),metrics=$('dashboard-metrics'),below=overview.querySelector('.map-below-grid');
+ const tools=$('dashboard-layout-tools'),manager=$('dashboard-widget-manager'),manage=$('manage-dashboard-widgets'),reset=$('reset-dashboard-layout');
+ let items=[];if(map)items.push(map);if(sync)items.push(sync);
+ if(below){
+  const station=below.querySelector('[data-panel-id="station-finder"]'),weather=below.querySelector('[data-panel-id="point-weather"]');
+  const eventOrder={'earthquakesPanel':0,'natural-events':1,'weather-alerts':2,'conflict-events':3};const eventPanels=[...below.querySelectorAll('.event-panel-below')].sort((x,y)=>(eventOrder[x.dataset.panelId]??99)-(eventOrder[y.dataset.panelId]??99));
+  const ops=document.createElement('div');ops.className='operational-tools-widget dashboard-widget';ops.dataset.widgetId='operational-tools';
+  if(station)ops.append(station);if(metrics){metrics.classList.add('operational-event-counters');ops.append(metrics);}if(weather)ops.append(weather);
+  const reports=document.createElement('div');reports.className='event-reports-widget dashboard-widget';reports.dataset.widgetId='event-reports';
+  const reportsHead=document.createElement('div');reportsHead.className='event-reports-heading';reportsHead.textContent='EVENT REPORTS';reports.append(reportsHead);
+  for(const panel of eventPanels)reports.append(panel);
+  const used=new Set([station,weather,...eventPanels].filter(Boolean));
+  const mapControls=below.querySelector('[data-panel-id="map-controls"]');
+  const hiddenReadout=below.querySelector('[aria-hidden="true"]');
+  if(mapControls)items.push(mapControls);
+  if(hiddenReadout)ops.append(hiddenReadout);
+  for(const child of [...below.children])if(!used.has(child)&&child!==mapControls&&child!==hiddenReadout)ops.append(child);
+  items.push(ops,reports);
+  below.remove();
+ }
+ const ids=new Map([[map,'map'],[sync,'sync']]);
+ const defaultSpans={map:8,'map-controls':4,sync:12,'operational-tools':12,'event-reports':12};
+ for(const el of items){if(!el)continue;let id=ids.get(el)||el.dataset.widgetId||el.dataset.panelId||el.dataset.metricId||(el.classList.contains('event-panel-below')?'conflict-events':el.classList.contains('map-info-panel')?'map-centre':el.classList.contains('weather-panel')?'point-weather':el.classList.contains('map-controls-panel')?'map-controls':el.classList.contains('station-finder-panel')?'station-finder':'widget-'+items.indexOf(el));if(el.dataset.metricId)id=el.dataset.metricId;el.dataset.widgetId=id;el.classList.add('dashboard-widget');el.style.setProperty('--widget-span',String(defaultSpans[id]||4));if(id==='map'){el.classList.add('dashboard-map-widget');el.style.setProperty('--widget-height','640px');}if(id==='sync')el.classList.add('dashboard-sync-widget');
+  if(!el.querySelector('.widget-resize-handle')){const grip=document.createElement('button');grip.type='button';grip.className='widget-resize-handle';grip.title='Resize widget';grip.setAttribute('aria-label','Resize '+id+' widget');grip.textContent='◢';el.append(grip);}
+  const head=el.querySelector('.map-panel-head,.sync-panel-head,.panel-head');if(head&&!head.querySelector('.widget-drag-handle,.panel-drag-handle')){const drag=document.createElement('button');drag.type='button';drag.className='widget-drag-handle';drag.title='Drag widget to reposition';drag.setAttribute('aria-label','Move '+id+' widget');drag.textContent='⠿';head.prepend(drag);}
+  workspace.append(el);
+ }
+ // Put dashboard layout tools in the synchronisation widget rather than leaving a dead strip below the map.
+ if(tools&&sync){sync.append(tools);tools.hidden=false;}
+ if(manage&&manager){manage.addEventListener('click',()=>{manager.hidden=!manager.hidden;manage.setAttribute('aria-expanded',String(!manager.hidden));manage.textContent=manager.hidden?'MANAGE WIDGETS ▾':'HIDE WIDGETS ▴';renderDashboardWidgetManager();});}
+ if(reset){reset.addEventListener('click',resetDashboardLayout);}
+ applyDashboardLayout();renderDashboardWidgetManager();installDashboardInteractions();
+}
+function defaultDashboardOrder(){return ['sync','map','map-controls','operational-tools','event-reports'];}
+function dashboardWidgetLabel(el){const id=el.dataset.widgetId;const map={map:'Map',sync:'Data synchronisation','operational-tools':'Operational tools','event-reports':'Event reports','map-controls':'Map controls'};return map[id]||id;}
+function getDashboardWidgets(){return [...document.querySelectorAll('#dashboard-workspace > .dashboard-widget')];}
+function renderDashboardWidgetManager(){const host=$('dashboard-widget-manager');if(!host)return;const hidden=new Set(safeParse('context.dashboardHidden',[]));host.innerHTML='<b>VISIBLE DASHBOARD WINDOWS</b>'+getDashboardWidgets().map(el=>{const id=el.dataset.widgetId;return `<label><input type="checkbox" data-widget-visible="${escapeAttr(id)}" ${id==='map'||id==='map-controls'||!hidden.has(id)?'checked':''} ${id==='map'||id==='map-controls'?'disabled':''}>${escapeHTML(dashboardWidgetLabel(el))}</label>`;}).join('');host.querySelectorAll('[data-widget-visible]').forEach(box=>box.addEventListener('change',()=>{const id=box.dataset.widgetVisible,hiddenNow=new Set(safeParse('context.dashboardHidden',[]));if(box.checked)hiddenNow.delete(id);else hiddenNow.add(id);LOCAL.setItem('context.dashboardHidden',JSON.stringify([...hiddenNow]));const el=document.querySelector(`#dashboard-workspace > [data-widget-id="${CSS.escape(id)}"]`);if(el)el.hidden=!box.checked;requestAnimationFrame(mapSize);}));}
+function applyDashboardLayout(){const ws=$('dashboard-workspace');if(!ws)return;const saved=safeParse('context.dashboardLayout',{}),order=Array.isArray(saved.order)?saved.order:defaultDashboardOrder();let hidden=new Set(safeParse('context.dashboardHidden',[]));if(LOCAL.getItem('context.dashboardLayoutVersion')!=='045'){order.splice(0,order.length,...defaultDashboardOrder());saved.widgets={sync:{span:12},map:{span:8},'map-controls':{span:4},'operational-tools':{span:12},'event-reports':{span:12}};LOCAL.setItem('context.dashboardLayout',JSON.stringify({order,widgets:saved.widgets}));LOCAL.setItem('context.dashboardLayoutVersion','045');LOCAL.removeItem('context.dashboardHidden');hidden=new Set();}for(const id of order){const el=ws.querySelector(`[data-widget-id="${CSS.escape(id)}"]`);if(el)ws.append(el);}for(const el of getDashboardWidgets()){const id=el.dataset.widgetId,entry=saved.widgets?.[id]||{};const span=clamp(Number(entry.span??(el.style.getPropertyValue('--widget-span')||4)),1,12);el.style.setProperty('--widget-span',String(span));if(entry.height)el.style.setProperty('--widget-height',`${clamp(Number(entry.height),160,1600)}px`);el.hidden=id!=='map'&&id!=='map-controls'&&hidden.has(id);}}
+function saveDashboardLayout(){const widgets=getDashboardWidgets(),data={order:widgets.map(x=>x.dataset.widgetId),widgets:{}};for(const el of widgets)data.widgets[el.dataset.widgetId]={span:Number(el.style.getPropertyValue('--widget-span')||4),height:parseFloat(el.style.getPropertyValue('--widget-height'))||null};LOCAL.setItem('context.dashboardLayout',JSON.stringify(data));}
+function resetDashboardLayout(){const ws=$('dashboard-workspace');if(!ws)return;for(const id of defaultDashboardOrder()){const el=ws.querySelector(`[data-widget-id="${CSS.escape(id)}"]`);if(el){ws.append(el);const span={map:8,'map-controls':4,sync:12,'operational-tools':12,'event-reports':12}[id]||4;el.style.setProperty('--widget-span',String(span));el.style.removeProperty('--widget-height');el.hidden=false;}}LOCAL.removeItem('context.dashboardLayout');LOCAL.removeItem('context.dashboardHidden');saveDashboardLayout();renderDashboardWidgetManager();requestAnimationFrame(mapSize);notify('Dashboard layout restored.');}
+function installDashboardInteractions(){const ws=$('dashboard-workspace');if(!ws||ws.dataset.workspaceReady==='1')return;ws.dataset.workspaceReady='1';let drag=null,resize=null;
+ ws.addEventListener('pointerdown',e=>{const grip=e.target.closest('.widget-resize-handle');if(grip){const el=grip.closest('.dashboard-widget');if(!el)return;e.preventDefault();const rect=el.getBoundingClientRect(),cell=Math.max(24,(ws.clientWidth-11*12)/12);resize={el,startX:e.clientX,startY:e.clientY,span:Number(el.style.getPropertyValue('--widget-span')||4),height:parseFloat(el.style.getPropertyValue('--widget-height'))||rect.height,cell,pointerId:e.pointerId};try{grip.setPointerCapture(e.pointerId);}catch{}return;}const handle=e.target.closest('.widget-drag-handle,.metric-drag-handle,.panel-drag-handle');if(!handle)return;const el=handle.closest('.dashboard-widget');if(!el)return;e.preventDefault();drag={el,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,moved:false};el.classList.add('dashboard-dragging');try{handle.setPointerCapture(e.pointerId);}catch{} });
+ document.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.pointerId){if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5)return;drag.moved=true;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('#dashboard-workspace > .dashboard-widget');if(target&&target!==drag.el&&target.parentElement===ws){const r=target.getBoundingClientRect(),after=e.clientY>r.top+r.height/2;ws.insertBefore(drag.el,after?target.nextElementSibling:target);}return;}if(resize&&e.pointerId===resize.pointerId){const dx=e.clientX-resize.startX,dy=e.clientY-resize.startY;const span=clamp(Math.round(resize.span+dx/resize.cell),1,12);resize.el.style.setProperty('--widget-span',String(span));const h=clamp(resize.height+dy,160,1600);resize.el.style.setProperty('--widget-height',`${h}px`);if(resize.el.dataset.widgetId==='map')requestAnimationFrame(mapSize);}}, {passive:true});
+ const finish=e=>{if(drag&&(!e||e.pointerId===drag.pointerId)){drag.el.classList.remove('dashboard-dragging');if(drag.moved){saveDashboardLayout();requestAnimationFrame(mapSize);}drag=null;}if(resize&&(!e||e.pointerId===resize.pointerId)){resize=null;saveDashboardLayout();requestAnimationFrame(mapSize);}};document.addEventListener('pointerup',finish);document.addEventListener('pointercancel',finish);
+}
+
+function setupSidebar(){const shell=document.querySelector('.app-shell'),key='context.sidebarCollapsed';if(LOCAL.getItem(key)==='1')shell.classList.add('sidebar-collapsed');$('sidebar-collapse').addEventListener('click',()=>{shell.classList.toggle('sidebar-collapsed');LOCAL.setItem(key,shell.classList.contains('sidebar-collapsed')?'1':'0');$('sidebar-collapse').setAttribute('aria-label',shell.classList.contains('sidebar-collapsed')?'Expand workspace menu':'Collapse workspace menu');requestAnimationFrame(mapSize);});}
+
+
+async function loadRecentBitcoinBlocks(){const host=$('bitcoin-blocks');if(!host)return;host.innerHTML='<div class="empty-state">Retrieving recently confirmed Bitcoin blocks…</div>';try{const d=await getJSON('/api/bitcoin/blocks');if(!d.items?.length)throw new Error((d.errors||[]).join(' · ')||'No recent blocks were returned.');host.innerHTML=d.items.map(x=>`<article class="bitcoin-block-row"><div><b>Block ${fmt(x.height)}</b><small>${safeDate(new Date(x.timestamp*1000).toISOString())} · ${fmt(x.tx_count)} transactions</small></div><div class="bitcoin-block-metrics"><span>${number(x.size/1000000,2)} MB</span><small>Size</small></div><div class="bitcoin-block-metrics"><span>${fmt(x.weight)}</span><small>Weight</small></div><button class="btn subtle small" data-block-hash="${escapeAttr(x.id)}" type="button">DETAILS</button></article>`).join('');$('bitcoin-blocks-status').textContent=`${d.count} recent confirmed blocks · ${d.source} · Retrieved ${safeDate(d.retrieved_at)}`;host.querySelectorAll('[data-block-hash]').forEach(b=>b.addEventListener('click',()=>showBlockDetails(b.dataset.blockHash)));}catch(e){host.innerHTML=`<div class="empty-state">Recent Bitcoin blocks unavailable: ${escapeHTML(e.message)}</div>`;$('bitcoin-blocks-status').textContent='Public block data source currently unavailable.';}}
+async function showBlockDetails(hash){const host=$('bitcoin-blocks-status');host.textContent='Loading selected block details…';try{const d=await getJSON(`/api/bitcoin/block?hash=${encodeURIComponent(hash)}`);host.textContent=`Block ${fmt(d.height)} · ${d.tx_count} transactions · Hash ${d.id}`;}catch(e){host.textContent=`Block detail unavailable: ${e.message}`;}}
+$('refresh-bitcoin-blocks')?.addEventListener('click',loadRecentBitcoinBlocks);
+
+(function startClock(){const update=()=>$('utc-clock').textContent='UTC '+new Date().toISOString().slice(11,19);update();setInterval(update,1000);setInterval(()=>{if(document.getElementById('view-finances')?.classList.contains('active'))loadRecentBitcoinBlocks();},90000);setInterval(()=>{if(document.getElementById('view-finances')?.classList.contains('active'))updateCryptoStatus();},5000);})();
+(async function init(){
+  setupSidebar();setupDashboardWorkspace();$('refresh-data-cache')?.addEventListener('click',refreshDataCache);updateCacheStatus();bindMapControls();renderLayerControls();initMap();$('test-infrastructure-connections').addEventListener('click',testInfrastructureConnections);
+  try{await getJSON('/api/health');}catch{notify('Context local server is not responding. Restart START.bat.');}
+  await loadSources();await loadCountries();loadSavedDomainQueries();
+  loadCoreFeeds();loadConflicts();
+  setInterval(loadCoreFeeds,5*60*1000);setInterval(()=>{if(state.layerEnabled.aircraft&&document.getElementById('view-overview')?.classList.contains('active'))loadAircraft(false);},5*60*1000);setInterval(()=>{if(state.loaded.satellites){const now=new Date();state.feeds.satellite=state.feeds.satellite.map(x=>x._tle?{...x,...orbitalPosition(x._tle,now)}:x);renderMap();const tracked=state.trackedAssetKey?state.feeds.satellite.find(x=>assetKey(x)===state.trackedAssetKey):null;if(tracked&&state.map.instance&&document.getElementById('view-overview')?.classList.contains('active'))state.map.instance.easeTo({center:[tracked.lon,tracked.lat],duration:500});}},7000);
+  setMapMode('pan');
+})();

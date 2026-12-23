@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080a08">
+  <title>Context 0.4.5 — OSINT</title>
+  <link rel="icon" type="image/png" href="/assets/context-favicon.png">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.23.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <button class="sidebar-collapse" id="sidebar-collapse" title="Collapse workspace menu" aria-label="Collapse workspace menu">‹</button>
+    <a class="brand" href="#overview" aria-label="Context home">
+      <img class="sidebar-logo" src="/assets/context-logo.png" alt="Context investigator logo">
+      <div><div class="brand-word">CONTEXT</div><div class="brand-caption">OSINT</div></div>
+    </a>
+    <div class="side-rule"></div>
+    <div class="side-label">WORKSPACE</div>
+    <nav class="nav" aria-label="Main navigation">
+      <button class="nav-item active" data-view="overview"><span class="nav-glyph">⌖</span><span class="nav-text">Situation map</span><kbd>01</kbd></button>
+      <button class="nav-item" data-view="statistics"><span class="nav-glyph">▤</span><span class="nav-text">World statistics</span><kbd>02</kbd></button>
+      <button class="nav-item" data-view="countries"><span class="nav-glyph">◎</span><span class="nav-text">Country profiles</span><kbd>03</kbd></button>
+      <button class="nav-item" data-view="research"><span class="nav-glyph">⌘</span><span class="nav-text">Domain Query</span><kbd>04</kbd></button>
+      <button class="nav-item" data-view="commodities"><span class="nav-glyph">◆</span><span class="nav-text">Commodities</span><kbd>05</kbd></button>
+      <button class="nav-item" data-view="finances"><span class="nav-glyph">◈</span><span class="nav-text">Currency</span><kbd>06</kbd></button>
+      <button class="nav-item" data-view="news"><span class="nav-glyph">≋</span><span class="nav-text">News</span><kbd>07</kbd></button>
+      <button class="nav-item" data-view="sources"><span class="nav-glyph">◇</span><span class="nav-text">Data</span><kbd>08</kbd></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="local-status"><i class="status-led"></i><div><b>LOCAL INSTANCE</b><span>No account · No subscription</span></div></div>
+      <div class="side-version">CONTEXT 0.4.5 <span>·</span> OSINT</div>
+    </div>
+  </aside>
+
+  <main class="main-area">
+    <header class="topbar">
+      <div class="crumb"><span>CONTEXT</span><i>/</i><b id="crumb-title">SITUATION MAP</b></div>
+      <div class="topbar-right">
+        <div class="live-badge"><i></i> DATA CONNECTORS</div>
+        <div class="clock" id="utc-clock">UTC --:--:--</div><img class="header-logo" src="/assets/context-logo.png" alt="Context investigator logo" title="Context OSINT">
+        <button class="icon-btn" id="refresh-all" title="Refresh current view" aria-label="Refresh">↻</button>
+      </div>
+    </header>
+
+    <!-- SITUATION MAP -->
+    <section class="view active" id="view-overview">
+      <div class="map-page-heading">
+        <div><div class="eyebrow">GLOBAL SITUATIONAL AWARENESS</div><h1>Situation map</h1></div>
+        <div class="map-heading-right"><span class="updated">UPDATED <strong id="updated-at">—</strong></span></div>
+      </div>
+      <section class="panel sync-panel" id="sync-panel"><div class="sync-panel-head"><div><div class="panel-kicker">LOCAL DATA CACHE</div><h2>Data synchronisation</h2><p>Previously retrieved geographic data is displayed from the local cache while eligible sources refresh in the background.</p></div><button class="btn gold-outline" id="refresh-data-cache" type="button">RETRY INCOMPLETE CHECKS</button></div><div class="sync-status-grid"><div><b id="cache-infra-status">Checking cache…</b><span>Infrastructure</span></div><div><b id="cache-last-sync">—</b><span>Last successful sync</span></div><div><b id="cache-record-count">—</b><span>Cached feature sets</span></div></div><div class="sync-progress" id="cache-sync-progress" hidden><div class="sync-progress-meta"><b id="cache-sync-stage">Preparing synchronisation…</b><strong id="cache-sync-percent">0%</strong></div><div class="sync-progress-track"><div id="cache-sync-fill" class="sync-progress-fill" style="width:0%"></div></div><div class="sync-progress-foot"><span id="cache-sync-detail">Preparing geographic tiles…</span><span id="cache-sync-eta">Estimating remaining time…</span></div></div><div class="sync-cache-detail" id="cache-detail">Cache contents are counted from successfully stored infrastructure features.</div><details class="cache-failed-details" id="cache-failed-details"><summary>Inspect failed / incomplete checks</summary><pre id="cache-failed-list">No failed or incomplete checks are recorded.</pre></details></section>
+      <div class="metric-strip sortable-metrics" id="dashboard-metrics">
+        <article class="metric-chip" data-metric-id="earthquakes"><button class="metric-drag-handle" type="button" aria-label="Drag earthquakes counter" title="Drag to reorder">⠿</button><span>EARTHQUAKES</span><b id="metric-quakes">—</b></article>
+        <article class="metric-chip" data-metric-id="natural"><button class="metric-drag-handle" type="button" aria-label="Drag natural events counter" title="Drag to reorder">⠿</button><span>NATURAL EVENTS</span><b id="metric-natural">—</b></article>
+        <article class="metric-chip" data-metric-id="conflicts"><button class="metric-drag-handle" type="button" aria-label="Drag conflict counter" title="Drag to reorder">⠿</button><span>CONFLICT RECORDS</span><b id="metric-conflicts">—</b></article>
+        <article class="metric-chip" data-metric-id="alerts"><button class="metric-drag-handle" type="button" aria-label="Drag weather alerts counter" title="Drag to reorder">⠿</button><span>GLOBAL WEATHER ALERTS</span><b id="metric-alerts">—</b></article>
+      </div>
+      <section class="panel map-panel map-panel-full">
+        <div class="map-panel-head"><div><div class="panel-kicker">INTERACTIVE GEOGRAPHIC VIEW</div><h2>Global activity</h2></div><div class="map-head-actions"><span class="projection-label" id="map-projection-label">WEB MERCATOR</span><button class="btn subtle small" id="zoom-in" title="Zoom in">+</button><button class="btn subtle small" id="zoom-out" title="Zoom out">−</button><button class="btn subtle small" id="locate-user" title="Use my location">MY LOCATION</button><button class="btn subtle small" id="reset-map">RESET VIEW</button></div></div>
+        <div class="map-stage map-stage-large" id="map-stage">
+          <div id="maplibre-map" aria-label="Interactive global map"></div>
+          <div class="map-loading" id="map-loading">Loading map styles…</div>
+          <div class="map-attribution"><a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · © OpenStreetMap contributors · NASA GIBS where selected</div>
+        </div>
+        <div class="map-underbar"><div class="map-legend" id="map-legend"></div><div class="map-map-count"><b id="mapped-count">0</b> visible records · <span id="map-coords">LAT — · LON —</span></div></div>
+      </section>
+      <div class="dashboard-layout-tools" id="dashboard-layout-tools"><button class="btn subtle small" id="manage-dashboard-widgets" type="button" aria-expanded="false">MANAGE WIDGETS ▾</button><button class="btn subtle small" id="reset-dashboard-layout" type="button">RESET LAYOUT</button><div class="dashboard-widget-manager" id="dashboard-widget-manager" hidden></div></div>
+      <div class="map-below-grid">
+        <section class="panel station-finder-panel" data-panel-id="station-finder">
+          <div class="panel-head"><button class="panel-drag-handle" aria-label="Drag to move station finder" title="Drag to move">⠿</button><div><div class="panel-kicker">ORBITAL OBJECT SEARCH</div><h2>Space station finder</h2></div><button class="btn gold-outline small" id="find-space-station" aria-expanded="false">FIND STATION ▾</button></div>
+          <div class="station-finder-window" id="station-finder-window" hidden>
+            <label>SELECT STATION<select id="space-station-select"><option value="">Load stations first</option></select></label>
+            <div class="station-finder-actions"><button class="btn gold-outline block" id="jump-space-station">GO TO STATION</button><button class="btn subtle small" id="refresh-space-station-list">↻</button></div>
+            <div id="station-finder-selected" class="small-status">Select a station to inspect and pin it.</div>
+          </div>
+          <small class="station-finder-status" id="station-finder-status">Calculated orbital positions · CelesTrak</small>
+        </section>
+        <section class="panel event-panel event-panel-below" data-panel-id="conflict-events"><div class="panel-head"><button class="panel-drag-handle" aria-label="Drag conflict events panel" title="Drag to move">⠿</button><div><div class="panel-kicker">CONFLICT MONITORING</div><h2>Conflict records</h2></div><span class="live-tag"><i></i> PUBLIC DATA</span></div><div id="stream-conflicts" class="event-stream event-stream-large"><div class="empty-state">Loading conflict records…</div></div><div class="map-footer"><span><b id="count-conflicts">0</b> records</span><button class="text-link" id="refresh-events">REFRESH ↻</button></div></section>
+        <section class="panel event-panel event-panel-below" data-panel-id="earthquakesPanel"><div class="panel-head"><button class="panel-drag-handle" aria-label="Drag earthquakes panel" title="Drag to move">⠿</button><div><div class="panel-kicker">SEISMIC ACTIVITY</div><h2>Earthquakes</h2></div></div><div id="stream-earthquakes" class="event-stream event-stream-large"><div class="empty-state">Loading earthquake records…</div></div><div class="map-footer"><span><b id="count-earthquakes">0</b> records</span></div></section>
+        <section class="panel event-panel event-panel-below" data-panel-id="natural-events"><div class="panel-head"><button class="panel-drag-handle" aria-label="Drag natural events panel" title="Drag to move">⠿</button><div><div class="panel-kicker">ENVIRONMENTAL MONITORING</div><h2>Natural events</h2></div></div><div id="stream-natural" class="event-stream event-stream-large"><div class="empty-state">Loading natural-event records…</div></div><div class="map-footer"><span><b id="count-natural">0</b> records</span></div></section>
+        <section class="panel event-panel event-panel-below" data-panel-id="weather-alerts"><div class="panel-head"><button class="panel-drag-handle" aria-label="Drag weather alerts panel" title="Drag to move">⠿</button><div><div class="panel-kicker">WEATHER EVENTS</div><h2>Global weather events</h2></div></div><div id="stream-weather" class="event-stream event-stream-large"><div class="empty-state">Loading weather warnings…</div></div><div class="map-footer"><span><b id="count-weather">0</b> records</span></div></section>
+
+          <div hidden aria-hidden="true"><span id="map-center-readout"></span><span id="map-center-detail"></span></div>
+          <section class="panel weather-panel" data-panel-id="point-weather"><div class="panel-head"><button class="panel-drag-handle" aria-label="Drag to reorder weather panel" title="Drag to reorder">⠿</button><div><div class="panel-kicker">WEATHER SEARCH</div><h2>Weather search</h2></div></div><div class="weather-location-search"><label for="weather-location-query">SEARCH LOCATION</label><div><input id="weather-location-query" type="search" placeholder="City, region or coordinates…" autocomplete="off"><button class="btn subtle small" id="weather-location-search" type="button">SEARCH</button></div><small id="weather-location-status">Search for a place or use the map centre.</small></div><div class="weather-summary" id="weather-summary"><div class="empty-state">Select a map location and request the forecast.</div></div><button class="btn gold-outline block" id="weather-at-centre">GET WEATHER HERE</button><div class="attribution-note">Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</div></section>
+        <section class="panel map-controls-panel" data-panel-id="map-controls">
+          <div class="panel-head"><button class="panel-drag-handle" aria-label="Drag to move map controls" title="Drag to move">⠿</button><div><div class="panel-kicker">MAP CONFIGURATION</div><h2>Map controls</h2></div></div>
+          <div id="map-control-popover" class="map-control-popover map-control-body">
+            
+            <div class="map-control-selects"><label>MAP STYLE<select id="map-style"><option value="dark">Dark</option><option value="liberty">Standard</option><option value="bright">Bright</option><option value="positron">Light</option><option value="fiord">Fiord</option><option value="3d">3D buildings</option><option value="topographic">Topographical</option></select></label><label>LABEL LANGUAGE<select id="map-language"><option value="en">English</option><option value="local">Native/local name</option><option value="ar">Arabic</option><option value="fr">French</option><option value="es">Spanish</option><option value="de">German</option><option value="ru">Russian</option><option value="zh">Chinese</option><option value="ja">Japanese</option></select></label></div>
+            <div class="map-control-tools"><button class="tool-btn active" data-tool="pan" id="tool-pan">↖ Pan</button><button class="tool-btn" data-tool="radius" id="tool-radius">◎ Radius</button><button class="tool-btn" id="toggle-satellite-imagery">Satellite imagery</button><button class="tool-btn" id="toggle-bathymetry">GEBCO depth / elevation</button><button class="tool-btn" id="toggle-terrain">Terrain shading</button><button class="tool-btn" id="toggle-globe">Globe projection</button></div>
+            <div class="radius-tools visible" id="radius-tools"><label>RADIUS <input id="radius-value" type="number" min="0.1" max="20000" step="0.1" value="25"><select id="radius-unit"><option value="km">km</option><option value="mi">mi</option><option value="m">m</option></select></label><button class="btn subtle small" id="add-radius-center">ADD AT CENTRE</button><button class="btn subtle small" id="clear-radii">CLEAR</button><button class="btn subtle small" id="export-geojson">GEOJSON</button><button class="btn subtle small" id="export-kml">KML</button></div>
+            <div class="layer-manager-head"><b>LAYERS</b><span id="enabled-layers">2 ACTIVE</span></div><div id="map-layer-groups" class="map-layer-groups"><div class="empty-state">Preparing layer controls…</div></div>
+            <div class="map-controls-footer"><label class="aircraft-radius-control">AIRCRAFT QUERY RADIUS <select id="aircraft-query-radius"><option value="50">50 NM</option><option value="100">100 NM</option><option value="150">150 NM</option><option value="250" selected>250 NM</option></select></label><button class="btn subtle block" id="load-aircraft">LOAD AIRCRAFT AROUND MAP CENTRE</button><button class="btn subtle block" id="load-satellites">UPDATE SPACE OBJECTS</button></div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- STATISTICS -->
+    <section class="view" id="view-statistics">
+      <div class="page-head"><div><div class="eyebrow">WORLD DEVELOPMENT INDICATORS</div><h1>World statistics</h1><p>Published observations from the World Bank, with source years shown for each indicator.</p></div><div class="updated">SOURCE <strong>WORLD BANK</strong></div></div>
+      <div class="statistics-toolbar panel"><label>GEOGRAPHY <select id="stats-country"><option value="WLD">World</option></select></label><button class="btn gold" id="load-statistics">LOAD INDICATORS</button><span class="small-status" id="stats-status">Select a geography.</span></div>
+      <div class="indicator-grid" id="indicator-grid"><div class="panel empty-state large-empty">Load published indicators to display the latest available observations.</div></div>
+      <div class="panel chart-panel"><div class="panel-head"><div><div class="panel-kicker">HISTORICAL SERIES</div><h2 id="chart-title">Indicator history</h2></div><select id="chart-indicator"><option value="SP.POP.TOTL">Population</option><option value="NY.GDP.MKTP.CD">GDP</option><option value="NY.GDP.MKTP.KD.ZG">GDP growth</option><option value="SP.DYN.LE00.IN">Life expectancy</option><option value="EN.ATM.CO2E.PC">CO₂ per capita</option><option value="EG.ELC.ACCS.ZS">Access to electricity</option><option value="AG.PRD.FOOD.XD">Food production index</option><option value="AG.YLD.CREL.KG">Cereal yield</option><option value="NV.AGR.TOTL.ZS">Agriculture value added</option><option value="GC.DOD.TOTL.GD.ZS">Government debt</option><option value="NE.EXP.GNFS.ZS">Exports</option></select></div><div id="indicator-chart" class="indicator-chart"><div class="empty-state">A historical series will appear after loading indicators.</div></div><div class="chart-foot" id="chart-foot">Values are published observations, not real-time measurements.</div></div>
+      <div class="attribution-note">World Development Indicators by <a href="https://data.worldbank.org/" target="_blank" rel="noopener">World Bank</a>. Licensed under CC BY 4.0 with applicable World Bank terms.</div>
+    </section>
+
+    <!-- COUNTRY PROFILES -->
+    <section class="view" id="view-countries">
+      <div class="page-head"><div><div class="eyebrow">NATIONAL INDICATORS</div><h1>Country profiles</h1><p>Demographic, economic, health, energy and environmental indicators by country.</p></div></div>
+      <div class="country-search panel"><label>FIND A COUNTRY <input id="country-search" type="search" placeholder="Search country name…" autocomplete="off"></label><select id="country-select"><option value="UG">Uganda</option></select><button class="btn gold" id="load-country">OPEN PROFILE</button></div>
+      <div class="country-hero" id="country-hero"><div><div class="panel-kicker">COUNTRY PROFILE</div><h2>Uganda</h2><p>Load a country to see its latest published indicators.</p></div></div>
+      <div class="indicator-grid" id="country-indicators"><div class="panel empty-state large-empty">Select a country to load its profile.</div></div>
+      <div class="panel chart-panel"><div class="panel-head"><div><div class="panel-kicker">HISTORICAL SERIES</div><h2 id="country-chart-title">Country indicator history</h2></div><select id="country-chart-indicator"><option value="SP.POP.TOTL">Population</option><option value="NY.GDP.MKTP.CD">GDP</option><option value="NY.GDP.PCAP.CD">GDP per capita</option><option value="SP.DYN.LE00.IN">Life expectancy</option><option value="FP.CPI.TOTL.ZG">Inflation</option><option value="AG.PRD.FOOD.XD">Food production index</option><option value="AG.YLD.CREL.KG">Cereal yield</option><option value="NV.AGR.TOTL.ZS">Agriculture value added</option></select></div><div id="country-chart" class="indicator-chart"><div class="empty-state">Select a country to load history.</div></div></div>
+      <div class="attribution-note">Source: <a href="https://datahelpdesk.worldbank.org/knowledgebase/articles/889392-about-the-indicators-api" target="_blank" rel="noopener">World Bank Indicators API</a>. Latest available reporting year is shown for each observation.</div>
+    </section>
+
+    <!-- NEWS -->
+    <section class="view" id="view-news">
+      <div class="page-head"><div><div class="eyebrow">INTERNATIONAL MEDIA MONITORING</div><h1>News</h1><p>Search indexed news coverage and open each report at its publisher.</p></div><div class="updated">INDEX <strong>GDELT DOC 2.0</strong></div></div>
+      <form class="news-search panel" id="news-form"><label>SEARCH NEWS <input id="news-query" type="search" value="Africa OR conflict OR economy" placeholder="Search keywords, countries or organisations"></label><select id="news-window"><option value="1d">Past 24 hours</option><option value="3d" selected>Past 3 days</option><option value="7d">Past 7 days</option></select><button class="btn gold" type="submit">SEARCH</button></form>
+      <div class="news-meta" id="news-meta">Search results are indexed from international news coverage; they do not independently verify reported events.</div>
+      <div id="news-results" class="news-results"><div class="panel empty-state large-empty">Run a search to retrieve recent news coverage.</div></div>
+      <div class="attribution-note">News discovery by <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener">GDELT Project</a>. Headlines and links remain with original publishers; article text is not reproduced.</div>
+    </section>
+
+    <!-- SPACE AND AIR -->
+    <section class="view" id="view-space" hidden>
+      <div class="page-head"><div><div class="eyebrow">SPACE SITUATIONAL AWARENESS</div><h1>Space & air</h1><p>Public orbital elements and receiver-derived aircraft positions.</p></div></div>
+      <div class="space-grid">
+        <section class="panel space-panel"><div class="panel-head"><div><div class="panel-kicker">ORBITAL OBJECTS</div><h2>Space stations</h2></div><button class="btn subtle small" id="refresh-space">UPDATE</button></div><div class="space-note">Positions are calculated locally from public CelesTrak orbital elements using a simplified two-body propagator. They are estimates, not radar observations or collision-avoidance data.</div><div id="satellite-list" class="data-list"><div class="empty-state">Load current orbital elements.</div></div><div class="attribution-note">Orbital elements: <a href="https://celestrak.org/NORAD/elements/" target="_blank" rel="noopener">CelesTrak</a>.</div></section>
+        <section class="panel space-panel"><div class="panel-head"><div><div class="panel-kicker">AIRCRAFT SURVEILLANCE</div><h2>Aircraft near map centre</h2></div><label class="small-inline-select">RADIUS<select id="aircraft-query-radius-space"><option value="50">50 NM</option><option value="100">100 NM</option><option value="150">150 NM</option><option value="250" selected>250 NM</option></select></label><button class="btn subtle small" id="refresh-aircraft">QUERY</button></div><div class="space-note">ADS-B receiver coverage is community supplied. Select a map centre on the Situation Map before querying; the maximum query radius is 250 nautical miles. Aircraft classifications are indicative and may be unknown when registration data is insufficient.</div><div id="aircraft-list" class="data-list"><div class="empty-state">No aircraft query has been made.</div></div><div class="attribution-note">Aircraft positions: <a href="https://www.adsb.lol/" target="_blank" rel="noopener">ADS-B.lol</a> · ODbL 1.0.</div></section>
+      </div>
+    </section>
+
+    <!-- CURRENCY -->
+    <section class="view" id="view-finances">
+      <div class="page-head"><div><div class="eyebrow">CURRENCY & DIGITAL ASSETS</div><h1>Currency</h1><p>Public cryptocurrency market data and official foreign-exchange reference rates.</p></div><div class="updated">MARKET DATA <strong>PUBLIC FEEDS</strong></div></div>
+      <section class="panel finance-bitcoin"><div class="panel-head"><div><div class="panel-kicker">CRYPTOCURRENCY MARKETS</div><h2>Exchange prices</h2></div><button class="btn subtle small" id="refresh-crypto">REFRESH MARKETS</button></div><div id="crypto-market-grid" class="crypto-market-grid"><div class="empty-state">Loading public exchange markets…</div></div><div id="crypto-provider-status" class="small-status">Prices are exchange-specific; timestamps are shown per source.</div></section>
+      <section class="panel market-terminal"><div class="market-terminal-head"><div><div class="panel-kicker">MARKET TERMINAL</div><h2>Selected trading pair</h2></div><label>MARKET<select id="market-pair"><option>BTC-USD</option><option>ETH-USD</option><option>SOL-USD</option><option>XRP-USD</option><option>DOGE-USD</option><option>LTC-USD</option><option>ADA-USD</option></select></label></div><div id="market-ticker" class="market-ticker"><b>BTC-USD</b><span>Waiting for exchange quote…</span></div><div class="market-chart-toolbar"><b>PRICE / VOLUME</b><div id="market-timeframes"><button class="btn subtle small" data-market-range="10m">10M</button><button class="btn subtle small active" data-market-range="1h">1H</button><button class="btn subtle small" data-market-range="3h">3H</button><button class="btn subtle small" data-market-range="6h">6H</button><button class="btn subtle small" data-market-range="12h">12H</button><button class="btn subtle small" data-market-range="24h">24H</button><button class="btn subtle small" data-market-range="7d">7D</button><button class="btn subtle small" data-market-range="30d">30D</button><button class="btn subtle small" data-market-range="all">ALL TIME</button></div></div><div id="market-chart" class="market-chart"><div class="empty-state">Select a market to load historical candles.</div></div><div class="market-depth-grid"><section><div class="panel-kicker">RECENT TRADES</div><div id="market-trades" class="market-data-list"><div class="empty-state">Waiting for trades…</div></div></section><section><div class="panel-kicker">ORDERS · ORDER BOOK</div><div class="market-book-head"><span>BIDS</span><span>ASKS</span></div><div id="market-orderbook" class="market-orderbook"><div class="empty-state">Waiting for order-book snapshot…</div></div></section></div><div id="market-terminal-status" class="small-status">Public Coinbase market data · No trading or account access.</div></section>
+      <section class="panel finance-bitcoin"><div class="panel-head"><div><div class="panel-kicker">BITCOIN BLOCKCHAIN</div><h2>Recently confirmed blocks</h2><p>Latest confirmed Bitcoin blocks, retrieved from a public block-explorer API.</p></div><button class="btn subtle small" id="refresh-bitcoin-blocks" type="button">REFRESH BLOCKS</button></div><div id="bitcoin-blocks" class="bitcoin-blocks"><div class="empty-state">Recent blocks have not been loaded.</div></div><div id="bitcoin-blocks-status" class="small-status">Block information is separate from exchange trading prices.</div></section>
+      <section class="panel fx-panel"><div class="panel-head"><div><div class="panel-kicker">UNIFIED CONVERTER</div><h2>Currency & cryptocurrency conversion</h2></div><button class="btn subtle small" id="refresh-fx">UPDATE REFERENCE RATES</button></div>
+        <div class="fx-controls"><label>AMOUNT<input id="fx-amount" type="number" min="0" step="any" value="1"></label><label>FROM<select id="fx-base"><option value="USD">USD · US Dollar</option><option value="UGX" selected>UGX · Uganda Shilling</option><option value="BTC">BTC · Bitcoin</option><option value="ETH">ETH · Ether</option><option value="GBP">GBP · Pound Sterling</option></select></label><label>TO<select id="fx-quote"><option value="UGX">UGX · Uganda Shilling</option><option value="USD">USD · US Dollar</option><option value="GBP">GBP · Pound Sterling</option><option value="BTC">BTC · Bitcoin</option><option value="ETH">ETH · Ether</option></select></label><button class="btn gold" id="convert-fx">CONVERT</button></div>
+        <div id="fx-result" class="fx-result">Select any supported currency or cryptocurrency.</div><div id="fx-meta" class="small-status">FX uses dated reference rates; cryptocurrencies use exchange-specific market prices.</div>
+      </section>
+    </section>
+
+    <!-- COMMODITIES -->
+    <section class="view" id="view-commodities">
+      <div class="page-head"><div><div class="eyebrow">DAILY COMMODITY PRICES</div><h1>Commodities</h1><p>Latest available daily benchmark prices from public government datasets.</p></div><button class="btn subtle small" id="refresh-commodities">UPDATE DAILY DATA</button></div>
+      <div class="commodity-meta-strip"><span id="commodities-status">Commodity data has not been loaded.</span><span>PUBLIC DATA · NO API KEY</span></div>
+      <section class="panel commodity-progress-panel" id="commodity-progress-panel"><div class="commodity-progress-head"><b id="commodity-progress-stage">Ready</b><span id="commodity-progress-percent">0%</span></div><div class="commodity-progress-track"><div id="commodity-progress-fill" class="commodity-progress-fill" style="width:0%"></div></div><small id="commodity-progress-detail">The application checks source frequency and reuse metadata before making a series available.</small></section>
+      <section class="panel commodity-picker-panel"><div class="commodity-picker-head"><div><div class="panel-kicker">DISPLAY SELECTION</div><h2>Available commodities</h2></div><div class="commodity-picker-actions"><button class="btn subtle small" id="commodities-select-all">SELECT ALL</button><button class="btn subtle small" id="commodities-select-none">DESELECT ALL</button><button class="btn gold-outline small" id="toggle-commodity-picker" aria-expanded="false">CHOOSE COMMODITIES ▾</button></div></div><div id="commodity-picker" class="commodity-picker" hidden><div class="commodity-picker-search"><input id="commodity-filter" type="search" placeholder="Filter available commodities…"></div><div id="commodity-picker-groups"></div></div><div class="commodity-selected-summary" id="commodity-selected-summary">No commodity series selected.</div></section>
+      <div id="commodities-grid" class="commodities-grid"><div class="panel empty-state">Commodity observations have not been loaded.</div></div>
+      <div class="panel commodity-methodology"><div class="panel-kicker">OBSERVATION POLICY</div><h2>Published observations, not invented daily prices</h2><p>Every series shows its actual observation date and unit. Bulk manifest refresh frequency does not change an underlying series frequency. Weekly and monthly observations are not relabelled as daily prices. Only series passing the source-frequency and reuse checks appear in the selection list.</p><div class="attribution-note">Sources: <a href="https://www.eia.gov/opendata/bulkfiles.php" target="_blank" rel="noopener">EIA bulk downloads</a> and <a href="https://www.frankfurter.dev/" target="_blank" rel="noopener">Frankfurter</a> precious-metal reference rates. No API keys required.</div></div>
+    </section>
+
+    <!-- DOMAIN QUERY -->
+    <section class="view" id="view-research">
+      <div class="page-head"><div><div class="eyebrow">DOMAIN AND NETWORK RESEARCH</div><h1>Domain Query</h1><p>Retrieve domain registration, nameserver, network and approximate server-location information. Save complete lookup records locally for later review.</p></div><div class="updated">STORAGE <strong>LOCAL SQLITE</strong></div></div>
+      <section class="panel research-panel"><div class="panel-head"><div><div class="panel-kicker">DOMAIN REGISTRATION</div><h2>Domain lookup</h2></div></div><form id="rdap-form" class="inline-form"><input id="rdap-domain" type="text" placeholder="example.com" autocomplete="off"><button class="btn gold" type="submit">LOOK UP</button></form><div id="rdap-results" class="result-box"><div class="empty-state">Enter a domain to retrieve its public registration record.</div></div><div class="attribution-note">Public registration information is retrieved using IANA RDAP bootstrap discovery and authoritative registry services.</div></section>
+      <section class="panel saved-domain-panel"><div class="panel-head"><div><div class="panel-kicker">LOCAL RESEARCH ARCHIVE</div><h2>Saved domain queries</h2></div><button class="btn subtle small" id="refresh-saved-domains" type="button">REFRESH LIST</button></div><div id="saved-domain-queries" class="saved-domain-queries"><div class="empty-state">Saved domain queries will appear here.</div></div></section>
+    </section>
+
+    <!-- SOURCES -->
+    <section class="view" id="view-sources">
+      <div class="page-head"><div><div class="eyebrow">DATA PROVENANCE</div><h1>Data</h1><p>Provider register, persistent cache diagnostics and connection conditions.</p></div><div class="updated">CONNECTORS <strong id="source-total">—</strong></div></div>
+      <div class="source-summary"><div><b id="source-active">—</b><span>active sources</span></div><div><b>0</b><span>paid connectors</span></div><div><b>0</b><span>subscription dependencies</span></div></div>
+      <section class="panel cache-diagnostics-panel"><div class="panel-head"><div><div class="panel-kicker">PERSISTENT LOCAL STORAGE</div><h2>Geographic and map-overlay cache</h2><p>Measured from the existing browser-origin IndexedDB records and browser storage estimate. Cache survives map-view changes within this Edge profile and the same local origin.</p></div><button class="btn subtle small" id="refresh-cache-diagnostics" type="button">UPDATE DIAGNOSTICS</button></div><div class="cache-diagnostics-grid"><div><b id="cache-size-total">Measuring…</b><span>Total geographic cache payload</span></div><div><b id="cache-size-infra">—</b><span>Infrastructure storage</span></div><div><b id="cache-size-tiles">—</b><span>Cached tile counts</span></div><div><b id="cache-feature-categories">—</b><span>Stored features by category</span></div><div><b id="cache-storage-by-dataset">—</b><span>Storage by dataset / provider</span></div><div><b id="cache-size-overlays">—</b><span>Satellite / terrain / bathymetry tiles</span></div><div><b id="cache-origin-usage">—</b><span>Browser origin storage usage</span></div><div><b id="cache-last-sync-data">—</b><span>Last successful sync</span></div><div><b id="cache-last-attempt">—</b><span>Last attempted sync</span></div><div><b id="cache-failed-count">—</b><span>Failed / incomplete tiles</span></div></div><details class="cache-failed-details"><summary>Inspect failed / incomplete checks</summary><pre id="cache-failed-list-data">No failed or incomplete checks are recorded.</pre></details></section>
+      <div class="panel source-panel"><div class="source-table-head"><span>PROVIDER</span><span>ACCESS</span><span>COVERAGE</span><span>DATA CONDITIONS</span></div><div id="source-list"><div class="empty-state">Loading source register…</div></div></div>
+      <section class="panel infrastructure-diagnostics-panel"><div class="panel-head"><div><div class="panel-kicker">CONNECTION DIAGNOSTICS</div><h2>Infrastructure data connections</h2><p>Test the certificate-verified HTTPS connections used for mapped infrastructure. No map data is downloaded by this test.</p></div><button class="btn gold-outline" id="test-infrastructure-connections">TEST CONNECTIONS</button></div><div id="infrastructure-diagnostics-results" class="infrastructure-diagnostics-results"><div class="empty-state">Run a connection test to inspect the public Overpass endpoints.</div></div><div class="attribution-note">Certificate verification remains enabled. A successful TLS test confirms the HTTPS certificate chain, not that an endpoint has available map data.</div></section>
+    </section>
+
+    <footer class="app-footer"><span>CONTEXT 0.4.5 <i>·</i> OSINT</span><span>NO PAID DATA SERVICES <i>·</i> LOCAL RESEARCH STORAGE <i>·</i> NO ACCOUNT</span></footer>
+  </main>
+</div>
+<dialog id="conflict-report-dialog" class="context-dialog"><div class="dialog-head"><div><div class="panel-kicker">EVENT CONTEXT</div><h2 id="conflict-report-title">Conflict event report</h2></div><button id="close-conflict-report" class="btn subtle small">CLOSE</button></div><div id="conflict-report-body" class="conflict-report-body"></div><div class="panel-head"><h3>Related reporting</h3><span id="conflict-news-status" class="small-status"></span></div><div id="conflict-related-news" class="conflict-related-news"><div class="empty-state">Related news loads when a report is opened.</div></div></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

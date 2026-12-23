@@ -1,0 +1,1342 @@
+#!/usr/bin/env python3
+"""Context 0.4.5 — local-first OSINT dashboard.
+
+Only Python's standard library is required. The server binds to loopback only.
+Public data sources are proxied with caching and explicit attribution metadata.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import json
+import mimetypes
+import os
+import re
+import sqlite3
+import threading
+import time
+import ssl
+import socket
+import zipfile
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parent
+DATA_DIR = ROOT / "data"
+DATA_DIR.mkdir(exist_ok=True)
+HOST = os.environ.get("CONTEXT_HOST", "127.0.0.1")
+PORT = int(os.environ.get("CONTEXT_PORT", "8787"))
+USER_AGENT = "ContextLocal/0.4.5 (personal research dashboard; local installation)"
+CACHE: dict[str, dict[str, Any]] = {}
+CACHE_LOCK = threading.RLock()
+DB_PATH = DATA_DIR / "context.sqlite3"
+
+INDICATORS = {
+    "SP.POP.TOTL": ("Population", "people", "Demographics"),
+    "NY.GDP.MKTP.CD": ("GDP, current US$", "US$", "Economy"),
+    "NY.GDP.PCAP.CD": ("GDP per capita, current US$", "US$ per person", "Economy"),
+    "NY.GDP.MKTP.KD.ZG": ("GDP growth", "% annual", "Economy"),
+    "FP.CPI.TOTL.ZG": ("Inflation, consumer prices", "% annual", "Economy"),
+    "SL.UEM.TOTL.ZS": ("Unemployment", "% of labour force", "Economy"),
+    "SP.DYN.LE00.IN": ("Life expectancy at birth", "years", "Health"),
+    "SH.DYN.MORT": ("Under-five mortality", "per 1,000 live births", "Health"),
+    "SH.XPD.CHEX.GD.ZS": ("Current health expenditure", "% of GDP", "Health"),
+    "EG.FEC.RNEW.ZS": ("Renewable energy consumption", "% of total final energy", "Energy"),
+    "EG.ELC.ACCS.ZS": ("Access to electricity", "% of population", "Energy"),
+    "EN.ATM.CO2E.PC": ("CO₂ emissions per capita", "metric tonnes per person", "Environment"),
+    "AG.LND.FRST.ZS": ("Forest area", "% of land area", "Environment"),
+    "ER.H2O.FWAG.ZS": ("Agricultural freshwater withdrawals", "% of total freshwater withdrawals", "Water"),
+    "IT.NET.USER.ZS": ("Individuals using the Internet", "% of population", "Connectivity"),
+    "SE.ADT.LITR.ZS": ("Adult literacy rate", "% ages 15+", "Education"),
+    "SP.URB.TOTL.IN.ZS": ("Urban population", "% of total", "Demographics"),
+    "SP.DYN.TFRT.IN": ("Fertility rate", "births per woman", "Demographics"),
+    "NV.AGR.TOTL.ZS": ("Agriculture value added", "% of GDP", "Food & agriculture"),
+    "NV.AGR.TOTL.CD": ("Agriculture value added", "current US$", "Food & agriculture"),
+    "AG.PRD.FOOD.XD": ("Food production index", "2014–2016 = 100", "Food & agriculture"),
+    "AG.LND.ARBL.ZS": ("Arable land", "% of land area", "Food & agriculture"),
+    "AG.YLD.CREL.KG": ("Cereal yield", "kg per hectare", "Food & agriculture"),
+    "AG.LND.AGRI.ZS": ("Agricultural land", "% of land area", "Food & agriculture"),
+    "NE.EXP.GNFS.ZS": ("Exports of goods and services", "% of GDP", "Trade"),
+    "NE.IMP.GNFS.ZS": ("Imports of goods and services", "% of GDP", "Trade"),
+    "GC.DOD.TOTL.GD.ZS": ("Central government debt", "% of GDP", "Public finance"),
+    "SH.STA.MMRT": ("Maternal mortality ratio", "per 100,000 live births", "Health"),
+    "SH.MED.PHYS.ZS": ("Physicians", "per 1,000 people", "Health"),
+    "EG.USE.PCAP.KG.OE": ("Energy use per capita", "kg oil equivalent per person", "Energy"),
+    "EG.ELC.RNEW.ZS": ("Renewable electricity output", "% of total", "Energy"),
+}
+
+SOURCES = [
+    {"name": "OpenStreetMap", "category": "Basemap", "access": "Public map tiles; no key", "coverage": "Global", "url": "https://www.openstreetmap.org/copyright", "licence": "ODbL 1.0; visible attribution. Standard tile server is best-effort and subject to its usage policy."},
+    {"name": "USGS Earthquake Hazards Program", "category": "Earthquakes", "access": "Public GeoJSON; no key", "coverage": "Global", "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php", "licence": "USGS public data; source attribution retained."},
+    {"name": "NASA EONET", "category": "Natural events", "access": "Public API; no key", "coverage": "Global; supported EONET categories with Point and Polygon geometries", "url": "https://eonet.gsfc.nasa.gov/docs/v3", "licence": "NASA event metadata; source identifiers and original event links retained."},
+    {"name": "WMO CAP warning directory / national issuers", "category": "Weather alerts", "access": "Public CAP feeds; no key for participating issuers", "coverage": "Participating national authorities; coverage varies by country", "url": "https://severeweather.wmo.int/sources.html", "licence": "National issuing-authority feeds; source, alert validity and geographic coverage retained."},
+    {"name": "Uganda Department of Meteorology CAP", "category": "Weather alerts", "access": "Public unauthenticated CAP feed; no key", "coverage": "Uganda", "url": "https://wids.mwe.go.ug/api/v1/cap/all", "licence": "Official national warnings; original warning links and validity retained."},
+    {"name": "GDACS", "category": "Global disaster alerts", "access": "Public RSS/API; no key", "coverage": "Global significant sudden-onset disasters", "url": "https://www.gdacs.org/xml/rss.xml", "licence": "Acknowledge Global Disaster Awareness and Coordination System; event alerts are not a substitute for national warnings."},
+    {"name": "NOAA / National Weather Service", "category": "Weather alerts", "access": "Public API; no key", "coverage": "United States", "url": "https://www.weather.gov/documentation/services-web-api", "licence": "U.S. government public information; user agent supplied."},
+    {"name": "Open-Meteo", "category": "Weather forecasts", "access": "Free public API; no key", "coverage": "Global", "url": "https://open-meteo.com/", "licence": "CC BY 4.0; non-commercial free tier; attribution displayed."},
+    {"name": "World Bank Indicators API", "category": "Statistics", "access": "Public API; no key", "coverage": "Global", "url": "https://datahelpdesk.worldbank.org/knowledgebase/articles/889392-about-the-indicators-api", "licence": "CC BY 4.0 with World Bank-specific dispute provisions; attribution displayed."},
+    {"name": "GDELT Project", "category": "News research", "access": "Public API; no key", "coverage": "International news coverage", "url": "https://www.gdeltproject.org/", "licence": "Free access; attribution and original publisher links retained. Article text is not republished."},
+    {"name": "UCDP Candidate Events Dataset", "category": "Conflict events", "access": "Public CSV download; no key", "coverage": "Global; monthly candidate events", "url": "https://ucdp.uu.se/downloads/index.html", "licence": "CC BY 4.0; cite Davies, Pettersson & Öberg (2026), Journal of Peace Research, DOI 10.1093/jopres/xjag046. Candidate status is labelled."},
+    {"name": "CelesTrak", "category": "Orbital elements", "access": "Public GP/OMM data; no key", "coverage": "Space stations and 100-or-so brightest satellites", "url": "https://celestrak.org/NORAD/elements/", "licence": "Public orbital element data; source credit and responsible request rates."},
+    {"name": "satellite.js", "category": "Orbital propagation", "access": "Open-source JavaScript library; no key", "coverage": "SGP4/SDP4 propagation for available orbital elements", "url": "https://github.com/shashwatak/satellite-js", "licence": "MIT License."},
+    {"name": "ADS-B.lol", "category": "Aircraft positions", "access": "Public API; no key", "coverage": "Community receiver coverage; local query radius up to 250 NM", "url": "https://www.adsb.lol/docs/open-data/api", "licence": "ODbL 1.0; attribution displayed; public request limits respected."},
+    {"name": "adsb.fi", "category": "Aircraft positions", "access": "Public API; no key", "coverage": "Community receiver coverage; used as alternate provider", "url": "https://www.adsb.fi/", "licence": "Personal/non-commercial use and request limits; source attribution retained."},
+    {"name": "RDAP.org / ICANN RDAP", "category": "Domain research", "access": "Public lookup; no key", "coverage": "Supported domain registries", "url": "https://rdap.org/", "licence": "Public registration data; source and registrar references retained."},
+    {"name": "Coinbase Exchange", "category": "Cryptocurrency markets", "access": "Public REST and WebSocket market-data feeds; no key", "coverage": "Supported USD crypto pairs", "url": "https://docs.cdp.coinbase.com/exchange/docs/websocket-overview", "licence": "Exchange public market data; rate limits and exchange terms apply."},
+    {"name": "Kraken", "category": "Cryptocurrency markets", "access": "Public WebSocket ticker feed; no key", "coverage": "Supported crypto pairs", "url": "https://docs.kraken.com/api/docs/websocket-v2/ticker", "licence": "Exchange public market data; rate limits and exchange terms apply."},
+    {"name": "Bitfinex", "category": "Cryptocurrency markets", "access": "Public WebSocket ticker feed; no key", "coverage": "Supported crypto pairs", "url": "https://docs.bitfinex.com/docs/ws-public", "licence": "Exchange public market data; rate limits and exchange terms apply."},
+    {"name": "Frankfurter", "category": "Foreign exchange", "access": "Public API; no key", "coverage": "Central-bank reference rates including UGX", "url": "https://api.frankfurter.dev/v2/rates?base=USD", "licence": "Public reference-rate API; no key; rate dates retained per currency pair."},
+    {"name": "Frankfurter v2 Precious Metals", "category": "Daily precious-metal reference prices", "access": "Public API; no key", "coverage": "Gold, silver, platinum and palladium where published", "url": "https://www.frankfurter.dev/", "licence": "Retain provider attribution; rates are reference prices with their actual observation dates."},
+    {"name": "EIA Bulk Data", "category": "Daily energy commodity prices", "access": "Public bulk ZIP downloads; no key", "coverage": "Daily EIA energy price series where published", "url": "https://www.eia.gov/opendata/bulkfiles.php", "licence": "EIA public-domain data; series with third-party copyright restrictions are excluded."},
+    {"name": "OpenFreeMap", "category": "Vector basemaps", "access": "Public styles; no key", "coverage": "Global", "url": "https://openfreemap.org/", "licence": "Open map tiles; underlying OSM/OpenMapTiles attribution displayed."},
+    {"name": "NASA GIBS", "category": "Satellite imagery", "access": "Public WMTS; no key", "coverage": "Global imagery products", "url": "https://nasa-gibs.github.io/gibs-api-docs/", "licence": "NASA ESDIS acknowledgement retained; product-specific temporal and resolution limits; Context uses a 24-hour local revalidation window."},
+    {"name": "Terrain Tiles (Mapzen / AWS Open Data)", "category": "Terrain elevation", "access": "Public S3 tiles; no key", "coverage": "Global bare-earth terrain tiles", "url": "https://registry.opendata.aws/terrain-tiles/", "licence": "Mapzen dataset credits and underlying-source attribution required; Context uses a 30-day local revalidation window; see Tilezen attribution guidance."},
+    {"name": "GEBCO 2026 WMS", "category": "Bathymetry and elevation", "access": "Public WMS; no key", "coverage": "Global ocean depth and land elevation visualisation", "url": "https://www.gebco.net/data-products/gebco-web-services/web-map-service", "licence": "GEBCO_2026 Grid is public domain; acknowledge GEBCO Bathymetric Compilation Group 2026 (2026), DOI 10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa. Context uses a 30-day local revalidation window. Not for navigation or safety at sea."},
+    {"name": "OpenStreetMap Overpass", "category": "Transport, energy and communications infrastructure", "access": "Public query service; no key", "coverage": "Mapped OSM features in zoomed map bounds", "url": "https://overpass-api.de/", "licence": "ODbL 1.0; attribution. Queries are bounded to visible map areas and cached."},
+    {"name": "PeeringDB", "category": "Internet network facilities", "access": "Public guest read API; no key", "coverage": "Facilities, networks and exchange presences", "url": "https://www.peeringdb.com/apidocs/", "licence": "Public guest data; query limits apply; source attribution displayed."},
+
+
+]
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _ssl_contexts():
+    """Use verified TLS with OS roots and the bundled Mozilla CA store as fallback."""
+    contexts = [ssl.create_default_context()]
+    bundle = Path(__file__).resolve().parent / "cacert.pem"
+    try:
+        if bundle.exists():
+            contexts.append(ssl.create_default_context(cafile=str(bundle)))
+    except Exception:
+        pass
+    try:
+        import certifi  # type: ignore
+        contexts.append(ssl.create_default_context(cafile=certifi.where()))
+    except Exception:
+        pass
+    # Deduplicate contexts by their verification store configuration is not exposed;
+    # repeated attempts are harmless, and certificate verification remains enabled.
+    return contexts
+
+
+def fetch_bytes(url: str, timeout: int = 25, accept: str = "application/json, text/csv;q=0.9, */*;q=0.8", max_bytes: int = 80_000_000, data: bytes | None = None, content_type: str | None = None) -> bytes:
+    headers = {"User-Agent": USER_AGENT, "Accept": accept}
+    if content_type:
+        headers["Content-Type"] = content_type
+    last_error = None
+    for context in _ssl_contexts():
+        req = urllib.request.Request(url, data=data, headers=headers, method="POST" if data is not None else "GET")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=context) as response:
+                raw = response.read(max_bytes + 1)
+                if len(raw) > max_bytes:
+                    raise ValueError("The upstream response exceeded the configured size limit.")
+                return raw
+        except urllib.error.HTTPError as exc:
+            snippet = ""
+            try:
+                snippet = exc.read(700).decode("utf-8", errors="replace").strip()
+            except Exception:
+                pass
+            raise RuntimeError(f"HTTP {exc.code} from {urllib.parse.urlparse(url).netloc}: {snippet[:320] or exc.reason}") from exc
+        except urllib.error.URLError as exc:
+            last_error = exc
+            reason = getattr(exc, "reason", exc)
+            # Try the next verified root bundle only for a TLS trust failure.
+            if "CERTIFICATE_VERIFY_FAILED" not in str(reason):
+                raise RuntimeError(f"Connection error contacting {urllib.parse.urlparse(url).netloc}: {reason}") from exc
+        except TimeoutError as exc:
+            raise RuntimeError(f"Connection timed out contacting {urllib.parse.urlparse(url).netloc}.") from exc
+    reason = getattr(last_error, "reason", last_error)
+    raise RuntimeError(f"TLS certificate validation failed contacting {urllib.parse.urlparse(url).netloc}. Certificate checks remain enabled. Check Windows root certificates or the Python CA bundle. Detail: {reason}") from last_error
+
+
+def fetch_json(url: str, timeout: int = 25) -> Any:
+    raw = fetch_bytes(url, timeout=timeout, accept="application/json, application/geo+json;q=0.9, */*;q=0.8")
+    try:
+        data = json.loads(raw.decode("utf-8-sig", errors="replace"))
+    except json.JSONDecodeError as exc:
+        sample = raw[:240].decode("utf-8", errors="replace").strip().replace("\n", " ")
+        raise RuntimeError(f"Non-JSON response from {urllib.parse.urlparse(url).netloc}: {sample}") from exc
+    return data
+
+
+def cached(key: str, ttl: int, loader: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    now = time.time()
+    with CACHE_LOCK:
+        old = CACHE.get(key)
+        if old and now - old["stored_at"] < ttl:
+            out = dict(old["payload"])
+            out.update(cache="fresh", cache_age_seconds=int(now - old["stored_at"]))
+            return out
+    try:
+        payload = loader()
+        with CACHE_LOCK:
+            CACHE[key] = {"stored_at": now, "payload": payload}
+        out = dict(payload)
+        out.update(cache="updated", cache_age_seconds=0)
+        return out
+    except Exception as exc:
+        with CACHE_LOCK:
+            old = CACHE.get(key)
+        if old:
+            out = dict(old["payload"])
+            out.update(cache="stale", cache_age_seconds=int(now - old["stored_at"]), warning=f"Refresh failed; showing cached data ({type(exc).__name__}).")
+            return out
+        return {"status": "unavailable", "source": key, "retrieved_at": utc_now(), "count": 0, "items": [], "error": str(exc), "error_type": type(exc).__name__}
+
+
+def load_earthquakes() -> dict[str, Any]:
+    data = fetch_json("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson")
+    items = []
+    for f in data.get("features", []):
+        p = f.get("properties") or {}
+        c = (f.get("geometry") or {}).get("coordinates") or []
+        if len(c) < 2:
+            continue
+        items.append({"id": f.get("id"), "title": p.get("title") or "Earthquake", "place": p.get("place"), "magnitude": p.get("mag"), "time": datetime.fromtimestamp((p.get("time") or 0) / 1000, timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z") if p.get("time") else None, "url": p.get("url"), "lat": c[1], "lon": c[0], "depth_km": c[2] if len(c) > 2 else None, "source": "USGS", "kind": "earthquake"})
+    items.sort(key=lambda x: x.get("time") or "", reverse=True)
+    return {"status": "live", "source": "USGS Earthquake Hazards Program", "source_url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php", "retrieved_at": utc_now(), "count": len(items), "items": items, "coverage": "Global all-day GeoJSON feed."}
+
+
+def walk_coords(value: Any):
+    if isinstance(value, list):
+        if len(value) >= 2 and isinstance(value[0], (int, float)) and isinstance(value[1], (int, float)):
+            yield value[0], value[1]
+        else:
+            for v in value:
+                yield from walk_coords(v)
+
+
+def load_natural_events() -> dict[str, Any]:
+    data = fetch_json("https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=500")
+    items = []
+    point_count = polygon_count = 0
+    for event in data.get("events", []):
+        geometries = event.get("geometry") or []
+        if not geometries:
+            continue
+        # Preserve the full latest geometry; the point is only a convenient marker.
+        geometry = geometries[-1]
+        geom_type = str(geometry.get("type") or "")
+        coords = geometry.get("coordinates")
+        pts = list(walk_coords(coords))
+        if not pts:
+            continue
+        lon = sum(p[0] for p in pts) / len(pts)
+        lat = sum(p[1] for p in pts) / len(pts)
+        cats = [c.get("title") for c in event.get("categories", []) if c.get("title")]
+        src = [s.get("id") for s in event.get("sources", []) if s.get("id")]
+        if geom_type.lower() == "polygon" or geom_type.lower() == "multipolygon":
+            polygon_count += 1
+        else:
+            point_count += 1
+        items.append({"id": event.get("id"), "title": event.get("title") or "Natural event", "category": ", ".join(cats) or "Natural event", "time": geometry.get("date"), "lat": lat, "lon": lon, "url": event.get("link"), "source_ids": src, "source": "NASA EONET", "kind": "natural-event", "geometry": {"type": geom_type, "coordinates": coords} if geom_type and coords is not None else None})
+    items.sort(key=lambda x: x.get("time") or "", reverse=True)
+    return {"status": "live", "source": "NASA EONET", "source_url": "https://eonet.gsfc.nasa.gov/", "retrieved_at": utc_now(), "count": len(items), "point_count": point_count, "polygon_count": polygon_count, "items": items, "coverage": "Open EONET events across supported categories. Original Point and Polygon geometries are retained; event extents may be approximate."}
+
+
+def _local_name(tag: str) -> str:
+    return str(tag).rsplit("}", 1)[-1].split(":")[-1].lower()
+
+
+def _xml_text(node: ET.Element, name: str) -> str | None:
+    for child in node.iter():
+        if _local_name(child.tag) == name.lower() and child.text:
+            value = child.text.strip()
+            if value:
+                return value
+    return None
+
+
+def _cap_coordinates(xml_url: str) -> tuple[float | None, float | None]:
+    """Return a simple representative point from a CAP polygon or circle, if supplied."""
+    try:
+        raw = fetch_bytes(xml_url, timeout=12, accept="application/cap+xml, application/xml, text/xml;q=0.9, */*;q=0.5", max_bytes=1_000_000)
+        root = ET.fromstring(raw)
+        for node in root.iter():
+            name = _local_name(node.tag)
+            if name == "polygon" and node.text:
+                pairs=[]
+                for token in node.text.strip().split():
+                    bits=token.split(",")
+                    if len(bits)==2:
+                        try: pairs.append((float(bits[0]),float(bits[1])))
+                        except ValueError: pass
+                if pairs:
+                    return sum(p[0] for p in pairs)/len(pairs), sum(p[1] for p in pairs)/len(pairs)
+            if name == "circle" and node.text:
+                bits=node.text.strip().split()
+                if bits:
+                    pair=bits[0].split(",")
+                    if len(pair)==2:
+                        return float(pair[0]),float(pair[1])
+    except Exception:
+        pass
+    return None, None
+
+
+def _load_uganda_cap_alerts() -> tuple[list[dict[str, Any]], list[str]]:
+    url="https://wids.mwe.go.ug/api/v1/cap/all"
+    try:
+        payload=fetch_json(url, timeout=20)
+        raw_items=payload.get("alerts") or payload.get("data") or []
+        if isinstance(raw_items, dict): raw_items=raw_items.get("alerts") or []
+        items=[]
+        selected=raw_items[:12] if isinstance(raw_items, list) else []
+        geo_by_id={}
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures={str(row.get("cap_id") or row.get("id") or i):pool.submit(_cap_coordinates,str(row.get("cap_xml_url"))) for i,row in enumerate(selected) if row.get("cap_xml_url")}
+            for ident,future in futures.items():
+                try: geo_by_id[ident]=future.result()
+                except Exception: pass
+        for row in selected:
+            ident=str(row.get("cap_id") or row.get("id") or "")
+            lat,lon=geo_by_id.get(ident,(None,None))
+            sev=str(row.get("severity_label") or row.get("severity") or "Unknown")
+            if sev.isdigit(): sev={"1":"Extreme","2":"Severe","3":"Moderate","4":"Minor","5":"Unknown"}.get(sev,sev)
+            areas=row.get("area_names") or row.get("areas") or []
+            area=", ".join(map(str,areas)) if isinstance(areas,list) else str(areas)
+            items.append({"id":str(row.get("cap_id") or row.get("id") or ""),"title":row.get("title") or "Uganda weather warning","headline":row.get("title"),"description":row.get("description") or "Official warning issued by the Uganda Department of Meteorology.","severity":sev,"area":area or "Uganda","time":row.get("valid_from") or row.get("sent") or row.get("issued_at"),"effective":row.get("valid_from"),"expires":row.get("valid_to"),"url":row.get("html_url") or cap_url or url,"lat":lat,"lon":lon,"source":"Uganda Department of Meteorology","kind":"weather-alert","country":"Uganda"})
+        return items, []
+    except Exception as exc:
+        return [], [f"Uganda DMS CAP: {exc}"]
+
+
+def _load_gdacs_alerts() -> tuple[list[dict[str, Any]], list[str]]:
+    url="https://www.gdacs.org/xml/rss.xml"
+    try:
+        raw=fetch_bytes(url, timeout=25, accept="application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.5", max_bytes=8_000_000)
+        root=ET.fromstring(raw)
+        items=[]
+        for node in root.iter():
+            if _local_name(node.tag)!="item": continue
+            title=_xml_text(node,"title") or "Global disaster alert"
+            description=_xml_text(node,"description") or ""
+            link=_xml_text(node,"link") or url
+            guid=_xml_text(node,"guid") or link
+            pub=_xml_text(node,"pubdate") or _xml_text(node,"date")
+            lat=lon=None
+            for child in node.iter():
+                if _local_name(child.tag) in {"point","point"} and child.text:
+                    vals=child.text.strip().replace(","," ").split()
+                    if len(vals)>=2:
+                        try: lat,lon=float(vals[0]),float(vals[1])
+                        except ValueError: pass
+                        break
+            alert_level=(_xml_text(node,"alertlevel") or "").lower()
+            severity={"red":"Extreme","orange":"Severe","green":"Minor"}.get(alert_level,"Unknown")
+            category=_xml_text(node,"eventtype") or "Disaster"
+            items.append({"id":str(guid),"title":title,"headline":title,"description":re.sub(r"<[^>]+>"," ",description)[:4000],"severity":severity,"area":_xml_text(node,"country") or "Global event area","time":pub,"effective":pub,"expires":None,"url":link,"lat":lat,"lon":lon,"source":"GDACS","kind":"weather-alert","category":category})
+        return items[:100], []
+    except Exception as exc:
+        return [], [f"GDACS: {exc}"]
+
+
+def load_weather_alerts() -> dict[str, Any]:
+    """Aggregate national CAP warnings and global disaster alerts; each source can fail independently."""
+    items: list[dict[str, Any]]=[]
+    errors: list[str]=[]
+    responding: list[str]=[]
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        f_uganda=pool.submit(_load_uganda_cap_alerts)
+        f_gdacs=pool.submit(_load_gdacs_alerts)
+        f_noaa=pool.submit(fetch_json,"https://api.weather.gov/alerts/active?status=actual",30)
+        try:
+            rows,errs=f_uganda.result();items.extend(rows);errors.extend(errs)
+            if not errs: responding.append("Uganda DMS CAP")
+        except Exception as exc: errors.append(f"Uganda DMS CAP: {exc}")
+        try:
+            rows,errs=f_gdacs.result();items.extend(rows);errors.extend(errs)
+            if not errs: responding.append("GDACS")
+        except Exception as exc: errors.append(f"GDACS: {exc}")
+        try:
+            data=f_noaa.result();responding.append("NOAA / NWS")
+            for feature in data.get("features",[]):
+                p=feature.get("properties") or {}
+                pts=list(walk_coords((feature.get("geometry") or {}).get("coordinates")))
+                lat=sum(y for x,y in pts)/len(pts) if pts else None
+                lon=sum(x for x,y in pts)/len(pts) if pts else None
+                items.append({"id":feature.get("id"),"title":p.get("event") or p.get("headline") or "Weather alert","headline":p.get("headline"),"description":p.get("description"),"severity":p.get("severity") or "Unknown","area":p.get("areaDesc") or "United States","time":p.get("effective"),"effective":p.get("effective"),"expires":p.get("expires"),"url":p.get("web"),"lat":lat,"lon":lon,"source":"NOAA / NWS","kind":"weather-alert","country":"United States"})
+        except Exception as exc: errors.append(f"NOAA / NWS: {exc}")
+    # De-duplicate source records by stable ID/link while keeping source distinctions.
+    unique={}
+    for item in items:
+        key=str(item.get("id") or item.get("url") or (item.get("title"),item.get("time")))
+        unique[key]=item
+    ordered=sorted(unique.values(),key=lambda x:str(x.get("time") or ""),reverse=True)
+    return {"status":"live" if responding else "unavailable","source":"Uganda DMS CAP, GDACS and NOAA / NWS","source_url":"https://severeweather.wmo.int/sources.html","retrieved_at":utc_now(),"count":len(ordered),"items":ordered,"sources_responding":responding,"coverage":"Uganda official national warnings, GDACS global significant-disaster alerts and NOAA US warnings. This is not a complete all-country national warning feed; the WMO CAP directory lists additional issuers that can be added as public feeds are verified.","provider_errors":errors}
+
+
+def load_worldbank_countries() -> dict[str, Any]:
+    url = "https://api.worldbank.org/v2/country?format=json&per_page=400"
+    data = fetch_json(url)
+    rows = data[1] if isinstance(data, list) and len(data) > 1 and isinstance(data[1], list) else []
+    items = []
+    for c in rows:
+        if not c.get("id") or (c.get("region") or {}).get("id") == "NA":
+            continue
+        items.append({"code": c.get("id"), "name": c.get("name"), "region": (c.get("region") or {}).get("value"), "income": (c.get("incomeLevel") or {}).get("value"), "capital": c.get("capitalCity"), "latitude": float(c["latitude"]) if c.get("latitude") else None, "longitude": float(c["longitude"]) if c.get("longitude") else None})
+    items.sort(key=lambda x: x["name"] or "")
+    return {"status": "live", "source": "World Bank country metadata", "retrieved_at": utc_now(), "count": len(items), "items": items}
+
+
+def _parse_wb_rows(data: Any) -> list[dict[str, Any]]:
+    if isinstance(data, list) and data and isinstance(data[0], dict) and data[0].get("message"):
+        raise RuntimeError("World Bank API error: " + str(data[0]["message"]))
+    if isinstance(data, list) and len(data) > 1 and isinstance(data[1], list):
+        return data[1]
+    return []
+
+
+def load_wb_indicators(country: str) -> dict[str, Any]:
+    code = country.upper()
+    if not re.fullmatch(r"[A-Z0-9]{2,3}", code):
+        raise ValueError("Invalid country code.")
+    base = f"https://api.worldbank.org/v2/country/{urllib.parse.quote(code)}/indicator/"
+    params = "?format=json&per_page=1000"
+    by_id: dict[str, list[dict[str, Any]]] = {k: [] for k in INDICATORS}
+    errors: dict[str, str] = {}
+    # Request one indicator at a time. The API can select its source automatically;
+    # if that request returns a parameter/source error, retry explicitly against WDI source 2.
+    def one(iid: str):
+        try:
+            d = fetch_json(base + iid + params, timeout=30)
+            return iid, _parse_wb_rows(d)
+        except Exception as primary:
+            try:
+                fallback = fetch_json(base + iid + "?format=json&source=2&per_page=1000", timeout=30)
+                return iid, _parse_wb_rows(fallback)
+            except Exception as secondary:
+                raise RuntimeError(f"Default source request failed ({primary}); explicit WDI source 2 fallback failed ({secondary})") from secondary
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        futures = {pool.submit(one, iid): iid for iid in INDICATORS}
+        for future, iid in list(futures.items()):
+            try:
+                _, rows = future.result()
+                for row in rows:
+                    if row.get("value") is None:
+                        continue
+                    try:
+                        year = int(row.get("date"))
+                    except (TypeError, ValueError):
+                        continue
+                    by_id[iid].append({"year": year, "value": row.get("value"), "country": (row.get("country") or {}).get("value")})
+            except Exception as exc:
+                errors[iid] = str(exc)
+    metrics = []
+    for iid, (label, unit, category) in INDICATORS.items():
+        series = sorted(by_id[iid], key=lambda x: x["year"])
+        latest = series[-1] if series else None
+        metrics.append({"id": iid, "label": label, "unit": unit, "category": category, "latest": latest, "series": series, "error": errors.get(iid)})
+    published = sum(1 for m in metrics if m["latest"])
+    failed = sum(1 for m in metrics if m["error"])
+    return {"status": "partial" if failed else "live", "source": "World Bank World Development Indicators (source 2)", "source_url": "https://datahelpdesk.worldbank.org/knowledgebase/articles/898599-indicator-api-queries", "retrieved_at": utc_now(), "country_code": code, "metrics": metrics, "published_count": published, "failed_count": failed, "coverage_note": "Latest published observation may be older than the current year. No value is interpolated unless explicitly labelled."}
+
+
+def load_weather(lat: float, lon: float) -> dict[str, Any]:
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ValueError("Coordinates outside valid range.")
+    params = urllib.parse.urlencode({"latitude": f"{lat:.5f}", "longitude": f"{lon:.5f}", "current": "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m", "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max", "forecast_days": "5", "timezone": "auto"})
+    data = fetch_json(f"https://api.open-meteo.com/v1/forecast?{params}")
+    return {"status": "live", "source": "Open-Meteo", "source_url": "https://open-meteo.com/", "retrieved_at": utc_now(), "data": data}
+
+
+GDELT_LOCK = threading.Lock()
+GDELT_LAST_REQUEST = 0.0
+
+def parse_rss(raw: bytes, source_name: str) -> list[dict[str, Any]]:
+    root = ET.fromstring(raw)
+    out = []
+    for node in root.findall(".//item"):
+        link = node.findtext("link") or ""
+        out.append({"title": node.findtext("title"), "url": link, "seendate": node.findtext("pubDate"), "domain": urllib.parse.urlparse(link).netloc, "source_name": source_name})
+    # Atom support
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    if not out:
+        for node in root.findall(".//a:entry", ns):
+            linknode = node.find("a:link", ns)
+            link = linknode.attrib.get("href", "") if linknode is not None else ""
+            out.append({"title": node.findtext("a:title", default="", namespaces=ns), "url": link, "seendate": node.findtext("a:updated", default="", namespaces=ns), "domain": urllib.parse.urlparse(link).netloc, "source_name": source_name})
+    return out
+
+
+def load_gdelt(query: str, timespan: str = "3d") -> dict[str, Any]:
+    global GDELT_LAST_REQUEST
+    q = (query or "world").strip()[:180]
+    timespan = timespan if timespan in {"1d", "3d", "7d"} else "3d"
+    articles = []
+    gdelt_error = None
+    # GDELT asks clients to keep requests no faster than one per five seconds.
+    # Use a six-second interval and never call its RSS endpoint as a second request
+    # after a 429. A publisher aggregator is the independent fallback.
+    with GDELT_LOCK:
+        wait = 6.0 - (time.monotonic() - GDELT_LAST_REQUEST)
+        if wait > 0:
+            time.sleep(wait)
+        GDELT_LAST_REQUEST = time.monotonic()
+        params = urllib.parse.urlencode({"query": q, "mode": "ArtList", "format": "json", "maxrecords": "50", "timespan": timespan, "sort": "DateDesc"})
+        url = f"https://api.gdeltproject.org/api/v2/doc/doc?{params}"
+        try:
+            data = fetch_json(url, timeout=45)
+            if not isinstance(data, dict) or "articles" not in data:
+                raise RuntimeError("GDELT returned JSON without an articles collection.")
+            articles = data.get("articles", [])
+        except Exception as exc:
+            gdelt_error = str(exc)
+    source = "GDELT DOC 2.0"
+    if not articles:
+        rss_q = urllib.parse.quote(q)
+        rss_url = f"https://news.google.com/rss/search?q={rss_q}+when:{timespan}&hl=en-US&gl=US&ceid=US:en"
+        try:
+            raw = fetch_bytes(rss_url, timeout=35, accept="application/rss+xml, application/xml, text/xml, */*", max_bytes=8_000_000)
+            articles = parse_rss(raw, "Google News RSS")
+            source = "Google News RSS (publisher links)"
+        except Exception as exc:
+            raise RuntimeError(f"GDELT is unavailable ({gdelt_error or 'no records'}); independent RSS fallback failed ({exc}).") from exc
+    items = []
+    for a in articles:
+        items.append({"title": a.get("title"), "url": a.get("url"), "domain": a.get("domain"), "date": a.get("seendate"), "language": a.get("language"), "country": a.get("sourcecountry"), "image": a.get("socialimage"), "source": a.get("source_name") or source})
+    return {"status": "live" if items else "empty", "source": source, "source_url": "https://www.gdeltproject.org/" if source.startswith("GDELT") else "https://news.google.com/", "retrieved_at": utc_now(), "query": q, "count": len(items), "items": items, "provider_warning": gdelt_error, "note": "News coverage is not independent confirmation of an event. Article links open the original publishers."}
+
+
+
+def load_publisher_rss(query: str, timespan: str = "3d") -> dict[str, Any]:
+    """Independent Google News RSS discovery; preserves publisher article links."""
+    q = (query or "world").strip()[:180]
+    timespan = timespan if timespan in {"1d", "3d", "7d"} else "3d"
+    rss_q = urllib.parse.quote(q)
+    rss_url = f"https://news.google.com/rss/search?q={rss_q}+when:{timespan}&hl=en-US&gl=US&ceid=US:en"
+    raw = fetch_bytes(rss_url, timeout=35, accept="application/rss+xml, application/xml, text/xml, */*", max_bytes=8_000_000)
+    items = parse_rss(raw, "Google News RSS")
+    return {"status": "live" if items else "empty", "source": "Google News RSS", "source_url": "https://news.google.com/", "retrieved_at": utc_now(), "query": q, "count": len(items), "items": items, "note": "Search aggregation; article links open original publishers. News is not independent confirmation."}
+
+def _normalize_aircraft(rows: list[dict[str, Any]], source: str) -> list[dict[str, Any]]:
+    items = []
+    for a in rows:
+        lat = a.get("lat"); lon = a.get("lon")
+        if lat is None or lon is None:
+            continue
+        try:
+            dbflags = int(a.get("dbFlags") or 0)
+        except (TypeError, ValueError):
+            dbflags = 0
+        items.append({"id": a.get("hex") or a.get("icao") or a.get("id"), "callsign": (a.get("flight") or a.get("callsign") or "").strip(), "registration": a.get("r") or a.get("registration"), "aircraft_type": a.get("t") or a.get("type"), "lat": lat, "lon": lon, "altitude_ft": a.get("alt_baro", a.get("altitude_baro", a.get("altitude"))), "ground_speed_kt": a.get("gs", a.get("ground_speed")), "track": a.get("track", a.get("heading")), "squawk": a.get("squawk"), "seen_seconds": a.get("seen"), "operator": a.get("ownOp") or a.get("op") or a.get("operator"), "military_flag": bool(a.get("mil") or a.get("military") or (dbflags & 1)), "category_code": a.get("category"), "description": a.get("desc") or a.get("description"), "source": source, "kind": "aircraft"})
+    return items
+
+
+def load_aircraft(lat: float, lon: float, radius: int) -> dict[str, Any]:
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ValueError("Coordinates outside valid range.")
+    radius = max(10, min(250, int(radius)))
+    providers = [
+        ("ADS-B.lol", f"https://api.adsb.lol/v2/point/{lat:.4f}/{lon:.4f}/{radius}"),
+        ("adsb.fi", f"https://opendata.adsb.fi/api/v3/lat/{lat:.4f}/lon/{lon:.4f}/dist/{radius}"),
+    ]
+    errors = []
+    for source, url in providers:
+        try:
+            data = fetch_json(url, timeout=35)
+            rows = data.get("ac") or data.get("aircraft") or data.get("ac_list") or []
+            items = _normalize_aircraft(rows, source)
+            if items:
+                return {"status": "live", "source": source, "source_url": url, "retrieved_at": utc_now(), "count": len(items), "items": items, "coverage": f"Community receiver coverage within {radius} nautical miles of {lat:.2f}, {lon:.2f}; not global.", "provider_errors": errors}
+            errors.append(f"{source}: no aircraft positions in this receiver area")
+        except Exception as exc:
+            errors.append(f"{source}: {exc}")
+    # Empty data is distinct from an upstream failure.
+    if any("no aircraft positions" in e for e in errors):
+        return {"status": "empty", "source": "ADS-B community networks", "retrieved_at": utc_now(), "count": 0, "items": [], "coverage": f"No receiver positions returned within {radius} NM of {lat:.2f}, {lon:.2f}.", "provider_errors": errors}
+    raise RuntimeError("All public aircraft sources failed: " + " | ".join(errors))
+
+
+def load_satellites() -> dict[str, Any]:
+    groups = {"stations": "https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=JSON",
+              "visual": "https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=JSON"}
+    results: dict[str, list[dict[str, Any]]] = {}
+    errors: list[str] = []
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = {group: pool.submit(fetch_json, url, 40) for group, url in groups.items()}
+        for group, future in futures.items():
+            try:
+                data = future.result()
+                results[group] = data if isinstance(data, list) else []
+            except Exception as exc:
+                errors.append(f"{group}: {exc}")
+                results[group] = []
+    merged: dict[str, dict[str, Any]] = {}
+    for group, rows in results.items():
+        for row in rows:
+            norad = row.get("NORAD_CAT_ID") or row.get("OBJECT_ID") or row.get("OBJECT_NAME")
+            if not norad:
+                continue
+            item = dict(row)
+            item["_context_group"] = group
+            merged[str(norad)] = item
+    items = list(merged.values())
+    if not items:
+        raise RuntimeError("CelesTrak returned no station or visual-satellite orbital elements. " + "; ".join(errors))
+    return {"status": "live", "source": "CelesTrak GP/OMM data", "source_url": "https://celestrak.org/NORAD/elements/", "retrieved_at": utc_now(), "count": len(items), "items": items, "coverage": "Space stations plus the visual-satellite catalogue. Positions are calculated locally using SGP4/SDP4 from public orbital elements, not radar observations.", "warnings": errors}
+
+
+def load_crypto_markets() -> dict[str, Any]:
+    """Lightweight exchange-price snapshot; browser WebSockets provide continuing updates."""
+    pairs = ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "DOGE-USD", "ADA-USD", "LTC-USD"]
+    results: list[dict[str, Any]] = []
+    errors: list[str] = []
+    with ThreadPoolExecutor(max_workers=7) as pool:
+        futures = {pair: pool.submit(fetch_json, f"https://api.exchange.coinbase.com/products/{pair}/ticker", 18) for pair in pairs}
+        for pair, future in futures.items():
+            try:
+                data = future.result()
+                results.append({"provider": "Coinbase", "pair": pair, "price": float(data["price"]), "bid": float(data["bid"]) if data.get("bid") else None, "ask": float(data["ask"]) if data.get("ask") else None, "volume_24h": float(data["volume"]) if data.get("volume") else None, "time": data.get("time")})
+            except Exception as exc:
+                errors.append(f"Coinbase {pair}: {exc}")
+    return {"status": "live" if results else "unavailable", "source": "Coinbase public REST market snapshot", "retrieved_at": utc_now(), "items": results, "count": len(results), "provider_errors": errors, "note": "The browser subscribes to public Coinbase, Kraken and Bitfinex WebSocket ticker feeds while the Currency page is open. No trading credentials or trading actions are used."}
+
+
+def load_fx(base: str = "USD") -> dict[str, Any]:
+    """Load Frankfurter v2 reference rates, retaining the publication date per quote."""
+    base = (base or "USD").upper()
+    if not re.fullmatch(r"[A-Z]{3}", base):
+        raise ValueError("Use a three-letter ISO currency code.")
+    data = fetch_json(f"https://api.frankfurter.dev/v2/rates?base={urllib.parse.quote(base)}", timeout=30)
+    rates: dict[str, float] = {}
+    rate_dates: dict[str, str] = {}
+    if isinstance(data, list):
+        for row in data:
+            if not isinstance(row, dict) or str(row.get("base", base)).upper() != base:
+                continue
+            quote = str(row.get("quote") or "").upper()
+            try:
+                rate = float(row.get("rate"))
+            except (TypeError, ValueError):
+                continue
+            if quote and rate > 0:
+                rates[quote] = rate
+                rate_dates[quote] = str(row.get("date") or "")
+    elif isinstance(data, dict):
+        # Compatibility with the older v1 response format.
+        for quote, value in (data.get("rates") or {}).items():
+            try:
+                rates[str(quote).upper()] = float(value)
+                rate_dates[str(quote).upper()] = str(data.get("date") or "")
+            except (TypeError, ValueError):
+                continue
+    if not rates:
+        raise RuntimeError(f"Frankfurter returned no reference rates for {base}.")
+    dates = [d for d in rate_dates.values() if d]
+    return {"status": "live", "source": "Frankfurter v2 reference exchange rates", "source_url": "https://www.frankfurter.dev/", "retrieved_at": utc_now(), "base": base, "date": max(dates) if dates else None, "rates": rates, "rate_dates": rate_dates, "count": len(rates)}
+
+
+def load_recent_bitcoin_blocks() -> dict[str, Any]:
+    """Return the latest confirmed Bitcoin blocks using public Esplora endpoints; no key."""
+    errors: list[str] = []
+    payload = None
+    sources = [("Blockstream Esplora", "https://blockstream.info/api/blocks")]
+    for name, url in sources:
+        try:
+            rows = fetch_json(url, timeout=20)
+            if isinstance(rows, list) and rows:
+                items = []
+                for row in rows[:12]:
+                    try:
+                        items.append({
+                            "id": str(row.get("id") or row.get("hash") or ""),
+                            "height": int(row.get("height")),
+                            "timestamp": int(row.get("timestamp")),
+                            "tx_count": int(row.get("tx_count") or row.get("txCount") or 0),
+                            "size": int(row.get("size") or 0),
+                            "weight": int(row.get("weight") or 0),
+                            "mediantime": int(row.get("mediantime") or row.get("timestamp") or 0),
+                            "previousblockhash": row.get("previousblockhash") or row.get("previous_block_hash"),
+                        })
+                    except (TypeError, ValueError):
+                        continue
+                if items:
+                    payload = {"items": items, "source": name, "source_url": url}
+                    break
+            errors.append(f"{name}: no block records returned")
+        except Exception as exc:
+            errors.append(f"{name}: {exc}")
+    if payload is None:
+        return {"status": "unavailable", "items": [], "count": 0, "errors": errors, "retrieved_at": utc_now()}
+    payload.update({"status": "live", "count": len(payload["items"]), "retrieved_at": utc_now(), "errors": errors})
+    return payload
+
+
+def load_bitcoin_block_detail(block_hash: str) -> dict[str, Any]:
+    block_hash = str(block_hash or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", block_hash):
+        raise ValueError("A valid 64-character Bitcoin block hash is required.")
+    errors = []
+    for name, base in (("Blockstream Esplora", "https://blockstream.info/api"),):
+        try:
+            row = fetch_json(f"{base}/block/{block_hash}", timeout=20)
+            return {"status": "live", "source": name, "retrieved_at": utc_now(), **{k: row.get(k) for k in ("id", "height", "timestamp", "tx_count", "size", "weight", "version", "bits", "difficulty", "merkle_root", "previousblockhash", "mediantime")}}
+        except Exception as exc:
+            errors.append(f"{name}: {exc}")
+    return {"status": "unavailable", "errors": errors, "retrieved_at": utc_now()}
+
+
+EIA_BULK_MANIFESTS = [
+    "https://api.eia.gov/bulk/manifest.txt",
+    "https://www.eia.gov/opendata/bulk/manifest.txt",
+]
+EIA_COMMODITY_DATASETS = ("PET", "NG", "COAL", "INTL")
+COMMODITY_PROGRESS_LOCK = threading.Lock()
+COMMODITY_PROGRESS: dict[str, Any] = {"status": "idle", "stage": "Ready", "percent": 0, "detail": "Commodity data has not been requested.", "updated_at": utc_now()}
+
+def _commodity_progress(**values):
+    with COMMODITY_PROGRESS_LOCK:
+        COMMODITY_PROGRESS.update(values)
+        COMMODITY_PROGRESS["updated_at"] = utc_now()
+
+def get_commodity_progress() -> dict[str, Any]:
+    with COMMODITY_PROGRESS_LOCK:
+        return dict(COMMODITY_PROGRESS)
+
+def fetch_bytes_progress(url: str, *, timeout: int, max_bytes: int, dataset_index: int, dataset_total: int, stage_label: str) -> bytes:
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/zip, application/octet-stream, */*"}
+    last_error = None
+    for context in _ssl_contexts():
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=context) as response:
+                total = int(response.headers.get("Content-Length") or 0)
+                chunks: list[bytes] = []
+                received = 0
+                started_at = time.monotonic()
+                while True:
+                    chunk = response.read(256 * 1024)
+                    if not chunk:
+                        break
+                    received += len(chunk)
+                    if received > max_bytes:
+                        raise ValueError(f"EIA {stage_label} ZIP exceeded the configured size limit.")
+                    chunks.append(chunk)
+                    if total > 0:
+                        fraction = min(1.0, received / total)
+                        overall = 12 + ((dataset_index + fraction) / max(1, dataset_total)) * 76
+                        elapsed = max(0.1, time.monotonic() - started_at)
+                        rate = received / elapsed
+                        remaining = max(0, total - received) / rate if rate > 0 else None
+                        eta = (f" · ETA {int(remaining // 60)}m {int(remaining % 60)}s" if remaining is not None else "")
+                        _commodity_progress(status="downloading", stage=f"Downloading {stage_label}", percent=int(overall), detail=f"{received / 1048576:.1f} MB of {total / 1048576:.1f} MB{eta}")
+                    else:
+                        _commodity_progress(status="downloading", stage=f"Downloading {stage_label}", percent=-1, detail=f"{received / 1048576:.1f} MB received; source did not report total size")
+                return b"".join(chunks)
+        except urllib.error.HTTPError as exc:
+            snippet = ""
+            try: snippet = exc.read(500).decode("utf-8", errors="replace")
+            except Exception: pass
+            raise RuntimeError(f"HTTP {exc.code} from {urllib.parse.urlparse(url).netloc}: {snippet[:240] or exc.reason}") from exc
+        except urllib.error.URLError as exc:
+            last_error = exc
+            reason = getattr(exc, "reason", exc)
+            if "CERTIFICATE_VERIFY_FAILED" not in str(reason):
+                raise RuntimeError(f"Connection error contacting {urllib.parse.urlparse(url).netloc}: {reason}") from exc
+    reason = getattr(last_error, "reason", last_error)
+    raise RuntimeError(f"TLS certificate validation failed contacting {urllib.parse.urlparse(url).netloc}: {reason}") from last_error
+
+def _eia_date(value: Any) -> str:
+    raw = str(value or "").strip()
+    if re.fullmatch(r"\d{8}", raw):
+        return f"{raw[:4]}-{raw[4:6]}-{raw[6:8]}"
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw):
+        return raw
+    return raw
+
+def _commodity_category(dataset: str, name: str) -> str:
+    n = name.lower()
+    if dataset == "NG" or "natural gas" in n or "henry hub" in n:
+        return "Energy · Natural gas"
+    if dataset == "COAL" or "coal" in n:
+        return "Energy · Coal"
+    if dataset == "INTL":
+        return "Energy · International"
+    if any(x in n for x in ("gasoline", "diesel", "heating oil", "propane", "crude oil", "petroleum", "jet fuel", "fuel oil")):
+        return "Energy · Petroleum and fuels"
+    return "Energy · Other"
+
+def _parse_eia_bulk_zip(raw: bytes, dataset: str) -> list[dict[str, Any]]:
+    """Keep only daily price series that the EIA bulk record identifies as public domain."""
+    result: list[dict[str, Any]] = []
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        txt_name = next((n for n in archive.namelist() if n.lower().endswith(".txt")), None)
+        if not txt_name:
+            raise RuntimeError(f"EIA {dataset} bulk ZIP did not contain its expected text file.")
+        with archive.open(txt_name) as stream:
+            for line in io.TextIOWrapper(stream, encoding="utf-8-sig", errors="replace"):
+                line = line.strip()
+                if not line.startswith("{"):
+                    continue
+                try: obj = json.loads(line)
+                except Exception: continue
+                sid = str(obj.get("series_id") or "")
+                if not sid: continue
+                copyright_field = str(obj.get("copyright") or "None").strip().lower()
+                if copyright_field not in {"none", "", "public domain", "public-domain"}:
+                    continue
+                freq = str(obj.get("f") or obj.get("frequency") or "").upper()
+                if freq not in {"D", "DAILY"}: continue
+                name = str(obj.get("name") or obj.get("description") or sid)
+                units = str(obj.get("unitsshort") or obj.get("units") or "")
+                if not re.search(r"price|futures|spot|assessment", name, re.I): continue
+                if not re.search(r"dollar|cent|\$|usd", units, re.I): continue
+                values = []
+                for point in obj.get("data", []) or []:
+                    if not isinstance(point, list) or len(point) < 2 or point[1] in (None, "null", "w", "*"): continue
+                    try: value = float(point[1])
+                    except (TypeError, ValueError): continue
+                    values.append({"date": _eia_date(point[0]), "value": value})
+                values.sort(key=lambda x: x["date"])
+                if not values: continue
+                latest = values[-1]
+                try: age_days = max(0, (datetime.now(timezone.utc).date() - datetime.strptime(latest["date"], "%Y-%m-%d").date()).days)
+                except Exception: age_days = None
+                result.append({"id": sid, "name": name.replace(", Daily", "").replace(", daily", ""), "category": _commodity_category(dataset, name), "unit": units or obj.get("units", ""), "latest": latest, "series": values[-365:], "frequency": "Daily", "source": "U.S. Energy Information Administration", "source_url": "https://www.eia.gov/opendata/", "copyright": "None (EIA public-domain series)", "age_days": age_days, "fresh": age_days is not None and age_days <= 10, "series_updated": obj.get("last_updated") or obj.get("updated"), "dataset": dataset})
+    return result
+
+def _eia_bulk_urls_from_manifest(manifest: Any) -> dict[str, str]:
+    dataset_map: dict[str, Any] = {}
+    if isinstance(manifest, dict):
+        response = manifest.get("response") if isinstance(manifest.get("response"), dict) else {}
+        raw_map = manifest.get("dataset") or manifest.get("datasets") or response.get("dataset") or response.get("datasets") or {}
+        if isinstance(raw_map, dict): dataset_map = raw_map
+        elif isinstance(raw_map, list): dataset_map = {str(x.get("data_set") or x.get("identifier") or x.get("title") or i): x for i, x in enumerate(raw_map) if isinstance(x, dict)}
+    elif isinstance(manifest, list):
+        dataset_map = {str(x.get("data_set") or x.get("identifier") or x.get("title") or i): x for i, x in enumerate(manifest) if isinstance(x, dict)}
+    files: dict[str, str] = {}
+    for key, item in dataset_map.items():
+        if not isinstance(item, dict): continue
+        dataset_id = str(item.get("data_set") or item.get("identifier") or key).upper()
+        access = item.get("accessURL") or item.get("access_url") or item.get("url")
+        if access and dataset_id in EIA_COMMODITY_DATASETS: files[dataset_id] = str(access)
+    return files
+
+def load_precious_metals() -> list[dict[str, Any]]:
+    """Frankfurter v2 daily reference series for XAU/XAG/XPT/XPD, converted to USD per unit."""
+    data = fetch_json("https://api.frankfurter.dev/v2/rates?base=USD&quotes=XAU,XAG,XPT,XPD", timeout=30)
+    names = {"XAU": "Gold", "XAG": "Silver", "XPT": "Platinum", "XPD": "Palladium"}
+    out = []
+    for row in data if isinstance(data, list) else []:
+        quote = str(row.get("quote") or "").upper()
+        try: rate = float(row.get("rate"))
+        except (TypeError, ValueError): continue
+        if quote not in names or rate <= 0: continue
+        out.append({"id": f"FRANKFURTER-{quote}", "name": names[quote], "category": "Precious metals", "unit": "USD per troy ounce", "latest": {"date": str(row.get("date") or ""), "value": 1.0 / rate}, "series": [], "frequency": "Daily reference rate", "source": "Frankfurter v2 (institutional reference rates)", "source_url": "https://www.frankfurter.dev/", "copyright": "Frankfurter source terms; attribution retained", "age_days": None, "fresh": True, "dataset": "FRANKFURTER"})
+    return out
+
+def load_commodities(force: bool = False) -> dict[str, Any]:
+    """Discover eligible daily EIA price series and precious-metal reference rates without API keys."""
+    cache_path = DATA_DIR / "daily_commodities.json"
+    if force and cache_path.exists():
+        try: cache_path.unlink()
+        except OSError: pass
+    if cache_path.exists() and time.time() - cache_path.stat().st_mtime < 43200:
+        try:
+            cached_data = json.loads(cache_path.read_text(encoding="utf-8"))
+            cached_data["cache"] = "disk"
+            _commodity_progress(status="complete", stage="Data available", percent=100, detail=f"Loaded {len(cached_data.get('items', []))} cached eligible series.")
+            return cached_data
+        except Exception: pass
+    _commodity_progress(status="downloading", stage="Retrieving EIA manifest", percent=3, detail="Connecting to the public EIA bulk manifest…")
+    manifest = None; manifest_error = None
+    for url in EIA_BULK_MANIFESTS:
+        try:
+            raw = fetch_bytes(url, timeout=30, accept="application/json, text/plain, */*", max_bytes=5_000_000)
+            manifest = json.loads(raw.decode("utf-8-sig", errors="replace")); break
+        except Exception as exc: manifest_error = str(exc)
+    if manifest is None:
+        errors = [manifest_error or "EIA bulk manifest unavailable"]
+        payload = {"status":"unavailable","source":"EIA keyless bulk downloads","source_url":"https://www.eia.gov/opendata/bulkfiles.php","retrieved_at":utc_now(),"count":0,"fresh_count":0,"items":[],"errors":errors,"note":"The EIA bulk manifest could not be retrieved."}
+        _commodity_progress(status="error",stage="Download unavailable",percent=0,detail=errors[0])
+        return payload
+    files = _eia_bulk_urls_from_manifest(manifest)
+    if not files:
+        payload = {"status":"unavailable","source":"EIA keyless bulk downloads","retrieved_at":utc_now(),"count":0,"fresh_count":0,"items":[],"errors":["The EIA manifest contained no PET, NG, COAL or INTL bulk download URLs."],"note":"No EIA commodity dataset URLs were discovered."}
+        _commodity_progress(status="error",stage="No bulk files found",percent=0,detail=payload["errors"][0])
+        return payload
+    datasets = [x for x in EIA_COMMODITY_DATASETS if x in files]
+    results: list[dict[str, Any]] = []; errors: list[str] = []
+    for index, dataset in enumerate(datasets):
+        stage_start = 12 + int(index / max(1, len(datasets)) * 76)
+        _commodity_progress(status="downloading",stage=f"Downloading {dataset}",percent=stage_start,detail=f"Retrieving EIA {dataset} daily market series…")
+        try:
+            raw = fetch_bytes_progress(files[dataset],timeout=150,max_bytes=350_000_000,dataset_index=index,dataset_total=len(datasets),stage_label=dataset)
+            _commodity_progress(status="processing",stage=f"Processing {dataset}",percent=min(93,stage_start+18),detail=f"Checking daily frequency, price units and source rights in {dataset}…")
+            parsed = _parse_eia_bulk_zip(raw,dataset)
+            results.extend(parsed)
+        except Exception as exc:
+            errors.append(f"{dataset}: {exc}")
+    _commodity_progress(status="processing",stage="Retrieving precious metals",percent=94,detail="Checking Frankfurter daily precious-metal reference rates…")
+    metals_error = None
+    try: results.extend(load_precious_metals())
+    except Exception as exc: metals_error = str(exc)
+    results.sort(key=lambda item:(item.get("category",""),item.get("name","")))
+    fresh_count = sum(1 for item in results if item.get("fresh"))
+    note = "All discovered eligible daily EIA price series and available Frankfurter precious-metal reference rates are listed. Third-party copyrighted and non-daily series are excluded."
+    payload = {"status":"live" if results else "unavailable","source":"EIA public bulk downloads and Frankfurter v2","source_url":"https://www.eia.gov/opendata/bulkfiles.php","retrieved_at":utc_now(),"refresh_frequency":"EIA manifest is generally refreshed daily; series retain their own observation dates. Frankfurter precious-metal rates are published daily.","count":len(results),"fresh_count":fresh_count,"items":results,"errors":errors,"manifest_error":manifest_error,"metals_error":metals_error,"datasets_checked":datasets,"note":note}
+    if results or (not errors and not manifest_error):
+        try:
+            tmp=cache_path.with_suffix(".tmp");tmp.write_text(json.dumps(payload,ensure_ascii=False),encoding="utf-8");tmp.replace(cache_path)
+        except Exception: pass
+    _commodity_progress(status="complete" if results else "error",stage="Data available" if results else "No eligible daily series",percent=100 if results else 0,detail=f"{len(results)} eligible daily series across {len(set(x.get('category') for x in results))} categories.")
+    return payload
+
+
+INFRA_LAYER_TAGS = {
+    # Only distinctive infrastructure assets remain as overlays. Roads and railways
+    # are already represented by the selectable basemaps and are intentionally omitted.
+    "airports": ('nwr', '"aeroway"~"^(aerodrome|heliport|helipad)$"'),
+    "seaports": ('nwr', '"landuse"="port"'),
+    "power-plants": ('nwr', '"power"="plant"'),
+    "power-lines": ('way', '"power"="line"'),
+    "substations": ('nwr', '"power"="substation"'),
+    "renewables": ('nwr', '"generator:source"~"^(solar|wind|hydro|geothermal)$"'),
+    "pipelines": ('way', '"man_made"="pipeline"'),
+    "oil-facilities": ('nwr', '"industrial"~"^(oil|petroleum|gas)$"'),
+    "fuel-stations": ('nwr', '"amenity"="fuel"'),
+    "submarine-cables": ('way', '"communication:line"~".+"'),
+    "cable-landings": ('nwr', '"telecom"="landing_point"'),
+    "fibre-networks": ('way', '"telecom"="line"'),
+    "internet-exchanges": ('nwr', '"telecom"="exchange"'),
+    "data-centres": ('nwr', '"telecom"="data_center"'),
+    "telecom-sites": ('nwr', '"man_made"="communications_tower"'),
+}
+
+
+OVERPASS_DIAGNOSTIC_ENDPOINTS = [
+    ("Africa regional", "ovp.dresel.systems"),
+    ("Kumi", "overpass.kumi.systems"),
+    ("Overpass API", "overpass-api.de"),
+    ("Private.Coffee", "overpass.private.coffee"),
+]
+
+def diagnose_overpass_tls() -> dict[str, Any]:
+    """Test certificate-verified TLS handshakes without sending map queries."""
+    trust_contexts: list[tuple[str, ssl.SSLContext]] = [("Windows/Python system trust", ssl.create_default_context())]
+    bundle = Path(__file__).resolve().parent / "cacert.pem"
+    if bundle.exists():
+        try:
+            trust_contexts.append(("Bundled Mozilla CA bundle", ssl.create_default_context(cafile=str(bundle))))
+        except Exception:
+            pass
+    try:
+        import certifi  # type: ignore
+        trust_contexts.append(("Certifi CA bundle", ssl.create_default_context(cafile=certifi.where())))
+    except Exception:
+        pass
+
+    def probe(item: tuple[str, str]) -> dict[str, Any]:
+        label, host = item
+        errors = []
+        for trust_name, context in trust_contexts:
+            try:
+                with socket.create_connection((host, 443), timeout=5) as raw:
+                    with context.wrap_socket(raw, server_hostname=host) as tls:
+                        cert = tls.getpeercert() or {}
+                        issuer = ", ".join(f"{k}={v}" for rdn in cert.get("issuer", ()) for k, v in rdn)
+                        return {"name": label, "host": host, "status": "verified", "trust_store": trust_name,
+                                "tls_version": tls.version(), "issuer": issuer or "Certificate issuer not exposed",
+                                "not_after": cert.get("notAfter")}
+            except Exception as exc:
+                errors.append(f"{trust_name}: {type(exc).__name__}: {exc}")
+        return {"name": label, "host": host, "status": "failed", "errors": errors}
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(probe, OVERPASS_DIAGNOSTIC_ENDPOINTS))
+    return {"status": "ok", "source": "Local certificate-verified TLS handshake test", "retrieved_at": utc_now(),
+            "certificate_verification_enabled": True, "items": results}
+
+def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> dict[str, Any]:
+    if layer not in INFRA_LAYER_TAGS:
+        raise ValueError("Unknown infrastructure layer.")
+    west, south, east, north = bbox
+    if not (-180 <= west < east <= 180 and -85 <= south < north <= 85):
+        raise ValueError("Invalid map bounds.")
+    if east - west > 18 or north - south > 12:
+        raise ValueError("Infrastructure cache tiles are limited to 18° × 12°. Context subdivides larger views into reusable geographic tiles.")
+    element_type, selector = INFRA_LAYER_TAGS[layer]
+    bbox_text = f"{south:.5f},{west:.5f},{north:.5f},{east:.5f}"
+    if layer == "bridges-tunnels":
+        selectors = f'way["bridge"]({bbox_text});way["tunnel"]({bbox_text});'
+    elif layer == "submarine-cables":
+        selectors = f'way["communication:line"]({bbox_text});way["seamark:type"="cable_submarine"]({bbox_text});'
+    elif layer == "seaports":
+        selectors = f'nwr["landuse"="port"]({bbox_text});nwr["harbour"]({bbox_text});nwr["man_made"="pier"]({bbox_text});'
+    else:
+        selectors = f'{element_type}[{selector}]({bbox_text});'
+    query = f"[out:json][timeout:25];({selectors});out body geom;"
+    raw = None
+    errors = []
+    center_lat = (south + north) / 2
+    center_lon = (west + east) / 2
+    endpoints = []
+    # The regional Dresel instance publishes an Africa extract without an API key.
+    if -36 <= center_lat <= 38 and -20 <= center_lon <= 60:
+        endpoints.append("https://ovp.dresel.systems/api-af/interpreter")
+    endpoints.extend([
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter",
+    ])
+    body = urllib.parse.urlencode({"data": query}).encode()
+    for endpoint in endpoints:
+        try:
+            raw = fetch_bytes(endpoint, timeout=45, accept="application/json", data=body, content_type="application/x-www-form-urlencoded", max_bytes=30_000_000)
+            break
+        except Exception as exc:
+            errors.append(f"{urllib.parse.urlparse(endpoint).netloc}: {exc}")
+    if raw is None:
+        raise RuntimeError("All public Overpass endpoints failed: " + " | ".join(errors))
+    payload = json.loads(raw.decode("utf-8", errors="replace"))
+    features = []
+    for element in payload.get("elements", [])[:3000]:
+        tags = element.get("tags") or {}
+        props = {k: tags.get(k) for k in ("name", "operator", "brand", "owner", "network", "ref", "manufacturer", "voltage", "frequency", "cables", "usage", "substance", "location", "wikidata", "website", "route", "telecom", "communication:line", "power", "generator:source", "industrial", "amenity", "aeroway", "railway", "highway") if tags.get(k)}
+        props.update({"osm_type": element.get("type"), "osm_id": element.get("id"), "layer": layer})
+        if element.get("type") == "node" and "lat" in element and "lon" in element:
+            geom = {"type": "Point", "coordinates": [element["lon"], element["lat"]]}
+        elif element.get("geometry"):
+            coords = [[p["lon"], p["lat"]] for p in element["geometry"] if "lon" in p and "lat" in p]
+            if len(coords) < 2:
+                continue
+            if coords[0] == coords[-1] and len(coords) >= 4 and (tags.get("area") == "yes" or element.get("type") == "relation" or tags.get("landuse") or tags.get("building")):
+                geom = {"type": "Polygon", "coordinates": [coords]}
+            else:
+                geom = {"type": "LineString", "coordinates": coords}
+        elif element.get("center"):
+            geom = {"type": "Point", "coordinates": [element["center"]["lon"], element["center"]["lat"]]}
+        else:
+            continue
+        features.append({"type": "Feature", "geometry": geom, "properties": props})
+    return {"status": "live", "source": "OpenStreetMap via Overpass", "source_url": "https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances", "retrieved_at": utc_now(), "layer": layer, "count": len(features), "geojson": {"type": "FeatureCollection", "features": features}, "coverage": "Mapped OpenStreetMap features in the current map bounds; completeness varies by location.", "fallback_errors": errors}
+
+def load_peeringdb_facility(name: str) -> dict[str, Any]:
+    name = (name or "").strip()[:100]
+    if len(name) < 3:
+        raise ValueError("Enter at least three characters for a facility search.")
+    params = urllib.parse.urlencode({"name__contains": name, "status": "ok", "depth": 1})
+    d = fetch_json("https://www.peeringdb.com/api/fac?" + params, timeout=25)
+    facilities = (d.get("data") or [])[:5]
+    result = []
+    for fac in facilities:
+        fid = fac.get("id")
+        if not fid:
+            continue
+        qp = urllib.parse.urlencode({"fac_id": fid, "status": "ok"})
+        nf = fetch_json("https://www.peeringdb.com/api/netfac?" + qp, timeout=20)
+        nets = []
+        for row in (nf.get("data") or [])[:80]:
+            net_id = row.get("net_id")
+            if not net_id:
+                continue
+            try:
+                nd = fetch_json("https://www.peeringdb.com/api/net?" + urllib.parse.urlencode({"id": net_id, "status": "ok"}), timeout=15)
+                for network in (nd.get("data") or [])[:1]:
+                    nets.append({"name": network.get("name"), "asn": network.get("asn"), "network_id": net_id})
+            except Exception:
+                nets.append({"name": None, "asn": None, "network_id": net_id})
+        result.append({"name": fac.get("name"), "city": fac.get("city"), "country": fac.get("country"), "networks": nets})
+    return {"status": "live", "source": "PeeringDB public guest API", "retrieved_at": utc_now(), "count": len(result), "items": result}
+
+def _rdap_service_for_domain(domain: str) -> list[str]:
+    labels = domain.lower().split(".")
+    try:
+        bootstrap = fetch_json("https://data.iana.org/rdap/dns.json", timeout=20)
+        tld = labels[-1]
+        for service in bootstrap.get("services", []):
+            if len(service) != 2: continue
+            tlds, urls = service
+            if tld in [str(x).lower() for x in tlds]:
+                return [str(u).rstrip("/") for u in urls]
+    except Exception:
+        pass
+    return []
+
+def load_rdap(domain: str) -> dict[str, Any]:
+    domain = domain.strip().lower().rstrip(".")
+    if not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", domain):
+        raise ValueError("Enter a valid domain name, such as example.com.")
+    candidates = [f"{base}/domain/{urllib.parse.quote(domain)}" for base in _rdap_service_for_domain(domain)]
+    candidates += [f"https://rdap.org/domain/{urllib.parse.quote(domain)}"]
+    data = None; errors = []
+    for url in dict.fromkeys(candidates):
+        try: data = fetch_json(url, timeout=25); break
+        except Exception as exc: errors.append(f"{urllib.parse.urlparse(url).netloc}: {exc}")
+    if data is None:
+        raise RuntimeError("All discovered RDAP services failed: " + " | ".join(errors))
+    events = [{"action": x.get("eventAction"), "date": x.get("eventDate")} for x in data.get("events", [])]
+    nameservers = [x.get("ldhName") for x in data.get("nameservers", []) if x.get("ldhName")]
+    nameserver_details = []
+    for hostname in nameservers[:10]:
+        try: addresses = sorted({r[4][0] for r in socket.getaddrinfo(hostname, None) if r[0] in (socket.AF_INET, socket.AF_INET6)})
+        except Exception: addresses = []
+        for ip in addresses[:2]:
+            location = None
+            try:
+                geo = fetch_json("https://ipwho.is/" + urllib.parse.quote(ip), timeout=12)
+                if geo.get("success"):
+                    location = {"city": geo.get("city"), "region": geo.get("region"), "country": geo.get("country"), "latitude": (geo.get("latitude") or 0), "longitude": (geo.get("longitude") or 0), "asn": (geo.get("connection") or {}).get("asn"), "org": (geo.get("connection") or {}).get("org")}
+            except Exception: pass
+            nameserver_details.append({"hostname": hostname, "ip": ip, "location": location})
+    entities = []
+    for entity in data.get("entities", []):
+        for role in entity.get("roles", []):
+            if role in {"registrar", "technical", "abuse"}: entities.append({"role": role, "handle": entity.get("handle")})
+    return {"status": "live", "source": "IANA RDAP bootstrap / authoritative registry", "retrieved_at": utc_now(), "domain": data.get("ldhName", domain), "handle": data.get("handle"), "status_codes": data.get("status", []), "events": events, "nameservers": nameservers, "nameserver_details": nameserver_details, "entities": entities, "links": data.get("links", []), "lookup_errors": errors}
+
+
+UCDP_URL = "https://ucdp.uu.se/downloads/candidateged/GEDEvent_v26_0_11.csv"
+
+def load_ucdp() -> dict[str, Any]:
+    raw = fetch_bytes(UCDP_URL, timeout=60, accept="text/csv, */*", max_bytes=120_000_000)
+    textdata = raw.decode("utf-8-sig", errors="replace")
+    reader = csv.DictReader(io.StringIO(textdata))
+    items = []
+    for row in reader:
+        def val(*names):
+            for name in names:
+                for key in row:
+                    if key and key.lower() == name.lower():
+                        return row[key]
+            return None
+        try:
+            lat = float(val("latitude", "lat"))
+            lon = float(val("longitude", "lon", "long"))
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                continue
+        except (TypeError, ValueError):
+            continue
+        date = val("date_start", "date", "event_date") or ""
+        country = val("country", "country_name") or ""
+        event_code = val("type_of_violence", "event_type", "type") or ""
+        event_type = {"1": "State-based conflict", "2": "Non-state conflict", "3": "One-sided violence"}.get(str(event_code), str(event_code) or "Conflict event")
+        actor1 = val("side_a", "actor1", "actor_a") or ""
+        actor2 = val("side_b", "actor2", "actor_b") or ""
+        where = val("where_coordinates", "where", "location") or country or "Location not specified"
+        items.append({"id": val("id", "relid", "event_id") or f"ucdp-{len(items)}", "title": f"{event_type} · {country}".strip(" ·"), "country": country, "event_type": event_type, "actor1": actor1, "actor2": actor2, "place": where, "date": date, "code_status": val("code_status") or "Candidate", "lat": lat, "lon": lon, "source": "UCDP Candidate Events Dataset", "kind": "conflict-event"})
+    # Keep the interface responsive: recent events first, limited to the latest 18 months.
+    cutoff = f"{datetime.now(timezone.utc).year - 1}-07-01"
+    items = [x for x in items if x.get("date", "") >= cutoff]
+    items.sort(key=lambda x: x.get("date", ""), reverse=True)
+    return {"status": "live", "source": "UCDP Candidate Events Dataset v26.0.11 (November 2026)", "source_url": "https://ucdp.uu.se/downloads/index.html", "retrieved_at": utc_now(), "count": len(items), "items": items, "coverage": "Georeferenced candidate events for the latest reporting period. Candidate records are provisional and should not be treated as final verified UCDP GED records.", "dataset_version": "26.0.11"}
+
+
+def cached_special_file() -> dict[str, Any]:
+    # cache wrapper keeps the first dataset download for 24 hours in memory; also
+    # store parsed output on disk to avoid downloading a large CSV on each restart.
+    path = DATA_DIR / "ucdp_candidate_cache.json"
+    if path.exists() and time.time() - path.stat().st_mtime < 86400:
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    result = load_ucdp()
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+    return result
+
+
+def db_connect():
+    con = sqlite3.connect(DB_PATH, timeout=10)
+    con.row_factory = sqlite3.Row
+    return con
+
+
+def init_db():
+    with db_connect() as con:
+        con.execute("CREATE TABLE IF NOT EXISTS cases (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
+        con.execute("CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(case_id) REFERENCES cases(id) ON DELETE CASCADE)")
+        con.execute("CREATE TABLE IF NOT EXISTS saved_domain_queries (id INTEGER PRIMARY KEY AUTOINCREMENT, domain TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', payload_json TEXT NOT NULL, saved_at TEXT NOT NULL, UNIQUE(domain, payload_json))")
+
+
+init_db()
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "ContextLocal/0.4.5"
+
+    def log_message(self, fmt: str, *args):
+        print(f"[{utc_now()}] {self.address_string()} {fmt % args}")
+
+    def send_json(self, payload: Any, status: int = 200):
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def read_json(self):
+        length = min(int(self.headers.get("Content-Length", "0") or 0), 200_000)
+        return json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
+
+    def do_GET(self):
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        qs = urllib.parse.parse_qs(parsed.query)
+        try:
+            if path == "/api/health":
+                self.send_json({"status": "ok", "app": "Context", "version": "0.4.5", "time": utc_now()}); return
+            if path == "/api/sources":
+                self.send_json({"status": "ok", "count": len(SOURCES), "items": SOURCES}); return
+            if path == "/api/earthquakes":
+                self.send_json(cached("earthquakes", 300, load_earthquakes)); return
+            if path == "/api/natural-events":
+                self.send_json(cached("natural-events", 900, load_natural_events)); return
+            if path == "/api/weather-alerts":
+                self.send_json(cached("weather-alerts", 300, load_weather_alerts)); return
+            if path == "/api/countries":
+                self.send_json(cached("wb-countries", 86400, load_worldbank_countries)); return
+            if path == "/api/indicators":
+                code = (qs.get("country") or ["WLD"])[0].upper()
+                self.send_json(cached(f"wb-{code}", 21600, lambda: load_wb_indicators(code))); return
+            if path == "/api/weather":
+                lat = float((qs.get("lat") or ["0"])[0]); lon = float((qs.get("lon") or ["0"])[0])
+                key = f"weather-{round(lat,2)}-{round(lon,2)}"
+                self.send_json(cached(key, 1800, lambda: load_weather(lat, lon))); return
+            if path == "/api/news":
+                q = (qs.get("q") or ["world"])[0]
+                window = (qs.get("window") or ["3d"])[0]
+                window = window if window in {"1d", "3d", "7d"} else "3d"
+                key = "gdelt-" + re.sub(r"[^a-zA-Z0-9_-]", "", q.lower())[:60] + "-" + window
+                self.send_json(cached(key, 600, lambda: load_gdelt(q, window))); return
+            if path == "/api/news-rss":
+                q = (qs.get("q") or ["world"])[0]
+                window = (qs.get("window") or ["3d"])[0]
+                self.send_json(cached("rss-" + re.sub(r"[^a-zA-Z0-9_-]", "", q.lower())[:60] + "-" + window, 900, lambda: load_publisher_rss(q, window))); return
+            if path == "/api/aircraft":
+                lat = float((qs.get("lat") or ["0"])[0]); lon = float((qs.get("lon") or ["0"])[0]); radius = int((qs.get("radius") or ["100"])[0])
+                key = f"aircraft-{round(lat,1)}-{round(lon,1)}-{radius}"
+                self.send_json(cached(key, 30, lambda: load_aircraft(lat, lon, radius))); return
+            if path == "/api/satellites":
+                self.send_json(cached("satellites-stations", 14400, load_satellites)); return
+            if path == "/api/crypto":
+                self.send_json(cached("crypto-markets", 20, load_crypto_markets)); return
+            if path == "/api/fx":
+                base = (qs.get("base") or ["USD"])[0]
+                self.send_json(cached("fx-" + base.upper(), 21600, lambda: load_fx(base))); return
+            if path == "/api/fx-currencies":
+                self.send_json(cached("fx-currencies", 86400, lambda: fetch_json("https://api.frankfurter.dev/v2/currencies", timeout=30))); return
+            if path == "/api/commodities":
+                force = (qs.get("refresh") or ["0"])[0] == "1"
+                self.send_json(load_commodities(force=force)); return
+            if path == "/api/commodities/progress":
+                self.send_json({"status": "ok", **get_commodity_progress()}); return
+            if path == "/api/bitcoin/blocks":
+                self.send_json(cached("bitcoin-recent-blocks", 45, load_recent_bitcoin_blocks)); return
+            if path == "/api/bitcoin/block":
+                block_hash = (qs.get("hash") or [""])[0]
+                self.send_json(cached("bitcoin-block-" + block_hash, 300, lambda: load_bitcoin_block_detail(block_hash))); return
+            if path == "/api/domain-queries":
+                with db_connect() as con:
+                    rows = con.execute("SELECT id, domain, label, payload_json, saved_at FROM saved_domain_queries ORDER BY saved_at DESC").fetchall()
+                items = []
+                for row in rows:
+                    try: payload = json.loads(row["payload_json"])
+                    except Exception: payload = {}
+                    items.append({"id": row["id"], "domain": row["domain"], "label": row["label"], "saved_at": row["saved_at"], "result": payload})
+                self.send_json({"status": "ok", "items": items, "count": len(items)}); return
+            if path == "/api/infrastructure-diagnostics":
+                self.send_json(diagnose_overpass_tls()); return
+            if path == "/api/infrastructure":
+                layer = (qs.get("layer") or [""])[0]
+                bounds = (qs.get("bbox") or [""])[0].split(",")
+                if len(bounds) != 4:
+                    raise ValueError("Expected bbox=west,south,east,north.")
+                bbox = tuple(float(x) for x in bounds)
+                key = f"infra-{layer}-" + "-".join(f"{x:.2f}" for x in bbox)
+                self.send_json(cached(key, 21600, lambda: load_infrastructure(layer, bbox))); return
+            if path == "/api/peeringdb":
+                name = (qs.get("name") or [""])[0]
+                self.send_json(cached("peeringdb-" + re.sub(r"[^a-zA-Z0-9]", "", name.lower())[:40], 86400, lambda: load_peeringdb_facility(name))); return
+            if path == "/api/rdap":
+                domain = (qs.get("domain") or [""])[0]
+                key = "rdap-" + domain.lower()
+                self.send_json(cached(key, 21600, lambda: load_rdap(domain))); return
+            if path == "/api/conflicts":
+                self.send_json(cached("ucdp-candidate", 86400, cached_special_file)); return
+            if path == "/" or path == "/index.html":
+                path = "/index.html"
+            target = (ROOT / path.lstrip("/")).resolve()
+            if ROOT not in target.parents and target != ROOT:
+                self.send_error(403); return
+            if not target.is_file():
+                self.send_error(404); return
+            data = target.read_bytes()
+            mime = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
+            self.send_response(200); self.send_header("Content-Type", mime + ("; charset=utf-8" if mime.startswith("text/") or mime in ("application/javascript", "application/json") else "")); self.send_header("Content-Length", str(len(data))); self.send_header("Cache-Control", "no-cache"); self.end_headers(); self.wfile.write(data)
+        except (ValueError, TypeError, json.JSONDecodeError) as exc:
+            self.send_json({"status": "error", "error": str(exc)}, 400)
+        except urllib.error.HTTPError as exc:
+            self.send_json({"status": "unavailable", "error": f"Upstream returned HTTP {exc.code}: {exc.reason}"}, 502)
+        except Exception as exc:
+            self.send_json({"status": "unavailable", "error": str(exc), "error_type": type(exc).__name__}, 502)
+
+    def do_DELETE(self):
+        path = urllib.parse.urlparse(self.path).path
+        try:
+            if path.startswith("/api/domain-queries/"):
+                ident = int(path.rsplit("/", 1)[1])
+                with db_connect() as con:
+                    cur = con.execute("DELETE FROM saved_domain_queries WHERE id=?", (ident,))
+                self.send_json({"status": "ok", "deleted": cur.rowcount > 0}); return
+            self.send_error(404)
+        except Exception as exc:
+            self.send_json({"status": "error", "error": f"Delete failed ({type(exc).__name__})."}, 400)
+
+    def do_POST(self):
+        try:
+            path = urllib.parse.urlparse(self.path).path
+            payload = self.read_json()
+            if path == "/api/domain-queries":
+                domain = str(payload.get("domain", "")).strip().lower()[:253]
+                label = str(payload.get("label", "")).strip()[:160]
+                result = payload.get("result")
+                if not domain or not isinstance(result, dict) or str(result.get("domain", "")).strip().lower() != domain:
+                    self.send_json({"status": "error", "error": "A completed domain lookup result is required."}, 400); return
+                payload_json = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
+                if len(payload_json.encode("utf-8")) > 250_000:
+                    self.send_json({"status": "error", "error": "The saved domain record is too large."}, 413); return
+                now = utc_now()
+                with db_connect() as con:
+                    con.execute("INSERT INTO saved_domain_queries(domain,label,payload_json,saved_at) VALUES(?,?,?,?) ON CONFLICT(domain,payload_json) DO UPDATE SET label=excluded.label,saved_at=excluded.saved_at", (domain, label, payload_json, now))
+                    row = con.execute("SELECT id,domain,label,payload_json,saved_at FROM saved_domain_queries WHERE domain=? AND payload_json=?", (domain, payload_json)).fetchone()
+                self.send_json({"status": "ok", "item": {"id": row["id"], "domain": row["domain"], "label": row["label"], "result": json.loads(row["payload_json"]), "saved_at": row["saved_at"]}}, 201); return
+            self.send_error(404)
+        except Exception as exc:
+            self.send_json({"status": "error", "error": f"Request failed ({type(exc).__name__})."}, 400)
+
+
+def main():
+    httpd = ThreadingHTTPServer((HOST, PORT), Handler)
+    print("=" * 58)
+    print(" CONTEXT 0.4.5 — LOCAL OSINT DASHBOARD")
+    print(f" Local address: http://{HOST}:{PORT}")
+    print(" Stop with Ctrl+C. The server is bound to this computer only.")
+    print("=" * 58)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\nContext server stopped.")
+    finally:
+        httpd.server_close()
+
+
+if __name__ == "__main__":
+    main()
