@@ -326,3 +326,5 @@
 /* Context 0.5: allow event report windows to be independently resized. */
 .event-reports-widget>.event-panel-below{resize:vertical;overflow:auto;min-height:190px;max-height:760px;}
 .event-reports-widget>.event-panel-below .event-stream-large{max-height:calc(100% - 110px);}
+
+.commodity-progress-eta{display:block;margin-top:6px;color:var(--gold2);font-size:10px;font-weight:650;}
