@@ -4,7 +4,7 @@
 
 **Release rule:** Do not package or publish a 0.5.1 release until every applicable implementation and automated check below passes. Live-provider and Windows/Edge checks must be reported separately. Anything not verifiable in the build environment must be marked **Not verified** or **User acceptance pending**, never PASS.
 
-**Verified register items:** R02, R05, R06, R07, R08, R09, R10, R11, R12, R13, R29, R30, R33 and R35. Current evidence is recorded in the [latest successful core-MVP acceptance workflow](https://github.com/Lord-Retrospect/Context/actions/runs/51545401985) and the application `BUILD_REPORT.md`. R04 and R17 remain open because their full breadcrumb/all-style criteria are not yet evidenced; R31 and R34 remain open pending explicit live WebSocket/BFCache validation.
+**Verified register items:** R02, R05, R06, R07, R08, R09, R10, R11, R12, R13, R29, R30, R33 and R35. Current evidence is recorded in the [latest successful core-MVP acceptance workflow](https://github.com/Lord-Retrospect/Context/actions/runs/51546738141) and the application `BUILD_REPORT.md`. R04 and R17 remain open because their full breadcrumb/all-style criteria are not yet evidenced; R31 and R34 remain open pending explicit live WebSocket/BFCache validation.
 
 **Core MVP staging:** Infrastructure acquisition is intentionally deferred for the first test candidate. This does not complete R19–R28; those requirements remain open for staged reactivation and testing after core MVP acceptance.
 
