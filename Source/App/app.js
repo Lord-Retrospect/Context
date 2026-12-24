@@ -13,12 +13,36 @@ async function cachePut(key,value){try{const db=await openCacheDB();await new Pr
 async function cacheCount(){try{const db=await openCacheDB();return await new Promise((resolve,reject)=>{const r=db.transaction(CACHE_STORE).objectStore(CACHE_STORE).count();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}catch{return 0;}}
 async function cacheAll(){try{const db=await openCacheDB();return await new Promise((resolve,reject)=>{const r=db.transaction(CACHE_STORE).objectStore(CACHE_STORE).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error);});}catch(e){console.warn('Cache enumeration failed',e);return [];}}
 
+const MAP_STYLE_CACHE_TTL=60*60*1000;
 const MAP_TILE_CACHE_POLICY={
  nasa:{ttl:24*60*60*1000,label:'NASA GIBS satellite imagery',version:'date-keyed GIBS product'},
  gebco:{ttl:30*24*60*60*1000,label:'GEBCO bathymetry/elevation',version:'GEBCO latest WMS; revalidated monthly'},
- terrain:{ttl:30*24*60*60*1000,label:'Mapzen/AWS terrain tiles',version:'Terrarium tile URL; revalidated monthly'}
+ terrain:{ttl:30*24*60*60*1000,label:'Mapzen/AWS terrain tiles',version:'Terrarium tile URL; revalidated monthly'},
+ openfreemap:{ttl:24*60*60*1000,label:'OpenFreeMap vector tiles, glyphs and sprites',version:'OpenFreeMap public resources; response-header revalidation'}
 };
-function mapTileProvider(url){if(url.includes('gibs.earthdata.nasa.gov'))return'nasa';if(url.includes('wms.gebco.net'))return'gebco';if(url.includes('elevation-tiles-prod.s3.amazonaws.com'))return'terrain';return null;}
+function mapTileProvider(url){if(url.includes('tiles.openfreemap.org'))return'openfreemap';if(url.includes('gibs.earthdata.nasa.gov'))return'nasa';if(url.includes('wms.gebco.net'))return'gebco';if(url.includes('elevation-tiles-prod.s3.amazonaws.com'))return'terrain';return null;}
+function mapResourceTransform(url,resourceType){
+ if(url.startsWith('https://tiles.openfreemap.org/')&&['Source','Tile','Glyphs','SpriteImage','SpriteJSON'].includes(resourceType))return{url:'ctxcache://tile/'+url};
+ return{url};
+}
+async function loadCachedMapStyle(style){
+ const url=MAP_STYLES[style]||MAP_STYLES.dark,key='mapstyle:'+style+':'+url,cached=await cacheGet(key),now=Date.now();
+ if(cached?.value?.style&&cached.value.expiresAt>now)return cached.value.style;
+ try{
+  const response=await fetch(url,{mode:'cors',credentials:'omit'});
+  if(!response.ok)throw new Error('Map style request failed: HTTP '+response.status);
+  const definition=await response.json(),cacheControl=response.headers.get('cache-control')||'',expiresHeader=Date.parse(response.headers.get('expires')||'');
+  let expiresAt=now+MAP_STYLE_CACHE_TTL;const maxAge=cacheControl.match(/max-age=(\d+)/i);
+  if(maxAge)expiresAt=Math.min(expiresAt,now+Number(maxAge[1])*1000);
+  if(Number.isFinite(expiresHeader))expiresAt=Math.min(expiresAt,expiresHeader);
+  const lower=cacheControl.toLowerCase();
+  if(!lower.includes('no-store')&&!lower.includes('no-cache')&&expiresAt>now)await cachePut(key,{style:definition,sourceUrl:url,version:'openfreemap-style-v1',storedAt:now,expiresAt,cacheControl});
+  return definition;
+ }catch(error){
+  if(cached?.value?.style){console.warn('Using stale cached map style after refresh failure',style,error);return cached.value.style;}
+  throw error;
+ }
+}
 function installPersistentMapTileCache(){
  if(!maplibregl?.addProtocol||window.__contextTileProtocolInstalled)return;
  maplibregl.addProtocol('ctxcache',async(params,abortController)=>{
@@ -31,12 +55,12 @@ function installPersistentMapTileCache(){
    const response=await fetch(remote,{signal:abortController?.signal,mode:'cors',credentials:'omit'});
    if(!response.ok)throw new Error(`Tile request failed: HTTP ${response.status}`);
    const mime=response.headers.get('content-type')||'';
-   if(!/^image\\/(jpeg|png|webp|avif)/i.test(mime))throw new Error(`Unexpected tile content type: ${mime||'unknown'}`);
+   const lowerMime=mime.toLowerCase(),isImage=lowerMime.startsWith('image/jpeg')||lowerMime.startsWith('image/png')||lowerMime.startsWith('image/webp')||lowerMime.startsWith('image/avif'),isVector=provider==='openfreemap'&&(lowerMime.includes('x-protobuf')||lowerMime.includes('vnd.mapbox-vector-tile')||lowerMime.includes('application/octet-stream')||lowerMime.includes('application/json'));if(!isImage&&!isVector)throw new Error(`Unexpected map resource content type: ${mime||'unknown'}`);
    const bytes=await response.arrayBuffer();
    if(!bytes.byteLength||bytes.byteLength>8*1024*1024)throw new Error('Tile response was empty or exceeded the 8 MB cache limit.');
    const cacheControl=response.headers.get('cache-control')||'';
    const expiresHeader=Date.parse(response.headers.get('expires')||'');
-   let expiresAt=now+policy.ttl;
+   let ttl=policy.ttl;if(provider==='openfreemap'&&remote.includes('/planet')&&!remote.includes('.pbf'))ttl=60*60*1000;let expiresAt=now+ttl;
    const maxAge=cacheControl.match(/(?:^|,)\s*max-age=(\d+)/i);
    if(maxAge)expiresAt=Math.min(expiresAt,now+Number(maxAge[1])*1000);
    if(Number.isFinite(expiresHeader))expiresAt=Math.min(expiresAt,expiresHeader);
@@ -44,7 +68,7 @@ function installPersistentMapTileCache(){
     const value={bytes,mime,provider,providerLabel:policy.label,version:policy.version,storedAt:now,expiresAt,byteLength:bytes.byteLength,sourceUrl:remote,cacheControl};
     await cachePut(key,value);
    }
-   return{data:bytes};
+   return{data:mime.toLowerCase().includes('application/json')?new TextDecoder().decode(bytes):bytes};
   }catch(error){throw error;}
  });
  window.__contextTileProtocolInstalled=true;
