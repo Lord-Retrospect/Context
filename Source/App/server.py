@@ -187,7 +187,7 @@ def cached(key: str, ttl: int, loader: Callable[[], dict[str, Any]]) -> dict[str
             return out
     try:
         payload = loader()
-        if payload.get("status") in {"unavailable", "error"}:
+        if payload.get("status") in {"unavailable", "error", "partial"}:
             with CACHE_LOCK:
                 old = CACHE.get(key)
             if old:
