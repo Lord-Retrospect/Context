@@ -358,7 +358,7 @@
 .dashboard-subwidget,.metric-chip,.event-reports-widget>.event-panel-below{resize:none;overflow:auto;position:relative}
 .event-reports-widget{grid-template-columns:repeat(2,minmax(0,1fr))}
 .event-reports-widget>.event-panel-below{grid-column:span 1;min-width:180px;max-width:100%;min-height:190px;max-height:none}
-.subwidget-resize-handle{position:absolute;right:5px;bottom:5px;z-index:5;width:18px;height:18px;padding:0;border:1px solid var(--line,#343a30);border-radius:4px;background:var(--panel,#10130f);color:var(--muted,#a0a896);font-size:11px;line-height:16px;cursor:nwse-resize;touch-action:none}
+.subwidget-resize-handle{position:absolute;right:22px;bottom:5px;z-index:5;width:18px;height:18px;padding:0;border:1px solid var(--line,#343a30);border-radius:4px;background:var(--panel,#10130f);color:var(--muted,#a0a896);font-size:11px;line-height:16px;cursor:nwse-resize;touch-action:none}
 .subwidget-drag-handle{touch-action:none}
 .operational-event-counters>.subwidget-drag-handle{position:absolute;top:4px;right:28px;z-index:5}
 @media(max-width:1100px){.event-reports-widget{grid-template-columns:1fr}.event-reports-widget>.event-panel-below{grid-column:span 1}}
