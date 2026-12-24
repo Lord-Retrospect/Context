@@ -362,3 +362,5 @@
 .subwidget-drag-handle{touch-action:none}
 .operational-event-counters>.subwidget-drag-handle{position:absolute;top:4px;right:28px;z-index:5}
 @media(max-width:1100px){.event-reports-widget{grid-template-columns:1fr}.event-reports-widget>.event-panel-below{grid-column:span 1}}
+
+.indicator-source{display:block;margin-top:7px;color:var(--green2);font-size:8px;line-height:1.35;text-decoration:none;overflow-wrap:anywhere}.indicator-source:hover{text-decoration:underline;color:var(--gold2)}.indicator-source-note{font-size:8px;color:var(--muted);line-height:1.5;margin:10px 2px 2px;overflow-wrap:anywhere}
