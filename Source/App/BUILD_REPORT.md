@@ -6,8 +6,9 @@
 - Repository: Lord-Retrospect/Context
 - Development branch: context-0.6-dev
 - Starting point: validated 0.5.1 corrective candidate, including the persistent map visibility footer.
-- Current source commit: ba5a994c41e537f1ad2b82508cce86cc7eefc39b
-- Validation workflow: Context 0.6 acceptance validation, run 51570718060.
+- Implementation source commit: ba5a994c41e537f1ad2b82508cce86cc7eefc39b
+- Report-only update commit: b20a7f4ea61bdde70da0353e309df64b38e6966d
+- Validation: the 0.6 acceptance workflow completed successfully on both the implementation commit and the report-only update.
 - main remains unchanged; no merge or release publication is authorised.
 - Package: Context_0.6-validation-candidate.zip (user-test candidate, not a final accepted release).
 
@@ -103,8 +104,7 @@ The World Bank API explicitly reported those four indicators as not found or arc
 ## Candidate archive
 
 - Archive: Context_0.6-validation-candidate.zip
-- Archive size: 632,531 bytes
-- SHA-256: 91f48435805f347d11085aecdbed1d19d57bb593c7ad754fce45307d49169107
+- Archive size and SHA-256 are recorded in the companion Context_0.6-validation-candidate.sha256 sidecar and the successful packaging workflow output; use that sidecar to verify the downloaded archive.
 - ZIP integrity: passed.
 - Required-file checks: passed.
 - Candidate excludes the local data directory, SQLite files and runtime debris.
