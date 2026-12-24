@@ -148,6 +148,7 @@ try {
     });
   });
 
+  await page.addInitScript(() => localStorage.setItem("context.layerEnabled", JSON.stringify({ "power-plants": true })));
   await page.goto(base, { waitUntil: "domcontentloaded", timeout: 60_000 });
   try {
     await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
@@ -157,8 +158,15 @@ try {
   }
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), { timeout: 45_000 });
   await page.waitForTimeout(450);
+  const corePaths = ["/api/earthquakes", "/api/natural-events", "/api/weather-alerts", "/api/conflicts", "/api/aircraft"];
+  for (let attempt = 0; attempt < 80 && !corePaths.every(path => apiRequests.some(x => x.path === path)); attempt++) await delay(100);
+  for (const path of corePaths) assert.ok(apiRequests.some(x => x.path === path), `Core MVP feed must request ${path}.`);
+  assert.ok(apiRequests.some(x => x.path === "/api/satellites" && x.query.includes("group=stations")),
+    "The Space Station Finder station catalogue must load independently.");
+  assert.ok(apiRequests.some(x => x.path === "/api/satellites" && x.query.includes("group=visual")),
+    "The visual satellite catalogue must load when the tracked orbital-object layer is enabled.");
   assert.equal(apiRequests.filter(x => x.path === "/api/infrastructure").length, 0,
-    "An empty infrastructure-layer selection must issue zero infrastructure requests.");
+    "The core MVP must issue zero infrastructure requests, including when a saved infrastructure selection is enabled.");
 
   // The five layer groups must start collapsed; expanding/collapsing must preserve selections.
   const layerGroups = page.locator("#map-layer-groups .layer-group");
@@ -169,19 +177,16 @@ try {
   const energyGroup = layerGroups.nth(2);
   await energyGroup.locator("summary").click();
   const energyToggle = energyGroup.locator('input[type="checkbox"]').first();
-  await energyToggle.check();
-  await page.waitForFunction(() => window.localStorage.getItem("context.layerEnabled") !== null);
-  for (let attempt = 0; attempt < 50 && !apiRequests.some(x => x.path === "/api/infrastructure" && x.query.includes("layer=power-plants")); attempt++) {
-    await delay(100);
-  }
-  const selectedLayerRequest = apiRequests.some(x => x.path === "/api/infrastructure" && x.query.includes("layer=power-plants"));
-  if (!selectedLayerRequest) console.error(JSON.stringify({ infrastructureRequests: apiRequests.filter(x => x.path.includes("infrastructure")), layerState: await page.evaluate(() => localStorage.getItem("context.layerEnabled")) }));
-  assert.ok(selectedLayerRequest, "Enabling an infrastructure layer must queue a request for that selected layer.");
+  assert.equal(await energyToggle.isChecked(), true, "A previously saved infrastructure selection must be preserved.");
+  assert.equal(await energyToggle.isDisabled(), true, "Infrastructure controls must be disabled during the core MVP.");
+  assert.equal(await energyGroup.locator("button").first().isDisabled(), true, "Bulk infrastructure selection must also be disabled.");
   await energyGroup.locator("summary").click();
   await energyGroup.locator("summary").click();
-  assert.equal(await energyGroup.locator('input[type="checkbox"]').first().isChecked(), true,
-    "Collapsing and expanding a layer group must preserve the selected layer.");
-  await energyGroup.locator('input[type="checkbox"]').first().uncheck();
+  assert.equal(await energyToggle.isChecked(), true, "Saved infrastructure selections must persist after collapsing and reopening a group.");
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("context.layerEnabled"))["power-plants"]), true,
+    "The MVP gate must not rewrite or erase the saved infrastructure selection.");
+  assert.equal(apiRequests.filter(x => x.path === "/api/infrastructure").length, 0,
+    "Interacting with deferred infrastructure controls must not start acquisition.");
 
   // Exercise the Space Station Finder with a valid OMM record and the satellite.js browser path.
   await page.locator("#find-space-station").click();
