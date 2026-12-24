@@ -1,0 +1,61 @@
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "Source" / "App"
+
+class Context062SituationMapTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.js = (APP / "app.js").read_text(encoding="utf-8")
+        cls.html = (APP / "index.html").read_text(encoding="utf-8")
+
+    def test_all_version_surfaces_are_062(self):
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.6.2")
+        self.assertIn("<title>Context 0.6.2 — OSINT</title>", self.html)
+        self.assertIn("CONTEXT 0.6.2", self.html)
+
+    def test_3d_uses_valid_base_style(self):
+        self.assertIn("'3d':'https://tiles.openfreemap.org/styles/liberty'", self.js)
+        self.assertNotIn("https://tiles.openfreemap.org/styles/3d", self.js)
+
+    def test_style_changes_are_serialised(self):
+        self.assertIn("let mapStyleTransition=Promise.resolve()", self.js)
+        self.assertIn("mapStyleTransition=mapStyleTransition.catch", self.js)
+        self.assertIn("m.setStyle(definition,{diff:false})", self.js)
+
+    def test_dem_sources_are_separate(self):
+        self.assertIn("context-dem-hillshade", self.js)
+        self.assertIn("context-dem-terrain", self.js)
+        self.assertIn("source:'context-dem-hillshade'", self.js)
+        self.assertIn("source:'context-dem-terrain'", self.js)
+
+    def test_event_cluster_popup_is_aggregate_only(self):
+        start = self.js.index("if(layerId==='context-event-clusters')")
+        end = self.js.index("const records = items.slice", start)
+        branch = self.js[start:end]
+        self.assertIn("events in cluster", branch)
+        self.assertIn("return;", branch)
+        self.assertNotIn("cluster-record", branch)
+
+    def test_group_and_child_visibility_are_separate(self):
+        self.assertIn("data-subwidget-group", self.js)
+        self.assertIn("data-subwidget-visible", self.js)
+        self.assertIn("context.dashboardGroupHidden", self.js)
+        self.assertIn("context.dashboardSubHidden", self.js)
+        self.assertIn("box.indeterminate", self.js)
+
+    def test_aircraft_refresh_is_silent_and_backed_off(self):
+        self.assertIn("async function loadAircraft(options={})", self.js)
+        self.assertIn("loadAircraft({silent:true,auto:true})", self.js)
+        self.assertIn("aircraftNextRefreshAt", self.js)
+        self.assertIn("aircraftRefreshFailures", self.js)
+
+    def test_sync_prepares_styles_and_overlays_with_bounds(self):
+        self.assertIn("prefetchMapStyleCatalog", self.js)
+        self.assertIn("prefetchRasterOverlayTiles", self.js)
+        self.assertIn("maxTiles=900", self.js)
+        self.assertIn("urls.size>=3000", self.js)
+
+if __name__ == "__main__":
+    unittest.main()
