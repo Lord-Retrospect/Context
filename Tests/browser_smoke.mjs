@@ -524,8 +524,22 @@ try {
   assert.equal(await page.locator("#view-overview #cache-sync-layer-breakdown").count(), 0,
     "Detailed cache payload and layer diagnostics must not appear on the Situation Map.");
   await page.locator('.nav-item[data-view="overview"]').click();
-  await page.waitForFunction(() => Number(document.querySelector("#mapped-count")?.textContent || 0) > 0,
-    null, { timeout: 10_000 });
+  try {
+    await page.waitForFunction(() => Number((document.querySelector("#mapped-count")?.textContent || "0").replace(/,/g, "")) > 0,
+      null, { timeout: 10_000 });
+  } catch (error) {
+    const diagnostics = await page.evaluate(() => ({
+      mappedCount: document.querySelector("#mapped-count")?.textContent,
+      mapLoadingHidden: document.querySelector("#map-loading")?.classList.contains("hidden"),
+      mapCanvasCount: document.querySelectorAll("#maplibre-map canvas").length,
+      eventCounts: ["metric-quakes", "metric-natural", "metric-alerts", "metric-conflicts"].map(id => [id, document.getElementById(id)?.textContent]),
+      aircraftRows: document.querySelectorAll("#aircraft-list .data-row").length,
+      earthquakeRows: document.querySelectorAll("#stream-earthquakes .event-record").length,
+      enabledLayers: [...document.querySelectorAll("#map-layer-groups .layer-setting-name")].map(x => ({label:x.innerText, enabled:x.querySelector("input")?.checked})),
+    }));
+    console.error("Map marker diagnostics:", JSON.stringify({diagnostics, apiRequests:apiRequests.filter(x=>["/api/aircraft","/api/earthquakes","/api/natural-events","/api/weather-alerts","/api/conflicts","/api/satellites"].includes(x.path)),pageErrors,consoleErrors,consoleWarnings}));
+    throw error;
+  }
   const canvas = page.locator("#maplibre-map canvas").first();
   const box = await canvas.boundingBox();
   assert.ok(box, "Map canvas must remain present after view navigation.");
@@ -559,7 +573,7 @@ try {
     apiRequests: apiRequests.length,
   }, null, 2));
 } finally {
-  if (browser) await browser.close();
+  if (browser) await Promise.race([browser.close(), delay(5000)]);
   if (server.exitCode === null) {
     server.kill("SIGTERM");
     await Promise.race([new Promise(resolve => server.once("exit", resolve)), delay(2000)]);
