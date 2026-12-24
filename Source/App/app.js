@@ -850,13 +850,14 @@ const countryMemberships={
  NATO:{label:'North Atlantic Treaty Organization (NATO)',url:'https://www.nato.int/en/about-us/organization/nato-member-countries',members:new Set(['ALB','BEL','BGR','CAN','HRV','CZE','DNK','EST','FIN','FRA','DEU','GRC','HUN','ISL','ITA','LVA','LTU','LUX','MNE','MKD','NOR','POL','PRT','ROU','SVK','SVN','ESP','SWE','TUR','NLD','GBR','USA'])}
 };
 const trilateralDefenceAgreement={label:'Türkiye–Saudi Arabia–Pakistan Joint Defence Agreement',url:'https://www.tccb.gov.tr/en/news/542/165878/turkiye-saudi-arabia-and-pakistan-signs-joint-defence-agreement',members:new Set(['PAK','SAU','TUR'])};
-function renderStatisticsCountryBrief(code,country){
+function renderStatisticsCountryBrief(code,country,metrics=[]){
  const host=$('statistics-country-brief');if(!host)return;host.replaceChildren();
  const heading=document.createElement('div');heading.className='country-brief-heading';
  const kicker=document.createElement('div');kicker.className='panel-kicker';kicker.textContent='GEOGRAPHIC AND STRATEGIC BRIEF';
  const title=document.createElement('h2');title.textContent=code==='WLD'?'World':country?.name||code;heading.append(kicker,title);host.append(heading);
- if(code==='WLD'){const p=document.createElement('p');p.textContent='Global aggregate of published indicators. Sovereign-state memberships and national military posture do not apply to the world aggregate.';host.append(p);return;}
- const meta=document.createElement('div');meta.className='country-brief-meta';meta.textContent=[country?.region,country?.income,country?.capital?'Capital: '+country.capital:null].filter(Boolean).join(' · ')||'Country metadata unavailable';host.append(meta);
+ const addFacts=()=>{const specs=code==='WLD'?[['SP.POP.TOTL','Global population'],['NY.GDP.MKTP.CD','Global GDP'],['EN.ATM.CO2E.PC','CO₂ per capita']]:[['SP.POP.TOTL','Population'],['NY.GDP.PCAP.CD','GDP per capita'],['NY.GDP.MKTP.CD','GDP']];const facts=document.createElement('div');facts.className='country-brief-facts';for(const[id,label]of specs){const m=metrics.find(x=>x.id===id&&x.latest);if(!m)continue;const card=document.createElement('div');const value=document.createElement('b');value.textContent=formatIndicator(m);const caption=document.createElement('span');caption.textContent=label+' · '+m.latest.year;card.append(value,caption);facts.append(card);}if(facts.childElementCount)host.append(facts);};
+ if(code==='WLD'){const p=document.createElement('p');p.textContent='Global aggregate of published indicators. Sovereign-state memberships and national military posture do not apply to the world aggregate.';host.append(p);addFacts();return;}
+ const meta=document.createElement('div');meta.className='country-brief-meta';meta.textContent=[country?.region,country?.income,country?.capital?'Capital: '+country.capital:null].filter(Boolean).join(' · ')||'Country metadata unavailable';host.append(meta);addFacts();
  const memberships=Object.values(countryMemberships).filter(group=>group.members.has(code));
  const security=trilateralDefenceAgreement.members.has(code)?[trilateralDefenceAgreement]:[];
  const groups=document.createElement('div');groups.className='country-brief-groups';
@@ -880,6 +881,7 @@ async function loadStats(code, hostId = 'indicator-grid') {
     const d = await getJSON(`/api/indicators?country=${encodeURIComponent(code)}`);
     if(requestId!==statisticsRequestSequence||$('stats-country')?.value!==code)return;
     state.worldMetrics[code] = d;
+    renderStatisticsCountryBrief(code,country,d.metrics||[]);
     const name = code === 'WLD' ? 'World' : country?.name || code;
     renderIndicators(d, hostId, 'indicator-chart', 'chart-indicator', name);
     $('stats-status').textContent = `Retrieved ${safeDate(d.retrieved_at)} · ${d.published_count ?? '—'} indicators with published observations · latest year varies by indicator`;
