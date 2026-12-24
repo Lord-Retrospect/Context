@@ -145,11 +145,7 @@ class Context051AcceptanceTests(unittest.TestCase):
 
     def test_world_bank_valid_empty_response_is_not_a_provider_error(self):
         original = server.INDICATORS
-        selected = {
-            "EN.ATM.CO2E.PC": ("CO2", "t/person", "Environment"),
-            "EG.USE.COMM.KT.OE": ("Energy", "kt oil equivalent", "Energy"),
-            "EG.USE.PCAP.KG.OE": ("Energy per capita", "kg oil equivalent/person", "Energy"),
-        }
+        selected = {"EG.USE.PCAP.KG.OE": ("Energy per capita", "kg oil equivalent/person", "Energy")}
         try:
             server.INDICATORS = selected
 
@@ -162,7 +158,97 @@ class Context051AcceptanceTests(unittest.TestCase):
                 result = server.load_wb_indicators("WLD")
             self.assertEqual(result["failed_count"], 0)
             self.assertEqual(result["published_count"], 0)
-            self.assertTrue(all(x["series"] == [] and x["error"] is None for x in result["metrics"]))
+            self.assertEqual(result["metrics"][0]["series"], [])
+            self.assertIsNone(result["metrics"][0]["error"])
+        finally:
+            server.INDICATORS = original
+
+    def test_world_bank_source_failure_can_use_default_fallback(self):
+        original = server.INDICATORS
+        selected = {"EG.USE.PCAP.KG.OE": ("Energy per capita", "kg oil equivalent/person", "Energy")}
+        try:
+            server.INDICATORS = selected
+            calls = []
+
+            def response(url, timeout=30):
+                calls.append(url)
+                if "source=2" in url:
+                    raise RuntimeError("source-specific request unavailable")
+                return [{"page": 1, "pages": 1, "total": 1}, [
+                    {"date": "2020", "value": 1.25, "country": {"value": "World"}}
+                ]]
+
+            with mock.patch.object(server, "fetch_json", side_effect=response):
+                result = server.load_wb_indicators("WLD")
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(result["failed_count"], 0)
+            self.assertEqual(result["metrics"][0]["latest"]["year"], 2020)
+            self.assertIn("fallback", result["metrics"][0]["source"])
+        finally:
+            server.INDICATORS = original
+
+    def test_owid_co2_per_capita_parser_selects_world_and_country(self):
+        raw = (
+            "Entity,Code,Year,CO2 emissions per capita\\n"
+            "World,OWID_WRL,2025,4.7\\n"
+            "Uganda,UGA,2025,0.13\\n"
+        ).encode()
+        with mock.patch.object(server, "_load_owid_co2_csv", return_value=(raw, "downloaded")):
+            series, meta = server.load_owid_co2_per_capita("UGA")
+        self.assertEqual(series, [{"year": 2025, "value": 0.13, "country": "Uganda"}])
+        self.assertEqual(meta["cache_status"], "downloaded")
+        self.assertIn("Global Carbon Project", meta["source"])
+
+    def test_total_energy_is_derived_from_matching_years_only(self):
+        energy = [
+            {"year": 2023, "value": 1500.0, "country": "Uganda"},
+            {"year": 2024, "value": 2000.0, "country": "Uganda"},
+        ]
+        population = [
+            {"year": 2024, "value": 1_000_000.0, "country": "Uganda"},
+            {"year": 2025, "value": 1_100_000.0, "country": "Uganda"},
+        ]
+        result = server.derive_energy_total_series(energy, population)
+        self.assertEqual(result, [{"year": 2024, "value": 2000.0, "country": "Uganda"}])
+
+    def test_statistics_uses_owid_co2_and_derives_total_energy(self):
+        original = server.INDICATORS
+        selected = {
+            "EN.ATM.CO2E.PC": ("CO2 emissions per capita", "metric tonnes/person", "Environment"),
+            "EG.USE.COMM.KT.OE": ("Energy use (derived total)", "kt oil equivalent", "Energy"),
+            "EG.USE.PCAP.KG.OE": ("Energy use per capita", "kg oil equivalent/person", "Energy"),
+            "SP.POP.TOTL": ("Population", "people", "Demographics"),
+        }
+        try:
+            server.INDICATORS = selected
+            calls = []
+
+            def response(url, timeout=30):
+                calls.append(url)
+                if "EG.USE.PCAP.KG.OE" in url:
+                    return [{"page": 1, "pages": 1, "total": 2}, [
+                        {"date": "2024", "value": 2000.0, "country": {"value": "Uganda"}},
+                    ]]
+                if "SP.POP.TOTL" in url:
+                    return [{"page": 1, "pages": 1, "total": 1}, [
+                        {"date": "2024", "value": 1_000_000.0, "country": {"value": "Uganda"}},
+                    ]]
+                raise AssertionError("Archived CO2 and total-energy endpoints must not be requested.")
+
+            co2_rows = [{"year": 2025, "value": 0.13, "country": "Uganda"}]
+            co2_meta = {"source": "Global Carbon Project / Our World in Data",
+                        "source_url": "https://ourworldindata.org/grapher/co2",
+                        "source_note": "CO2 source note", "cache_status": "downloaded", "source_bytes": 123}
+            with mock.patch.object(server, "load_owid_co2_per_capita", return_value=(co2_rows, co2_meta)), \
+                 mock.patch.object(server, "fetch_json", side_effect=response):
+                result = server.load_wb_indicators("UGA")
+            metrics = {item["id"]: item for item in result["metrics"]}
+            self.assertEqual(metrics["EN.ATM.CO2E.PC"]["latest"]["value"], 0.13)
+            self.assertEqual(metrics["EG.USE.COMM.KT.OE"]["latest"]["year"], 2024)
+            self.assertEqual(metrics["EG.USE.COMM.KT.OE"]["latest"]["value"], 2000.0)
+            self.assertIn("derived", metrics["EG.USE.COMM.KT.OE"]["source"])
+            self.assertTrue(all("EN.ATM.CO2E.PC" not in url and "EG.USE.COMM.KT.OE" not in url for url in calls))
+            self.assertEqual(result["failed_count"], 0)
         finally:
             server.INDICATORS = original
 
