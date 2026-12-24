@@ -4,8 +4,7 @@
 
 - Repository: `Lord-Retrospect/Context`
 - Working branch: `context-0.5.1-dev`
-- Latest core-MVP validation commit: `8b34cd01f718026779aff1c5656b1ea1a9a5418c`
-- `context-0.5.1-dev` HEAD: `8b34cd01f718026779aff1c5656b1ea1a9a5418c`
+- Application source/test commit validated in the latest run: `8b34cd01f718026779aff1c5656b1ea1a9a5418c`
 - `main` HEAD observed after validation: `50d3e2cc4c34691d92fc90d216ce58025b609e6d` (all corrective commits remain on the development branch).
 - `main` remains unchanged. The corrective branch has not been merged into `main`.
 - The version identity is 0.5.1 in the inspected application files.
