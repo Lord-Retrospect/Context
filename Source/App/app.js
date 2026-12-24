@@ -293,7 +293,7 @@ async function loadInfrastructureTile(key,tile,force=false){
   mergeInfrastructureTile(key,tileKey,d.geojson);
   await cachePut(cacheKey,{...d,geojson_bytes:geojsonBytes,cache_bytes:cacheBytes,cache_change:changed?'updated':'unchanged'});
   clearInfrastructureFailure(key,tileKey);
-  return{ok:true,cached:false,sourceBytes:Number(d.source_bytes)||0,upstreamBytes:d.cache==='updated'?Number(d.source_bytes)||0:0,geojsonBytes,cacheBytes,localResponseBytes:Number(d._contextTransportBytes)||0,featureCount:Number(d.feature_count??d.count)||0,provider:d.provider||'—',responseMs:Number(d.response_ms)||0,cache:d.cache||'live'};
+  return{ok:true,cached:false,sourceBytes:Number(d.source_bytes)||0,sourceBytesReceived:Number(d.source_bytes_received??d.source_bytes)||0,declaredBytes:Number(d.source_bytes_declared)||0,upstreamBytes:d.cache==='updated'?Number(d.source_bytes_received??d.source_bytes)||0:0,geojsonBytes,cacheBytes,localResponseBytes:Number(d._contextTransportBytes)||0,featureCount:Number(d.feature_count??d.count)||0,provider:d.provider||'—',responseMs:Number(d.response_ms)||0,cache:d.cache||'live'};
  }catch(error){
   recordInfrastructureFailure(key,tileKey,error);console.warn('Infrastructure tile sync failed',key,tileKey,error);
   return{ok:false,error,sourceBytes:Number(error?.details?.source_bytes)||0,upstreamBytes:0,localResponseBytes:Number(error?.details?._contextTransportBytes)||0,provider:error?.details?.provider||'—'};
@@ -444,7 +444,7 @@ function renderSyncLayerBreakdown(stats){
  const rows=Object.entries(stats||{}).sort((a,b)=>b[1].upstreamBytes-a[1].upstreamBytes);
  if(!rows.length){host.textContent='No infrastructure layers selected. Enable the layers you need in Map Controls.';return;}
  host.innerHTML='<table><thead><tr><th>Layer</th><th>Cached estimate</th><th>Downloaded this run</th><th>Declared response</th><th>Processed GeoJSON</th><th>Features</th><th>Tiles</th><th>Provider/status</th></tr></thead><tbody>'+
- rows.map(([key,v])=>'<tr><td>'+escapeHTML(LAYER_LABELS[key]||key)+'</td><td>'+bytesMB(v.cachedBytes)+'</td><td>'+bytesMB(v.upstreamBytes)+'</td><td>'+bytesMB(v.geojsonBytes)+'</td><td>'+fmt(v.features)+'</td><td>'+fmt(v.done)+'/'+fmt(v.queued)+'</td><td>'+escapeHTML((v.provider||'Measuring')+(v.split?' · '+v.split+' split':'')+(v.failed?' · '+v.failed+' failed':''))+'</td></tr>').join('')+
+ rows.map(([key,v])=>'<tr><td>'+escapeHTML(LAYER_LABELS[key]||key)+'</td><td>'+bytesMB(v.cachedBytes)+'</td><td>'+bytesMB(v.upstreamBytes)+'</td><td>'+bytesMB(v.declaredBytes)+'</td><td>'+bytesMB(v.geojsonBytes)+'</td><td>'+fmt(v.features)+'</td><td>'+fmt(v.done)+'/'+fmt(v.queued)+'</td><td>'+escapeHTML((v.provider||'Measuring')+(v.split?' · '+v.split+' split':'')+(v.failed?' · '+v.failed+' failed':''))+'</td></tr>').join('')+
  '</tbody></table><div class="small-status">Downloaded = measured upstream response bytes fetched in this run. Processed = serialized GeoJSON bytes. Cached = serialized cache payload estimate.</div>';
 }
 async function updateCacheStatus(){
@@ -501,7 +501,7 @@ function updateSyncProgress(done,total,stage,startedAt,detail,stats){
  }
  const rate=elapsed>=5?upstream/elapsed:0;
  const fill=$('cache-sync-fill'),percent=$('cache-sync-percent'),stageEl=$('cache-sync-stage'),detailEl=$('cache-sync-detail'),eta=$('cache-sync-eta');
- if(fill)fill.style.width=pct+'%';if(percent)percent.textContent=pct+'%';if(stageEl)stageEl.textContent=stage;if(detailEl)detailEl.textContent=(detail||done+' of '+total+' tile/layer checks completed')+' · '+bytesMB(upstream)+' upstream received · '+bytesMB(processed)+' GeoJSON processed'+(declared?' · '+bytesMB(declared)+' declared oversized response':'');
+ if(fill)fill.style.width=pct+'%';if(percent)percent.textContent=pct+'%';if(stageEl)stageEl.textContent=stage;if(detailEl)detailEl.textContent=(detail||done+' of '+total+' tile/layer checks completed')+' · '+bytesMB(upstream)+' upstream received · '+bytesMB(processed)+' GeoJSON processed'+(declared?' · '+bytesMB(declared)+' provider-declared response bytes':'');
  if(eta){
   if(!remainingByLayer.length)eta.textContent='No remaining tasks';
   else if(unknown||elapsed<5||upstream===0||rate<=0)eta.textContent='Measuring size and throughput; remaining size is not yet known';
@@ -563,7 +563,7 @@ async function runInfrastructurePrefetchOnce(requestedLayers){
     for(const child of result.children){const childTile={...child,key:infrastructureTileKey(child)};const before=tasks.length;enqueueTile(key,childTile);if(tasks.length>before){const added=tasks.slice(before);children.push(...added);queue.push(...added);total+=added.length;}}
     const parentKey='infra:'+key+':'+tileKey;recordMap.set(parentKey,{key:parentKey,value:{children:result.children},savedAt:Date.now()});
    }else if(result.ok){
-    success++;stats[key].success++;stats[key].sourceBytes+=result.sourceBytes||0;stats[key].upstreamBytes+=result.upstreamBytes||0;stats[key].geojsonBytes+=result.geojsonBytes||0;stats[key].localResponseBytes+=result.localResponseBytes||0;stats[key].cacheBytes+=result.cacheBytes||0;stats[key].cachedBytes+=result.cacheBytes||0;stats[key].features+=result.featureCount||0;stats[key].provider=result.provider||stats[key].provider;delete retryState[id];
+    success++;stats[key].success++;stats[key].sourceBytes+=result.sourceBytes||0;stats[key].declaredBytes+=result.declaredBytes||0;stats[key].upstreamBytes+=result.upstreamBytes||0;stats[key].geojsonBytes+=result.geojsonBytes||0;stats[key].localResponseBytes+=result.localResponseBytes||0;stats[key].cacheBytes+=result.cacheBytes||0;stats[key].cachedBytes+=result.cacheBytes||0;stats[key].features+=result.featureCount||0;stats[key].provider=result.provider||stats[key].provider;delete retryState[id];
     const ck='infra:'+key+':'+tileKey,record=await cacheGet(ck);if(record)recordMap.set(ck,record);
    }else{
     stats[key].failed++;failed.push(id);
