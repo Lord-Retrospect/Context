@@ -4,7 +4,7 @@
 
 **Release rule:** Do not package or publish a 0.5.1 release until every applicable implementation and automated check below passes. Live-provider and Windows/Edge checks must be reported separately. Anything not verifiable in the build environment must be marked **Not verified** or **User acceptance pending**, never PASS.
 
-**Verified register items:** R02, R07, R11, R12 and R35. Current evidence is recorded in the [core MVP acceptance workflow](https://github.com/Lord-Retrospect/Context/actions/runs/51530696690) and the application `BUILD_REPORT.md`. All other checkboxes remain open until their full criteria are tested.
+**Verified register items:** R02, R05, R06, R07, R08, R09, R10, R11, R12, R13, R29, R30, R33 and R35. Current evidence is recorded in the [latest successful core-MVP acceptance workflow](https://github.com/Lord-Retrospect/Context/actions/runs/51545401985) and the application `BUILD_REPORT.md`. R04 and R17 remain open because their full breadcrumb/all-style criteria are not yet evidenced; R31 and R34 remain open pending explicit live WebSocket/BFCache validation.
 
 **Core MVP staging:** Infrastructure acquisition is intentionally deferred for the first test candidate. This does not complete R19–R28; those requirements remain open for staged reactivation and testing after core MVP acceptance.
 
@@ -17,18 +17,18 @@
 ## Navigation and Statistics
 
 - [ ] **R04 — Navigation order:** Exactly: Situation Map; Domain Query; Commodities; Currency; Statistics; News; Data. Labels, numbering, active state and breadcrumbs must agree.
-- [ ] **R05 — Statistics consolidation:** Rename World Statistics to Statistics; remove Country Profiles as a separate page and merge any retained useful functions into Statistics.
-- [ ] **R06 — Country selection:** The selected geography is the single source of truth for all Statistics cards, metrics and charts, including World. No hard-coded Afghanistan data or stale chart closures.
+- [x] **R05 — Statistics consolidation:** Rename World Statistics to Statistics; remove Country Profiles as a separate page and merge any retained useful functions into Statistics.
+- [x] **R06 — Country selection:** The selected geography is the single source of truth for all Statistics cards, metrics and charts, including World. No hard-coded Afghanistan data or stale chart closures.
 - [x] **R07 — World Bank indicators:** Verified live for World and Uganda. The World Bank returns error 175 (deleted/archived) for `EN.ATM.CO2E.PC` and `EG.USE.COMM.KT.OE`; these are no longer requested as WDI observations. `EG.USE.PCAP.KG.OE` succeeds using WDI source 2. CO₂ per capita is sourced from Global Carbon Budget 2026/Our World in Data; total energy use is explicitly derived from same-year IEA-sourced per-capita use × World Bank population. The live report records URLs, source modes, years, values and archived responses.
-- [ ] **R08 — Statistics chart:** Retain hover values, year/period labels, meaningful X/Y axes and units. Verify the selected geography and indicator are reflected in the chart.
+- [x] **R08 — Statistics chart:** Retain hover values, year/period labels, meaningful X/Y axes and units. Verify the selected geography and indicator are reflected in the chart.
 
 ## Situation Map, windows and layer controls
 
-- [ ] **R09 — Accepted default layout:** Preserve the accepted arrangement: Data Synchronisation first; Map and Map Controls side-by-side; operational row below with Space Station Finder and Weather Search at opposite ends and four counters between; detailed reports below.
-- [ ] **R10 — Independent window controls:** Make the following independently movable and resizable, not merely children of one draggable parent: four counters; Space Station Finder; Weather Search; Earthquakes report; Natural Events report; Global Weather Events report; Conflict Records report. Preserve existing saved top-level layout and migrate sub-window settings without deleting user preferences.
+- [x] **R09 — Accepted default layout:** Preserve the accepted arrangement: Data Synchronisation first; Map and Map Controls side-by-side; operational row below with Space Station Finder and Weather Search at opposite ends and four counters between; detailed reports below.
+- [x] **R10 — Independent window controls:** Make the following independently movable and resizable, not merely children of one draggable parent: four counters; Space Station Finder; Weather Search; Earthquakes report; Natural Events report; Global Weather Events report; Conflict Records report. Preserve existing saved top-level layout and migrate sub-window settings without deleting user preferences.
 - [x] **R11 — Exact layer group order and labels:** Browser-tested exact order and labels: Events; Aircraft & Space; Energy Infrastructure; Comms Infrastructure; Transport Infrastructure.
 - [x] **R12 — Collapsed defaults:** Chromium and Windows Edge tests confirm all five groups start collapsed, expanding reveals toggles, and a selected Energy Infrastructure layer remains selected after collapse/reopen.
-- [ ] **R13 — Remove obsolete Space & Air page:** Remove the hidden page, its navigation/refresh branches and dead references. Keep orbital objects, station finding and aircraft query functionality accessible from Situation Map. Do not leave data lists inside a hidden orphaned view.
+- [x] **R13 — Remove obsolete Space & Air page:** Remove the hidden page, its navigation/refresh branches and dead references. Keep orbital objects, station finding and aircraft query functionality accessible from Situation Map. Do not leave data lists inside a hidden orphaned view.
 - [ ] **R14 — Orbital and aircraft visibility:** Station catalogue must populate the Space Station Finder. The orbital-object layer must load when enabled and render on the map. Aircraft query results must be visible from Situation Map; aircraft positions remain a separate, location-dependent feed.
 - [ ] **R15 — CelesTrak request discipline:** Cache station and visual catalogues separately and persist the cache across server restarts. Respect the provider's two-hour update interval and usage policy. Do not download the visual catalogue unless the satellite layer is requested. Test any CSV-to-OMM conversion before adopting it.
 - [ ] **R16 — Map movement timer:** Verify `infraMoveTimer` has correct module scope and lifecycle. Test pan, zoom, resize, window movement/resizing and repeated view changes. No undefined reference, duplicate listeners, leaked timers or unhandled promise rejections.
@@ -50,14 +50,14 @@
 
 ## Other application pages
 
-- [ ] **R29 — Commodities:** Retain catalogue and downloads. Show content length/bytes received where available and a measured ETA; otherwise show measuring/unknown.
-- [ ] **R30 — Currency FX:** Diagnose the actual `/api/fx-currencies` HTTP 400 using the request URL, status and response body. Verify the Frankfurter v2 currencies response schema and the converter.
+- [x] **R29 — Commodities:** Retain catalogue and downloads. Show content length/bytes received where available and a measured ETA; otherwise show measuring/unknown.
+- [x] **R30 — Currency FX:** Diagnose the actual `/api/fx-currencies` HTTP 400 using the request URL, status and response body. Verify the Frankfurter v2 currencies response schema and the converter.
 - [ ] **R31 — Currency WebSockets:** Correctly suspend and resume Coinbase, Kraken, Bitfinex and the market-terminal Coinbase socket across pagehide/pageshow/BFCache. No hidden-page reconnect loops or stale socket references.
 - [ ] **R32 — Regression preservation:** Retest Domain Query saved-query CRUD and nameserver map navigation; Commodities; Currency converter, market selector, chart intervals, trades and order book; News discovery; Data sources/diagnostics; map event feeds, weather, aircraft, orbital data, layer toggles and reports.
 
 ## Build and verification
 
-- [ ] **R33 — Automated checks:** Python syntax; JavaScript syntax; HTML parse and duplicate-ID audit; exact navigation order; exact layer order/labels; obsolete-page removal; version consistency; DOM/CSS control relationships; persistence migration invariants; sync scheduler and provider-policy unit tests; local HTTP smoke tests; ZIP integrity and SHA-256.
+- [x] **R33 — Automated checks:** Python syntax; JavaScript syntax; HTML parse and duplicate-ID audit; exact navigation order; exact layer order/labels; obsolete-page removal; version consistency; DOM/CSS control relationships; persistence migration invariants; sync scheduler and provider-policy unit tests; local HTTP smoke tests; ZIP integrity and SHA-256.
 - [ ] **R34 — Runtime checks:** Browser tests for navigation, map pan/zoom/resize, sub-window move/resize, layer collapse/selection persistence, station/aircraft UI, and currency BFCache lifecycle. Live-provider checks must be labelled separately from mocked tests.
 - [x] **R35 — Build report:** Verified in `Source/App/BUILD_REPORT.md`. It separates implemented work, automated checks passed, live-provider checks (including archived indicators), not verified work and user acceptance pending; it records the candidate archive, SHA-256 and validation run. No claim is made that actual user SQLite/IndexedDB data was tested.
 - [ ] **R36 — Release package:** Name archive `Context_0.5.1.zip`; include README, DATA_SOURCES register and build report; generate SHA-256 from the actual archive bytes. Installation instructions must preserve the existing `data` directory, Edge profile, origin and geographic cache. Do not initiate a full sync after installation.
