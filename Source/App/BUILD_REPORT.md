@@ -71,9 +71,15 @@ World Bank population observations were available for both countries through 202
 
 ## Automated and runtime validation evidence — core MVP
 
-**Latest successful workflow:** [Context 0.5.1 acceptance validation, run 51530696690](https://github.com/Lord-Retrospect/Context/actions/runs/51532070307)
+**Latest successful workflow:** [Context 0.5.1 acceptance validation, run 51530696690](https://github.com/Lord-Retrospect/Context/actions/runs/51532765616)
 
 **Validated commit:** `8b34cd01f718026779aff1c5656b1ea1a9a5418c`
+
+### README and installation scope
+
+- The Windows launch instructions explicitly preserve the existing `data` directory, SQLite records, browser profile, `http://127.0.0.1:8787` origin and IndexedDB cache.
+- The 0.5.1 core-MVP scope is documented: event, aircraft, orbital and Point Weather features remain active; infrastructure acquisition is deferred, its controls are visibly disabled, and no Overpass infrastructure requests are sent.
+- The README directs the user not to clear site data or start a full-world sync during the candidate test.
 
 ### Implemented for the core MVP
 
@@ -124,11 +130,11 @@ The candidate is ready for controlled user testing of the core MVP. User accepta
 
 ### Validation candidate artifact
 
-- Preceding successful candidate: [Context-0.5.1-validation-candidate](https://github.com/Lord-Retrospect/Context/actions/runs/51532070307/artifacts/17745896893)
+- Preceding successful candidate: [Context-0.5.1-validation-candidate](https://github.com/Lord-Retrospect/Context/actions/runs/51532765616/artifacts/17746436397)
 - Archive filename: `Context_0.5.1-validation-candidate.zip`
-- Archive size: 631,464 bytes
-- SHA-256: `708dd6201468408f9dd961cf6f3fdc6fdb5bc6b7b7907d47d337dfbc7abbb738`
-- Artifact ID: `17745896893`
+- Archive size: 631,662 bytes
+- SHA-256: `2996d472831e9375beb69da9a8fe96d44ee783e3c8052b5dacccc68a80e6d1c3`
+- Artifact ID: `17746436397`
 - The candidate archive and its `.sha256` companion are uploaded together. For any newer workflow run, its paired checksum file is authoritative; an archive cannot embed its own digest.
 - The archive excludes the local `data` directory and runtime debris. It includes the correction register, sync design and live-provider report.
 - This is a validation candidate, not a final release. The report is being updated on the development branch; a subsequent validation run will rebuild the candidate with this latest report embedded.
