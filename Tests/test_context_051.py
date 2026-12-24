@@ -1,0 +1,248 @@
+from __future__ import annotations
+
+import json
+import re
+import sys
+import tempfile
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+from urllib.request import urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "Source" / "App"
+sys.path.insert(0, str(APP))
+import server  # noqa: E402
+
+
+class IdAuditParser:
+    def __init__(self):
+        from html.parser import HTMLParser
+
+        class Parser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.ids = []
+
+            def handle_starttag(self, tag, attrs):
+                ident = dict(attrs).get("id")
+                if ident:
+                    self.ids.append(ident)
+
+        self.parser = Parser()
+
+
+class Context051AcceptanceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (APP / "index.html").read_text(encoding="utf-8")
+        cls.js = (APP / "app.js").read_text(encoding="utf-8")
+        cls.css = (APP / "styles.css").read_text(encoding="utf-8")
+        cls.readme = (APP / "README.md").read_text(encoding="utf-8")
+        cls.version = (APP / "VERSION.txt").read_text(encoding="utf-8").strip()
+
+    def test_exact_navigation_order_and_unique_html_ids(self):
+        nav = re.findall(
+            r'<button class="nav-item[^"]*" data-view="([^"]+)".*?'
+            r'<span class="nav-text">([^<]+)</span>',
+            self.html,
+            flags=re.S,
+        )
+        self.assertEqual(
+            nav,
+            [
+                ("overview", "Situation Map"),
+                ("research", "Domain Query"),
+                ("commodities", "Commodities"),
+                ("finances", "Currency"),
+                ("statistics", "Statistics"),
+                ("news", "News"),
+                ("sources", "Data"),
+            ],
+        )
+        parser = IdAuditParser().parser
+        parser.feed(self.html)
+        duplicates = sorted({x for x in parser.ids if parser.ids.count(x) > 1})
+        self.assertEqual(duplicates, [], f"Duplicate HTML IDs: {duplicates}")
+
+    def test_version_identity_and_local_maplibre_stylesheet(self):
+        self.assertEqual(self.version, "0.5.1")
+        self.assertIn("CONTEXT 0.5.1", self.html)
+        self.assertIn("0.5.1", self.readme)
+        server_source = (APP / "server.py").read_text(encoding="utf-8")
+        startup = (APP / "START.bat").read_text(encoding="utf-8")
+        self.assertIn("ContextLocal/0.5.1", server_source)
+        self.assertIn('version": "0.5.1"', server_source)
+        self.assertIn("Context 0.5.1", startup)
+        self.assertTrue((APP / "maplibre-gl.css").is_file())
+        self.assertTrue((APP / "MAPLIBRE-LICENSE.txt").is_file())
+        self.assertRegex(self.html, r'href=["\'][^"\']*maplibre-gl\.css["\']')
+
+    def test_layer_groups_and_map_regressions_are_present(self):
+        labels = [
+            "Events",
+            "Aircraft & Space",
+            "Energy Infrastructure",
+            "Comms Infrastructure",
+            "Transport Infrastructure",
+        ]
+        group_start = self.js.find("const LAYER_GROUPS")
+        self.assertGreaterEqual(group_start, 0)
+        positions = [self.js.find(label, group_start) for label in labels]
+        self.assertTrue(all(p >= 0 for p in positions), positions)
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("let infraMoveTimer=null", self.js)
+        self.assertIn("event.id!=='circle-11'", self.js)
+        self.assertIn("map.addImage('circle-11'", self.js)
+        self.assertNotIn('data-view="space-air"', self.html)
+        self.assertNotIn('id="view-space-air"', self.html)
+
+    def test_sync_is_selected_layer_scoped_and_bounded(self):
+        self.assertIn(
+            "(requestedLayers||[]).filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key])",
+            self.js,
+        )
+        self.assertIn("Array.from({length:2}", self.js)
+        self.assertIn("function scheduleInfrastructurePrefetch", self.js)
+        self.assertIn("let infraMoveTimer=null", self.js)
+        self.assertIn("upstream received", self.js)
+        self.assertIn("GeoJSON processed", self.js)
+        self.assertIn("renderSyncLayerBreakdown(stats||{})", self.js)
+        self.assertIn("navigator.storage?.estimate?.()", self.js)
+
+    def test_orbital_data_is_separated_and_station_catalogue_loads(self):
+        self.assertIn("await loadSpaceStations()", self.js)
+        self.assertIn("/api/satellites?group=stations", self.js)
+        self.assertIn("/api/satellites?group=visual", self.js)
+        self.assertIn("if(state.layerEnabled.satellite)await loadSatellites()", self.js)
+        self.assertIn("satellitejs.csv2satrec", self.js)
+        self.assertIn("CELESTRAK_CACHE_TTL = 2 * 60 * 60 + 5 * 60", (APP / "server.py").read_text(encoding="utf-8"))
+
+    def test_currency_lifecycle_and_frankfurter_route_are_present(self):
+        self.assertIn("pagehide", self.js)
+        self.assertIn("pageshow", self.js)
+        self.assertIn("stopMarketTerminal()", self.js)
+        self.assertIn("startMarketTerminal()", self.js)
+        self.assertIn("/api/fx-currencies", self.js)
+        self.assertIn('path == "/api/fx-currencies"', (APP / "server.py").read_text(encoding="utf-8"))
+
+    def test_independent_dashboard_subwindows_have_drag_and_resize_hooks(self):
+        self.assertIn("installDashboardSubwidgetResizing", self.js)
+        self.assertIn("installDashboardSubwidgetSorting", self.js)
+        self.assertIn("Move Space Station Finder", self.js)
+        self.assertIn("Move Weather Search", self.js)
+        for panel in ("earthquakes", "natural", "weather", "conflicts"):
+            self.assertIn(panel, self.js.lower())
+
+    def test_world_bank_valid_empty_response_is_not_a_provider_error(self):
+        original = server.INDICATORS
+        selected = {
+            "EN.ATM.CO2E.PC": ("CO2", "t/person", "Environment"),
+            "EG.USE.COMM.KT.OE": ("Energy", "kt oil equivalent", "Energy"),
+            "EG.USE.PCAP.KG.OE": ("Energy per capita", "kg oil equivalent/person", "Energy"),
+        }
+        try:
+            server.INDICATORS = selected
+
+            def response(url, timeout=30):
+                if "source=2" not in url:
+                    raise AssertionError("A valid empty WDI response must not trigger an unqualified fallback.")
+                return [{"page": 1, "pages": 1, "total": 0}, []]
+
+            with mock.patch.object(server, "fetch_json", side_effect=response):
+                result = server.load_wb_indicators("WLD")
+            self.assertEqual(result["failed_count"], 0)
+            self.assertEqual(result["published_count"], 0)
+            self.assertTrue(all(x["series"] == [] and x["error"] is None for x in result["metrics"]))
+        finally:
+            server.INDICATORS = original
+
+    def test_world_bank_source_failure_can_use_default_fallback(self):
+        original = server.INDICATORS
+        selected = {"EN.ATM.CO2E.PC": ("CO2", "t/person", "Environment")}
+        try:
+            server.INDICATORS = selected
+            calls = []
+
+            def response(url, timeout=30):
+                calls.append(url)
+                if "source=2" in url:
+                    raise RuntimeError("source-specific request unavailable")
+                return [{"page": 1, "pages": 1, "total": 1}, [
+                    {"date": "2020", "value": 1.25, "country": {"value": "World"}}
+                ]]
+
+            with mock.patch.object(server, "fetch_json", side_effect=response):
+                result = server.load_wb_indicators("WLD")
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(result["failed_count"], 0)
+            self.assertEqual(result["metrics"][0]["latest"]["year"], 2020)
+        finally:
+            server.INDICATORS = original
+
+    def test_overpass_valid_empty_is_distinct_from_malformed_provider_response(self):
+        meta = {
+            "provider": "test-provider",
+            "provider_host": "test.invalid",
+            "http_status": 200,
+            "content_type": "application/json",
+            "source_bytes": 15,
+            "source_bytes_received": 15,
+            "source_bytes_declared": 15,
+            "source_bytes_exact": True,
+            "elapsed_ms": 2,
+            "attempts": 1,
+        }
+        with mock.patch.object(server, "fetch_overpass", return_value=(b'{"elements":[]}', meta, [])):
+            empty = server.load_infrastructure("fuel-stations", (0, 0, 1, 1))
+        self.assertEqual(empty["status"], "live")
+        self.assertTrue(empty["empty_result"])
+        self.assertEqual(empty["geojson"]["features"], [])
+
+        with mock.patch.object(server, "fetch_overpass", return_value=(b"<html>busy</html>", meta, [])):
+            malformed = server.load_infrastructure("fuel-stations", (0, 0, 1, 1))
+        self.assertEqual(malformed["status"], "unavailable")
+        self.assertNotIn("geojson", malformed)
+
+    def test_overpass_oversized_result_is_split_not_truncated(self):
+        raw = json.dumps({"elements": [{}] * (server.MAX_OVERPASS_FEATURES + 1)}).encode()
+        meta = {"provider": "test-provider", "provider_host": "test.invalid", "http_status": 200,
+                "content_type": "application/json", "source_bytes": len(raw),
+                "source_bytes_received": len(raw), "source_bytes_exact": True, "elapsed_ms": 1}
+        with mock.patch.object(server, "fetch_overpass", return_value=(raw, meta, [])):
+            result = server.load_infrastructure("fuel-stations", (0, 0, 18, 12))
+        self.assertTrue(result["split_required"])
+        self.assertEqual(len(result["children"]), 4)
+        self.assertNotIn("geojson", result)
+
+    def test_frankfurter_v2_currency_catalogue_schema_and_size(self):
+        payload = json.dumps([
+            {"iso_code": "USD", "name": "US Dollar"},
+            {"iso_code": "UGX", "name": "Ugandan Shilling"},
+            {"iso_code": "bad-code", "name": "Invalid"},
+        ]).encode()
+        with mock.patch.object(server, "fetch_bytes", return_value=payload):
+            result = server.load_fx_currencies()
+        self.assertEqual(result["count"], 2)
+        self.assertEqual(result["source_bytes"], len(payload))
+        self.assertEqual({x["iso_code"] for x in result["items"]}, {"USD", "UGX"})
+
+    def test_health_endpoint_smoke(self):
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with urlopen(f"http://127.0.0.1:{httpd.server_port}/api/health", timeout=5) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            self.assertEqual(payload["status"], "ok")
+            self.assertEqual(payload["version"], "0.5.1")
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join(timeout=5)
+
+
+if __name__ == "__main__":
+    unittest.main()
