@@ -146,6 +146,8 @@ try {
     await chip.locator(".metric-drag-handle").waitFor();
     await chip.locator(".subwidget-resize-handle").waitFor();
   }
+  const savedCounterLayout = await page.evaluate(() => JSON.parse(localStorage.getItem("context.dashboardSubLayout") || "{}"));
+  for (const id of counterIds) assert.ok(Number(savedCounterLayout[id]?.height) > 0, `Counter ${id} resize must be saved independently.`);
   const operationalOrder = await page.locator(".operational-tools-widget > .dashboard-subwidget").evaluateAll(elements => elements.map(el => el.dataset.subwidgetId));
   assert.deepEqual(operationalOrder, ["station-finder", "operational-counters", "point-weather"], "Station Finder and Weather Search must bracket the counters.");
   const counterResizeResults = [];
@@ -165,6 +167,8 @@ try {
     assert.ok(afterHeight > beforeHeight + 8, `Counter ${counterIds[i]} resize interaction did not change its height.`);
     counterResizeResults.push({ counter: counterIds[i], beforeHeight, afterHeight });
   }
+  assert.equal(await page.locator("#dashboard-metrics > .subwidget-resize-handle").count(), 0,
+    "The parent counters group must not overlap the individual counter resize handles.");
   const reportPanels = page.locator(".event-reports-widget .dashboard-subwidget");
   assert.equal(await reportPanels.count(), 4, "Expected four independent event report panels.");
   const reportIds = await reportPanels.evaluateAll(elements => elements.map(el => el.dataset.subwidgetId));
@@ -194,6 +198,36 @@ try {
     assert.ok(afterHeight > beforeHeight + 10, `Report panel ${i} resize interaction did not change its height.`);
     reportResizeResults.push({ panel: reportIds[i], beforeHeight, afterHeight });
   }
+
+  const savedReportLayout = await page.evaluate(() => JSON.parse(localStorage.getItem("context.dashboardSubLayout") || "{}"));
+  for (const id of reportIds) assert.ok(Number(savedReportLayout[id]?.height) > 0, `Report ${id} resize must be saved independently.`);
+
+  // Exercise real pointer sorting for one counter and one report panel.
+  const firstCounterHandle = counters.first().locator(".metric-drag-handle");
+  const lastCounter = counters.last();
+  const lastCounterBox = await lastCounter.boundingBox();
+  const firstCounterBox = await firstCounterHandle.boundingBox();
+  assert.ok(lastCounterBox && firstCounterBox);
+  await page.mouse.move(firstCounterBox.x + firstCounterBox.width / 2, firstCounterBox.y + firstCounterBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(lastCounterBox.x + lastCounterBox.width * 0.8, lastCounterBox.y + lastCounterBox.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  const counterOrderAfterMove = await counters.evaluateAll(elements => elements.map(el => el.dataset.metricId));
+  assert.notDeepEqual(counterOrderAfterMove, counterIds, "Counter drag handle must reorder its own counter.");
+
+  const firstReportHandle = reportPanels.first().locator(".subwidget-drag-handle");
+  const secondReport = reportPanels.nth(1);
+  const secondReportBox = await secondReport.boundingBox();
+  const firstReportBox = await firstReportHandle.boundingBox();
+  assert.ok(secondReportBox && firstReportBox);
+  await page.mouse.move(firstReportBox.x + firstReportBox.width / 2, firstReportBox.y + firstReportBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(secondReportBox.x + secondReportBox.width * 0.8, secondReportBox.y + secondReportBox.height * 0.8, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  const reportOrderAfterMove = await reportPanels.evaluateAll(elements => elements.map(el => el.dataset.subwidgetId));
+  assert.notDeepEqual(reportOrderAfterMove, reportIds, "Report drag handle must reorder its own panel.");
 
   // Statistics must default to Uganda's actual World Bank ISO3 code and update when the selector changes.
   await page.locator('.nav-item[data-view="statistics"]').click();
@@ -227,8 +261,10 @@ try {
     mapCanvas: true,
     operationalCounters: await counters.count(),
     counterResizeResults,
+    counterOrderAfterMove,
     independentReportPanels: await reportPanels.count(),
     reportResizeResults,
+    reportOrderAfterMove,
     statisticsCountrySwitch: ["UGA", "WLD"],
     mapCameraMovement: "passed",
     pageErrors,
