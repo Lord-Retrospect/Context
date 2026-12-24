@@ -538,45 +538,128 @@ def load_wb_indicators(country: str) -> dict[str, Any]:
     params = "?format=json&per_page=1000"
     by_id: dict[str, list[dict[str, Any]]] = {k: [] for k in INDICATORS}
     errors: dict[str, str] = {}
-    # Explicitly request WDI source 2 first. The API's automatic source selection
-    # can return an invalid-source parameter error for otherwise valid indicators.
+    source_meta: dict[str, dict[str, Any]] = {}
+
     def one(iid: str):
+        if iid == "EN.ATM.CO2E.PC":
+            rows, meta = load_owid_co2_per_capita(code)
+            return iid, rows, meta
+        if iid == "EG.USE.COMM.KT.OE":
+            return iid, [], {
+                "source": "IEA Energy Statistics Data Browser + World Bank population (derived)",
+                "source_url": "https://www.iea.org/data-and-statistics/data-tools/energy-statistics-data-browser",
+                "source_note": (
+                    "Derived from same-year IEA-sourced energy use per capita "
+                    "(EG.USE.PCAP.KG.OE) multiplied by World Bank population "
+                    "(SP.POP.TOTL), divided by 1,000,000 to convert kg to kt oil equivalent. "
+                    "This is a derived estimate, not the retired direct WDI total-energy series. "
+                    "IEA data is CC BY 4.0; World Bank data attribution is retained."
+                ),
+                "cache_status": "derived",
+                "source_bytes": 0,
+            }
         explicit = base + iid + "?format=json&source=2&per_page=1000"
         try:
             d = fetch_json(explicit, timeout=30)
-            # A syntactically valid WDI response with no observations is a valid
-            # empty series. Do not turn it into a provider error by retrying the
-            # same indicator without its explicit source selector.
-            return iid, _parse_wb_rows(d)
+            rows = _parse_wb_rows(d)
+            return iid, rows, {
+                "source": "World Bank World Development Indicators (source 2)",
+                "source_url": "https://datahelpdesk.worldbank.org/knowledgebase/articles/898599-indicator-api-queries",
+                "source_note": "World Bank WDI; latest published observations are retained without interpolation.",
+                "cache_status": "live",
+            }
         except Exception as primary:
             try:
                 fallback = fetch_json(base + iid + params, timeout=30)
-                return iid, _parse_wb_rows(fallback)
+                rows = _parse_wb_rows(fallback)
+                return iid, rows, {
+                    "source": "World Bank World Development Indicators (default-source fallback)",
+                    "source_url": "https://datahelpdesk.worldbank.org/knowledgebase/articles/898599-indicator-api-queries",
+                    "source_note": "The explicit WDI source request failed; the API default-source fallback succeeded.",
+                    "cache_status": "live-fallback",
+                }
             except Exception as secondary:
                 raise RuntimeError(f"WDI source 2 request failed ({primary}); default source fallback failed ({secondary})") from secondary
+
+    requested = [iid for iid in INDICATORS if iid != "EG.USE.COMM.KT.OE"]
     with ThreadPoolExecutor(max_workers=5) as pool:
-        futures = {pool.submit(one, iid): iid for iid in INDICATORS}
+        futures = {pool.submit(one, iid): iid for iid in requested}
         for future, iid in list(futures.items()):
             try:
-                _, rows = future.result()
+                _, rows, meta = future.result()
+                source_meta[iid] = meta
                 for row in rows:
                     if row.get("value") is None:
                         continue
                     try:
                         year = int(row.get("date"))
+                        value = float(row.get("value"))
                     except (TypeError, ValueError):
                         continue
-                    by_id[iid].append({"year": year, "value": row.get("value"), "country": (row.get("country") or {}).get("value")})
+                    by_id[iid].append({
+                        "year": year,
+                        "value": value,
+                        "country": (row.get("country") or {}).get("value"),
+                    })
             except Exception as exc:
                 errors[iid] = str(exc)
+
+    if "EG.USE.COMM.KT.OE" in by_id:
+        derived = derive_energy_total_series(
+            by_id.get("EG.USE.PCAP.KG.OE", []),
+            by_id.get("SP.POP.TOTL", []),
+        )
+        by_id["EG.USE.COMM.KT.OE"] = derived
+        source_meta["EG.USE.COMM.KT.OE"] = {
+            "source": "IEA Energy Statistics Data Browser + World Bank population (derived)",
+            "source_url": "https://www.iea.org/data-and-statistics/data-tools/energy-statistics-data-browser",
+            "source_note": (
+                "Derived from same-year IEA-sourced energy use per capita "
+                "(EG.USE.PCAP.KG.OE) multiplied by World Bank population "
+                "(SP.POP.TOTL), divided by 1,000,000 to convert kg to kt oil equivalent. "
+                "This is a derived estimate, not the retired direct WDI total-energy series. "
+                "IEA data is CC BY 4.0; World Bank data attribution is retained."
+            ),
+            "cache_status": "derived",
+            "source_bytes": 0,
+        }
+        if not derived:
+            errors["EG.USE.COMM.KT.OE"] = (
+                "Could not derive total energy use: no matching same-year observations "
+                "were available for energy use per capita and population."
+            )
+
     metrics = []
     for iid, (label, unit, category) in INDICATORS.items():
         series = sorted(by_id[iid], key=lambda x: x["year"])
         latest = series[-1] if series else None
-        metrics.append({"id": iid, "label": label, "unit": unit, "category": category, "latest": latest, "series": series, "error": errors.get(iid)})
-    published = sum(1 for m in metrics if m["latest"])
-    failed = sum(1 for m in metrics if m["error"])
-    return {"status": "partial" if failed else "live", "source": "World Bank World Development Indicators (source 2)", "source_url": "https://datahelpdesk.worldbank.org/knowledgebase/articles/898599-indicator-api-queries", "retrieved_at": utc_now(), "country_code": code, "metrics": metrics, "published_count": published, "failed_count": failed, "coverage_note": "Latest published observation may be older than the current year. No value is interpolated unless explicitly labelled."}
+        meta = source_meta.get(iid, {
+            "source": "World Bank World Development Indicators (source 2)",
+            "source_url": "https://datahelpdesk.worldbank.org/knowledgebase/articles/898599-indicator-api-queries",
+            "source_note": "World Bank WDI; latest published observations are retained without interpolation.",
+            "cache_status": "unavailable",
+        })
+        metrics.append({
+            "id": iid, "label": label, "unit": unit, "category": category,
+            "latest": latest, "series": series, "error": errors.get(iid),
+            "source": meta.get("source"), "source_url": meta.get("source_url"),
+            "source_note": meta.get("source_note"), "source_status": meta.get("cache_status"),
+            "source_bytes": meta.get("source_bytes"),
+        })
+    published = sum(1 for metric in metrics if metric["latest"])
+    failed = sum(1 for metric in metrics if metric["error"])
+    return {
+        "status": "partial" if failed else "live",
+        "source": "World Bank WDI, Global Carbon Project / Our World in Data, and derived IEA energy use",
+        "source_url": "https://datahelpdesk.worldbank.org/knowledgebase/articles/898599-indicator-api-queries",
+        "retrieved_at": utc_now(), "country_code": code, "metrics": metrics,
+        "published_count": published, "failed_count": failed,
+        "coverage_note": (
+            "CO2 emissions per capita uses Global Carbon Budget 2026 via Our World in Data. "
+            "Total energy use is derived from same-year energy use per capita and population. "
+            "Latest published observation may be older than the current year. No value is interpolated."
+        ),
+    }
 
 
 def load_weather(lat: float, lon: float) -> dict[str, Any]:
