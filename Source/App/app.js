@@ -795,9 +795,10 @@ function renderIndicators(data, hostId, chartId, chartSelectId, countryName) {
   select.onchange = () => drawIndicatorChart(data.metrics.find(m => m.id === select.value), chartId, countryName);
 }
 function svgNode(tag, attrs={}) { const el=document.createElementNS('http://www.w3.org/2000/svg',tag); for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,String(v)); return el; }
+function renderIndicatorSourceNote(host,metric){const panel=host?.parentElement;if(!panel)return;panel.querySelector('.indicator-source-note')?.remove();if(!metric)return;const note=document.createElement('div');note.className='indicator-source-note';note.textContent=metric.source_note||('Source: '+(metric.source||'Not specified'));panel.appendChild(note);}
 function drawIndicatorChart(metric, hostId, countryName) {
   const host = $(hostId); host.replaceChildren();
-  if (!metric || !metric.series?.length) { host.innerHTML = `<div class="empty-state">${metric?.error ? 'Provider error: '+escapeHTML(metric.error) : 'No historical observations are available for this indicator.'}</div>`; return; }
+  if (!metric || !metric.series?.length) { host.innerHTML = `<div class="empty-state">${metric?.error ? 'Provider error: '+escapeHTML(metric.error) : 'No historical observations are available for this indicator.'}</div>`; renderIndicatorSourceNote(host,metric); return; }
   const w=1000,h=260,pad={l:78,r:24,t:18,b:48},values=metric.series.map(x=>Number(x.value)).filter(Number.isFinite);
   let min=Math.min(...values),max=Math.max(...values);if(min===max){min-=1;max+=1;}
   const pts=metric.series.map((p,i)=>({x:pad.l+(i/Math.max(1,metric.series.length-1))*(w-pad.l-pad.r),y:pad.t+(1-(Number(p.value)-min)/(max-min))*(h-pad.t-pad.b),year:p.year,value:p.value}));
@@ -809,7 +810,7 @@ function drawIndicatorChart(metric, hostId, countryName) {
   for(const p of [pts[0],pts[Math.floor(pts.length/2)],pts[pts.length-1]]){const t=svgNode('text',{x:p.x,y:h-23,fill:'#a0a896','font-size':12,'text-anchor':'middle'});t.textContent=p.year;svg.appendChild(t);}
   const xLabel=svgNode('text',{x:(pad.l+w-pad.r)/2,y:h-4,fill:'#c0c6b9','font-size':13,'text-anchor':'middle'});xLabel.textContent='Year';svg.appendChild(xLabel);
   const yLabel=svgNode('text',{x:16,y:h/2,fill:'#c0c6b9','font-size':13,'text-anchor':'middle',transform:`rotate(-90 16 ${h/2})`});yLabel.textContent=metric.unit;svg.appendChild(yLabel);
-  host.appendChild(svg);const sourceNote=document.createElement('div');sourceNote.className='indicator-source-note';sourceNote.textContent=metric.source_note||('Source: '+(metric.source||'Not specified'));host.appendChild(sourceNote);const titleId=hostId==='indicator-chart'?'chart-title':'country-chart-title';if($(titleId))$(titleId).textContent=`${metric.label} · ${countryName}`;
+  host.appendChild(svg);renderIndicatorSourceNote(host,metric);const titleId=hostId==='indicator-chart'?'chart-title':'country-chart-title';if($(titleId))$(titleId).textContent=`${metric.label} · ${countryName}`;
 }
 async function loadStats(code, hostId = 'indicator-grid') {
   code = code || 'WLD';
