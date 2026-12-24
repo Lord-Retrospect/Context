@@ -49,11 +49,13 @@ def main() -> int:
             def check_wdi(country=country, code=code):
                 query = urllib.parse.urlencode({"format": "json", "source": "2", "per_page": "5"})
                 url = f"https://api.worldbank.org/v2/country/{country}/indicator/{code}?{query}"
-                payload = json.loads(get_bytes(url).decode("utf-8-sig"))
-                if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[0], dict):
-                    raise RuntimeError("World Bank response did not match the expected JSON envelope.")
-                if payload[0].get("message"):
+                raw = get_bytes(url)
+                payload = json.loads(raw.decode("utf-8-sig"))
+                if isinstance(payload, list) and payload and isinstance(payload[0], dict) and payload[0].get("message"):
                     raise RuntimeError("World Bank API error: " + str(payload[0]["message"]))
+                if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[0], dict):
+                    excerpt = raw[:240].decode("utf-8", errors="replace").strip().replace("\\n", " ")
+                    raise RuntimeError("World Bank response did not match the expected JSON envelope: " + excerpt)
                 rows = payload[1] if isinstance(payload[1], list) else []
                 valid = [row for row in rows if isinstance(row, dict) and row.get("value") is not None]
                 latest = max(valid, key=lambda row: int(row.get("date") or 0)) if valid else None
