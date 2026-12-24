@@ -1,24 +1,24 @@
-name: Context 0.6.1.1 corrective validation
+name: Context 0.6.1 corrective validation
 
 on:
   push:
     branches:
-      - context-0.6.1.1-dev
+      - context-0.6.1-dev
     paths:
       - 'Source/App/**'
       - 'Docs/**'
       - 'Tests/**'
-      - '.github/workflows/validate-060.yml'
+      - '.github/workflows/validate-061.yml'
   pull_request:
     branches:
-      - context-0.6.1.1-dev
+      - context-0.6.1-dev
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: context-060-validation-${{ github.ref }}
+  group: context-061-validation-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -30,7 +30,7 @@ jobs:
       - name: Check out corrective branch
         uses: actions/checkout@v4
         with:
-          ref: context-0.6.1.1-dev
+          ref: context-0.6.1-dev
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -69,7 +69,7 @@ jobs:
       - name: Check out corrective branch
         uses: actions/checkout@v4
         with:
-          ref: context-0.6.1.1-dev
+          ref: context-0.6.1-dev
 
       - name: Set up Python
         uses: actions/setup-python@v5
