@@ -594,7 +594,7 @@ def load_wb_indicators(country: str) -> dict[str, Any]:
                     if row.get("value") is None:
                         continue
                     try:
-                        year = int(row.get("date"))
+                        year = int(row.get("year", row.get("date")))
                         value = float(row.get("value"))
                     except (TypeError, ValueError):
                         continue
