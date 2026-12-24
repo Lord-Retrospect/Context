@@ -1429,6 +1429,8 @@ def fetch_overpass(body: bytes, bbox: tuple[float, float, float, float]) -> tupl
                     "error": response_error,
                     "excerpt": raw[:240].decode("utf-8", errors="replace").strip().replace("\\n", " ")[:240],
                 })
+                if attempts >= 2:
+                    break
                 continue
             _overpass_record_success(host, meta["elapsed_ms"], len(raw))
             meta["attempts"] = attempts
