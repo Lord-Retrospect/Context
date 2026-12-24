@@ -121,7 +121,8 @@ class Context051AcceptanceTests(unittest.TestCase):
         self.assertIn("/api/satellites?group=stations", self.js)
         self.assertIn("/api/satellites?group=visual", self.js)
         self.assertIn("if(state.layerEnabled.satellite)await loadSatellites()", self.js)
-        self.assertIn("satellitejs.csv2satrec", self.js)
+        self.assertIn("satellitejs.json2satrec(om)", self.js)
+        self.assertNotIn("satellitejs.csv2satrec", self.js)
         self.assertIn("CELESTRAK_CACHE_TTL = 2 * 60 * 60 + 5 * 60", (APP / "server.py").read_text(encoding="utf-8"))
 
     def test_currency_lifecycle_and_frankfurter_route_are_present(self):
@@ -193,6 +194,25 @@ class Context051AcceptanceTests(unittest.TestCase):
             self.assertEqual(result["metrics"][0]["latest"]["year"], 2020)
         finally:
             server.INDICATORS = original
+
+    def test_celestrak_csv_is_converted_to_numeric_omm_fields(self):
+        csv_text = (
+            "OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,"
+            "RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,EPHEMERIS_TYPE,"
+            "CLASSIFICATION_TYPE,NORAD_CAT_ID,ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,"
+            "MEAN_MOTION_DOT,MEAN_MOTION_DDOT\\n"
+            "ISS (ZARYA),1998-067A,2025-03-26T05:19:34.116960,15.00555103,.000583,"
+            "51.6432,351.4697,130.5364,329.6482,0,U,25544,900,29935,.0001027,"
+            ".000016717,0\\n"
+        ).encode()
+        items = server._parse_celestrak_omm_csv(csv_text, "stations")
+        self.assertEqual(len(items), 1)
+        item = items[0]
+        self.assertEqual(item["NORAD_CAT_ID"], 25544)
+        self.assertIsInstance(item["MEAN_MOTION"], float)
+        self.assertIsInstance(item["ECCENTRICITY"], float)
+        self.assertEqual(item["CLASSIFICATION_TYPE"], "U")
+        self.assertNotIn("_csv", item)
 
     def test_overpass_valid_empty_is_distinct_from_malformed_provider_response(self):
         meta = {
