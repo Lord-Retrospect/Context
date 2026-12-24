@@ -149,23 +149,12 @@ def fetch_bytes(url: str, timeout: int = 25, accept: str = "application/json, te
                     raise ValueError("The upstream response exceeded the configured size limit.")
                 return raw
         except urllib.error.HTTPError as exc:
-            excerpt = ""
-            excerpt_raw = b""
-            declared = None
+            snippet = ""
             try:
-                excerpt_raw = exc.read(700)
-                excerpt = excerpt_raw.decode("utf-8", errors="replace").strip().replace("\n", " ")
+                snippet = exc.read(700).decode("utf-8", errors="replace").strip()
             except Exception:
                 pass
-            try:
-                declared = (int(exc.headers.get("Content-Length") or 0) or None) if exc.headers else None
-            except (TypeError, ValueError):
-                declared = None
-            retry_after = _retry_after_seconds(exc.headers.get("Retry-After") if exc.headers else None)
-            elapsed = int((time.monotonic() - started) * 1000)
-            raise OverpassRequestError(provider["name"], f"HTTP {exc.code}: {excerpt[:320] or exc.reason}",
-                                       exc.code, retry_after, (exc.headers.get("Content-Type", "") if exc.headers else ""),
-                                       len(excerpt_raw), declared, elapsed, excerpt[:320]) from exc
+            raise RuntimeError(f"HTTP {exc.code} from {urllib.parse.urlparse(url).netloc}: {snippet[:320] or exc.reason}") from exc
         except urllib.error.URLError as exc:
             last_error = exc
             reason = getattr(exc, "reason", exc)
@@ -1176,15 +1165,22 @@ def _fetch_overpass_provider(provider: dict[str, Any], body: bytes) -> tuple[byt
                              "content_type": content_type, "source_bytes": len(raw), "source_bytes_received": len(raw), "source_bytes_declared": declared, "source_bytes_exact": True, "elapsed_ms": elapsed}
         except urllib.error.HTTPError as exc:
             excerpt = ""
+            excerpt_raw = b""
+            declared = None
             try:
-                excerpt = exc.read(700).decode("utf-8", errors="replace").strip().replace("\n", " ")
+                excerpt_raw = exc.read(700)
+                excerpt = excerpt_raw.decode("utf-8", errors="replace").strip().replace("\n", " ")
             except Exception:
                 pass
+            try:
+                declared = (int(exc.headers.get("Content-Length") or 0) or None) if exc.headers else None
+            except (TypeError, ValueError):
+                declared = None
             retry_after = _retry_after_seconds(exc.headers.get("Retry-After") if exc.headers else None)
             elapsed = int((time.monotonic() - started) * 1000)
             raise OverpassRequestError(provider["name"], f"HTTP {exc.code}: {excerpt[:320] or exc.reason}",
                                        exc.code, retry_after, (exc.headers.get("Content-Type", "") if exc.headers else ""),
-                                       0, None, elapsed, excerpt[:320]) from exc
+                                       len(excerpt_raw), declared, elapsed, excerpt[:320]) from exc
         except urllib.error.URLError as exc:
             reason = getattr(exc, "reason", exc)
             if "CERTIFICATE_VERIFY_FAILED" in str(reason):
