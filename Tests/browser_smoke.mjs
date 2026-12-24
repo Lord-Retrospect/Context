@@ -140,6 +140,23 @@ try {
   }
   const operationalOrder = await page.locator(".operational-tools-widget > .dashboard-subwidget").evaluateAll(elements => elements.map(el => el.dataset.subwidgetId));
   assert.deepEqual(operationalOrder, ["station-finder", "operational-counters", "point-weather"], "Station Finder and Weather Search must bracket the counters.");
+  const counterResizeResults = [];
+  for (let i = 0; i < await counters.count(); i++) {
+    const chip = counters.nth(i);
+    const beforeHeight = await chip.evaluate(el => el.getBoundingClientRect().height);
+    const grip = chip.locator(".subwidget-resize-handle");
+    await grip.scrollIntoViewIfNeeded();
+    const gripBox = await grip.boundingBox();
+    assert.ok(gripBox, `Counter ${counterIds[i]} resize handle must be visible.`);
+    await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2 + 30, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForFunction(el => Number(el.dataset.subwidgetHeight) > 0, chip);
+    const afterHeight = await chip.evaluate(el => el.getBoundingClientRect().height);
+    assert.ok(afterHeight > beforeHeight + 8, `Counter ${counterIds[i]} resize interaction did not change its height.`);
+    counterResizeResults.push({ counter: counterIds[i], beforeHeight, afterHeight });
+  }
   const reportPanels = page.locator(".event-reports-widget .dashboard-subwidget");
   assert.equal(await reportPanels.count(), 4, "Expected four independent event report panels.");
   const reportIds = await reportPanels.evaluateAll(elements => elements.map(el => el.dataset.subwidgetId));
@@ -201,6 +218,7 @@ try {
     status: "passed",
     mapCanvas: true,
     operationalCounters: await counters.count(),
+    counterResizeResults,
     independentReportPanels: await reportPanels.count(),
     reportResizeResults,
     statisticsCountrySwitch: ["UGA", "WLD"],
