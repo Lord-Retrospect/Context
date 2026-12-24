@@ -457,6 +457,62 @@ try {
   const reportOrderAfterMove = await reportPanels.evaluateAll(elements => elements.map(el => el.dataset.subwidgetId));
   assert.notDeepEqual(reportOrderAfterMove, reportIds, "Report drag handle must reorder its own panel.");
 
+  // Group controls must preserve child choices while allowing a mixed group to be hidden and restored.
+  await page.locator("#manage-dashboard-widgets").click();
+  const operationalGroup = page.locator('#dashboard-widget-manager [data-subwidget-group="operational-tools"]');
+  const pointWeatherToggle = page.locator('#dashboard-widget-manager [data-subwidget-visible="point-weather"]');
+  await pointWeatherToggle.uncheck();
+  assert.equal(await operationalGroup.evaluate(el => el.indeterminate), true, "Operational group must show a mixed state.");
+  await operationalGroup.click();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("context.dashboardGroupHidden") || "{}")["operational-tools"] === true);
+  await page.waitForFunction(() => Array.from(document.querySelectorAll(".operational-tools-widget > .dashboard-subwidget")).every(el => el.hidden));
+  await operationalGroup.click();
+  await page.waitForFunction(() => {
+    const groups = JSON.parse(localStorage.getItem("context.dashboardGroupHidden") || "{}");
+    const point = document.querySelector('.operational-tools-widget [data-subwidget-id="point-weather"]');
+    const station = document.querySelector('.operational-tools-widget [data-subwidget-id="station-finder"]');
+    return groups["operational-tools"] === false && point?.hidden === true && station?.hidden === false;
+  });
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("context.dashboardSubHidden") || "[]").includes("point-weather")), true,
+    "Group hide/show must retain the individual point-weather preference.");
+  await pointWeatherToggle.check();
+
+  const eventGroup = page.locator('#dashboard-widget-manager [data-subwidget-group="event-reports"]');
+  const conflictToggle = page.locator('#dashboard-widget-manager [data-subwidget-visible="conflict-events"]');
+  await conflictToggle.uncheck();
+  assert.equal(await eventGroup.evaluate(el => el.indeterminate), true, "Event reports group must show a mixed state.");
+  await eventGroup.click();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("context.dashboardGroupHidden") || "{}")["event-reports"] === true);
+  await eventGroup.click();
+  await page.waitForFunction(() => {
+    const groups = JSON.parse(localStorage.getItem("context.dashboardGroupHidden") || "{}");
+    const conflict = document.querySelector('.event-reports-widget [data-subwidget-id="conflict-events"]');
+    const quake = document.querySelector('.event-reports-widget [data-subwidget-id="earthquakesPanel"]');
+    return groups["event-reports"] === false && conflict?.hidden === true && quake?.hidden === false;
+  });
+  await conflictToggle.check();
+  await page.locator("#manage-dashboard-widgets").click();
+
+  // Rapid style changes must settle on the last selection without losing map camera position.
+  await page.evaluate(() => window.__contextMap.jumpTo({ center: [18, 5], zoom: 3, bearing: 12, pitch: 10 }));
+  const cameraBeforeStyleChange = await page.evaluate(() => {
+    const map = window.__contextMap, center = map.getCenter();
+    return { lng: center.lng, lat: center.lat, zoom: map.getZoom(), bearing: map.getBearing() };
+  });
+  await page.locator("#map-style").selectOption("3d");
+  await page.waitForFunction(() => { const d = window.__contextMapDebug?.(); return d?.style === "3d" && d.styleLoaded === true; }, null, { timeout: 15000 });
+  await page.locator("#map-style").selectOption("bright");
+  await page.locator("#map-style").selectOption("dark");
+  await page.waitForFunction(() => { const d = window.__contextMapDebug?.(); return d?.style === "dark" && d.styleLoaded === true; }, null, { timeout: 15000 });
+  const cameraAfterStyleChange = await page.evaluate(() => {
+    const map = window.__contextMap, center = map.getCenter();
+    return { lng: center.lng, lat: center.lat, zoom: map.getZoom(), bearing: map.getBearing() };
+  });
+  for (const key of ["lng", "lat", "zoom", "bearing"]) {
+    assert.ok(Math.abs(cameraAfterStyleChange[key] - cameraBeforeStyleChange[key]) < 0.05,
+      "Style changes must preserve map camera " + key + ".");
+  }
+
   // Statistics must default to Uganda's actual World Bank ISO3 code and update when the selector changes.
   await page.locator('.nav-item[data-view="statistics"]').click();
   await page.waitForFunction(() => document.querySelector("#stats-country")?.value === "UGA", null, { timeout: 15_000 });

@@ -44,6 +44,7 @@ class Context062SituationMapTests(unittest.TestCase):
         self.assertIn("context.dashboardGroupHidden", self.js)
         self.assertIn("context.dashboardSubHidden", self.js)
         self.assertIn("box.indeterminate", self.js)
+        self.assertIn("event.preventDefault()", self.js)
 
     def test_aircraft_refresh_is_silent_and_backed_off(self):
         self.assertIn("async function loadAircraft(options={})", self.js)
