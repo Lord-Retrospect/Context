@@ -252,7 +252,19 @@ try {
     await page.mouse.down();
     await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2 + 45, { steps: 5 });
     await page.mouse.up();
-    await waitForResizeHeight(panel, `Operational panel ${id}`);
+    try {
+      await waitForResizeHeight(panel, `Operational panel ${id}`);
+    } catch (error) {
+      const diagnostics = await panel.evaluate(el => ({
+        rect: (() => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })(),
+        inlineHeight: el.style.height,
+        savedHeight: el.dataset.subwidgetHeight,
+        grip: (() => { const r = el.querySelector(".subwidget-resize-handle")?.getBoundingClientRect(); return r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null; })(),
+        dragHandle: !!el.querySelector(".subwidget-drag-handle"),
+      }));
+      console.error(JSON.stringify({ operationalResizeFailure: id, diagnostics }));
+      throw error;
+    }
     const afterHeight = await panel.evaluate(el => el.getBoundingClientRect().height);
     assert.ok(afterHeight > beforeHeight + 10, `Operational panel ${id} resize interaction did not change its height.`);
     operationalResizeResults.push({ panel: id, beforeHeight, afterHeight });
