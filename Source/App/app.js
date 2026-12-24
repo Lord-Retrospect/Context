@@ -136,7 +136,8 @@ const LAYER_GROUPS=[
 // Keep the complete infrastructure catalogue available to the development code, but out of the 0.6 UI.
 const INFRA_KEYS=new Set(['power-plants','power-lines','substations','renewables','pipelines','oil-facilities','fuel-stations','submarine-cables','cable-landings','fibre-networks','internet-exchanges','data-centres','telecom-sites','airports','seaports']);
 const MVP_INFRASTRUCTURE_ENABLED=false;
-const LAYER_LABELS=Object.fromEntries(LAYER_GROUPS.flatMap(g=>g.items));
+const INFRA_LABELS=Object.fromEntries([['power-plants','Power plants & generators'],['power-lines','Power transmission lines'],['substations','Substations'],['renewables','Renewable energy'],['pipelines','Pipelines'],['oil-facilities','Oil facilities & storage'],['fuel-stations','Fuel stations'],['submarine-cables','Submarine cables'],['cable-landings','Cable landing points'],['fibre-networks','Terrestrial fibre networks'],['internet-exchanges','Internet exchanges'],['data-centres','Data centres'],['telecom-sites','Telecommunications sites'],['airports','Airports & airfields'],['seaports','Seaports & harbours']]);
+const LAYER_LABELS={...INFRA_LABELS,...Object.fromEntries(LAYER_GROUPS.flatMap(g=>g.items))};
 const MAP_ATTR='© OpenStreetMap contributors · OpenFreeMap · NASA GIBS · GEBCO 2026';
 function persistMapSettings(){LOCAL.setItem('context.layerEnabled',JSON.stringify(state.layerEnabled));LOCAL.setItem('context.layerColors',JSON.stringify(state.layerColors));LOCAL.setItem('context.layerOpacity',JSON.stringify(state.layerOpacity));LOCAL.setItem('context.circles',JSON.stringify(state.circles));}
 function haversine(a,b){const R=6371.0088,rad=Math.PI/180,dLat=(b.lat-a.lat)*rad,dLon=(b.lon-a.lon)*rad,h=Math.sin(dLat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
@@ -325,6 +326,9 @@ async function clearDeferredInfrastructureCache(){
   for(const [key,value] of Object.entries(saved)){if(![...INFRA_KEYS].some(layer=>key.startsWith(layer+':')))next[key]=value;}
   LOCAL.setItem(storageKey,JSON.stringify(next));
  }
+ const failedTasks=safeParse('context.cacheSyncFailedTasks',[]);
+ LOCAL.setItem('context.cacheSyncFailedTasks',JSON.stringify(failedTasks.filter(task=>![...INFRA_KEYS].some(layer=>String(task).startsWith(layer+':')))));
+ for(const key of ['context.cacheLastAttempt','context.cacheLastSync','context.cacheSyncLastResult'])LOCAL.removeItem(key);
  removeDeferredInfrastructureMapLayers();
  renderLayerControls();
  renderMapLegend();

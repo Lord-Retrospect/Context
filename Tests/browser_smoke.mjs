@@ -188,7 +188,8 @@ try {
   });
 
   await page.addInitScript(() => {
-    localStorage.setItem("context.layerEnabled", JSON.stringify({ "power-plants": true }));
+    localStorage.setItem("context.layerEnabled", JSON.stringify({ "power-plants": true, "earthquake": false }));
+    localStorage.setItem("context.cacheSyncFailedTasks", JSON.stringify(["power-plants:0_0_1_1", "earthquake:0_0_1_1"]));
     const seed = indexedDB.open("context-local-cache-v1", 1);
     seed.onupgradeneeded = () => seed.result.createObjectStore("datasets", { keyPath: "key" });
     seed.onsuccess = () => {
@@ -261,8 +262,13 @@ try {
   for (const hiddenLayer of ["Energy Infrastructure", "Comms Infrastructure", "Transport Infrastructure", "Fuel stations", "Power plants", "Submarine cables", "Airports & airfields"]) {
     assert.equal(mapLayerText.includes(hiddenLayer), false, `Deferred infrastructure control should not appear: ${hiddenLayer}`);
   }
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("context.layerEnabled"))["power-plants"]), false,
-    "The one-time migration must deactivate saved infrastructure selections without changing core selections.");
+  const migratedSelections = await page.evaluate(() => JSON.parse(localStorage.getItem("context.layerEnabled")));
+  assert.equal(migratedSelections["power-plants"], false,
+    "The one-time migration must deactivate saved infrastructure selections.");
+  assert.equal(migratedSelections.earthquake, false,
+    "The migration must preserve the user's existing core-layer selection.");
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("context.cacheSyncFailedTasks"))),
+    ["earthquake:0_0_1_1"], "The migration must remove infrastructure failure diagnostics but preserve unrelated entries.");
   await page.waitForFunction(() => localStorage.getItem("context.0.6.infrastructure-cache-cleanup") === "complete", null, { timeout: 15_000 });
   const cacheMigration = await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => { const request = indexedDB.open("context-local-cache-v1", 1); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
