@@ -79,8 +79,12 @@ try {
   });
   const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });
   const pageErrors = [];
+  const consoleErrors = [];
+  const failedRequests = [];
   const apiRequests = [];
   page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
+  page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
 
   await page.route("**/api/**", async route => {
     const url = new URL(route.request().url());
@@ -116,7 +120,12 @@ try {
   });
 
   await page.goto(base, { waitUntil: "domcontentloaded", timeout: 60_000 });
-  await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
+  try {
+    await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
+  } catch (error) {
+    console.error(JSON.stringify({ pageErrors, consoleErrors, failedRequests }, null, 2));
+    throw error;
+  }
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), { timeout: 45_000 });
 
   // The accepted default dashboard layout must expose independent widget controls.
