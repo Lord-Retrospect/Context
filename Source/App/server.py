@@ -78,7 +78,7 @@ INDICATORS = {
     "GC.DOD.TOTL.GD.ZS": ("Central government debt", "% of GDP", "Public finance"),
     "SH.STA.MMRT": ("Maternal mortality ratio", "per 100,000 live births", "Health"),
     "SH.MED.PHYS.ZS": ("Physicians", "per 1,000 people", "Health"),
-    "EG.USE.COMM.KT.OE": ("Energy use", "thousand tonnes of oil equivalent", "Energy"),
+    "EG.USE.COMM.KT.OE": ("Energy use (derived total)", "kt oil equivalent", "Energy"),
     "EG.USE.PCAP.KG.OE": ("Energy use per capita", "kg oil equivalent per person", "Energy"),
     "EG.ELC.RNEW.ZS": ("Renewable electricity output", "% of total", "Energy"),
 }
