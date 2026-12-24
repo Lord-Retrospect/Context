@@ -82,6 +82,12 @@ class Context051AcceptanceTests(unittest.TestCase):
         self.assertTrue((APP / "MAPLIBRE-LICENSE.txt").is_file())
         self.assertRegex(self.html, r'href=["\'][^"\']*maplibre-gl\.css["\']')
 
+    def test_statistics_displays_metric_level_source_attribution(self):
+        self.assertIn("m.source || 'Not specified'", self.js)
+        self.assertIn("metric.source_note||", self.js)
+        self.assertIn("indicator-source-note", self.js)
+        self.assertIn("Energy use (derived total)", self.js)
+
     def test_layer_groups_and_map_regressions_are_present(self):
         labels = [
             "Events",
@@ -195,7 +201,9 @@ class Context051AcceptanceTests(unittest.TestCase):
         ).encode()
         with mock.patch.object(server, "_load_owid_co2_csv", return_value=(raw, "downloaded")):
             series, meta = server.load_owid_co2_per_capita("UGA")
+            world, _ = server.load_owid_co2_per_capita("WLD")
         self.assertEqual(series, [{"year": 2025, "value": 0.13, "country": "Uganda"}])
+        self.assertEqual(world, [{"year": 2025, "value": 4.7, "country": "World"}])
         self.assertEqual(meta["cache_status"], "downloaded")
         self.assertIn("Global Carbon Project", meta["source"])
 
