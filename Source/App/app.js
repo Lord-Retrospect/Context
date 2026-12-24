@@ -335,9 +335,13 @@ async function loadInfrastructure(key,force=false,allowDisabled=false){
  return !result.failedCurrent?.some(x=>x.startsWith(key+':'));
 }
 function refreshInfrastructureVisibility(key){
- const map=state.map.instance;if(!map||!map.isStyleLoaded())return;
- const sourceId='infra-'+key;
- for(const suffix of['line','point','fill','symbol']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');}
+ const map=state.map.instance;
+ if(map?.isStyleLoaded()){
+  const sourceId='infra-'+key;
+  for(const suffix of['line','point','fill','symbol']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');}
+ }
+ // Data acquisition is independent of style readiness. A user may enable a layer
+ // while MapLibre is still applying a style; the bounded scheduler must still queue it.
  if(state.layerEnabled[key])scheduleInfrastructurePrefetch([key]);
 }
 function renderLayerControls(){
