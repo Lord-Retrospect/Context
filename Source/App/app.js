@@ -1111,14 +1111,15 @@ function setupDashboardWorkspace(){
  const overview=$('view-overview');if(!overview||$('dashboard-workspace'))return;
  const heading=overview.querySelector('.map-page-heading');const workspace=document.createElement('div');workspace.id='dashboard-workspace';workspace.className='dashboard-workspace';heading.after(workspace);
  const map=overview.querySelector('.map-panel'),sync=$('sync-panel'),metrics=$('dashboard-metrics'),below=overview.querySelector('.map-below-grid');
+ let ops=null,reports=null;
  const tools=$('dashboard-layout-tools'),manager=$('dashboard-widget-manager'),manage=$('manage-dashboard-widgets'),reset=$('reset-dashboard-layout');
  let items=[];if(map)items.push(map);if(sync)items.push(sync);
  if(below){
   const station=below.querySelector('[data-panel-id="station-finder"]'),weather=below.querySelector('[data-panel-id="point-weather"]');
   const eventOrder={'earthquakesPanel':0,'natural-events':1,'weather-alerts':2,'conflict-events':3};const eventPanels=[...below.querySelectorAll('.event-panel-below')].sort((x,y)=>(eventOrder[x.dataset.panelId]??99)-(eventOrder[y.dataset.panelId]??99));
-  const ops=document.createElement('div');ops.className='operational-tools-widget dashboard-widget';ops.dataset.widgetId='operational-tools';
+  ops=document.createElement('div');ops.className='operational-tools-widget dashboard-widget';ops.dataset.widgetId='operational-tools';
   if(station){station.classList.add('dashboard-subwidget');station.dataset.subwidgetId='station-finder';addSubwidgetDragHandle(station,'Move Space Station Finder');ops.append(station);}if(metrics){metrics.classList.add('operational-event-counters','dashboard-subwidget');metrics.dataset.subwidgetId='operational-counters';addSubwidgetDragHandle(metrics,'Move operational counters');ops.append(metrics);}if(weather){weather.classList.add('dashboard-subwidget');weather.dataset.subwidgetId='point-weather';addSubwidgetDragHandle(weather,'Move Weather Search');ops.append(weather);}
-  const reports=document.createElement('div');reports.className='event-reports-widget dashboard-widget';reports.dataset.widgetId='event-reports';
+  reports=document.createElement('div');reports.className='event-reports-widget dashboard-widget';reports.dataset.widgetId='event-reports';
   const reportsHead=document.createElement('div');reportsHead.className='event-reports-heading';reportsHead.textContent='EVENT REPORTS';const reportsDrag=document.createElement('button');reportsDrag.type='button';reportsDrag.className='widget-drag-handle';reportsDrag.title='Move event reports window';reportsDrag.setAttribute('aria-label','Move event reports window');reportsDrag.textContent='⠿';reportsHead.prepend(reportsDrag);reports.append(reportsHead);
   for(const panel of eventPanels){panel.classList.add('dashboard-subwidget');panel.dataset.subwidgetId=panel.dataset.panelId||panel.id||'event-report';addSubwidgetDragHandle(panel,`Move ${panel.dataset.panelId||'event report'}`);reports.append(panel);}
   const used=new Set([station,weather,...eventPanels].filter(Boolean));
@@ -1141,7 +1142,7 @@ function setupDashboardWorkspace(){
  if(tools&&sync){sync.append(tools);tools.hidden=false;}
  if(manage&&manager){manage.addEventListener('click',()=>{manager.hidden=!manager.hidden;manage.setAttribute('aria-expanded',String(!manager.hidden));manage.textContent=manager.hidden?'MANAGE WIDGETS ▾':'HIDE WIDGETS ▴';renderDashboardWidgetManager();});}
  if(reset){reset.addEventListener('click',resetDashboardLayout);}
- applyDashboardLayout();renderDashboardWidgetManager();installDashboardInteractions();installDashboardSubwidgetSorting(ops,reports,metrics);
+ applyDashboardLayout();renderDashboardWidgetManager();installDashboardInteractions();if(ops&&reports)installDashboardSubwidgetSorting(ops,reports,metrics);
 }
 function addSubwidgetDragHandle(panel,label){
  const head=panel.querySelector('.panel-head,.event-panel-head,.metric-panel-head')||panel;
