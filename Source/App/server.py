@@ -588,23 +588,36 @@ def _parse_celestrak_omm_csv(raw: bytes, group: str) -> list[dict[str, Any]]:
         raise RuntimeError("CelesTrak CSV did not contain the expected OMM column headings.")
     integer_fields = {"NORAD_CAT_ID", "ELEMENT_SET_NO", "REV_AT_EPOCH", "EPHEMERIS_TYPE"}
     float_fields = {"MEAN_MOTION", "ECCENTRICITY", "INCLINATION", "RA_OF_ASC_NODE", "ARG_OF_PERICENTER", "MEAN_ANOMALY", "BSTAR", "MEAN_MOTION_DOT", "MEAN_MOTION_DDOT"}
+    required_numeric = {"MEAN_MOTION", "ECCENTRICITY", "INCLINATION", "RA_OF_ASC_NODE", "ARG_OF_PERICENTER", "MEAN_ANOMALY"}
     items: list[dict[str, Any]] = []
     for row in reader:
         item: dict[str, Any] = {}
-        for key in ("OBJECT_NAME", "OBJECT_ID", "EPOCH", "NORAD_CAT_ID"):
+        for key in reader.fieldnames:
             value = (row.get(key) or "").strip()
             if not value:
                 continue
             try:
-                item[key] = int(float(value)) if key == "NORAD_CAT_ID" else value
+                if key in integer_fields:
+                    item[key] = int(float(value))
+                elif key in float_fields:
+                    item[key] = float(value)
+                else:
+                    item[key] = value
             except (TypeError, ValueError):
-                item[key] = value
-        csv_buffer = io.StringIO()
-        csv.writer(csv_buffer, lineterminator="").writerow([row.get(field, "") or "" for field in reader.fieldnames])
-        if item.get("OBJECT_NAME") and item.get("EPOCH") and item.get("NORAD_CAT_ID") is not None:
-            item["_csv"] = csv_buffer.getvalue()
-            item["_context_group"] = group
-            items.append(item)
+                continue
+        if not item.get("OBJECT_NAME") or not item.get("EPOCH") or item.get("NORAD_CAT_ID") is None:
+            continue
+        if not required_numeric.issubset(item):
+            continue
+        item.setdefault("EPHEMERIS_TYPE", 0)
+        item.setdefault("CLASSIFICATION_TYPE", "U")
+        item.setdefault("ELEMENT_SET_NO", 0)
+        item.setdefault("REV_AT_EPOCH", 0)
+        item.setdefault("BSTAR", 0.0)
+        item.setdefault("MEAN_MOTION_DOT", 0.0)
+        item.setdefault("MEAN_MOTION_DDOT", 0.0)
+        item["_context_group"] = group
+        items.append(item)
     return items
 
 
@@ -620,11 +633,15 @@ def load_satellite_group(group: str = "stations") -> dict[str, Any]:
             cached_payload = json.loads(cache_path.read_text(encoding="utf-8"))
             fetched_at = float(cached_payload.get("fetched_at_epoch") or 0)
             age = max(0, int(now - fetched_at))
-            if isinstance(cached_payload.get("items"), list) and fetched_at and age < CELESTRAK_CACHE_TTL:
+            required_omm = {"OBJECT_NAME", "EPOCH", "NORAD_CAT_ID", "MEAN_MOTION", "ECCENTRICITY", "INCLINATION", "RA_OF_ASC_NODE", "ARG_OF_PERICENTER", "MEAN_ANOMALY"}
+            valid_omm = cached_payload.get("schema_version") == 2 and isinstance(cached_payload.get("items"), list) and bool(cached_payload["items"]) and all(required_omm.issubset(item) for item in cached_payload["items"] if isinstance(item, dict)) and all(isinstance(item, dict) for item in cached_payload["items"])
+            if valid_omm and fetched_at and age < CELESTRAK_CACHE_TTL:
                 out = dict(cached_payload)
                 out.update(status="cached", cache="persistent", cache_age_seconds=age)
                 return out
         except Exception:
+            cached_payload = None
+        if cached_payload and cached_payload.get("schema_version") != 2:
             cached_payload = None
     url = f"https://celestrak.org/NORAD/elements/gp.php?GROUP={group.upper()}&FORMAT=CSV"
     try:
@@ -633,7 +650,7 @@ def load_satellite_group(group: str = "stations") -> dict[str, Any]:
         if not items:
             raise RuntimeError(f"CelesTrak returned no OMM records for the {group} group.")
         payload = {
-            "status": "live", "cache": "updated", "group": group,
+            "status": "live", "cache": "updated", "schema_version": 2, "group": group,
             "source": "CelesTrak GP/OMM CSV", "source_url": "https://celestrak.org/NORAD/elements/",
             "source_format": "OMM CSV converted to OMM objects", "retrieved_at": utc_now(),
             "fetched_at_epoch": now, "source_bytes": len(raw),
