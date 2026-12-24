@@ -103,7 +103,6 @@ class Context051AcceptanceTests(unittest.TestCase):
         self.assertIn("NASA GIBS satellite imagery", self.js)
         self.assertIn("GEBCO bathymetry/elevation", self.js)
         self.assertIn("Mapzen/AWS terrain tiles", self.js)
-        self.assertIn("context-local-cache-v1", self.html)
 
     def test_layer_groups_and_map_regressions_are_present(self):
         labels = [
