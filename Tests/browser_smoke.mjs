@@ -235,8 +235,32 @@ try {
     await reportPanels.nth(i).locator(".subwidget-drag-handle").waitFor();
     await reportPanels.nth(i).locator(".subwidget-resize-handle").waitFor();
   }
-  await page.locator('.operational-tools-widget [data-subwidget-id="station-finder"] .subwidget-resize-handle').waitFor();
-  await page.locator('.operational-tools-widget [data-subwidget-id="point-weather"] .subwidget-resize-handle').waitFor();
+  const operationalPanels = page.locator('.operational-tools-widget > .dashboard-subwidget[data-subwidget-id="station-finder"], .operational-tools-widget > .dashboard-subwidget[data-subwidget-id="point-weather"]');
+  assert.equal(await operationalPanels.count(), 2, "Station Finder and Weather Search must be independent operational sub-windows.");
+  const operationalResizeResults = [];
+  for (let i = 0; i < await operationalPanels.count(); i++) {
+    const panel = operationalPanels.nth(i);
+    const id = await panel.getAttribute("data-subwidget-id");
+    await panel.locator(".subwidget-drag-handle").waitFor();
+    const beforeHeight = await panel.evaluate(el => el.getBoundingClientRect().height);
+    const grip = panel.locator(".subwidget-resize-handle");
+    await grip.waitFor();
+    await grip.scrollIntoViewIfNeeded();
+    const gripBox = await grip.boundingBox();
+    assert.ok(gripBox, `Operational panel ${id} resize handle must be visible.`);
+    await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2 + 45, { steps: 5 });
+    await page.mouse.up();
+    await waitForResizeHeight(panel, `Operational panel ${id}`);
+    const afterHeight = await panel.evaluate(el => el.getBoundingClientRect().height);
+    assert.ok(afterHeight > beforeHeight + 10, `Operational panel ${id} resize interaction did not change its height.`);
+    operationalResizeResults.push({ panel: id, beforeHeight, afterHeight });
+  }
+  await page.waitForFunction(() => {
+    const saved = JSON.parse(localStorage.getItem("context.dashboardSubLayout") || "{}");
+    return Number(saved["station-finder"]?.height) > 0 && Number(saved["point-weather"]?.height) > 0;
+  }, { timeout: 5000 });
 
   // Exercise independent resize interactions on all four report panels.
   const reportResizeResults = [];
