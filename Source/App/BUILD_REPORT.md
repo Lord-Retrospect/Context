@@ -1,6 +1,6 @@
 # Context 0.6.2 — Build report
 
-<badge>Automated validation passed · candidate for user testing</badge>
+Status: **Automated validation passed; candidate for user testing.**
 
 ## Build identity
 - Version: **0.6.2**.
@@ -27,13 +27,8 @@ The final validation run completed successfully:
 - Candidate artifact upload: passed.
 
 ## Candidate package
-- Archive: `Context_0.6.2-validation-candidate.zip`.
-- Inner candidate archive size: **637,150 bytes**.
-- Inner candidate SHA-256: `458f69dcaf54cdddcf10769802cc3169b38a8657986b8bd25dd749c231e6ce62`.
-- GitHub Actions artifact: `Context-0.6.2-validation-candidate`.
-- Artifact ID: `17800321924`.
-- Validation run: `https://github.com/Lord-Retrospect/Context/actions/runs/51663239954`.
-- GitHub artifact digest (outer uploaded artifact): `sha256:4484a0a038266f03bf9c06a4894d519d1d1500cc3025f2e574284023401f9dc9`.
+- Archive name: `Context_0.6.2-validation-candidate.zip`.
+- The build workflow verifies required files, ZIP integrity and SHA-256 before uploading the validation candidate.
 
 ## Live-provider smoke results
 - 10 checks passed.
