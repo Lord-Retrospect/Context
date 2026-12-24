@@ -279,7 +279,7 @@ async function loadInfrastructureTile(key,tile,force=false){
   if(d.split_required&&Array.isArray(d.children)){
    if(!cached?.value?.geojson)await cachePut(cacheKey,{status:'split_required',children:d.children,split_reason:d.split_reason,provider:d.provider,source_bytes:d.source_bytes,geojson_bytes:0,cache_manifest:true});
    clearInfrastructureFailure(key,tileKey);
-   return{ok:false,split:true,children:d.children,sourceBytes:Number(d.source_bytes)||0,upstreamBytes:d.cache==='updated'?Number(d.source_bytes)||0:0,provider:d.provider||'—',responseMs:Number(d.response_ms)||0,localResponseBytes:Number(d._contextTransportBytes)||0,reason:d.split_reason||'Oversized request'};
+   return{ok:false,split:true,children:d.children,sourceBytes:d.source_bytes_exact===false?0:Number(d.source_bytes)||0,sourceBytesReceived:Number(d.source_bytes_received)||0,declaredBytes:Number(d.source_bytes_declared)||0,upstreamBytes:d.cache==='updated'?(Number(d.source_bytes_received??d.source_bytes)||0):0,provider:d.provider||'—',responseMs:Number(d.response_ms)||0,localResponseBytes:Number(d._contextTransportBytes)||0,reason:d.split_reason||'Oversized request'};
   }
   if(!d.geojson||!Array.isArray(d.geojson.features))throw new Error('Infrastructure response did not contain a valid FeatureCollection.');
   if(d.cache==='stale'){
@@ -443,7 +443,7 @@ function renderSyncLayerBreakdown(stats){
  const host=$('cache-sync-layer-breakdown');if(!host)return;
  const rows=Object.entries(stats||{}).sort((a,b)=>b[1].upstreamBytes-a[1].upstreamBytes);
  if(!rows.length){host.textContent='No infrastructure layers selected. Enable the layers you need in Map Controls.';return;}
- host.innerHTML='<table><thead><tr><th>Layer</th><th>Cached estimate</th><th>Downloaded this run</th><th>Processed GeoJSON</th><th>Features</th><th>Tiles</th><th>Provider/status</th></tr></thead><tbody>'+
+ host.innerHTML='<table><thead><tr><th>Layer</th><th>Cached estimate</th><th>Downloaded this run</th><th>Declared response</th><th>Processed GeoJSON</th><th>Features</th><th>Tiles</th><th>Provider/status</th></tr></thead><tbody>'+
  rows.map(([key,v])=>'<tr><td>'+escapeHTML(LAYER_LABELS[key]||key)+'</td><td>'+bytesMB(v.cachedBytes)+'</td><td>'+bytesMB(v.upstreamBytes)+'</td><td>'+bytesMB(v.geojsonBytes)+'</td><td>'+fmt(v.features)+'</td><td>'+fmt(v.done)+'/'+fmt(v.queued)+'</td><td>'+escapeHTML(v.provider||'Measuring')+'</td></tr>').join('')+
  '</tbody></table><div class="small-status">Downloaded = measured upstream response bytes fetched in this run. Processed = serialized GeoJSON bytes. Cached = serialized cache payload estimate.</div>';
 }
@@ -515,7 +515,7 @@ async function runInfrastructurePrefetchOnce(requestedLayers){
  const startedAt=Date.now();LOCAL.setItem('context.cacheLastAttempt',String(startedAt));
  const stats={},history={},retryState=safeParse('context.cacheSyncRetryState',{}),tasks=[];
  for(const key of active){
-  stats[key]={queued:0,done:0,success:0,failed:0,split:0,upstreamBytes:0,sourceBytes:0,geojsonBytes:0,localResponseBytes:0,cacheBytes:0,cachedBytes:0,features:0,provider:'Measuring',historyAverage:0};
+  stats[key]={queued:0,done:0,success:0,failed:0,split:0,upstreamBytes:0,sourceBytes:0,declaredBytes:0,geojsonBytes:0,localResponseBytes:0,cacheBytes:0,cachedBytes:0,features:0,provider:'Measuring',historyAverage:0};
  }
  for(const row of records){
   if(!String(row.key||'').startsWith('infra:')||!row.value?.geojson)continue;
@@ -558,7 +558,7 @@ async function runInfrastructurePrefetchOnce(requestedLayers){
    if(!state.layerEnabled[key]){done++;stats[key].done++;attemptedKeys.add(id);updateSyncProgress(done,total,'Layer disabled',startedAt,'Skipped '+id+' because the layer was disabled during synchronisation.',stats);continue;}
    const result=await loadInfrastructureTile(key,tile,false);done++;stats[key].done++;attemptedKeys.add(id);
    if(result.split){
-    delete retryState[id];stats[key].split++;stats[key].sourceBytes+=result.sourceBytes||0;stats[key].upstreamBytes+=result.upstreamBytes||0;stats[key].localResponseBytes+=result.localResponseBytes||0;stats[key].provider=result.provider||stats[key].provider;
+    delete retryState[id];stats[key].split++;stats[key].sourceBytes+=result.sourceBytes||0;stats[key].declaredBytes+=result.declaredBytes||0;stats[key].upstreamBytes+=result.upstreamBytes||0;stats[key].localResponseBytes+=result.localResponseBytes||0;stats[key].provider=result.provider||stats[key].provider;
     const children=[];
     for(const child of result.children){const childTile={...child,key:infrastructureTileKey(child)};const before=tasks.length;enqueueTile(key,childTile);if(tasks.length>before){const added=tasks.slice(before);children.push(...added);queue.push(...added);total+=added.length;}}
     const parentKey='infra:'+key+':'+tileKey;recordMap.set(parentKey,{key:parentKey,value:{children:result.children},savedAt:Date.now()});
