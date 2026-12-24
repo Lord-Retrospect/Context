@@ -4,12 +4,14 @@
 
 **Release rule:** Do not package or publish a 0.5.1 release until every applicable implementation and automated check below passes. Live-provider and Windows/Edge checks must be reported separately. Anything not verifiable in the build environment must be marked **Not verified** or **User acceptance pending**, never PASS.
 
-**Verified register items:** R07, R11 and R12. Evidence is recorded in the [acceptance workflow](https://github.com/Lord-Retrospect/Context/actions/runs/51516079135). All other checkboxes remain open until their full criteria are tested.
+**Verified register items:** R02, R07, R11, R12 and R35. Current evidence is recorded in the [core MVP acceptance workflow](https://github.com/Lord-Retrospect/Context/actions/runs/51530696690) and the application `BUILD_REPORT.md`. All other checkboxes remain open until their full criteria are tested.
+
+**Core MVP staging:** Infrastructure acquisition is intentionally deferred for the first test candidate. This does not complete R19–R28; those requirements remain open for staged reactivation and testing after core MVP acceptance.
 
 ## Release identity and repository safety
 
 - [ ] **R01 — Version identity:** Set all application-facing version references consistently to 0.5.1: browser title, sidebar/footer, server banner, server identification, health endpoint, User-Agent, README, startup window title and VERSION.txt.
-- [ ] **R02 — Branch isolation:** Work on `context-0.5.1-dev`; keep `main` unchanged. Preserve the incomplete 0.5.0 branch as historical evidence.
+- [x] **R02 — Branch isolation:** Verified for this corrective build. All corrective commits were made on `context-0.5.1-dev`; `main` remains at `50d3e2cc4c34691d92fc90d216ce58025b609e6d`. Preserve the incomplete 0.5.0 branch as historical evidence.
 - [ ] **R03 — Persistence:** Preserve the existing `data` directory, SQLite database, browser origin `http://127.0.0.1:8787`, IndexedDB database/store `context-local-cache-v1/datasets`, localStorage selections and user layout preferences. Do not clear caches or force a full-world sync.
 
 ## Navigation and Statistics
@@ -57,7 +59,7 @@
 
 - [ ] **R33 — Automated checks:** Python syntax; JavaScript syntax; HTML parse and duplicate-ID audit; exact navigation order; exact layer order/labels; obsolete-page removal; version consistency; DOM/CSS control relationships; persistence migration invariants; sync scheduler and provider-policy unit tests; local HTTP smoke tests; ZIP integrity and SHA-256.
 - [ ] **R34 — Runtime checks:** Browser tests for navigation, map pan/zoom/resize, sub-window move/resize, layer collapse/selection persistence, station/aircraft UI, and currency BFCache lifecycle. Live-provider checks must be labelled separately from mocked tests.
-- [ ] **R35 — Build report:** Separate Implemented, Automated checks passed, Live-provider checks passed/failed, Not verified, and User acceptance pending. Do not claim actual user SQLite/IndexedDB data was tested unless it was.
+- [x] **R35 — Build report:** Verified in `Source/App/BUILD_REPORT.md`. It separates implemented work, automated checks passed, live-provider checks (including archived indicators), not verified work and user acceptance pending; it records the candidate archive, SHA-256 and validation run. No claim is made that actual user SQLite/IndexedDB data was tested.
 - [ ] **R36 — Release package:** Name archive `Context_0.5.1.zip`; include README, DATA_SOURCES register and build report; generate SHA-256 from the actual archive bytes. Installation instructions must preserve the existing `data` directory, Edge profile, origin and geographic cache. Do not initiate a full sync after installation.
 
 **Status rule:** Every checkbox remains open until its evidence is recorded in the 0.5.1 build report and the corresponding automated/runtime test result is available.
