@@ -231,15 +231,15 @@ function renderMapMarkers(){
   if(!pinned&&!state.layerEnabled[kind])continue;if(state.onlyPinned&&!pinned)continue;
   const lat=Number(item.lat),lon=Number(item.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)continue;
   const mk=markerKind(item);if(kind==='satellite'&&((mk==='space-station'&&!state.orbitalTypes.stations)||(mk==='satellite'&&!state.orbitalTypes.satellites)))continue;
-  const color=markerColorKey(item),key=assetKey(item);itemsByKey.set(key,item);
-  const properties={key,kind,color,heading:Number(item.track)||0,pinned:pinned?1:0,title:eventTitle(item)};
+  const color=markerColorKey(item),key=assetKey(item),iconKind=mk;itemsByKey.set(key,item);
+  const properties={key,kind,color,iconKind,heading:Number(item.track)||0,pinned:pinned?1:0,title:eventTitle(item)};
   const feature={type:'Feature',id:key,properties,geometry:{type:'Point',coordinates:[lon,lat]}};
   if(['aircraft','satellite'].includes(kind))assetFeatures.push(feature);else eventFeatures.push(feature);
  }
  state.mapItemsByKey=itemsByKey;
- const ev=m.getSource('context-event-points'),as=m.getSource('context-asset-points');
- if(ev)ev.setData({type:'FeatureCollection',features:eventFeatures});if(as)as.setData({type:'FeatureCollection',features:assetFeatures});
- $('mapped-count').textContent=fmt(eventFeatures.length+assetFeatures.length);renderMapLegend();
+ const renderSeq=++state.map.mapRenderSeq;
+ const iconJobs=[...eventFeatures,...assetFeatures].map(async feature=>{feature.properties.icon=await ensureMapIcon(feature.properties.iconKind,feature.properties.color,0);});
+ Promise.all(iconJobs).then(()=>{if(renderSeq!==state.map.mapRenderSeq||!state.map.instance||!state.map.instance.isStyleLoaded())return;const ev=m.getSource('context-event-points'),as=m.getSource('context-asset-points');if(ev)ev.setData({type:'FeatureCollection',features:eventFeatures});if(as)as.setData({type:'FeatureCollection',features:assetFeatures});$('mapped-count').textContent=fmt(eventFeatures.length+assetFeatures.length);renderMapLegend();}).catch(error=>console.warn('Map icon preparation failed',error));
 }
 
 function renderMapLegend(){const host=$('map-legend');if(!host)return;const current=[];for(const group of LAYER_GROUPS){for(const[key,label]of group.items){if(state.layerEnabled[key]&&(state.feeds[key]?.length||state.infrastructure[key]))current.push([key,label]);}}host.innerHTML=current.slice(0,12).map(([k,l])=>`<span><i style="background:${escapeAttr(state.layerColors[k]||'#c8a64b')}"></i>${escapeHTML(l)}</span>`).join('');}
