@@ -57,6 +57,7 @@ jobs:
           node --check Tests/browser_smoke.mjs
 
       - name: Run browser acceptance tests in Microsoft Edge
+        timeout-minutes: 6
         run: node Tests/browser_smoke.mjs
         env:
           CONTEXT_BROWSER_CHANNEL: msedge
