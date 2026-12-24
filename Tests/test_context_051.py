@@ -373,6 +373,45 @@ class Context051AcceptanceTests(unittest.TestCase):
         self.assertEqual(malformed["status"], "unavailable")
         self.assertNotIn("geojson", malformed)
 
+    def test_overpass_http_200_query_timeout_falls_back_to_next_provider(self):
+        timeout_body = json.dumps({
+            "remark": 'runtime error: Query timed out in "query" at line 1 after 21 seconds.'
+        }).encode()
+        empty_body = b'{"elements":[]}'
+        africa_meta = {
+            "provider": "Africa regional",
+            "provider_host": "ovp.dresel.systems",
+            "http_status": 200,
+            "content_type": "application/json",
+            "source_bytes_received": len(timeout_body),
+            "source_bytes_declared": len(timeout_body),
+            "elapsed_ms": 21000,
+        }
+        kumi_meta = {
+            "provider": "Kumi",
+            "provider_host": "overpass.kumi.systems",
+            "http_status": 200,
+            "content_type": "application/json",
+            "source_bytes_received": len(empty_body),
+            "source_bytes_declared": len(empty_body),
+            "source_bytes_exact": True,
+            "elapsed_ms": 1800,
+        }
+        with mock.patch.object(server, "OVERPASS_PROVIDER_STATE", {}), \
+             mock.patch.object(server, "_fetch_overpass_provider",
+                               side_effect=[(timeout_body, africa_meta), (empty_body, kumi_meta)]):
+            result = server.load_infrastructure("renewables", (18, -6, 36, 6))
+
+        self.assertEqual(result["status"], "live")
+        self.assertTrue(result["empty_result"])
+        self.assertEqual(result["provider"], "Kumi")
+        self.assertEqual(result["geojson"]["features"], [])
+        self.assertEqual(len(result["provider_errors"]), 1)
+        self.assertEqual(result["provider_errors"][0]["provider"], "Africa regional")
+        self.assertEqual(result["provider_errors"][0]["status"], 200)
+        self.assertIn("Query timed out", result["provider_errors"][0]["error"])
+        self.assertEqual(result["provider_errors"][0]["source_bytes_received"], len(timeout_body))
+
     def test_overpass_http_error_records_received_bytes_and_retry_after(self):
         headers = Message()
         headers["Content-Type"] = "text/html; charset=utf-8"
