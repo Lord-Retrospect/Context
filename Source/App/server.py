@@ -149,12 +149,23 @@ def fetch_bytes(url: str, timeout: int = 25, accept: str = "application/json, te
                     raise ValueError("The upstream response exceeded the configured size limit.")
                 return raw
         except urllib.error.HTTPError as exc:
-            snippet = ""
+            excerpt = ""
+            excerpt_raw = b""
+            declared = None
             try:
-                snippet = exc.read(700).decode("utf-8", errors="replace").strip()
+                excerpt_raw = exc.read(700)
+                excerpt = excerpt_raw.decode("utf-8", errors="replace").strip().replace("\n", " ")
             except Exception:
                 pass
-            raise RuntimeError(f"HTTP {exc.code} from {urllib.parse.urlparse(url).netloc}: {snippet[:320] or exc.reason}") from exc
+            try:
+                declared = (int(exc.headers.get("Content-Length") or 0) or None) if exc.headers else None
+            except (TypeError, ValueError):
+                declared = None
+            retry_after = _retry_after_seconds(exc.headers.get("Retry-After") if exc.headers else None)
+            elapsed = int((time.monotonic() - started) * 1000)
+            raise OverpassRequestError(provider["name"], f"HTTP {exc.code}: {excerpt[:320] or exc.reason}",
+                                       exc.code, retry_after, (exc.headers.get("Content-Type", "") if exc.headers else ""),
+                                       len(excerpt_raw), declared, elapsed, excerpt[:320]) from exc
         except urllib.error.URLError as exc:
             last_error = exc
             reason = getattr(exc, "reason", exc)
@@ -1224,6 +1235,7 @@ def fetch_overpass(body: bytes, bbox: tuple[float, float, float, float]) -> tupl
         except OverpassRequestError as exc:
             delay = _overpass_record_failure(host, exc.status, exc.retry_after_seconds, str(exc))
             errors.append({"provider": exc.provider, "status": exc.status, "content_type": exc.content_type,
+                           "source_bytes_received": exc.received_bytes, "source_bytes_declared": exc.declared_bytes,
                            "elapsed_ms": exc.elapsed_ms, "retry_after_seconds": int(delay), "error": str(exc),
                            "excerpt": exc.excerpt})
         finally:
