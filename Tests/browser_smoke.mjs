@@ -146,6 +146,10 @@ try {
     await chip.locator(".metric-drag-handle").waitFor();
     await chip.locator(".subwidget-resize-handle").waitFor();
   }
+  await page.waitForFunction(ids => {
+    const saved = JSON.parse(localStorage.getItem("context.dashboardSubLayout") || "{}");
+    return ids.every(id => Number(saved[id]?.height) > 0);
+  }, counterIds, { timeout: 5000 });
   const savedCounterLayout = await page.evaluate(() => JSON.parse(localStorage.getItem("context.dashboardSubLayout") || "{}"));
   for (const id of counterIds) assert.ok(Number(savedCounterLayout[id]?.height) > 0, `Counter ${id} resize must be saved independently.`);
   const operationalOrder = await page.locator(".operational-tools-widget > .dashboard-subwidget").evaluateAll(elements => elements.map(el => el.dataset.subwidgetId));
@@ -199,6 +203,10 @@ try {
     reportResizeResults.push({ panel: reportIds[i], beforeHeight, afterHeight });
   }
 
+  await page.waitForFunction(ids => {
+    const saved = JSON.parse(localStorage.getItem("context.dashboardSubLayout") || "{}");
+    return ids.every(id => Number(saved[id]?.height) > 0);
+  }, reportIds, { timeout: 5000 });
   const savedReportLayout = await page.evaluate(() => JSON.parse(localStorage.getItem("context.dashboardSubLayout") || "{}"));
   for (const id of reportIds) assert.ok(Number(savedReportLayout[id]?.height) > 0, `Report ${id} resize must be saved independently.`);
 
