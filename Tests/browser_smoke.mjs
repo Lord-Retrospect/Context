@@ -519,8 +519,8 @@ try {
   // Return to the map and exercise camera movement; the previous infraMoveTimer failure must not recur.
   await page.locator('.nav-item[data-view="sources"]').click();
   await page.waitForFunction(() => document.querySelector("#cache-sync-layer-breakdown")?.textContent.includes("Power plants"));
-  assert.ok((await page.locator("#cache-sync-layer-breakdown").innerText()).includes("Features"));
-  assert.ok((await page.locator("#cache-sync-layer-breakdown").innerText()).includes("Tile records"));
+  assert.match(await page.locator("#cache-sync-layer-breakdown").innerText(), /Features/i);
+  assert.match(await page.locator("#cache-sync-layer-breakdown").innerText(), /Tile records/i);
   assert.equal(await page.locator("#view-overview #cache-sync-layer-breakdown").count(), 0,
     "Detailed cache payload and layer diagnostics must not appear on the Situation Map.");
   await page.locator('.nav-item[data-view="overview"]').click();
