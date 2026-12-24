@@ -384,3 +384,8 @@
 .cache-diagnostics-breakdown th,.cache-diagnostics-breakdown td{padding:8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
 .cache-diagnostics-breakdown th{color:var(--gold);font-size:9px;text-transform:uppercase;letter-spacing:.08em}
 @media(max-width:760px){.country-brief-groups{grid-template-columns:1fr}.country-brief-membership{align-items:flex-start;flex-direction:column;gap:4px}}
+
+.country-brief-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:12px 0}
+.country-brief-facts>div{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.018)}
+.country-brief-facts b{font-size:16px;color:var(--text);font-variant-numeric:tabular-nums}
+.country-brief-facts span{font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
