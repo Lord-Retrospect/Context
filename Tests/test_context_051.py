@@ -200,10 +200,10 @@ class Context051AcceptanceTests(unittest.TestCase):
             "OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,"
             "RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,EPHEMERIS_TYPE,"
             "CLASSIFICATION_TYPE,NORAD_CAT_ID,ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,"
-            "MEAN_MOTION_DOT,MEAN_MOTION_DDOT\\n"
+            "MEAN_MOTION_DOT,MEAN_MOTION_DDOT\n"
             "ISS (ZARYA),1998-067A,2025-03-26T05:19:34.116960,15.00555103,.000583,"
             "51.6432,351.4697,130.5364,329.6482,0,U,25544,900,29935,.0001027,"
-            ".000016717,0\\n"
+            ".000016717,0\n"
         ).encode()
         items = server._parse_celestrak_omm_csv(csv_text, "stations")
         self.assertEqual(len(items), 1)
