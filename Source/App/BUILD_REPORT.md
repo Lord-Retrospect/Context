@@ -4,7 +4,7 @@
 
 - Repository: `Lord-Retrospect/Context`
 - Working branch: `context-0.5.1-dev`
-- Application source/test commit validated in the latest run: `f218b89f8e49a240dd5d2131f9786f4b9e682909`
+- Application source/test commit validated in the latest run: `aeea8d97cbd3451b26aea7d898653508ce33c9d8`
 - `main` HEAD observed after validation: `50d3e2cc4c34691d92fc90d216ce58025b609e6d` (all corrective commits remain on the development branch).
 - `main` remains unchanged. The corrective branch has not been merged into `main`.
 - The version identity is 0.5.1 in the inspected application files.
@@ -61,19 +61,21 @@ World Bank population observations were available for both countries through 202
 - **No controlled geographic sync benchmark has been run.** Actual per-layer geographic task counts, cache-hit rates, byte totals, layer size rankings, throughput, elapsed time and ETA have not been measured. No claim is made that sync now takes minutes.
 - The browser interaction tests intercepted API calls with fixtures; they did not issue live Overpass requests or run a geographic sync. No full-world sync has been started.
 
-### Currency and other pages
+### Currency, Commodities, News and Data
 
-- Live Frankfurter v2 checks returned 189 currencies, including UGX, and 200 USD reference rates with a USD/UGX observation dated 2026-12-24.
-- The local `/api/fx-currencies` route has a dedicated HTTP integration test and schema test.
+- The user has accepted the Currency page as feature complete. The converter, currency catalogue, order book/trades/charts and displayed values were reviewed in the application.
+- Live Frankfurter v2 checks returned 189 currencies, including UGX, and 200 USD reference rates with a USD/UGX observation dated 2026-12-24. The local `/api/fx-currencies` route has dedicated HTTP integration and schema tests.
+- The user has accepted the Commodities page as feature complete. The browser regression test verifies the progress/ETA state; no unsupported ETA precision is claimed when throughput data is insufficient.
+- The user reports that the News page is working. The navigation and browser regression checks pass.
+- The user reports that the Data page is functioning. Persistent cache diagnostics and the per-run synchronisation breakdown now live on Data rather than in the Situation Map synchronisation tab.
 - Local MapLibre CSS and its licence are included.
-- Existing pagehide/pageshow socket lifecycle code remains present.
-- Currency converter UI, order book/trades/charts, Coinbase/Kraken/Bitfinex BFCache recovery, Commodities ETA, Domain Query CRUD, News discovery, Data sources/diagnostics and aircraft rendering still require browser-level regression tests.
+- **Still open:** explicit BFCache lifecycle testing for Coinbase, Kraken and Bitfinex sockets. Pagehide/pageshow code is present, but this workflow does not claim that the full live WebSocket/BFCache requirement has been verified.
 
 ## Automated and runtime validation evidence — core MVP
 
-**Latest successful workflow:** [Context 0.5.1 acceptance validation, run 51530696690](https://github.com/Lord-Retrospect/Context/actions/runs/51532765616)
+**Latest successful workflow:** [Context 0.5.1 acceptance validation, run 51545401985](https://github.com/Lord-Retrospect/Context/actions/runs/51545401985)
 
-**Validated commit:** `8b34cd01f718026779aff1c5656b1ea1a9a5418c`
+**Validated commit:** `aeea8d97cbd3451b26aea7d898653508ce33c9d8`
 
 ### README and installation scope
 
@@ -83,6 +85,13 @@ World Bank population observations were available for both countries through 202
 
 ### Implemented for the core MVP
 
+- Statistics now shows a geography brief for the selected country or World. It includes World Bank country metadata, curated source-linked organisation memberships (including Uganda's EAC/AU membership and NATO membership where applicable), and a narrowly scoped record of the Pakistan–Türkiye–Saudi Arabia joint defence agreement. It explicitly does not claim to assess military force posture, readiness or deployments. World and country summary facts are drawn from the selected indicator response.
+- The Statistics chart uses a crosshair cursor, compact large-number tick labels, separated Y-axis unit labeling and an explicit Year X-axis label. The country/indicator request sequence guard prevents a late response for a previous selection from replacing the latest selection.
+- The browser acceptance suite verifies UGA, WLD, PAK and Türkiye country selection, World chart refresh, the rapid-selection race case, source attribution, hover interaction, cursor, axis labels and World summary facts.
+- Map marker rendering no longer depends on SVG image loading to display core feeds. Events, aircraft and orbital objects render as coloured vector point markers; style readiness triggers a bounded retry when necessary.
+- The MapLibre `circle-11` fallback uses `setMissingStyleImageResolver`. The Edge acceptance test deliberately requests the missing style image and verifies that no unresolved `circle-11` warning is emitted.
+- The Situation Map synchronisation tab no longer contains the detailed cache breakdown. Persistent layer cache measurements and per-run telemetry are displayed on the Data page.
+- Aircraft query failures caused by an unreachable local API now display a clear instruction to keep the `START.bat` server window open and restart it if it has closed.
 - Infrastructure acquisition is explicitly gated off. All known automatic, scheduled, manual and internal tile-loader entry points return a deferred result without sending infrastructure data requests.
 - Infrastructure controls remain visible, labelled **DEFERRED**, and disabled. Bulk controls are disabled. Existing saved layer selections and IndexedDB records are retained.
 - Fresh-install defaults enable earthquakes, natural events, conflict records, global weather alerts, aircraft and tracked orbital objects.
@@ -99,6 +108,9 @@ World Bank population observations were available for both countries through 202
 - Chromium browser dashboard/map interaction tests passed on Ubuntu 24.04.
 - Microsoft Edge browser dashboard/map interaction tests passed on Windows Server 2025.
 - Both browser suites verified the core feeds, saved infrastructure selection without infrastructure requests, collapsed layer groups, the station finder fixture, Point Weather, Statistics country switching, map camera movement, dashboard controls and view navigation.
+- The final Edge run reported **7 mapped features**, successful aircraft and earthquake feed rows, a working station finder fixture, no uncaught page errors, no console errors, and no unresolved `circle-11` warning.
+- The Edge run verified the Statistics chart crosshair, axis labels, World/country data refresh, rapid-selection race handling, and the geography brief for Uganda, Pakistan, Türkiye and World.
+- The Edge run verified that the persistent cache breakdown is on Data and includes the seeded Power plants cache record, Features and Tile records.
 - The Edge run also verified a seeded infrastructure record remained in IndexedDB after the deferred refresh action. It reported `pageErrors: []`.
 - The Edge run exercised resizing of all four operational counters, both operational widgets, and all four detailed report panels. It exercised reordering of a counter and a report panel.
 - Browser API fixtures were used for deterministic application interaction tests; the UI test also replaces exchange WebSockets with a deterministic mock so external socket availability cannot affect navigation. The mock does not validate live WebSocket/BFCache behaviour. These tests are not live-provider or geographic-sync tests.
@@ -118,26 +130,36 @@ The live smoke-check script completed. It performed small availability/schema ch
 
 ### Not verified
 
-- Live aircraft query/rendering and live visual satellite rendering were not established by fixture-based browser tests.
+- Live aircraft query/rendering and live visual satellite rendering were not established by fixture-based browser tests. The user's local console showed `ERR_CONNECTION_REFUSED` for `/api/aircraft`, meaning the local API was not accepting that request at the time; the cause on the user's machine cannot be verified from the browser log alone. The UI now explains how to check the local server process.
+- The user's browser-extension messages (`content.js`, missing message-channel receiver) were not treated as Context application failures; the responsible extension has not been identified.
 - No Overpass infrastructure acquisition, selected-layer geographic sync, measured sync benchmark, global coverage assessment, or per-layer size ranking was performed. Infrastructure is deliberately deferred in this MVP.
 - Raster cache reuse for NASA GIBS, terrain shading and GEBCO was not tested.
 - Existing user SQLite data, the user's real IndexedDB records, and the user's Edge profile were not opened or modified.
 - Currency WebSocket BFCache behaviour, full Commodities workflows, Domain Query CRUD, News discovery and all Data diagnostics still need the remaining acceptance work listed below.
 
-### User acceptance pending
+### User acceptance recorded on 24 December 2026
 
-The candidate is ready for controlled user testing of the core MVP. User acceptance is not yet recorded. Infrastructure layers remain deferred until the core MVP is accepted; they are not marked complete in the 36-item register.
+- Workspace navigation order: accepted by the user.
+- News page: accepted as working.
+- Consolidated Statistics page: the user confirmed that metrics load and that hover details are present. The additional chart cursor/axis treatment, World-selection refresh and geography brief are included in this candidate for retesting.
+- Currency page: accepted by the user as feature complete.
+- Commodities page: accepted by the user as feature complete.
+- Situation Map default dashboard layout and panel resizing: accepted by the user.
+- Situation Map event/aircraft/orbital rendering and the relocated Data diagnostics are included for user retesting. Automated Edge tests now render seven fixture-backed map features; this does not substitute for live-provider verification on the user's machine.
+- Infrastructure acquisition remains deferred until the core MVP is accepted and is not marked complete in the 36-item register.
 
 ### Validation candidate artifact
 
-- Preceding successful candidate: [Context-0.5.1-validation-candidate](https://github.com/Lord-Retrospect/Context/actions/runs/51532765616/artifacts/17746436397)
+- Latest successful candidate: [Context-0.5.1-validation-candidate](https://github.com/Lord-Retrospect/Context/actions/runs/51545401985/artifacts/17750059535)
+- Workflow run: `51545401985`
 - Archive filename: `Context_0.5.1-validation-candidate.zip`
-- Archive size: 631,662 bytes
-- SHA-256: `2996d472831e9375beb69da9a8fe96d44ee783e3c8052b5dacccc68a80e6d1c3`
-- Artifact ID: `17746436397`
-- The candidate archive and its `.sha256` companion are uploaded together. For any newer workflow run, its paired checksum file is authoritative; an archive cannot embed its own digest.
-- The archive excludes the local `data` directory and runtime debris. It includes the correction register, sync design and live-provider report.
-- This is a validation candidate, not a final release. The report is being updated on the development branch; a subsequent validation run will rebuild the candidate with this latest report embedded.
+- Archive size: 635,355 bytes
+- SHA-256: `345b391216bb2c72869bdf80fed14da799c18254e998e167dc39bb802b26a64d`
+- Artifact ID: `17750059535`
+- Uploaded artifact-container SHA-256: `a89c867ac763277fffcb064c5cb83890275c6c8e0fc187aeb6e009cae5c28e19`
+- The candidate archive and its `.sha256` companion are uploaded together. The archive SHA above is the checksum of the application ZIP itself.
+- The archive excludes the local `data` directory and runtime debris. It includes the correction register, sync design and build report.
+- This is a validation candidate, not a final release. The report and correction register are being updated on the development branch; a subsequent validation run will rebuild the candidate with these latest records embedded.
 
 ## Verification still outstanding
 
@@ -145,12 +167,16 @@ The candidate is ready for controlled user testing of the core MVP. User accepta
 - Identify which infrastructure layers are largest using measured samples before considering deferral or removal.
 - Verify in-flight request deduplication and provider semaphore limits under actual browser/server load.
 - Verify raster imagery, terrain and GEBCO tile cache reuse without changing the existing browser origin or clearing browser data.
-- Verify actual Edge Tracking Prevention warning resolution for MapLibre CSS and exercise the `circle-11` fallback under the production style.
-- Verify orbital-object layer rendering with live catalogue data, aircraft query/display, all panel move interactions, and repeated map resize/window movement.
-- Verify Commodities ETA, currency converter and market views, WebSocket BFCache reconnection, Domain Query CRUD/nameserver navigation, News and Data pages in the browser.
+- Verify live visual satellite and aircraft rendering on the user's machine; the Edge browser used deterministic fixtures for these feeds.
+- Verify the full Coinbase/Kraken/Bitfinex WebSocket BFCache lifecycle in a browser.
+- Complete Domain Query CRUD/nameserver navigation regression tests and any remaining Data diagnostics interactions.
+- Verify raster imagery, terrain and GEBCO tile cache reuse without changing the existing browser origin or clearing browser data.
+- Run a controlled, limited viewport infrastructure sync with explicitly selected layers only. Record per-layer requests, exact upstream bytes, declared bytes, processed GeoJSON bytes, cached payload estimates, feature counts, cache hits, retries, provider errors, throughput and elapsed time. Do not clear existing cache or trigger a full-world sync.
+- Identify which infrastructure layers are largest using measured samples before considering deferral or removal.
+- Verify in-flight request deduplication and provider semaphore limits under actual browser/server load.
 - Confirm provider attribution, licences, quotas, rate limits, caching rules and no paid-service dependency for every source used.
 - Do not claim actual user SQLite/IndexedDB data was tested. It was not accessed or modified.
-- Update the correction register only when the entire requirement has corresponding evidence. R07, R11 and R12 are verified; all other items remain open pending full acceptance.
+- Update the correction register only when the entire requirement has corresponding evidence.
 
 ## Release status
 
