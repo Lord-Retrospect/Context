@@ -115,7 +115,7 @@ try {
   page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
   page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
 
-  let delayedWorldIndicatorOnce = false;
+  let worldIndicatorRequests = 0;
   await page.route("**/api/**", async route => {
     const url = new URL(route.request().url());
     const path = url.pathname;
@@ -133,7 +133,7 @@ try {
     };
     else if (path === "/api/indicators") {
       const code = url.searchParams.get("country") || "WLD";
-      if (code === "WLD" && !delayedWorldIndicatorOnce) { delayedWorldIndicatorOnce = true; await delay(350); }
+      if (code === "WLD" && ++worldIndicatorRequests === 2) await delay(350);
       body = metricsFor(code);
     }
     else if (path === "/api/satellites") {
@@ -220,6 +220,8 @@ try {
   }
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), { timeout: 45_000 });
   await page.waitForTimeout(450);
+  await page.waitForFunction(() => document.querySelectorAll("#aircraft-list .data-row").length > 0, { timeout: 10_000 });
+  await page.waitForFunction(() => document.querySelectorAll("#stream-earthquakes .event-record").length > 0, { timeout: 10_000 });
   const corePaths = ["/api/earthquakes", "/api/natural-events", "/api/weather-alerts", "/api/conflicts", "/api/aircraft"];
   for (let attempt = 0; attempt < 80 && !corePaths.every(path => apiRequests.some(x => x.path === path)); attempt++) await delay(100);
   for (const path of corePaths) assert.ok(apiRequests.some(x => x.path === path), `Core MVP feed must request ${path}.`);
