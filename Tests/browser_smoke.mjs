@@ -131,13 +131,19 @@ try {
   // The accepted default dashboard layout must expose independent widget controls.
   const counters = page.locator("#dashboard-metrics .metric-chip");
   assert.equal(await counters.count(), 4, "Expected four operational counters.");
+  const counterIds = await counters.evaluateAll(elements => elements.map(el => el.dataset.metricId));
+  assert.deepEqual(counterIds, ["earthquakes", "natural", "conflicts", "alerts"], "Operational counters must appear in the specified order.");
   for (let i = 0; i < await counters.count(); i++) {
     const chip = counters.nth(i);
     await chip.locator(".metric-drag-handle").waitFor();
     await chip.locator(".subwidget-resize-handle").waitFor();
   }
+  const operationalOrder = await page.locator(".operational-tools-widget > .dashboard-subwidget").evaluateAll(elements => elements.map(el => el.dataset.subwidgetId));
+  assert.deepEqual(operationalOrder, ["station-finder", "operational-counters", "point-weather"], "Station Finder and Weather Search must bracket the counters.");
   const reportPanels = page.locator(".event-reports-widget .dashboard-subwidget");
   assert.equal(await reportPanels.count(), 4, "Expected four independent event report panels.");
+  const reportIds = await reportPanels.evaluateAll(elements => elements.map(el => el.dataset.subwidgetId));
+  assert.deepEqual(reportIds, ["earthquakesPanel", "natural-events", "weather-alerts", "conflict-events"]);
   for (let i = 0; i < await reportPanels.count(); i++) {
     await reportPanels.nth(i).locator(".subwidget-drag-handle").waitFor();
     await reportPanels.nth(i).locator(".subwidget-resize-handle").waitFor();
@@ -145,20 +151,24 @@ try {
   await page.locator('.operational-tools-widget [data-subwidget-id="station-finder"] .subwidget-resize-handle').waitFor();
   await page.locator('.operational-tools-widget [data-subwidget-id="point-weather"] .subwidget-resize-handle').waitFor();
 
-  // Exercise a real resize interaction on one report panel.
-  const report = reportPanels.first();
-  const beforeHeight = await report.evaluate(el => el.getBoundingClientRect().height);
-  const grip = report.locator(".subwidget-resize-handle");
-  await grip.scrollIntoViewIfNeeded();
-  const gripBox = await grip.boundingBox();
-  assert.ok(gripBox, "Report resize handle must be visible.");
-  await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2 + 70, { steps: 5 });
-  await page.mouse.up();
-  await page.waitForTimeout(150);
-  const afterHeight = await report.evaluate(el => el.getBoundingClientRect().height);
-  assert.ok(afterHeight > beforeHeight + 20, "Report panel resize interaction did not change its height.");
+  // Exercise independent resize interactions on all four report panels.
+  const reportResizeResults = [];
+  for (let i = 0; i < await reportPanels.count(); i++) {
+    const report = reportPanels.nth(i);
+    const beforeHeight = await report.evaluate(el => el.getBoundingClientRect().height);
+    const grip = report.locator(".subwidget-resize-handle");
+    await grip.scrollIntoViewIfNeeded();
+    const gripBox = await grip.boundingBox();
+    assert.ok(gripBox, `Report panel ${i} resize handle must be visible.`);
+    await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2 + 45, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForFunction(el => Number(el.dataset.subwidgetHeight) > 0, report);
+    const afterHeight = await report.evaluate(el => el.getBoundingClientRect().height);
+    assert.ok(afterHeight > beforeHeight + 10, `Report panel ${i} resize interaction did not change its height.`);
+    reportResizeResults.push({ panel: reportIds[i], beforeHeight, afterHeight });
+  }
 
   // Statistics must default to Uganda's actual World Bank ISO3 code and update when the selector changes.
   await page.locator('.nav-item[data-view="statistics"]').click();
@@ -192,7 +202,7 @@ try {
     mapCanvas: true,
     operationalCounters: await counters.count(),
     independentReportPanels: await reportPanels.count(),
-    reportResize: { beforeHeight, afterHeight },
+    reportResizeResults,
     statisticsCountrySwitch: ["UGA", "WLD"],
     mapCameraMovement: "passed",
     pageErrors,
