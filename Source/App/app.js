@@ -90,8 +90,8 @@ const MAP_STYLES={dark:'https://tiles.openfreemap.org/styles/dark',liberty:'http
 const LAYER_GROUPS=[
  {title:'Events',items:[['earthquake','Earthquakes'],['natural-event','Natural events'],['conflict-event','Conflict records'],['weather-alert','Global weather events']]},
  {title:'Aircraft & Space',items:[['aircraft','Aircraft'],['satellite','Tracked orbital objects']]},
- {title:'Energy',items:[['power-plants','Power plants & generators'],['power-lines','Power transmission lines'],['substations','Substations'],['renewables','Renewable energy'],['pipelines','Pipelines'],['oil-facilities','Oil facilities & storage'],['fuel-stations','Fuel stations']]},
- {title:'Internet & Telecoms Infrastructure',items:[['submarine-cables','Submarine cables'],['cable-landings','Cable landing points'],['fibre-networks','Terrestrial fibre networks'],['internet-exchanges','Internet exchanges'],['data-centres','Data centres'],['telecom-sites','Telecommunications sites']]},
+ {title:'Energy Infrastructure',items:[['power-plants','Power plants & generators'],['power-lines','Power transmission lines'],['substations','Substations'],['renewables','Renewable energy'],['pipelines','Pipelines'],['oil-facilities','Oil facilities & storage'],['fuel-stations','Fuel stations']]},
+ {title:'Comms Infrastructure',items:[['submarine-cables','Submarine cables'],['cable-landings','Cable landing points'],['fibre-networks','Terrestrial fibre networks'],['internet-exchanges','Internet exchanges'],['data-centres','Data centres'],['telecom-sites','Telecommunications sites']]},
  {title:'Transport Infrastructure',items:[['airports','Airports & airfields'],['seaports','Seaports & harbours']]}
 ];
 const INFRA_KEYS=new Set(LAYER_GROUPS.flatMap(g=>g.items.map(x=>x[0])).filter(k=>!['earthquake','natural-event','conflict-event','weather-alert','aircraft','satellite'].includes(k)));
@@ -245,7 +245,7 @@ async function loadInfrastructure(key,force=false,allowDisabled=false){
 
 function refreshInfrastructureVisibility(key){const m=state.map.instance;if(!m||!m.isStyleLoaded())return;const sourceId=`infra-${key}`;for(const suffix of['line','point','fill','symbol']){const id=`${sourceId}-${suffix}`;if(m.getLayer(id))m.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');}if(state.layerEnabled[key]&&!state.infrastructure[key])loadInfrastructure(key);}
 function renderLayerControls(){
- if(LOCAL.getItem('context.layerGroupsVersion')!=='045'){LOCAL.removeItem('context.layerGroupsOpen');LOCAL.setItem('context.layerGroupsVersion','045');}
+ if(LOCAL.getItem('context.layerGroupsVersion')!=='051'){LOCAL.removeItem('context.layerGroupsOpen');LOCAL.setItem('context.layerGroupsVersion','051');}
  const host=$('map-layer-groups');if(!host)return;host.innerHTML='';
  const makeSubColor=(key,label)=>{const row=document.createElement('div');row.className='layer-subcolor';const text=document.createElement('span');text.textContent=label;const color=document.createElement('input');color.type='color';color.value=state.layerColors[key]||'#c8a64b';color.title=`${label} symbol colour`;color.addEventListener('input',()=>{state.layerColors[key]=color.value;persistMapSettings();renderMap();});row.append(text,color);return row;};
  for(const group of LAYER_GROUPS){
@@ -643,7 +643,7 @@ function orbitalPosition(om, date = new Date()) {
   }
 }
 async function loadSatellites() {
-  $('satellite-list').innerHTML = '<div class="empty-state">Retrieving public orbital elements…</div>';
+  $('satellite-results-panel')?.setAttribute('open','');$('orbital-data-status').textContent='Retrieving public orbital elements…';$('satellite-list').innerHTML = '<div class="empty-state">Retrieving public orbital elements…</div>';
   try {
     const d = await getJSON('/api/satellites'); const now = new Date(); const items = [];
     for (const om of d.items || []) {
@@ -664,14 +664,14 @@ async function loadSatellites() {
       row.addEventListener('click',()=>{switchView('overview');state.layerEnabled.satellite=true;renderLayerControls();navigateMapTo(item.lat,item.lon,5,item.name);renderMap();showItem(item);}); host.appendChild(row);
     }
     renderLayerControls(); renderMap(); renderEventStream();
-    $('map-center-detail').textContent=`${items.length} calculated orbital positions loaded from CelesTrak.`;
-  } catch (e) { $('satellite-list').innerHTML = `<div class="empty-state">Orbital data unavailable: ${escapeHTML(e.message)}</div>`; $('map-center-detail').textContent=`Orbital source error: ${e.message}`; }
+    $('orbital-data-status').textContent=`${items.length} calculated orbital positions loaded from CelesTrak · ${d.source_bytes?`${(d.source_bytes/1048576).toFixed(2)} MB source`:'source size unavailable'}.`;$('map-center-detail').textContent=`${items.length} calculated orbital positions loaded from CelesTrak.`;
+  } catch (e) { $('satellite-results-panel')?.setAttribute('open','');$('orbital-data-status').textContent=`Orbital source error: ${e.message}`;$('satellite-list').innerHTML = `<div class="empty-state">Orbital data unavailable: ${escapeHTML(e.message)}</div>`; $('map-center-detail').textContent=`Orbital source error: ${e.message}`; }
 }
 async function loadAircraft() {
-  const host=$('aircraft-list'); host.innerHTML='<div class="empty-state">Querying ADS-B receiver coverage around the selected map centre…</div>';
+  const host=$('aircraft-list');$('aircraft-results-panel')?.setAttribute('open','');host.innerHTML='<div class="empty-state">Querying ADS-B receiver coverage around the selected map centre…</div>';
   const {lat,lon}=state.map;
   try {
-    const radius=Number($('aircraft-query-radius')?.value||$('aircraft-query-radius-space')?.value||250);const d=await getJSON(`/api/aircraft?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&radius=${encodeURIComponent(radius)}`);
+    const radius=Number($('aircraft-query-radius')?.value||250);const d=await getJSON(`/api/aircraft?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&radius=${encodeURIComponent(radius)}`);
     state.feeds.aircraft=(d.items||[]).map(x=>({...x,title:x.callsign||x.registration||'Aircraft'})); state.loaded.aircraft=true; state.layerEnabled.aircraft=true; const followed=state.trackedAssetKey?state.feeds.aircraft.find(x=>assetKey(x)===state.trackedAssetKey):null;if(followed&&state.map.instance&&document.getElementById('view-overview')?.classList.contains('active'))state.map.instance.easeTo({center:[followed.lon,followed.lat],duration:500});
     host.dataset.loaded='1'; host.replaceChildren();
     if(!d.items?.length)host.innerHTML=`<div class="empty-state">No aircraft positions were returned within ${radius} nautical miles of ${lat.toFixed(3)}, ${lon.toFixed(3)}. This is a receiver-coverage result, not evidence that no aircraft are present.<br><small>Provider: ${escapeHTML(d.source||'ADS-B community feeds')} · ${escapeHTML((d.provider_errors||[]).join(' · '))}</small></div>`;
@@ -680,7 +680,7 @@ async function loadAircraft() {
     }
     renderLayerControls();renderMap();renderEventStream();
     $('map-center-detail').textContent=`${d.count} aircraft returned by ${d.source||'ADS-B network'} · query radius ${radius} NM · ${d.coverage||''}`;
-  } catch(e){host.innerHTML=`<div class="empty-state">Aircraft data unavailable: ${escapeHTML(e.message)}</div>`;$('map-center-detail').textContent=`Aircraft query failed at ${lat.toFixed(4)}, ${lon.toFixed(4)}: ${e.message}`;}
+  } catch(e){$('aircraft-results-panel')?.setAttribute('open','');host.innerHTML=`<div class="empty-state">Aircraft data unavailable: ${escapeHTML(e.message)}</div>`;$('map-center-detail').textContent=`Aircraft query failed at ${lat.toFixed(4)}, ${lon.toFixed(4)}: ${e.message}`;}
 }
 
 // ---------- Domain Query and Bitcoin block records ----------
@@ -797,14 +797,13 @@ async function loadSources() {
     }
   } catch (e) { $('source-list').innerHTML = `<div class="empty-state">Source register unavailable: ${escapeHTML(e.message)}</div>`; }
 }
-const viewLabels = { overview:'SITUATION MAP',statistics:'STATISTICS',news:'NEWS',space:'SPACE & AIR',finances:'CURRENCY',commodities:'COMMODITIES',research:'DOMAIN QUERY',sources:'DATA' };
+const viewLabels = { overview:'SITUATION MAP',statistics:'STATISTICS',news:'NEWS',finances:'CURRENCY',commodities:'COMMODITIES',research:'DOMAIN QUERY',sources:'DATA' };
 function switchView(view) {
   document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id===`view-${view}`));
   document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active',el.dataset.view===view));
   $('crumb-title').textContent=viewLabels[view]||'SITUATION MAP';
   if(view==='statistics'&&!state.worldMetrics[$('stats-country').value||'WLD'])loadStats($('stats-country').value||'WLD');
   if(view==='news'&&$('news-results').dataset.searched!=='1')$('news-meta').textContent='Enter a search query and press SEARCH. Requests are rate-limited and cached.';
-  if(view==='space'){if(!state.loaded.satellites)loadSatellites();}
   if(view==='finances'){loadCurrencyPage();}
   if(view==='commodities')loadCommodities();
   if(view==='research')loadSavedDomainQueries();
@@ -826,10 +825,10 @@ function setupDashboardWorkspace(){
   const station=below.querySelector('[data-panel-id="station-finder"]'),weather=below.querySelector('[data-panel-id="point-weather"]');
   const eventOrder={'earthquakesPanel':0,'natural-events':1,'weather-alerts':2,'conflict-events':3};const eventPanels=[...below.querySelectorAll('.event-panel-below')].sort((x,y)=>(eventOrder[x.dataset.panelId]??99)-(eventOrder[y.dataset.panelId]??99));
   const ops=document.createElement('div');ops.className='operational-tools-widget dashboard-widget';ops.dataset.widgetId='operational-tools';
-  if(station)ops.append(station);if(metrics){metrics.classList.add('operational-event-counters');ops.append(metrics);}if(weather)ops.append(weather);
+  if(station){station.classList.add('dashboard-subwidget');station.dataset.subwidgetId='station-finder';addSubwidgetDragHandle(station,'Move Space Station Finder');ops.append(station);}if(metrics){metrics.classList.add('operational-event-counters','dashboard-subwidget');metrics.dataset.subwidgetId='operational-counters';addSubwidgetDragHandle(metrics,'Move operational counters');ops.append(metrics);}if(weather){weather.classList.add('dashboard-subwidget');weather.dataset.subwidgetId='point-weather';addSubwidgetDragHandle(weather,'Move Weather Search');ops.append(weather);}
   const reports=document.createElement('div');reports.className='event-reports-widget dashboard-widget';reports.dataset.widgetId='event-reports';
   const reportsHead=document.createElement('div');reportsHead.className='event-reports-heading';reportsHead.textContent='EVENT REPORTS';reports.append(reportsHead);
-  for(const panel of eventPanels)reports.append(panel);
+  for(const panel of eventPanels){panel.classList.add('dashboard-subwidget');panel.dataset.subwidgetId=panel.dataset.panelId||'event-report';addSubwidgetDragHandle(panel,`Move ${panel.dataset.panelId||'event report'}`);reports.append(panel);}
   const used=new Set([station,weather,...eventPanels].filter(Boolean));
   const mapControls=below.querySelector('[data-panel-id="map-controls"]');
   const hiddenReadout=below.querySelector('[aria-hidden="true"]');
@@ -850,8 +849,10 @@ function setupDashboardWorkspace(){
  if(tools&&sync){sync.append(tools);tools.hidden=false;}
  if(manage&&manager){manage.addEventListener('click',()=>{manager.hidden=!manager.hidden;manage.setAttribute('aria-expanded',String(!manager.hidden));manage.textContent=manager.hidden?'MANAGE WIDGETS ▾':'HIDE WIDGETS ▴';renderDashboardWidgetManager();});}
  if(reset){reset.addEventListener('click',resetDashboardLayout);}
- applyDashboardLayout();renderDashboardWidgetManager();installDashboardInteractions();
+ applyDashboardLayout();renderDashboardWidgetManager();installDashboardInteractions();installDashboardSubwidgetSorting(ops,reports,metrics);
 }
+function addSubwidgetDragHandle(panel,label){const head=panel.querySelector('.panel-head,.event-panel-head,.metric-panel-head')||panel; if(head.querySelector('.subwidget-drag-handle,.metric-drag-handle'))return;const drag=document.createElement('button');drag.type='button';drag.className='subwidget-drag-handle';drag.title=label;drag.setAttribute('aria-label',label);drag.textContent='⠿';head.prepend(drag);}
+function installDashboardSubwidgetSorting(ops,reports,metrics){if(ops)installSortable(ops,'.dashboard-subwidget','.subwidget-drag-handle','context.dashboardOperationalOrder');if(reports)installSortable(reports,'.dashboard-subwidget','.subwidget-drag-handle','context.dashboardReportsOrder');if(metrics)installSortable(metrics,'.metric-chip','.metric-drag-handle','context.dashboardMetricsOrder');}
 function defaultDashboardOrder(){return ['sync','map','map-controls','operational-tools','event-reports'];}
 function dashboardWidgetLabel(el){const id=el.dataset.widgetId;const map={map:'Map',sync:'Data synchronisation','operational-tools':'Operational tools','event-reports':'Event reports','map-controls':'Map controls'};return map[id]||id;}
 function getDashboardWidgets(){return [...document.querySelectorAll('#dashboard-workspace > .dashboard-widget')];}
@@ -860,7 +861,7 @@ function applyDashboardLayout(){const ws=$('dashboard-workspace');if(!ws)return;
 function saveDashboardLayout(){const widgets=getDashboardWidgets(),data={order:widgets.map(x=>x.dataset.widgetId),widgets:{}};for(const el of widgets)data.widgets[el.dataset.widgetId]={span:Number(el.style.getPropertyValue('--widget-span')||4),height:parseFloat(el.style.getPropertyValue('--widget-height'))||null};LOCAL.setItem('context.dashboardLayout',JSON.stringify(data));}
 function resetDashboardLayout(){const ws=$('dashboard-workspace');if(!ws)return;for(const id of defaultDashboardOrder()){const el=ws.querySelector(`[data-widget-id="${CSS.escape(id)}"]`);if(el){ws.append(el);const span={map:8,'map-controls':4,sync:12,'operational-tools':12,'event-reports':12}[id]||4;el.style.setProperty('--widget-span',String(span));el.style.removeProperty('--widget-height');el.hidden=false;}}LOCAL.removeItem('context.dashboardLayout');LOCAL.removeItem('context.dashboardHidden');saveDashboardLayout();renderDashboardWidgetManager();requestAnimationFrame(mapSize);notify('Dashboard layout restored.');}
 function installDashboardInteractions(){const ws=$('dashboard-workspace');if(!ws||ws.dataset.workspaceReady==='1')return;ws.dataset.workspaceReady='1';let drag=null,resize=null;
- ws.addEventListener('pointerdown',e=>{const grip=e.target.closest('.widget-resize-handle');if(grip){const el=grip.closest('.dashboard-widget');if(!el)return;e.preventDefault();const rect=el.getBoundingClientRect(),cell=Math.max(24,(ws.clientWidth-11*12)/12);resize={el,startX:e.clientX,startY:e.clientY,span:Number(el.style.getPropertyValue('--widget-span')||4),height:parseFloat(el.style.getPropertyValue('--widget-height'))||rect.height,cell,pointerId:e.pointerId};try{grip.setPointerCapture(e.pointerId);}catch{}return;}const handle=e.target.closest('.widget-drag-handle,.metric-drag-handle,.panel-drag-handle');if(!handle)return;const el=handle.closest('.dashboard-widget');if(!el)return;e.preventDefault();drag={el,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,moved:false};el.classList.add('dashboard-dragging');try{handle.setPointerCapture(e.pointerId);}catch{} });
+ ws.addEventListener('pointerdown',e=>{const grip=e.target.closest('.widget-resize-handle');if(grip){const el=grip.closest('.dashboard-widget');if(!el)return;e.preventDefault();const rect=el.getBoundingClientRect(),cell=Math.max(24,(ws.clientWidth-11*12)/12);resize={el,startX:e.clientX,startY:e.clientY,span:Number(el.style.getPropertyValue('--widget-span')||4),height:parseFloat(el.style.getPropertyValue('--widget-height'))||rect.height,cell,pointerId:e.pointerId};try{grip.setPointerCapture(e.pointerId);}catch{}return;}const handle=e.target.closest('.widget-drag-handle,.panel-drag-handle');if(!handle)return;const el=handle.closest('.dashboard-widget');if(!el)return;e.preventDefault();drag={el,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,moved:false};el.classList.add('dashboard-dragging');try{handle.setPointerCapture(e.pointerId);}catch{} });
  document.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.pointerId){if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5)return;drag.moved=true;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('#dashboard-workspace > .dashboard-widget');if(target&&target!==drag.el&&target.parentElement===ws){const r=target.getBoundingClientRect(),after=e.clientY>r.top+r.height/2;ws.insertBefore(drag.el,after?target.nextElementSibling:target);}return;}if(resize&&e.pointerId===resize.pointerId){const dx=e.clientX-resize.startX,dy=e.clientY-resize.startY;const span=clamp(Math.round(resize.span+dx/resize.cell),1,12);resize.el.style.setProperty('--widget-span',String(span));const h=clamp(resize.height+dy,160,1600);resize.el.style.setProperty('--widget-height',`${h}px`);if(resize.el.dataset.widgetId==='map')requestAnimationFrame(mapSize);}}, {passive:true});
  const finish=e=>{if(drag&&(!e||e.pointerId===drag.pointerId)){drag.el.classList.remove('dashboard-dragging');if(drag.moved){saveDashboardLayout();requestAnimationFrame(mapSize);}drag=null;}if(resize&&(!e||e.pointerId===resize.pointerId)){resize=null;saveDashboardLayout();requestAnimationFrame(mapSize);}};document.addEventListener('pointerup',finish);document.addEventListener('pointercancel',finish);
 }

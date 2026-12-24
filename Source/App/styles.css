@@ -328,3 +328,27 @@
 .event-reports-widget>.event-panel-below .event-stream-large{max-height:calc(100% - 110px);}
 
 .commodity-progress-eta{display:block;margin-top:6px;color:var(--gold2);font-size:10px;font-weight:650;}
+
+
+/* Context 0.5.1 independent operational and report sub-windows */
+.operational-tools-widget{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));align-items:start;gap:12px}
+.operational-tools-widget>[data-panel-id="station-finder"]{grid-column:span 3}
+.operational-tools-widget>#dashboard-metrics{grid-column:span 6}
+.operational-tools-widget>[data-panel-id="point-weather"]{grid-column:span 3}
+.operational-event-counters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;min-width:0}
+.dashboard-subwidget{min-width:0;max-width:100%;resize:both;overflow:auto;position:relative}
+.dashboard-subwidget>.panel-head{cursor:default}
+.subwidget-drag-handle{border:0;background:transparent;color:var(--muted,#a0a896);cursor:grab;padding:2px 7px;margin-right:4px;touch-action:none}
+.subwidget-drag-handle:active{cursor:grabbing}
+.metric-chip{resize:both;overflow:auto;min-width:0;max-width:100%;position:relative}
+.event-reports-widget{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));align-items:start;gap:12px}
+.event-reports-widget>.event-reports-heading{grid-column:1/-1}
+.event-reports-widget>.event-panel-below{grid-column:span 6;resize:both;overflow:auto;min-width:180px;max-width:100%;min-height:190px;max-height:760px}
+.map-data-results-panel{margin-top:10px;border:1px solid var(--line,#343a30);border-radius:8px;padding:8px 10px;min-width:0}
+.map-data-results-panel>summary{cursor:pointer;color:var(--muted,#a0a896);font-size:.76rem;font-weight:700;letter-spacing:.06em}
+.map-data-results-panel .data-list{max-height:300px;overflow:auto}
+.sync-layer-breakdown{margin-top:10px;max-height:240px;overflow:auto}
+.sync-layer-breakdown table{width:100%;border-collapse:collapse;font-size:.78rem}
+.sync-layer-breakdown th,.sync-layer-breakdown td{padding:6px 8px;border-bottom:1px solid var(--line,#343a30);text-align:left;white-space:nowrap}
+.sync-layer-breakdown th{color:var(--muted,#a0a896);font-weight:700}
+@media(max-width:1100px){.operational-tools-widget{grid-template-columns:repeat(6,minmax(0,1fr))}.operational-tools-widget>[data-panel-id="station-finder"],.operational-tools-widget>#dashboard-metrics,.operational-tools-widget>[data-panel-id="point-weather"]{grid-column:span 6}.event-reports-widget>.event-panel-below{grid-column:span 12}}
