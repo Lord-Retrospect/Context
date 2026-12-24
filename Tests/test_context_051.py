@@ -99,6 +99,7 @@ class Context051AcceptanceTests(unittest.TestCase):
         self.assertIn("maplibregl.addProtocol('ctxcache'", self.js)
         self.assertIn("maptile:${remote}", self.js)
         self.assertIn("expiresAt>now", self.js)
+        self.assertIn("cached.value.version===policy.version", self.js)
         self.assertIn("no-store", self.js)
         self.assertIn("NASA GIBS satellite imagery", self.js)
         self.assertIn("GEBCO bathymetry/elevation", self.js)
