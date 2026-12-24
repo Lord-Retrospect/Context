@@ -1,85 +1,99 @@
 # Context 0.5.1 — corrective build report (work in progress)
 
-## Build identity and repository state
+## Repository and release isolation
 
 - Repository: `Lord-Retrospect/Context`
-- Development branch: `context-0.5.1-dev`
-- The corrective branch is isolated from `main`; no release merge or release artifact has been created.
-- Application version references are set to 0.5.1 in the inspected source files.
-- Preserve the existing `data` directory, SQLite database, Edge profile, origin `http://127.0.0.1:8787`, IndexedDB database/store `context-local-cache-v1/datasets`, raster tiles and saved layer selections. No cache reset or forced full-world sync is part of this build.
+- Working branch: `context-0.5.1-dev`
+- Last fully validated commit at the time of this report: `f7d4395cb5b897d5096fee5c117e23cc7febf3fe`
+- `main` remains unchanged. The corrective branch has not been merged into `main`.
+- The version identity is 0.5.1 in the inspected application files.
+- No final `Context_0.5.1.zip` has been placed in `Source/Releases`.
+- Existing browser origin, Edge profile, IndexedDB geographic cache, local database and raster tile cache have not been cleared or reset. No full-world geographic sync has been run during this work.
 
-## Corrective work present in source
+## Corrective implementation
 
 ### Navigation and Statistics
+
 - Navigation source order is Situation Map, Domain Query, Commodities, Currency, Statistics, News, Data.
-- Country Profiles is no longer a separate navigation page; Statistics is the consolidated page.
-- World Bank requests explicitly select WDI source 2.
-- A valid empty WDI response is now kept as an empty series instead of being retried as an unqualified request.
-- Partial World Bank responses are not stored as fresh server-cache entries; a later request can retry failed indicators.
-- CO₂, total energy use and energy use per capita indicator identifiers and units remain in the indicator registry.
-- These are source-level changes. Live World and country observations, chart selection and the previous API error have not yet been verified against the running application.
+- Country Profiles is no longer a separate navigation page; Statistics is consolidated.
+- Uganda's selector code is aligned with the World Bank country metadata ISO3 value `UGA`; the prior `UG` check could never match the server's ISO3 list.
+- Live checks established that the World Bank API returns error 175 (indicator not found; may have been deleted or archived) for `EN.ATM.CO2E.PC` and `EG.USE.COMM.KT.OE`, for both World and Uganda. Those archived series are no longer requested by the Statistics loader.
+- CO2 emissions per capita now uses the Global Carbon Budget 2026 dataset through Our World in Data. The source link and method note are shown on the metric card and chart. The note identifies territorial fossil-fuel and industrial CO2, excludes land-use change, and discloses that OWID population estimates from 2024 onward are UN projections.
+- Energy use per capita continues to use the live World Bank WDI/IEA-sourced series.
+- Total energy use is now explicitly labelled **derived total**. It is calculated from same-year energy use per capita multiplied by same-year World Bank population, divided by 1,000,000 to convert kg oil equivalent to kt oil equivalent. It is not represented as a direct WDI observation. If the inputs do not share a published year, the metric reports an error rather than interpolating.
+- Partial indicator responses are not cached as fresh complete responses. Valid empty observations remain distinct from provider errors.
+
+### Live Statistics observations recorded on 24 December 2026
+
+| Metric | World | Uganda |
+|---|---:|---:|
+| Energy use per capita, 2024 | 1,891.875690 kg oil equivalent/person | 503.233028 kg oil equivalent/person |
+| Derived total energy use, 2024 | 15,403,805.891 kt oil equivalent | 25,169.246 kt oil equivalent |
+| CO2 emissions per capita, 2025 (Global Carbon Budget 2026) | 4.737237 t/person | 0.136869 t/person |
+
+Population observations were available for both countries through 2025; the total-energy calculation deliberately used the matching 2024 population values for the 2024 energy-use-per-capita observations.
 
 ### Situation Map and orbital data
-- Exact navigation and layer-group order are present in source.
+
+- Exact layer group labels and order are present in source.
 - The obsolete Space & Air navigation page is absent from the inspected HTML.
 - The map movement timer is declared in shared scope.
 - A fallback image is added for the MapLibre `circle-11` missing-style-image event.
-- CelesTrak station and visual-object groups use separate persistent cache files and a versioned OMM cache schema.
-- **Orbital defect found and corrected:** the earlier parser retained only a subset of CSV fields and the client attempted a non-existent `satellite.js` CSV parser before passing incomplete objects to `json2satrec`. The parser now converts the OMM numeric fields to numbers, the client uses `json2satrec`, and legacy incomplete cache entries are not treated as valid OMM data.
-- A Python regression test and a Node test using pinned `satellite.js@7.2.0` have been added. They have not yet been executed in a confirmed Actions run or target browser.
+- **Orbital defect found and corrected:** the earlier parser retained only a subset of CSV fields and the client attempted a non-existent satellite.js CSV parser before passing incomplete objects to `json2satrec`. The parser now converts OMM numeric fields to numbers, the client uses `json2satrec`, and legacy incomplete cache entries are not treated as valid OMM data.
+- Station and visual CelesTrak groups remain separately cached; visual-object data is requested only when the orbital-object layer is enabled.
+- The station CSV parser, versioned cache behaviour and actual satellite.js OMM/SGP4 propagation are covered by automated tests.
+- Live CelesTrak station check returned 17 rows, all 17 with valid required OMM fields, in a 2,814-byte response.
 
-### Geographic synchronisation
-- Source code limits automatic sync to enabled infrastructure layers and uses one two-worker browser queue.
+### Geographic synchronization
+
+- Automatic infrastructure prefetch is filtered to enabled layers and uses a two-worker browser queue.
 - Server code includes per-provider semaphores, cooldowns, Retry-After handling, bounded backoff and selective subdivision.
-- Valid empty FeatureCollections are distinguished from malformed or incomplete responses; oversized responses are not silently truncated and cached as complete.
-- The browser now preserves the server's error object and Retry-After value when an infrastructure request returns an unavailable result.
-- Successful Overpass responses now expose provider-declared bytes separately from received bytes and processed GeoJSON size.
-- The per-layer size table now has a separate declared-response column; the table values align with their headings.
-- The sync panel reports cached payload estimates, received upstream bytes, processed GeoJSON bytes, feature counts and tile progress.
-- **No controlled sync benchmark has been run.** No measured layer-size ranking, byte total, cache-hit rate, throughput, elapsed time or evidence of a minutes-long sync is available. Do not start a full-world sync to obtain these measurements.
+- Valid empty FeatureCollections are distinguished from malformed/incomplete responses. Oversized responses are not silently truncated and cached as complete.
+- Overpass HTTP failures now retain received and declared response bytes, status, content type, elapsed time, Retry-After and a safe response excerpt. The browser persists structured per-tile failure details.
+- Successful Overpass responses expose received upstream bytes and provider-declared response bytes separately from processed GeoJSON size.
+- The per-layer sync table now aligns its headings and values for cached payload estimates, received bytes, declared bytes, processed GeoJSON bytes, features, tiles and provider/status.
+- **No controlled geographic sync benchmark has been run.** Actual per-layer geographic task counts, cache-hit rates, byte totals, throughput, elapsed time and ETA have not been measured. No claim is made that sync now takes minutes. Do not start a full-world sync to obtain these measurements.
 
-### Other pages and presentation
-- Currency FX response validation and the existing pagehide/pageshow socket lifecycle code remain in place.
-- Local MapLibre CSS and its licence are included in the source tree.
-- Commodities ETA and other page functionality still require regression testing.
-- Independent sub-window move/resize code is present but has not been exercised in Edge.
+### Currency and other pages
 
-## Automated tests added
+- Live Frankfurter v2 checks returned 189 currencies, including UGX, and 200 USD reference rates with a USD/UGX observation dated 2026-12-24.
+- The local `/api/fx-currencies` route has a dedicated HTTP integration test and schema test.
+- Local MapLibre CSS and its licence are included.
+- Existing pagehide/pageshow socket lifecycle code remains present.
+- Commodities ETA, currency socket BFCache recovery, detailed report interactions and the remaining page regressions still require browser-level testing.
 
-`Tests/test_context_051.py` covers:
-- exact navigation order and duplicate HTML IDs;
-- version identity and local MapLibre stylesheet presence;
-- layer-group order, obsolete-page removal, map fallback and timer declarations;
-- selected-layer sync scoping and byte telemetry relationships;
-- station/visual catalogue separation and CelesTrak cache migration;
-- currency socket lifecycle and Frankfurter route presence;
-- World Bank valid-empty and fallback behaviour, plus partial-response cache behaviour;
-- Overpass valid-empty, malformed and oversized responses;
-- Frankfurter v2 currency schema and byte count;
-- local health endpoint smoke test.
+## Automated validation evidence
 
-`Tests/test_satellite_omm.mjs` exercises OMM JSON parsing and SGP4 propagation using the pinned satellite.js version.
+The dedicated workflow `Context 0.5.1 acceptance validation` completed successfully on the corrective branch.
 
-`.github/workflows/validate-051.yml` targets `context-0.5.1-dev`, runs syntax and regression checks, and creates a non-release validation candidate archive only after those checks pass. It does not write a release ZIP into `Source/Releases`.
+Verified in the successful run:
+- JavaScript syntax check passed.
+- Python syntax compilation passed.
+- Pinned `satellite.js@7.2.0` OMM JSON parsing and SGP4 propagation passed.
+- All 24 Python acceptance/regression tests passed.
+- Live public-provider smoke checks completed successfully. The two retired World Bank indicator IDs for World and Uganda are explicitly recorded as `archived`; all replacement-source and remaining provider checks passed.
+- A non-release validation candidate archive was built, opened again, checked for ZIP integrity, checked for required files and checked to exclude the local `data` directory and runtime debris.
+- Candidate archive size in that run: 626,606 bytes.
+- Candidate archive SHA-256 in that run: `6d2168a3d7ea12e5cc004f6ea182834fd274383359068bc0c6380712bd92e050`.
+- GitHub Actions run: https://github.com/Lord-Retrospect/Context/actions/runs/51512111090
+- The workflow artifact is named `Context-0.5.1-validation-candidate`. It is a validation artifact, not a release.
 
-**Execution status:** The test suite and workflow have been committed, but the GitHub Actions run lookup returned no run for the inspected development commits. Therefore none of these tests is recorded as PASS yet. The workflow execution path itself remains to be confirmed.
+The candidate archive will be rebuilt after this report update so its embedded report reflects the current evidence. The final archive hash will be available in that subsequent workflow's logs and checksum file.
 
 ## Verification still outstanding
 
-- Confirm GitHub Actions actually starts for `context-0.5.1-dev`; investigate repository Actions permissions or trigger configuration if it does not.
-- Execute all Python, JavaScript and satellite.js tests and fix any failures.
-- Run the live World Bank endpoints for World and at least one country; verify the three requested indicators and their actual source responses.
-- Verify CelesTrak station catalogue, station finder population, visual catalogue retrieval only when enabled, SGP4 positions and map rendering.
-- Run a controlled, limited viewport sync using selected layers only; collect per-layer requests, exact upstream bytes, declared bytes, processed GeoJSON bytes, cache payload estimates, feature counts, cache hits, retries, errors, throughput and elapsed time.
-- Verify provider cooldown, Retry-After, bounded concurrency, in-flight deduplication, subdivision and cache preservation under failure.
-- Verify raster imagery, terrain and GEBCO tile cache reuse without clearing existing browser data.
-- Verify map pan/zoom/resize, all independent dashboard sub-window interactions, layer collapse/selection persistence and `circle-11` behaviour in Edge.
-- Verify Frankfurter live currency catalogue/conversion, market socket BFCache behaviour, Commodities, Domain Query, News and Data pages.
-- Confirm source licensing, attribution, quotas, rate limits and caching policies for every provider.
-- Update the correction register only when evidence exists. It currently remains open; no requirement is marked passed solely because code is present.
+- Run browser-level tests in Chromium/Edge for actual navigation, country-selector updates, chart updates, map pan/zoom/resize, MapLibre image fallback, all four independent detailed-report move/resize controls, operational-row widgets and saved layout persistence.
+- Verify that the browser's map camera movement triggers no `infraMoveTimer` error and that the layer toggles and group collapse/expand behaviour preserve selection state.
+- Verify the live station finder and orbital layer rendering in the browser, not only OMM parsing and propagation.
+- Run a controlled, limited viewport infrastructure sync with selected layers only. Record per-layer requests, exact upstream bytes, declared bytes, processed GeoJSON bytes, cached payload estimates, feature counts, cache hits, retries, provider errors, throughput and elapsed time. Do not clear existing cache.
+- Verify in-flight request deduplication and provider semaphore limits under actual browser/server load.
+- Verify raster imagery, terrain and GEBCO tile cache reuse without changing the existing browser origin or clearing browser data.
+- Verify Commodities ETA, currency order book/trades/charts, Coinbase/Kraken/Bitfinex BFCache reconnection, Domain Query, News and Data pages in the browser.
+- Confirm provider attribution, licences, quotas, rate limits, caching rules and no paid-service dependency for every source used.
+- Update the correction register only when the entire requirement has corresponding evidence. Its checkboxes remain open pending full runtime acceptance.
 
 ## Release status
 
-**Not a release. Do not install as a final 0.5.1 build. Do not merge into `main`.**
+**Not a final release. Do not install as the accepted 0.5.1 release and do not merge into `main`.**
 
-No `Context_0.5.1.zip` or release checksum has been created. The only intended package at this stage is a clearly labelled validation candidate produced by the dedicated workflow after its checks pass. Final release packaging remains blocked on automated test execution, live-provider checks and Windows/Edge acceptance.
+The automated validation candidate is useful for controlled browser testing, but browser/Edge acceptance, geographic sync benchmarking, raster-cache verification and the remaining page regressions are still outstanding. The final release ZIP and checksum remain blocked on those tests.
