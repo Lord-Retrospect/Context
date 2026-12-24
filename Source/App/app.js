@@ -158,12 +158,12 @@ function svgIcon(kind,color,heading=0){
  }else if(kind==='space-station')paths='<path d="M24 17v14M17 24h14M8 19l8 5-8 5M40 19l-8 5 8 5M17 9l7 8 7-8M17 39l7-8 7 8"/><rect x="18" y="18" width="12" height="12" rx="2"/>';
  else if(kind==='satellite')paths='<path d="m20 20 8 8M15 11l7 7-7 7-7-7Z M33 29l7 7-7 7-7-7Z M24 24l-5 5M29 19l-5 5M24 10l-3 3M38 38l-3 3"/><path d="m26 9 4 4-4 4-4-4Z"/>';
  else paths='<circle cx="24" cy="24" r="8"/><path d="M24 2v7M24 39v7M2 24h7M39 24h7"/>';
- return `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#09100b" fill-opacity=".94" stroke="#f0dfaa" stroke-width="1.4"/><g ${common}>${paths}</g></svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><g ${common}>${paths}</g></svg>`;
 }
 function eventSvgIcon(kind,color){
  const shapes={
   earthquake:'<path d="M5 26h8l4-12 7 23 5-17 4 6h10"/>',
-  'conflict-event':'<path d="M24 4 40 10v12c0 10-7 17-16 22C15 39 8 32 8 22V10Z"/><path d="m16 25 5 5 11-12"/>',
+  'conflict-event':'<path d="m9 8 7-3 27 27-3 7L9 8Z"/><path d="m39 8-7-3L5 32l3 7L39 8Z"/>,
   'weather-alert':'<path d="M12 33h22a8 8 0 0 0 0-16 11 11 0 0 0-21-2 9 9 0 0 0-1 18Z"/><path d="m25 20-5 8h6l-2 8 8-12h-7l2-4"/>',
   wildfire:'<path d="M25 5c2 8-4 9-2 15 2-3 5-5 7-9 7 7 9 13 6 21-2 6-7 9-13 9S12 37 12 29c0-6 4-12 8-16-1 6 1 8 3 10 3-6 4-11 2-18Z"/>',
   flood:'<path d="M7 17c5-6 10 6 15 0s10 6 19 0M7 27c5-6 10 6 15 0s10 6 19 0M7 37c5-6 10 6 15 0s10 6 19 0"/>',
@@ -176,7 +176,7 @@ function eventSvgIcon(kind,color){
  let icon=kind;
  if(kind==='natural-event'){const c=(window.__ctxNaturalCategory||'').toLowerCase();icon=c.includes('fire')?'wildfire':c.includes('flood')?'flood':c.includes('volcan')?'volcano':'natural-event';}
  const path=shapes[icon]||shapes['natural-event'];
- return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#08100b" fill-opacity=".96" stroke="#f2e4b8" stroke-width="1.6"/><g fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${path}</g></svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${path}</g></svg>`;
 }
 function assetKey(item){return `${item.kind}:${String(item.id||item.callsign||item.registration||item.name||'unknown')}`;}
 function isPinned(item){return state.pinnedAssets.includes(assetKey(item));}
