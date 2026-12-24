@@ -94,7 +94,7 @@ class Context051AcceptanceTests(unittest.TestCase):
 
     def test_raster_tile_cache_is_persistent_provider_aware_and_expiring(self):
         self.assertIn("const CACHE_DB='context-local-cache-v1'", self.js)
-        self.assertIn("const CACHE_STORE='datasets'", self.js)
+        self.assertIn("CACHE_STORE='datasets'", self.js)
         self.assertIn("function installPersistentMapTileCache()", self.js)
         self.assertIn("maplibregl.addProtocol('ctxcache'", self.js)
         self.assertIn("maptile:${remote}", self.js)
@@ -139,6 +139,12 @@ class Context051AcceptanceTests(unittest.TestCase):
         self.assertIn("failure.details=d", self.js)
         self.assertIn("failure.retryAfterSeconds=Number(d.retry_after_seconds)||0", self.js)
         self.assertIn("navigator.storage?.estimate?.()", self.js)
+
+    def test_browser_infrastructure_tile_requests_are_coalesced(self):
+        self.assertIn("const infrastructureTilePromises=new Map()", self.js)
+        self.assertIn("infrastructureTilePromises.get(cacheKey)", self.js)
+        self.assertIn("_loadInfrastructureTileOnce(key,tile,force)", self.js)
+        self.assertNotIn("infraLoading:new Set()", self.js)
 
     def test_orbital_data_is_separated_and_station_catalogue_loads(self):
         self.assertIn("await loadSpaceStations()", self.js)
