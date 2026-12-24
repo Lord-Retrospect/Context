@@ -91,3 +91,15 @@ retry/backoff/cooldown and diagnostics. - Maintain raster cache and data
 preservation. - Commodity ETA on every applicable progress bar. - Fix
 Currency FX HTTP 400 and investigate WebSocket BFCache lifecycle. -
 Preserve all accepted existing functionality.
+
+
+## 0.6 — Core MVP validation build (in progress)
+
+- Carries forward the accepted 0.5.1 corrective functionality.
+- Reduces Situation Map layer controls to Events and Aircraft & Space only.
+- Removes all infrastructure groups and individual infrastructure selectors from the 0.6 user interface.
+- Adds a one-time selective migration that removes known infrastructure vector-cache records and resets saved infrastructure selections to off.
+- Preserves unrelated datasets, NASA GIBS, terrain and GEBCO raster cache records, application data, SQLite, browser origin/profile and user layout preferences.
+- Keeps infrastructure acquisition disabled while preserving its implementation for later incremental reintroduction.
+- Retains the persistent map visibility footer and core map/weather/orbital functions.
+- Build and validation remain in progress; no user-test candidate is declared ready until automated and archive checks pass.
