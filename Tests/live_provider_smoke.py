@@ -124,7 +124,9 @@ def main() -> int:
         if not entity_field or not year_field or not value_field:
             raise RuntimeError("OWID CO2 CSV did not contain recognizable entity, year and per-capita fields: " + repr(fields))
         latest_by_entity = {}
+        row_count = 0
         for row in reader:
+            row_count += 1
             entity = row.get(entity_field)
             try:
                 year = int(row.get(year_field) or 0)
@@ -135,7 +137,7 @@ def main() -> int:
                 latest_by_entity[entity] = {"year": year, "value": value}
         if not {"World", "Uganda"}.issubset(latest_by_entity):
             raise RuntimeError("OWID CO2 per-capita CSV did not include both World and Uganda: " + repr(latest_by_entity))
-        return {"source_bytes": len(raw), "rows": sum(1 for _ in []), "value_field": value_field,
+        return {"source_bytes": len(raw), "rows": row_count, "value_field": value_field,
                 "world": latest_by_entity["World"], "uganda": latest_by_entity["Uganda"],
                 "source": "Global Carbon Budget 2026; Our World in Data processing",
                 "url": url}
