@@ -483,7 +483,7 @@ try {
   await page.locator("#stats-country").selectOption("UGA");
   await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("Uganda"));
   await page.waitForTimeout(450);
-  assert.ok(document.querySelector("#chart-title")?.textContent.includes("Uganda"),
+  assert.ok((await page.locator("#chart-title").textContent())?.includes("Uganda"),
     "A late World response must not overwrite the latest selected country's chart.");
   await page.locator("#stats-country").selectOption("WLD");
   await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("World"));
