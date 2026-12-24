@@ -131,13 +131,10 @@ function escapeAttr(v){return escapeHTML(v);}
 const MAP_STYLES={dark:'https://tiles.openfreemap.org/styles/dark',liberty:'https://tiles.openfreemap.org/styles/liberty',bright:'https://tiles.openfreemap.org/styles/bright',positron:'https://tiles.openfreemap.org/styles/positron',fiord:'https://tiles.openfreemap.org/styles/fiord','3d':'https://tiles.openfreemap.org/styles/3d',topographic:'https://tiles.openfreemap.org/styles/bright'};
 const LAYER_GROUPS=[
  {title:'Events',items:[['earthquake','Earthquakes'],['natural-event','Natural events'],['conflict-event','Conflict records'],['weather-alert','Global weather events']]},
- {title:'Aircraft & Space',items:[['aircraft','Aircraft'],['satellite','Tracked orbital objects']]},
- {title:'Energy Infrastructure',items:[['power-plants','Power plants & generators'],['power-lines','Power transmission lines'],['substations','Substations'],['renewables','Renewable energy'],['pipelines','Pipelines'],['oil-facilities','Oil facilities & storage'],['fuel-stations','Fuel stations']]},
- {title:'Comms Infrastructure',items:[['submarine-cables','Submarine cables'],['cable-landings','Cable landing points'],['fibre-networks','Terrestrial fibre networks'],['internet-exchanges','Internet exchanges'],['data-centres','Data centres'],['telecom-sites','Telecommunications sites']]},
- {title:'Transport Infrastructure',items:[['airports','Airports & airfields'],['seaports','Seaports & harbours']]}
+ {title:'Aircraft & Space',items:[['aircraft','Aircraft'],['satellite','Tracked orbital objects']]}
 ];
-const INFRA_KEYS=new Set(LAYER_GROUPS.flatMap(g=>g.items.map(x=>x[0])).filter(k=>!['earthquake','natural-event','conflict-event','weather-alert','aircraft','satellite'].includes(k)));
-// The 0.5.1 core MVP keeps infrastructure data and controls intact but defers all Overpass acquisition until the core feeds are accepted.
+// Keep the complete infrastructure catalogue available to the development code, but out of the 0.6 UI.
+const INFRA_KEYS=new Set(['power-plants','power-lines','substations','renewables','pipelines','oil-facilities','fuel-stations','submarine-cables','cable-landings','fibre-networks','internet-exchanges','data-centres','telecom-sites','airports','seaports']);
 const MVP_INFRASTRUCTURE_ENABLED=false;
 const LAYER_LABELS=Object.fromEntries(LAYER_GROUPS.flatMap(g=>g.items));
 const MAP_ATTR='© OpenStreetMap contributors · OpenFreeMap · NASA GIBS · GEBCO 2026';
@@ -298,10 +295,41 @@ function mergeInfrastructureTile(key,tileKey,fc){
  const byId=new Map();for(const collection of Object.values(state.infraTileCache[key]))for(const f of (collection?.features||[])){const p=f.properties||{};const id=`${p.osm_type||''}:${p.osm_id||JSON.stringify(f.geometry).slice(0,120)}`;byId.set(id,f);}
  const merged={type:'FeatureCollection',features:[...byId.values()]};state.infrastructure[key]=merged;addInfrastructureLayers(key,merged);return merged;
 }
+function removeDeferredInfrastructureMapLayers(){
+ const map=state.map.instance;
+ if(map?.isStyleLoaded()){
+  const style=map.getStyle(),layers=style?.layers||[];
+  for(const layer of layers){const source=String(layer.source||'');if(layer.id.startsWith('infra-')||source.startsWith('infra-')){if(map.getLayer(layer.id))map.removeLayer(layer.id);}}
+  for(const sourceId of Object.keys(style?.sources||{})){if(sourceId.startsWith('infra-')&&map.getSource(sourceId))map.removeSource(sourceId);}
+  for(const key of INFRA_KEYS){const imageId='ctx-infra-icon-'+key;if(map.hasImage(imageId))map.removeImage(imageId);}
+ }
+ state.infrastructure={};state.infraTileCache={};
+}
+async function clearDeferredInfrastructureCache(){
+ if(MVP_INFRASTRUCTURE_ENABLED)return{removed:0,skipped:true};
+ const marker='context.0.6.infrastructure-cache-cleanup';
+ if(LOCAL.getItem(marker)==='complete'){removeDeferredInfrastructureMapLayers();return{removed:0,alreadyComplete:true};}
+ const db=await openCacheDB();
+ const rows=await new Promise((resolve,reject)=>{const request=db.transaction(CACHE_STORE).objectStore(CACHE_STORE).getAll();request.onsuccess=()=>resolve(request.result||[]);request.onerror=()=>reject(request.error);});
+ const staleKeys=rows.filter(row=>{const parts=String(row.key||'').split(':');return parts[0]==='infra'&&parts.length>=3&&INFRA_KEYS.has(parts[1]);}).map(row=>row.key);
+ if(staleKeys.length){
+  await new Promise((resolve,reject)=>{const tx=db.transaction(CACHE_STORE,'readwrite'),store=tx.objectStore(CACHE_STORE);for(const key of staleKeys)store.delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Infrastructure cache cleanup was aborted.'));});
+ }
+ db.close();
+ for(const key of INFRA_KEYS)state.layerEnabled[key]=false;
+ persistMapSettings();
+ for(const storageKey of ['context.cacheSyncRetryState','context.cacheSyncFailureDetails']){
+  const saved=safeParse(storageKey,{}),next={};
+  for(const [key,value] of Object.entries(saved)){if(![...INFRA_KEYS].some(layer=>key.startsWith(layer+':')))next[key]=value;}
+  LOCAL.setItem(storageKey,JSON.stringify(next));
+ }
+ removeDeferredInfrastructureMapLayers();
+ LOCAL.setItem(marker,'complete');
+ return{removed:staleKeys.length};
+}
 async function restoreInfrastructureCache(){
- // Core MVP: inspect persistent records for diagnostics, but do not restore or render
- // deferred infrastructure overlays. Existing IndexedDB records remain untouched.
- if(!MVP_INFRASTRUCTURE_ENABLED){await updateCacheStatus();return;}
+ // 0.6 removes only the obsolete infrastructure dataset records; raster and core-feed caches remain intact.
+ if(!MVP_INFRASTRUCTURE_ENABLED){try{const result=await clearDeferredInfrastructureCache();if(result.removed)console.info('Removed deferred infrastructure cache records:',result.removed);}catch(error){console.error('Deferred infrastructure cache cleanup failed:',error);notify('Could not complete the one-time infrastructure cache cleanup. See diagnostics.');}await updateCacheStatus();return;}
  const records=await cacheAll(),groups={};for(const record of records){if(!String(record.key||'').startsWith('infra:')||!record.value?.geojson)continue;const parts=record.key.split(':');const key=parts[1],tileKey=parts.slice(2).join(':');if(!INFRA_KEYS.has(key))continue;(groups[key]??=[]).push({tileKey,fc:record.value.geojson,savedAt:record.savedAt||0});}
  for(const [key,rows] of Object.entries(groups)){state.infraTileCache[key]={};for(const row of rows)state.infraTileCache[key][row.tileKey]=row.fc;const byId=new Map();for(const row of rows)for(const f of row.fc.features||[]){const p=f.properties||{};byId.set(`${p.osm_type||''}:${p.osm_id||JSON.stringify(f.geometry).slice(0,120)}`,f);}state.infrastructure[key]={type:'FeatureCollection',features:[...byId.values()]};if(state.layerEnabled[key]&&state.map.loaded)addInfrastructureLayers(key,state.infrastructure[key]);}
  await updateCacheStatus();
@@ -381,7 +409,7 @@ function refreshInfrastructureVisibility(key){
  if(state.layerEnabled[key])scheduleInfrastructurePrefetch([key]);
 }
 function renderLayerControls(){
- if(LOCAL.getItem('context.layerGroupsVersion')!=='051'){LOCAL.removeItem('context.layerGroupsOpen');LOCAL.setItem('context.layerGroupsVersion','051');}
+ if(LOCAL.getItem('context.layerGroupsVersion')!=='060'){LOCAL.removeItem('context.layerGroupsOpen');LOCAL.setItem('context.layerGroupsVersion','060');}
  const host=$('map-layer-groups');if(!host)return;host.innerHTML='';
  const makeSubColor=(key,label)=>{const row=document.createElement('div');row.className='layer-subcolor';const text=document.createElement('span');text.textContent=label;const color=document.createElement('input');color.type='color';color.value=state.layerColors[key]||'#c8a64b';color.title=`${label} symbol colour`;color.addEventListener('input',()=>{state.layerColors[key]=color.value;persistMapSettings();renderMap();});row.append(text,color);return row;};
  for(const group of LAYER_GROUPS){

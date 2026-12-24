@@ -208,6 +208,11 @@ try {
           }] },
         },
       });
+      tx.objectStore("datasets").put({
+        key: "maptile:https://gibs.earthdata.nasa.gov/test-core-tile",
+        savedAt: Date.now(),
+        value: { bytes: new Uint8Array([1, 2, 3]), provider: "nasa", version: "date-keyed GIBS product", expiresAt: Date.now() + 86400000 },
+      });
       tx.oncomplete = () => db.close();
     };
     // Keep deterministic UI tests independent of external exchange WebSocket availability.
@@ -246,25 +251,32 @@ try {
   assert.equal(apiRequests.filter(x => x.path === "/api/infrastructure").length, 0,
     "The core MVP must issue zero infrastructure requests, including when a saved infrastructure selection is enabled.");
 
-  // The five layer groups must start collapsed; expanding/collapsing must preserve selections.
+  // The 0.6 map controls expose only the previously accepted core layers.
   const layerGroups = page.locator("#map-layer-groups .layer-group");
-  await page.waitForFunction(() => document.querySelectorAll("#map-layer-groups .layer-group").length === 5, null, { timeout: 15_000 });
+  await page.waitForFunction(() => document.querySelectorAll("#map-layer-groups .layer-group").length === 2, null, { timeout: 15_000 });
   assert.deepEqual(await layerGroups.evaluateAll(elements => elements.map(el => el.querySelector("summary")?.textContent.trim())),
-    ["Events", "Aircraft & Space", "Energy Infrastructure", "Comms Infrastructure", "Transport Infrastructure"]);
-  assert.deepEqual(await layerGroups.evaluateAll(elements => elements.map(el => el.open)), [false, false, false, false, false]);
-  const energyGroup = layerGroups.nth(2);
-  await energyGroup.locator("summary").click();
-  const energyToggle = energyGroup.locator('input[type="checkbox"]').first();
-  assert.equal(await energyToggle.isChecked(), true, "A previously saved infrastructure selection must be preserved.");
-  assert.equal(await energyToggle.isDisabled(), true, "Infrastructure controls must be disabled during the core MVP.");
-  assert.equal(await energyGroup.locator("button").first().isDisabled(), true, "Bulk infrastructure selection must also be disabled.");
-  await energyGroup.locator("summary").click();
-  await energyGroup.locator("summary").click();
-  assert.equal(await energyToggle.isChecked(), true, "Saved infrastructure selections must persist after collapsing and reopening a group.");
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("context.layerEnabled"))["power-plants"]), true,
-    "The MVP gate must not rewrite or erase the saved infrastructure selection.");
+    ["Events", "Aircraft & Space"]);
+  assert.deepEqual(await layerGroups.evaluateAll(elements => elements.map(el => el.open)), [false, false]);
+  const mapLayerText = await page.locator("#map-layer-groups").innerText();
+  for (const hiddenLayer of ["Energy Infrastructure", "Comms Infrastructure", "Transport Infrastructure", "Fuel stations", "Power plants", "Submarine cables", "Airports & airfields"]) {
+    assert.equal(mapLayerText.includes(hiddenLayer), false, `Deferred infrastructure control should not appear: ${hiddenLayer}`);
+  }
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("context.layerEnabled"))["power-plants"]), false,
+    "The one-time migration must deactivate saved infrastructure selections without changing core selections.");
+  await page.waitForFunction(() => localStorage.getItem("context.0.6.infrastructure-cache-cleanup") === "complete", null, { timeout: 15_000 });
+  const cacheMigration = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => { const request = indexedDB.open("context-local-cache-v1", 1); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+    const read = db.transaction("datasets", "readonly");
+    const [infra, raster] = await Promise.all([
+      new Promise((resolve, reject) => { const request = read.objectStore("datasets").get("infra:power-plants:0_0_1_1"); request.onsuccess = () => resolve(request.result || null); request.onerror = () => reject(request.error); }),
+      new Promise((resolve, reject) => { const request = read.objectStore("datasets").get("maptile:https://gibs.earthdata.nasa.gov/test-core-tile"); request.onsuccess = () => resolve(request.result || null); request.onerror = () => reject(request.error); })
+    ]);
+    db.close(); return { infra: !!infra, raster: !!raster };
+  });
+  assert.deepEqual(cacheMigration, { infra: false, raster: true },
+    "The migration must delete infrastructure records while preserving unrelated NASA raster cache records.");
   assert.equal(apiRequests.filter(x => x.path === "/api/infrastructure").length, 0,
-    "Interacting with deferred infrastructure controls must not start acquisition.");
+    "The 0.6 core MVP must issue zero infrastructure requests.");
 
   // Exercise the Space Station Finder with a valid OMM record and the satellite.js browser path.
   await page.locator("#find-space-station").click();
@@ -281,35 +293,7 @@ try {
   await page.waitForFunction(() => document.querySelector("#weather-summary")?.textContent.includes("25°"), null, { timeout: 5000 });
   assert.ok(apiRequests.some(x => x.path === "/api/weather"), "Point Weather must request a forecast for the map centre.");
 
-  // A deferred infrastructure retry must not delete or overwrite existing cache records.
-  const preservedMarker = await page.evaluate(async () => {
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("context-local-cache-v1", 1);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const key = "infra:power-plants:mvp-preservation";
-    const write = db.transaction("datasets", "readwrite");
-    write.objectStore("datasets").put({
-      key, savedAt: Date.now(),
-      value: { marker: "preserve-existing-cache", geojson: { type: "FeatureCollection", features: [] } },
-    });
-    await new Promise((resolve, reject) => { write.oncomplete = resolve; write.onerror = () => reject(write.error); });
-    const button = document.querySelector("#refresh-data-cache");
-    button.disabled = false;
-    button.click();
-    button.disabled = true;
-    await new Promise(resolve => setTimeout(resolve, 150));
-    const read = db.transaction("datasets", "readonly");
-    const row = await new Promise((resolve, reject) => {
-      const request = read.objectStore("datasets").get(key);
-      request.onsuccess = () => resolve(request.result || null);
-      request.onerror = () => reject(request.error);
-    });
-    db.close();
-    return row?.value?.marker || null;
-  });
-  assert.equal(preservedMarker, "preserve-existing-cache", "The MVP infrastructure gate must preserve existing IndexedDB records.");
+  // Cache migration assertions above cover selective cleanup and preservation of raster records.
 
   // Visibility controls must remain accessible when the synchronisation window is hidden.
   const visibilityFooter = page.locator("#map-panel, .map-panel").locator("#dashboard-layout-tools");
