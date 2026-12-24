@@ -175,7 +175,7 @@ try {
 
   // Exercise the Space Station Finder with a valid OMM record and the satellite.js browser path.
   await page.locator("#find-space-station").click();
-  await page.locator('#space-station-select option[value="25544"]').waitFor();
+  await page.waitForFunction(() => [...(document.querySelector("#space-station-select")?.options || [])].some(option => option.value === "25544"));
   assert.ok((await page.locator("#station-finder-status").innerText()).includes("1 stations"));
   await page.locator("#space-station-select").selectOption("25544");
   assert.ok((await page.locator("#station-finder-selected").innerText()).includes("ISS (ZARYA)"));
