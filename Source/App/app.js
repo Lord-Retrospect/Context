@@ -308,7 +308,7 @@ function refreshInfrastructureVisibility(key){
  const map=state.map.instance;if(!map||!map.isStyleLoaded())return;
  const sourceId='infra-'+key;
  for(const suffix of['line','point','fill','symbol']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');}
- if(state.layerEnabled[key]&&!state.infrastructure[key])scheduleInfrastructurePrefetch([key]);
+ if(state.layerEnabled[key])scheduleInfrastructurePrefetch([key]);
 }
 function renderLayerControls(){
  if(LOCAL.getItem('context.layerGroupsVersion')!=='051'){LOCAL.removeItem('context.layerGroupsOpen');LOCAL.setItem('context.layerGroupsVersion','051');}
