@@ -87,7 +87,7 @@ jobs:
           node --check Tests/browser_smoke.mjs
 
       - name: Python syntax
-        run: python -m py_compile Source/App/server.py Tests/test_context_060.py Tests/live_provider_smoke.py
+        run: python -m py_compile Source/App/server.py Tests/test_context_051.py Tests/live_provider_smoke.py
 
       - name: Install pinned orbital propagation test dependency
         run: npm install --no-save --package-lock=false satellite.js@7.2.0 playwright@1.56.0
