@@ -545,7 +545,7 @@ class Context060AcceptanceTests(unittest.TestCase):
             with urlopen(f"http://127.0.0.1:{httpd.server_port}/api/health", timeout=5) as response:
                 payload = json.loads(response.read().decode("utf-8"))
             self.assertEqual(payload["status"], "ok")
-            self.assertEqual(payload["version"], "0.6")
+            self.assertEqual(payload["version"], "0.6.2")
         finally:
             httpd.shutdown()
             httpd.server_close()
