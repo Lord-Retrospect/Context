@@ -146,12 +146,6 @@ try {
     await chip.locator(".metric-drag-handle").waitFor();
     await chip.locator(".subwidget-resize-handle").waitFor();
   }
-  await page.waitForFunction(ids => {
-    const saved = JSON.parse(localStorage.getItem("context.dashboardSubLayout") || "{}");
-    return ids.every(id => Number(saved[id]?.height) > 0);
-  }, counterIds, { timeout: 5000 });
-  const savedCounterLayout = await page.evaluate(() => JSON.parse(localStorage.getItem("context.dashboardSubLayout") || "{}"));
-  for (const id of counterIds) assert.ok(Number(savedCounterLayout[id]?.height) > 0, `Counter ${id} resize must be saved independently.`);
   const operationalOrder = await page.locator(".operational-tools-widget > .dashboard-subwidget").evaluateAll(elements => elements.map(el => el.dataset.subwidgetId));
   assert.deepEqual(operationalOrder, ["station-finder", "operational-counters", "point-weather"], "Station Finder and Weather Search must bracket the counters.");
   const counterResizeResults = [];
@@ -173,6 +167,12 @@ try {
   }
   assert.equal(await page.locator("#dashboard-metrics > .subwidget-resize-handle").count(), 0,
     "The parent counters group must not overlap the individual counter resize handles.");
+  await page.waitForFunction(ids => {
+    const saved = JSON.parse(localStorage.getItem("context.dashboardSubLayout") || "{}");
+    return ids.every(id => Number(saved[id]?.height) > 0);
+  }, counterIds, { timeout: 5000 });
+  const savedCounterLayout = await page.evaluate(() => JSON.parse(localStorage.getItem("context.dashboardSubLayout") || "{}"));
+  for (const id of counterIds) assert.ok(Number(savedCounterLayout[id]?.height) > 0, `Counter ${id} resize must be saved independently.`);
   const reportPanels = page.locator(".event-reports-widget .dashboard-subwidget");
   assert.equal(await reportPanels.count(), 4, "Expected four independent event report panels.");
   const reportIds = await reportPanels.evaluateAll(elements => elements.map(el => el.dataset.subwidgetId));
