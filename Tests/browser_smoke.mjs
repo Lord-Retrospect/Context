@@ -171,9 +171,12 @@ try {
   const energyToggle = energyGroup.locator('input[type="checkbox"]').first();
   await energyToggle.check();
   await page.waitForFunction(() => window.localStorage.getItem("context.layerEnabled") !== null);
-  await page.waitForTimeout(650);
-  assert.ok(apiRequests.some(x => x.path === "/api/infrastructure" && x.query.includes("layer=power-plants")),
-    "Enabling an infrastructure layer must queue a request for that selected layer.");
+  for (let attempt = 0; attempt < 50 && !apiRequests.some(x => x.path === "/api/infrastructure" && x.query.includes("layer=power-plants")); attempt++) {
+    await delay(100);
+  }
+  const selectedLayerRequest = apiRequests.some(x => x.path === "/api/infrastructure" && x.query.includes("layer=power-plants"));
+  if (!selectedLayerRequest) console.error(JSON.stringify({ infrastructureRequests: apiRequests.filter(x => x.path.includes("infrastructure")), layerState: await page.evaluate(() => localStorage.getItem("context.layerEnabled")) }));
+  assert.ok(selectedLayerRequest, "Enabling an infrastructure layer must queue a request for that selected layer.");
   await energyGroup.locator("summary").click();
   await energyGroup.locator("summary").click();
   assert.equal(await energyGroup.locator('input[type="checkbox"]').first().isChecked(), true,
