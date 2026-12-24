@@ -25,6 +25,8 @@ def get_bytes(url: str, accept: str = "application/json", timeout: int = 25) -> 
 
 
 def main() -> int:
+    wdi_rows = {}
+    population_rows = {}
     report = {
         "checked_at": datetime.now(timezone.utc).isoformat(),
         "scope": "Small live-provider availability/schema checks only; no geographic sync or user cache access.",
@@ -36,7 +38,9 @@ def main() -> int:
             detail = fn()
             report["checks"].append({"name": name, "status": "passed", "detail": detail})
         except Exception as exc:
-            report["checks"].append({"name": name, "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
+            message = f"{type(exc).__name__}: {exc}"
+            status = "archived" if "indicator was not found. it may have been deleted or archived" in message.lower() else "failed"
+            report["checks"].append({"name": name, "status": status, "error": message})
 
     indicators = {
         "EN.ATM.CO2E.PC": "CO2 emissions per capita",
@@ -73,6 +77,7 @@ def main() -> int:
                     used_url = fallback_url
                     source_mode = "default-source fallback"
 
+                wdi_rows[(country, code)] = rows
                 valid = [row for row in rows if isinstance(row, dict) and row.get("value") is not None]
                 latest = max(valid, key=lambda row: int(row.get("date") or 0)) if valid else None
                 return {
@@ -101,12 +106,40 @@ def main() -> int:
             if not isinstance(payload, list) or len(payload) < 2:
                 raise RuntimeError("World Bank population response did not match the expected envelope.")
             rows = payload[1] if isinstance(payload[1], list) else []
+            population_rows[country] = rows
             valid = [row for row in rows if isinstance(row, dict) and row.get("value") is not None]
             latest = max(valid, key=lambda row: int(row.get("date") or 0)) if valid else None
             return {"country": country, "rows_returned": len(rows),
                     "latest_year": latest.get("date") if latest else None,
                     "latest_population": latest.get("value") if latest else None, "url": url}
         record(f"World Bank population {country}", check_population)
+
+    def check_derived_energy_totals():
+        results = {}
+        for country in ("WLD", "UGA"):
+            energy = wdi_rows.get((country, "EG.USE.PCAP.KG.OE"), [])
+            population = population_rows.get(country, [])
+            pop_by_year = {}
+            for row in population:
+                try:
+                    pop_by_year[int(row.get("date"))] = float(row.get("value"))
+                except (TypeError, ValueError):
+                    continue
+            totals = []
+            for row in energy:
+                try:
+                    year = int(row.get("date"))
+                    per_capita = float(row.get("value"))
+                    people = pop_by_year[year]
+                except (TypeError, ValueError, KeyError):
+                    continue
+                totals.append({"year": year, "value_kt_oil_equivalent": per_capita * people / 1_000_000})
+            if not totals:
+                raise RuntimeError(f"No same-year energy-use-per-capita and population observations for {country}.")
+            results[country] = max(totals, key=lambda item: item["year"])
+        return results
+
+    record("Derived total energy use (same-year IEA per-capita × World Bank population)", check_derived_energy_totals)
 
     def check_owid_co2_per_capita():
         params = urllib.parse.urlencode({
@@ -191,7 +224,7 @@ def main() -> int:
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    return 0 if all(item["status"] == "passed" for item in report["checks"]) else 1
+    return 0 if all(item["status"] in {"passed", "archived"} for item in report["checks"]) else 1
 
 
 if __name__ == "__main__":
