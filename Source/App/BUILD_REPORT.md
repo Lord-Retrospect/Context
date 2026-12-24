@@ -4,7 +4,7 @@
 
 - Repository: `Lord-Retrospect/Context`
 - Working branch: `context-0.5.1-dev`
-- Application source/test commit validated in the latest run: `aeea8d97cbd3451b26aea7d898653508ce33c9d8`
+- Application source/test commit validated in the latest run: `a8cdf487c0edb1197daee39922e22ed239a3d024`
 - `main` HEAD observed after validation: `50d3e2cc4c34691d92fc90d216ce58025b609e6d` (all corrective commits remain on the development branch).
 - `main` remains unchanged. The corrective branch has not been merged into `main`.
 - The version identity is 0.5.1 in the inspected application files.
@@ -73,7 +73,7 @@ World Bank population observations were available for both countries through 202
 
 ## Automated and runtime validation evidence — core MVP
 
-**Latest successful workflow:** [Context 0.5.1 acceptance validation, run 51545401985](https://github.com/Lord-Retrospect/Context/actions/runs/51545401985)
+**Latest successful workflow:** [Context 0.5.1 acceptance validation, run 51546738141](https://github.com/Lord-Retrospect/Context/actions/runs/51546738141)
 
 **Validated commit:** `aeea8d97cbd3451b26aea7d898653508ce33c9d8`
 
@@ -150,16 +150,16 @@ The live smoke-check script completed. It performed small availability/schema ch
 
 ### Validation candidate artifact
 
-- Latest successful candidate: [Context-0.5.1-validation-candidate](https://github.com/Lord-Retrospect/Context/actions/runs/51545401985/artifacts/17750059535)
-- Workflow run: `51545401985`
+- Preceding successful candidate: [Context-0.5.1-validation-candidate](https://github.com/Lord-Retrospect/Context/actions/runs/51546738141/artifacts/17752091673)
+- Workflow run: `51546738141`
 - Archive filename: `Context_0.5.1-validation-candidate.zip`
-- Archive size: 635,355 bytes
-- SHA-256: `345b391216bb2c72869bdf80fed14da799c18254e998e167dc39bb802b26a64d`
-- Artifact ID: `17750059535`
-- Uploaded artifact-container SHA-256: `a89c867ac763277fffcb064c5cb83890275c6c8e0fc187aeb6e009cae5c28e19`
+- Archive size: 636,795 bytes
+- SHA-256: `f8f72be0ce11d7b584f82cbb7072f14f04453c70dac30d8cc35121b12d62daa7`
+- Artifact ID: `17752091673`
+- Uploaded artifact-container SHA-256: `98056f7f62140dad74167c7341f02b417acee9da6456d547fa8366057c0b96e8`
 - The candidate archive and its `.sha256` companion are uploaded together. The archive SHA above is the checksum of the application ZIP itself.
 - The archive excludes the local `data` directory and runtime debris. It includes the correction register, sync design and build report.
-- This is a validation candidate, not a final release. The report and correction register are being updated on the development branch; a subsequent validation run will rebuild the candidate with these latest records embedded.
+- This is a validation candidate, not a final release. This report refresh records the preceding successful candidate; the workflow triggered by this report update rebuilds the candidate with the latest report and correction register embedded. The final archive's own SHA-256 is in its adjacent `.sha256` file and is provided in the handoff message.
 
 ## Verification still outstanding
 
