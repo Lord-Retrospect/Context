@@ -364,3 +364,23 @@
 @media(max-width:1100px){.event-reports-widget{grid-template-columns:1fr}.event-reports-widget>.event-panel-below{grid-column:span 1}}
 
 .indicator-source{display:block;margin-top:7px;color:var(--green2);font-size:8px;line-height:1.35;text-decoration:none;overflow-wrap:anywhere}.indicator-source:hover{text-decoration:underline;color:var(--gold2)}.indicator-source-note{font-size:8px;color:var(--muted);line-height:1.5;margin:10px 2px 2px;overflow-wrap:anywhere}
+
+/* 0.5.1 statistics usability refinements */
+.indicator-chart svg.statistics-chart-svg{cursor:crosshair;touch-action:pan-y}
+.indicator-chart svg.statistics-chart-svg circle[tabindex]{cursor:crosshair}
+.country-brief{padding:16px;margin:12px 0}
+.country-brief-heading h2{margin:4px 0 0;font-size:20px;color:var(--gold2)}
+.country-brief-meta{font-size:11px;color:var(--muted);margin-top:8px}
+.country-brief-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.country-brief-groups section{padding:12px;border:1px solid var(--line);border-radius:var(--radius);background:rgba(255,255,255,.015)}
+.country-brief-groups h3{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin:0 0 9px}
+.country-brief-membership{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-top:1px solid rgba(255,255,255,.06);font-size:11px}
+.country-brief-membership a{color:var(--text);text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:3px}
+.country-brief-membership span,.country-brief-muted,.country-brief-note{font-size:9px;color:var(--dim)}
+.country-brief-muted{margin:0;line-height:1.5}
+.country-brief-note{margin:10px 0 0;line-height:1.5}
+.cache-diagnostics-breakdown{overflow-x:auto;margin-top:12px}
+.cache-diagnostics-breakdown table{width:100%;border-collapse:collapse;font-size:10px}
+.cache-diagnostics-breakdown th,.cache-diagnostics-breakdown td{padding:8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+.cache-diagnostics-breakdown th{color:var(--gold);font-size:9px;text-transform:uppercase;letter-spacing:.08em}
+@media(max-width:760px){.country-brief-groups{grid-template-columns:1fr}.country-brief-membership{align-items:flex-start;flex-direction:column;gap:4px}}
