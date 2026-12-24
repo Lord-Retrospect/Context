@@ -195,7 +195,7 @@ def cached(key: str, ttl: int, loader: Callable[[], dict[str, Any]]) -> dict[str
                 out.update(cache="stale", cache_age_seconds=int(now - old["stored_at"]),
                            warning=payload.get("error") or "Refresh failed; showing last successful cached data.",
                            retry_after_seconds=payload.get("retry_after_seconds"),
-                           provider_errors=payload.get("provider_errors") or payload.get("provider_errors"))
+                           provider_errors=payload.get("provider_errors"))
                 return out
             return payload
         with CACHE_LOCK:
@@ -1606,7 +1606,7 @@ class Handler(BaseHTTPRequestHandler):
                     items.append({"id": row["id"], "domain": row["domain"], "label": row["label"], "saved_at": row["saved_at"], "result": payload})
                 self.send_json({"status": "ok", "items": items, "count": len(items)}); return
             if path == "/api/infrastructure-diagnostics":
-                self.send_json(diagnose_overpass_tls()); return
+                diagnostics = diagnose_overpass_tls(); diagnostics["providers"] = overpass_provider_diagnostics(); self.send_json(diagnostics); return
             if path == "/api/infrastructure":
                 layer = (qs.get("layer") or [""])[0]
                 bounds = (qs.get("bbox") or [""])[0].split(",")
@@ -1614,7 +1614,9 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Expected bbox=west,south,east,north.")
                 bbox = tuple(float(x) for x in bounds)
                 key = f"infra-{layer}-" + "-".join(f"{x:.2f}" for x in bbox)
-                self.send_json(cached(key, 21600, lambda: load_infrastructure(layer, bbox))); return
+                with overpass_task_lock(key):
+                    result = cached(key, 21600, lambda: load_infrastructure(layer, bbox))
+                self.send_json(result); return
             if path == "/api/peeringdb":
                 name = (qs.get("name") or [""])[0]
                 self.send_json(cached("peeringdb-" + re.sub(r"[^a-zA-Z0-9]", "", name.lower())[:40], 86400, lambda: load_peeringdb_facility(name))); return
