@@ -46,6 +46,12 @@ jobs:
       - name: Python syntax
         run: python -m py_compile Source/App/server.py Tests/test_context_051.py
 
+      - name: Install pinned orbital propagation test dependency
+        run: npm install --no-save --package-lock=false satellite.js@7.2.0
+
+      - name: Satellite OMM and SGP4 propagation
+        run: node Tests/test_satellite_omm.mjs
+
       - name: Acceptance and regression tests
         run: python -m unittest discover -s Tests -v
 
