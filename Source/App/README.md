@@ -41,3 +41,6 @@ This package is a 0.6 user-test candidate. Consult BUILD_REPORT.md and the inclu
 - Preserve the browser origin and Edge profile.
 - Preserve unrelated geographic and raster caches.
 - Do not run a full geographic synchronisation merely to install the update.
+
+
+Application version: 0.6.2. The browser tab title and sidebar version label both display 0.6.2.
