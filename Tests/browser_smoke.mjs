@@ -476,10 +476,14 @@ try {
   assert.match(await page.locator("#statistics-country-brief").innerText(), /Global population/i);
   const chartInteraction = await page.locator("#indicator-chart svg").evaluate(svg => ({
     cursor: getComputedStyle(svg).cursor,
+    pointCursor: svg.querySelector("circle[tabindex]") ? getComputedStyle(svg.querySelector("circle[tabindex]")).cursor : null,
+    pointCount: svg.querySelectorAll("circle[tabindex]").length,
     axisLabels: [...svg.querySelectorAll("text")].map(x => x.textContent),
     viewBox: svg.getAttribute("viewBox"),
   }));
-  assert.equal(chartInteraction.cursor, "crosshair", "Statistics chart should signal precise hover inspection with a crosshair cursor.");
+  assert.equal(chartInteraction.cursor, "default", "The empty plot area must not use a crosshair cursor.");
+  assert.equal(chartInteraction.pointCursor, "crosshair", "Only selectable data points should use the crosshair cursor.");
+  assert.ok(chartInteraction.pointCount > 0, "The statistics chart should expose numeric data points.");
   assert.ok(chartInteraction.axisLabels.includes("Year"), "Statistics chart must label its X axis.");
   assert.ok(chartInteraction.axisLabels.includes("people"), "Statistics chart must label its Y axis with the indicator unit.");
   assert.ok(chartInteraction.axisLabels.some(x => /[KMB]/.test(x)), "Large Y-axis values should use compact labels to avoid crowding the unit label.");
