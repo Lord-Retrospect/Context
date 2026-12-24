@@ -4,6 +4,8 @@
 
 **Release rule:** Do not package or publish a 0.5.1 release until every applicable implementation and automated check below passes. Live-provider and Windows/Edge checks must be reported separately. Anything not verifiable in the build environment must be marked **Not verified** or **User acceptance pending**, never PASS.
 
+**Verified register items:** R07, R11 and R12. Evidence is recorded in the [acceptance workflow](https://github.com/Lord-Retrospect/Context/actions/runs/51516079135). All other checkboxes remain open until their full criteria are tested.
+
 ## Release identity and repository safety
 
 - [ ] **R01 — Version identity:** Set all application-facing version references consistently to 0.5.1: browser title, sidebar/footer, server banner, server identification, health endpoint, User-Agent, README, startup window title and VERSION.txt.
@@ -15,15 +17,15 @@
 - [ ] **R04 — Navigation order:** Exactly: Situation Map; Domain Query; Commodities; Currency; Statistics; News; Data. Labels, numbering, active state and breadcrumbs must agree.
 - [ ] **R05 — Statistics consolidation:** Rename World Statistics to Statistics; remove Country Profiles as a separate page and merge any retained useful functions into Statistics.
 - [ ] **R06 — Country selection:** The selected geography is the single source of truth for all Statistics cards, metrics and charts, including World. No hard-coded Afghanistan data or stale chart closures.
-- [ ] **R07 — World Bank indicators:** Verify CO₂ emissions per capita (`EN.ATM.CO2E.PC`), total energy use (`EG.USE.COMM.KT.OE`) and energy use per capita (`EG.USE.PCAP.KG.OE`). Inspect actual source IDs, query parameters and response parsing. Distinguish valid empty observations from provider errors. Test live endpoints for World and at least one country.
+- [x] **R07 — World Bank indicators:** Verified live for World and Uganda. The World Bank returns error 175 (deleted/archived) for `EN.ATM.CO2E.PC` and `EG.USE.COMM.KT.OE`; these are no longer requested as WDI observations. `EG.USE.PCAP.KG.OE` succeeds using WDI source 2. CO₂ per capita is sourced from Global Carbon Budget 2026/Our World in Data; total energy use is explicitly derived from same-year IEA-sourced per-capita use × World Bank population. The live report records URLs, source modes, years, values and archived responses.
 - [ ] **R08 — Statistics chart:** Retain hover values, year/period labels, meaningful X/Y axes and units. Verify the selected geography and indicator are reflected in the chart.
 
 ## Situation Map, windows and layer controls
 
 - [ ] **R09 — Accepted default layout:** Preserve the accepted arrangement: Data Synchronisation first; Map and Map Controls side-by-side; operational row below with Space Station Finder and Weather Search at opposite ends and four counters between; detailed reports below.
 - [ ] **R10 — Independent window controls:** Make the following independently movable and resizable, not merely children of one draggable parent: four counters; Space Station Finder; Weather Search; Earthquakes report; Natural Events report; Global Weather Events report; Conflict Records report. Preserve existing saved top-level layout and migrate sub-window settings without deleting user preferences.
-- [ ] **R11 — Exact layer group order and labels:** Events; Aircraft & Space; Energy Infrastructure; Comms Infrastructure; Transport Infrastructure.
-- [ ] **R12 — Collapsed defaults:** All layer groups start collapsed on the corrective first launch. Expanding reveals layer toggles. Collapsing/reopening preserves selections. Reset only the saved open/collapsed state; never clear layer selections.
+- [x] **R11 — Exact layer group order and labels:** Browser-tested exact order and labels: Events; Aircraft & Space; Energy Infrastructure; Comms Infrastructure; Transport Infrastructure.
+- [x] **R12 — Collapsed defaults:** Chromium and Windows Edge tests confirm all five groups start collapsed, expanding reveals toggles, and a selected Energy Infrastructure layer remains selected after collapse/reopen.
 - [ ] **R13 — Remove obsolete Space & Air page:** Remove the hidden page, its navigation/refresh branches and dead references. Keep orbital objects, station finding and aircraft query functionality accessible from Situation Map. Do not leave data lists inside a hidden orphaned view.
 - [ ] **R14 — Orbital and aircraft visibility:** Station catalogue must populate the Space Station Finder. The orbital-object layer must load when enabled and render on the map. Aircraft query results must be visible from Situation Map; aircraft positions remain a separate, location-dependent feed.
 - [ ] **R15 — CelesTrak request discipline:** Cache station and visual catalogues separately and persist the cache across server restarts. Respect the provider's two-hour update interval and usage policy. Do not download the visual catalogue unless the satellite layer is requested. Test any CSV-to-OMM conversion before adopting it.
