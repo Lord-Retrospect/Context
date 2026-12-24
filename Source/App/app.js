@@ -831,7 +831,7 @@ $('news-form').addEventListener('submit', e => { e.preventDefault(); searchNews(
 // ---------- Satellite Kepler estimates and ADS-B ----------
 function orbitalPosition(om, date = new Date()) {
   try {
-    const satrec = om?._csv && typeof satellitejs.csv2satrec==='function' ? satellitejs.csv2satrec(om._csv) : satellitejs.json2satrec(om);
+    const satrec = satellitejs.json2satrec(om);
     const propagated = satellitejs.propagate(satrec, date);
     if (!propagated?.position) return null;
     const geodetic = satellitejs.eciToGeodetic(propagated.position, satellitejs.gstime(date));
