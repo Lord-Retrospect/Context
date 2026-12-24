@@ -313,6 +313,7 @@ async function _loadInfrastructureTileOnce(key,tile,force=false){
  }catch(error){
   recordInfrastructureFailure(key,tileKey,error);console.warn('Infrastructure tile sync failed',key,tileKey,error);
   return{ok:false,error,sourceBytes:Number(error?.details?.source_bytes)||0,upstreamBytes:0,localResponseBytes:Number(error?.details?._contextTransportBytes)||0,provider:error?.details?.provider||'—'};
+ }
 }
 const infrastructureTilePromises=new Map();
 async function loadInfrastructureTile(key,tile,force=false){
