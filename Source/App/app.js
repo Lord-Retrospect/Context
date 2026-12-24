@@ -52,8 +52,23 @@ function installPersistentMapTileCache(){
 
 const safeParse = (key, fallback) => { try { const v = JSON.parse(LOCAL.getItem(key)); return v ?? fallback; } catch { return fallback; } };
 let cacheSyncFailureDetails=safeParse('context.cacheSyncFailureDetails',{});
-function recordInfrastructureFailure(key,tileKey,error){const id=`${key}:${tileKey}`;cacheSyncFailureDetails[id]=String(error?.message||error||'Unknown provider error');LOCAL.setItem('context.cacheSyncFailureDetails',JSON.stringify(cacheSyncFailureDetails));}
-function clearInfrastructureFailure(key,tileKey){const id=`${key}:${tileKey}`;if(Object.prototype.hasOwnProperty.call(cacheSyncFailureDetails,id)){delete cacheSyncFailureDetails[id];LOCAL.setItem('context.cacheSyncFailureDetails',JSON.stringify(cacheSyncFailureDetails));}}
+let cacheSyncRetryState=safeParse('context.cacheSyncRetryState',{});
+function recordInfrastructureFailure(key,tileKey,error){
+ const id=key+':'+tileKey,attempt=(Number(cacheSyncRetryState[id]?.attempts)||0)+1;
+ const providerDelay=Math.max(0,Number(error?.retryAfterSeconds||error?.details?.retry_after_seconds||0));
+ const backoff=Math.min(900,30*Math.pow(2,Math.min(attempt-1,5)));
+ const delay=Math.max(providerDelay,backoff)*(0.85+Math.random()*0.3),nextRetryAt=Date.now()+delay*1000;
+ cacheSyncFailureDetails[id]=String(error?.message||error||'Unknown provider error');
+ cacheSyncRetryState[id]={attempts:attempt,nextRetryAt,retryAfterSeconds:providerDelay,lastError:cacheSyncFailureDetails[id]};
+ LOCAL.setItem('context.cacheSyncFailureDetails',JSON.stringify(cacheSyncFailureDetails));
+ LOCAL.setItem('context.cacheSyncRetryState',JSON.stringify(cacheSyncRetryState));
+}
+function clearInfrastructureFailure(key,tileKey){
+ const id=key+':'+tileKey;let changed=false;
+ if(Object.prototype.hasOwnProperty.call(cacheSyncFailureDetails,id)){delete cacheSyncFailureDetails[id];changed=true;LOCAL.setItem('context.cacheSyncFailureDetails',JSON.stringify(cacheSyncFailureDetails));}
+ if(Object.prototype.hasOwnProperty.call(cacheSyncRetryState,id)){delete cacheSyncRetryState[id];LOCAL.setItem('context.cacheSyncRetryState',JSON.stringify(cacheSyncRetryState));}
+ return changed;
+}
 const defaultLayerColors = {
   earthquake:'#e3a445','natural-event':'#5bc58c','conflict-event':'#e56a57','weather-alert':'#72b5df',
   aircraftCommercial:'#38c977',aircraftPrivate:'#a78bfa',aircraftMilitary:'#ef625d',aircraftUnknown:'#e6d8a1',
@@ -75,7 +90,16 @@ const state = {
 function fmt(value){return Number(value||0).toLocaleString('en-US');}
 function number(value,digits=1){return Number(value).toLocaleString('en-US',{maximumFractionDigits:digits});}
 function notify(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(notify.timer);notify.timer=setTimeout(()=>el.classList.remove('show'),4200);}
-async function getJSON(url,options={}){const response=await fetch(url,{cache:'no-store',...options});let payload;try{payload=await response.json();}catch{throw new Error(`Server returned an unreadable response (${response.status}).`);}if(!response.ok||payload.status==='error'||(payload.status==='unavailable'&&payload.error))throw new Error(payload.error||`Request failed (${response.status}).`);return payload;}
+async function getJSON(url,options={}){
+ const response=await fetch(url,{cache:'no-store',...options}),raw=await response.text();
+ let payload;try{payload=JSON.parse(raw);}catch{const error=new Error('Server returned an unreadable response ('+response.status+'): '+raw.slice(0,240));error.status=response.status;error.responseExcerpt=raw.slice(0,240);throw error;}
+ if(payload&&typeof payload==='object')payload._contextTransportBytes=Number(response.headers.get('content-length'))||new TextEncoder().encode(raw).length;
+ if(!response.ok||payload.status==='error'||(payload.status==='unavailable'&&payload.error)){
+  const error=new Error(payload.error||('Request failed ('+response.status+').'));
+  error.status=response.status;error.details=payload;error.retryAfterSeconds=payload.retry_after_seconds;throw error;
+ }
+ return payload;
+}
 async function postJSON(url,body){return getJSON(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}
 function safeDate(value){if(!value)return'Date unavailable';const d=new Date(value);return Number.isNaN(d.getTime())?String(value):d.toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',hour12:false});}
 function compact(value,prefix=''){if(value===null||value===undefined||Number.isNaN(Number(value)))return'—';const v=Number(value);if(Math.abs(v)>=1e12)return prefix+(v/1e12).toFixed(2)+'T';if(Math.abs(v)>=1e9)return prefix+(v/1e9).toFixed(2)+'B';if(Math.abs(v)>=1e6)return prefix+(v/1e6).toFixed(2)+'M';if(Math.abs(v)>=1e3)return prefix+nf.format(Math.round(v));return prefix+number(v,2);}
@@ -235,15 +259,57 @@ async function restoreInfrastructureCache(){
 function infrastructureTilesForViewport(){
  const m=state.map.instance;if(!m)return[];const b=m.getBounds();let west=Math.max(-180,b.getWest()),east=Math.min(180,b.getEast()),south=Math.max(-85,b.getSouth()),north=Math.min(85,b.getNorth());if(b.getEast()-b.getWest()>=359){west=-180;east=180;}if(east<=west){west=-180;east=180;}const tiles=new Map();const x0=Math.floor((west+180)/18),x1=Math.floor((Math.min(179.999999,east)+180)/18),y0=Math.floor((south+90)/12),y1=Math.floor((Math.min(84.999999,north)+90)/12);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const tile={west:-180+x*18,south:Math.max(-85,-90+y*12),east:Math.min(180,-180+(x+1)*18),north:Math.min(85,-90+(y+1)*12)};if(tile.north>tile.south&&tile.east>tile.west){const key=[tile.west,tile.south,tile.east,tile.north].map(v=>Number(v).toFixed(0)).join('_');tiles.set(key,{...tile,key});}}return [...tiles.values()];
 }
+function infrastructureTileKey(tile){
+ if(tile.key)return tile.key;
+ const clean=value=>Number(value).toFixed(4).replace(/\.?0+$/,'');
+ return [tile.west,tile.south,tile.east,tile.north].map(clean).join('_');
+}
 async function loadInfrastructureTile(key,tile,force=false){
- const tileKey=tile.key||[tile.west,tile.south,tile.east,tile.north].map(v=>Number(v).toFixed(0)).join('_'),cacheKey=`infra:${key}:${tileKey}`;if(state.infraLoading.has(cacheKey))return false;state.infraLoading.add(cacheKey);
- try{const cached=await cacheGet(cacheKey);if(cached?.value?.geojson){mergeInfrastructureTile(key,tileKey,cached.value.geojson);if(!force&&Date.now()-cached.savedAt<CACHE_TTL){clearInfrastructureFailure(key,tileKey);return true;}}const q=`/api/infrastructure?layer=${encodeURIComponent(key)}&bbox=${[tile.west,tile.south,tile.east,tile.north].map(v=>v.toFixed(4)).join(',')}`;const d=await getJSON(q);if(!d.geojson||!Array.isArray(d.geojson.features))throw new Error('Infrastructure response did not contain a valid feature collection.');const previous=cached?.value?.geojson;const changed=!previous||JSON.stringify(previous)!==JSON.stringify(d.geojson);mergeInfrastructureTile(key,tileKey,d.geojson);await cachePut(cacheKey,{...d,cache_change:changed?'updated':'unchanged'});clearInfrastructureFailure(key,tileKey);return true;}catch(e){recordInfrastructureFailure(key,tileKey,e);console.warn('Infrastructure tile sync failed',key,tileKey,e);return false;}finally{state.infraLoading.delete(cacheKey);}
+ const tileKey=infrastructureTileKey(tile),cacheKey='infra:'+key+':'+tileKey;
+ if(state.infraLoading.has(cacheKey))return{ok:false,duplicate:true};
+ state.infraLoading.add(cacheKey);
+ try{
+  const cached=await cacheGet(cacheKey);
+  if(cached?.value?.geojson){
+   mergeInfrastructureTile(key,tileKey,cached.value.geojson);
+   if(!force&&Date.now()-(cached.savedAt||0)<CACHE_TTL){clearInfrastructureFailure(key,tileKey);return{ok:true,cached:true,cacheBytes:cached.value.cache_bytes||new TextEncoder().encode(JSON.stringify(cached.value.geojson)).length,featureCount:cached.value.geojson.features?.length||0};}
+  }
+  const bbox=[tile.west,tile.south,tile.east,tile.north].map(v=>Number(v).toFixed(4)).join(',');
+  const d=await getJSON('/api/infrastructure?layer='+encodeURIComponent(key)+'&bbox='+bbox);
+  if(d.split_required&&Array.isArray(d.children)){
+   if(!cached?.value?.geojson)await cachePut(cacheKey,{status:'split_required',children:d.children,split_reason:d.split_reason,provider:d.provider,source_bytes:d.source_bytes,geojson_bytes:0,cache_manifest:true});
+   clearInfrastructureFailure(key,tileKey);
+   return{ok:false,split:true,children:d.children,sourceBytes:Number(d.source_bytes)||0,upstreamBytes:d.cache==='updated'?Number(d.source_bytes)||0:0,provider:d.provider||'—',responseMs:Number(d.response_ms)||0,localResponseBytes:Number(d._contextTransportBytes)||0,reason:d.split_reason||'Oversized request'};
+  }
+  if(!d.geojson||!Array.isArray(d.geojson.features))throw new Error('Infrastructure response did not contain a valid FeatureCollection.');
+  if(d.cache==='stale'){
+   mergeInfrastructureTile(key,tileKey,d.geojson);
+   const staleError=new Error(d.warning||'Server returned stale data; it was displayed but not promoted to a fresh browser cache record.');
+   staleError.retryAfterSeconds=d.retry_after_seconds;staleError.details=d;throw staleError;
+  }
+  const geojsonBytes=Number(d.geojson_bytes)||new TextEncoder().encode(JSON.stringify(d.geojson)).length;
+  const cacheBytes=new TextEncoder().encode(JSON.stringify(d.geojson)).length;
+  const previous=cached?.value?.geojson,changed=!previous||JSON.stringify(previous)!==JSON.stringify(d.geojson);
+  mergeInfrastructureTile(key,tileKey,d.geojson);
+  await cachePut(cacheKey,{...d,geojson_bytes:geojsonBytes,cache_bytes:cacheBytes,cache_change:changed?'updated':'unchanged'});
+  clearInfrastructureFailure(key,tileKey);
+  return{ok:true,cached:false,sourceBytes:Number(d.source_bytes)||0,upstreamBytes:d.cache==='updated'?Number(d.source_bytes)||0:0,geojsonBytes,cacheBytes,localResponseBytes:Number(d._contextTransportBytes)||0,featureCount:Number(d.feature_count??d.count)||0,provider:d.provider||'—',responseMs:Number(d.response_ms)||0,cache:d.cache||'live'};
+ }catch(error){
+  recordInfrastructureFailure(key,tileKey,error);console.warn('Infrastructure tile sync failed',key,tileKey,error);
+  return{ok:false,error,sourceBytes:Number(error?.details?.source_bytes)||0,upstreamBytes:0,localResponseBytes:Number(error?.details?._contextTransportBytes)||0,provider:error?.details?.provider||'—'};
+ }finally{state.infraLoading.delete(cacheKey);}
 }
 async function loadInfrastructure(key,force=false,allowDisabled=false){
- if((!state.layerEnabled[key]&&!force&&!allowDisabled))return false;const tiles=infrastructureTilesForViewport();if(!tiles.length)return false;const signature=tiles.map(t=>t.key).join('|');if(!force&&state.infraBounds[key]===signature&&state.infrastructure[key])return true;state.infraBounds[key]=signature;let cursor=0,success=0,failed=0;const workers=Array.from({length:2},async()=>{while(cursor<tiles.length){const tile=tiles[cursor++];const ok=await loadInfrastructureTile(key,tile,force);if(ok)success++;else failed++;}});await Promise.all(workers);if(success)LOCAL.setItem('context.cacheLastSync',String(Date.now()));await updateCacheStatus();return failed===0&&success===tiles.length;
+ if(!state.layerEnabled[key]&&!force&&!allowDisabled)return false;
+ const result=await runInfrastructurePrefetch([key]);
+ return !result.failedCurrent?.some(x=>x.startsWith(key+':'));
 }
-
-function refreshInfrastructureVisibility(key){const m=state.map.instance;if(!m||!m.isStyleLoaded())return;const sourceId=`infra-${key}`;for(const suffix of['line','point','fill','symbol']){const id=`${sourceId}-${suffix}`;if(m.getLayer(id))m.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');}if(state.layerEnabled[key]&&!state.infrastructure[key])loadInfrastructure(key);}
+function refreshInfrastructureVisibility(key){
+ const map=state.map.instance;if(!map||!map.isStyleLoaded())return;
+ const sourceId='infra-'+key;
+ for(const suffix of['line','point','fill','symbol']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');}
+ if(state.layerEnabled[key]&&!state.infrastructure[key])scheduleInfrastructurePrefetch([key]);
+}
 function renderLayerControls(){
  if(LOCAL.getItem('context.layerGroupsVersion')!=='051'){LOCAL.removeItem('context.layerGroupsOpen');LOCAL.setItem('context.layerGroupsVersion','051');}
  const host=$('map-layer-groups');if(!host)return;host.innerHTML='';
@@ -364,60 +430,195 @@ function installSortable(container, selector, handleSelector, storageKey, onSort
   });
 }
 
+function bytesMB(value){return(Number(value||0)/1048576).toFixed(2)+' MB';}
+function renderCacheLayerBreakdown(perLayer){
+ const host=$('cache-sync-layer-breakdown');if(!host)return;
+ const rows=Object.entries(perLayer).sort((a,b)=>b[1].cacheBytes-a[1].cacheBytes);
+ if(!rows.length){host.textContent='No infrastructure layer payloads are cached yet.';return;}
+ host.innerHTML='<table><thead><tr><th>Layer</th><th>Cached payload estimate</th><th>Upstream source size</th><th>Features</th><th>Tile records</th></tr></thead><tbody>'+
+ rows.map(([key,v])=>'<tr><td>'+escapeHTML(LAYER_LABELS[key]||key)+'</td><td>'+bytesMB(v.cacheBytes)+'</td><td>'+(v.sourceBytes?bytesMB(v.sourceBytes):'—')+'</td><td>'+fmt(v.features)+'</td><td>'+fmt(v.tiles)+'</td></tr>').join('')+
+ '</tbody></table><div class="small-status">Cached payload is a serialized JSON estimate, not physical IndexedDB allocation. Upstream size is the sum of measured provider response bodies.</div>';
+}
+function renderSyncLayerBreakdown(stats){
+ const host=$('cache-sync-layer-breakdown');if(!host)return;
+ const rows=Object.entries(stats||{}).sort((a,b)=>b[1].upstreamBytes-a[1].upstreamBytes);
+ if(!rows.length){host.textContent='No infrastructure layers selected. Enable the layers you need in Map Controls.';return;}
+ host.innerHTML='<table><thead><tr><th>Layer</th><th>Cached estimate</th><th>Downloaded this run</th><th>Processed GeoJSON</th><th>Features</th><th>Tiles</th><th>Provider/status</th></tr></thead><tbody>'+
+ rows.map(([key,v])=>'<tr><td>'+escapeHTML(LAYER_LABELS[key]||key)+'</td><td>'+bytesMB(v.cachedBytes)+'</td><td>'+bytesMB(v.upstreamBytes)+'</td><td>'+bytesMB(v.geojsonBytes)+'</td><td>'+fmt(v.features)+'</td><td>'+fmt(v.done)+'/'+fmt(v.queued)+'</td><td>'+escapeHTML(v.provider||'Measuring')+'</td></tr>').join('')+
+ '</tbody></table><div class="small-status">Downloaded = measured upstream response bytes fetched in this run. Processed = serialized GeoJSON bytes. Cached = serialized cache payload estimate.</div>';
+}
 async function updateCacheStatus(){
  const records=await cacheAll(),infra=records.filter(x=>String(x.key||'').startsWith('infra:')&&x.value?.geojson),tiles=records.filter(x=>String(x.key||'').startsWith('maptile:')&&x.value?.bytes);
- const featureCount=infra.reduce((n,x)=>n+(x.value.geojson.features?.length||0),0),infraBytes=infra.reduce((n,x)=>n+new TextEncoder().encode(JSON.stringify(x.value.geojson)).length,0),tileBytes=tiles.reduce((n,x)=>n+(x.value.byteLength||x.value.bytes?.byteLength||0),0),totalBytes=infraBytes+tileBytes;
+ const featureCount=infra.reduce((n,x)=>n+(x.value.geojson.features?.length||0),0);
+ const infraBytes=infra.reduce((n,x)=>n+(Number(x.value.cache_bytes)||new TextEncoder().encode(JSON.stringify(x.value.geojson)).length),0);
+ const tileBytes=tiles.reduce((n,x)=>n+(x.value.byteLength||x.value.bytes?.byteLength||0),0),totalBytes=infraBytes+tileBytes;
  const visibleTiles=infrastructureTilesForViewport(),tileKeys=new Set(visibleTiles.map(t=>t.key)),failed=safeParse('context.cacheSyncFailedTasks',[]);
- const a=$('cache-infra-status');if(a)a.textContent=infra.length?`${infra.length} cached geographic tile/layer sets`:'No cached infrastructure tiles yet';
- const b=$('cache-record-count');if(b)b.textContent=`${infra.length} sets · ${fmt(featureCount)} features`;
+ const a=$('cache-infra-status');if(a)a.textContent=infra.length?infra.length+' cached geographic tile/layer sets':'No cached infrastructure tiles yet';
+ const b=$('cache-record-count');if(b)b.textContent=infra.length+' sets · '+fmt(featureCount)+' features';
  const c=$('cache-last-sync');if(c){const saved=Number(LOCAL.getItem('context.cacheLastSync')||0);c.textContent=saved?new Date(saved).toLocaleString():'Not yet synced';}
- const d=$('cache-detail');if(d){const perLayer={},coverage={};for(const row of infra){const parts=String(row.key).split(':'),key=parts[1]||'other',tile=parts.slice(2).join(':');perLayer[key]=(perLayer[key]||0)+(row.value.geojson.features?.length||0);if(tileKeys.has(tile)){coverage[key]??=new Set();coverage[key].add(tile);}}
-  const label=Object.entries(perLayer).map(([k,n])=>`${LAYER_LABELS[k]||k}: ${fmt(n)}`).join(' · '),viewport=visibleTiles.length?Object.entries(coverage).map(([k,set])=>`${LAYER_LABELS[k]||k} ${set.size}/${visibleTiles.length} visible tiles`).join(' · '):'Map viewport unavailable',eventCounts=`Events: ${Object.entries(state.feeds).map(([k,v])=>`${LAYER_LABELS[k]||k} ${v.length}`).join(' · ')}`;
-  d.textContent=(infra.length?`${infra.length} infrastructure tile/layer sets · ${fmt(featureCount)} stored features · ${label}.`:'No infrastructure has been stored yet.')+` Visible-map coverage: ${viewport||'0 cached tiles for the current view'}. ${tiles.length} cached imagery/elevation tiles (${(tileBytes/1048576).toFixed(2)} MB). ${eventCounts}.`;
+ const perLayer={},coverage={};
+ for(const row of infra){
+  const parts=String(row.key).split(':'),key=parts[1]||'other',tile=parts.slice(2).join(':');
+  const cacheBytes=Number(row.value.cache_bytes)||new TextEncoder().encode(JSON.stringify(row.value.geojson)).length;
+  const sourceBytes=Number(row.value.source_bytes)||0,geojsonBytes=Number(row.value.geojson_bytes)||new TextEncoder().encode(JSON.stringify(row.value.geojson)).length;
+  perLayer[key]??={cacheBytes:0,sourceBytes:0,geojsonBytes:0,features:0,tiles:0};
+  perLayer[key].cacheBytes+=cacheBytes;perLayer[key].sourceBytes+=sourceBytes;perLayer[key].geojsonBytes+=geojsonBytes;
+  perLayer[key].features+=row.value.geojson.features?.length||0;perLayer[key].tiles++;
+  if(tileKeys.has(tile)){coverage[key]??=new Set();coverage[key].add(tile);}
+ }
+ renderCacheLayerBreakdown(perLayer);
+ const d=$('cache-detail');if(d){
+  const label=Object.entries(perLayer).map(([k,v])=>(LAYER_LABELS[k]||k)+': '+fmt(v.features)+' features · '+bytesMB(v.cacheBytes)+' cached').join(' · ');
+  const viewport=visibleTiles.length?Object.entries(coverage).map(([k,set])=>(LAYER_LABELS[k]||k)+' '+set.size+'/'+visibleTiles.length+' visible tiles').join(' · '):'Map viewport unavailable';
+  const eventCounts='Events: '+Object.entries(state.feeds).map(([k,v])=>(LAYER_LABELS[k]||k)+' '+v.length).join(' · ');
+  d.textContent=(infra.length?infra.length+' infrastructure tile/layer sets · '+fmt(featureCount)+' stored features · '+label+'.':'No infrastructure has been stored yet.')+' Visible-map coverage: '+(viewport||'0 cached tiles for the current view')+'. '+tiles.length+' cached imagery/elevation tiles ('+bytesMB(tileBytes)+'). '+eventCounts+'.';
  }
  const set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
- set('cache-size-total',`${(totalBytes/1048576).toFixed(2)} MB measured cache payload`);
- set('cache-size-infra',`${(infraBytes/1048576).toFixed(2)} MB · ${infra.length} tile/layer sets · ${fmt(featureCount)} features`);
- const uniqueInfraTiles=new Set(infra.map(x=>String(x.key).split(':').slice(2).join(':'))).size;set('cache-size-tiles',`${uniqueInfraTiles} infrastructure tiles · ${tiles.length} raster overlay tiles`);
- const featureCategories={};for(const row of infra){const key=String(row.key).split(':')[1]||'other';featureCategories[key]=(featureCategories[key]||0)+(row.value.geojson.features?.length||0);}set('cache-feature-categories',Object.entries(featureCategories).map(([k,n])=>`${LAYER_LABELS[k]||k}: ${fmt(n)}`).join(' · ')||'No cached features yet');
- const datasetStorage={};for(const row of infra){const key=String(row.key).split(':')[1]||'other';datasetStorage[key]=(datasetStorage[key]||0)+new TextEncoder().encode(JSON.stringify(row.value.geojson)).length;}for(const row of tiles){const key=row.value.provider||'overlay';datasetStorage[key]=(datasetStorage[key]||0)+(row.value.byteLength||row.value.bytes?.byteLength||0);}set('cache-storage-by-dataset',Object.entries(datasetStorage).map(([k,n])=>`${LAYER_LABELS[k]||MAP_TILE_CACHE_POLICY[k]?.label||k}: ${(n/1048576).toFixed(2)} MB`).join(' · ')||'No geographic cache records yet');
- set('cache-size-overlays',`${(tileBytes/1048576).toFixed(2)} MB · ${tiles.length} imagery / terrain tiles`);
+ set('cache-size-total',bytesMB(totalBytes)+' measured cache payload');
+ set('cache-size-infra',bytesMB(infraBytes)+' · '+infra.length+' tile/layer sets · '+fmt(featureCount)+' features');
+ const uniqueInfraTiles=new Set(infra.map(x=>String(x.key).split(':').slice(2).join(':'))).size;set('cache-size-tiles',uniqueInfraTiles+' infrastructure tiles · '+tiles.length+' raster overlay tiles');
+ set('cache-feature-categories',Object.entries(perLayer).map(([k,v])=>(LAYER_LABELS[k]||k)+': '+fmt(v.features)).join(' · ')||'No cached features yet');
+ const datasetStorage={};
+ for(const row of infra){const key=String(row.key).split(':')[1]||'other';datasetStorage[key]=(datasetStorage[key]||0)+(Number(row.value.cache_bytes)||new TextEncoder().encode(JSON.stringify(row.value.geojson)).length);}
+ for(const row of tiles){const key=row.value.provider||'overlay';datasetStorage[key]=(datasetStorage[key]||0)+(row.value.byteLength||row.value.bytes?.byteLength||0);}
+ set('cache-storage-by-dataset',Object.entries(datasetStorage).map(([k,n])=>(LAYER_LABELS[k]||MAP_TILE_CACHE_POLICY[k]?.label||k)+': '+bytesMB(n)).join(' · ')||'No geographic cache records yet');
+ set('cache-size-overlays',bytesMB(tileBytes)+' · '+tiles.length+' imagery / terrain tiles');
  set('cache-last-sync-data',LOCAL.getItem('context.cacheLastSync')?new Date(Number(LOCAL.getItem('context.cacheLastSync'))).toLocaleString():'Not yet synced');
  set('cache-last-attempt',LOCAL.getItem('context.cacheLastAttempt')?new Date(Number(LOCAL.getItem('context.cacheLastAttempt'))).toLocaleString():'Not yet attempted');
- set('cache-failed-count',`${failed.length} failed or incomplete tile/layer checks`);
- const details=safeParse('context.cacheSyncFailureDetails',{}),failText=failed.length?failed.slice(0,250).map(x=>{const split=x.indexOf(':');const key=x.slice(0,split),tile=x.slice(split+1);return `${key} · ${tile} · ${details[x]||'No error detail recorded'}`;}).join('\\n'):'No failed or incomplete checks are recorded.';const failList=$('cache-failed-list');if(failList)failList.textContent=failText;const failListData=$('cache-failed-list-data');if(failListData)failListData.textContent=failText;
- try{const estimate=await navigator.storage?.estimate?.();if(estimate){set('cache-origin-usage',`${(estimate.usage/1048576).toFixed(2)} MB used of ${(estimate.quota/1048576).toFixed(0)} MB estimated origin quota`);}}catch{}
+ set('cache-failed-count',failed.length+' failed or incomplete tile/layer checks');
+ const details=safeParse('context.cacheSyncFailureDetails',{}),failText=failed.length?failed.slice(0,250).map(x=>{const split=x.indexOf(':');const key=x.slice(0,split),tile=x.slice(split+1);return key+' · '+tile+' · '+(details[x]||'No error detail recorded');}).join('\n'):'No failed or incomplete checks are recorded.';
+ const failList=$('cache-failed-list');if(failList)failList.textContent=failText;const failListData=$('cache-failed-list-data');if(failListData)failListData.textContent=failText;
+ try{const estimate=await navigator.storage?.estimate?.();if(estimate)set('cache-origin-usage',bytesMB(estimate.usage)+' used of '+(estimate.quota/1048576).toFixed(0)+' MB estimated origin quota');}catch{}
 }
-
-function updateSyncProgress(done,total,stage,startedAt,detail=''){
- const pct=total?Math.min(100,Math.round(done/total*100)):0,elapsed=(Date.now()-startedAt)/1000,rate=done>0?elapsed/done:0,remaining=done>0?Math.max(0,(total-done)*rate):null;
+function updateSyncProgress(done,total,stage,startedAt,detail,stats){
+ const pct=total?Math.min(100,Math.round(done/total*100)):0,elapsed=(Date.now()-startedAt)/1000;
+ const upstream=Object.values(stats||{}).reduce((n,x)=>n+x.upstreamBytes,0);
+ const remainingByLayer=Object.values(stats||{}).filter(x=>x.queued>x.done);
+ let remainingBytes=0,unknown=false;
+ for(const row of remainingByLayer){
+  const avg=row.historyAverage||(row.success?row.sourceBytes/row.success:0);
+  if(avg>0)remainingBytes+=(row.queued-row.done)*avg;else unknown=true;
+ }
+ const rate=elapsed>=5?upstream/elapsed:0;
  const fill=$('cache-sync-fill'),percent=$('cache-sync-percent'),stageEl=$('cache-sync-stage'),detailEl=$('cache-sync-detail'),eta=$('cache-sync-eta');
- if(fill)fill.style.width=`${pct}%`;if(percent)percent.textContent=`${pct}%`;if(stageEl)stageEl.textContent=stage;if(detailEl)detailEl.textContent=detail||`${done} of ${total} tile/layer checks completed`;
- if(eta){if(remaining===null)eta.textContent='Estimating remaining time…';else if(remaining<5)eta.textContent='Less than 5 seconds';else{const secs=Math.ceil(remaining);eta.textContent=`Estimated remaining: ${Math.floor(secs/60)}m ${secs%60}s`;}}
+ if(fill)fill.style.width=pct+'%';if(percent)percent.textContent=pct+'%';if(stageEl)stageEl.textContent=stage;if(detailEl)detailEl.textContent=detail||done+' of '+total+' tile/layer checks completed';
+ if(eta){
+  if(!remainingByLayer.length)eta.textContent='No remaining tasks';
+  else if(unknown||elapsed<5||upstream===0||rate<=0)eta.textContent='Measuring size and throughput; remaining size is not yet known';
+  else eta.textContent=bytesMB(remainingBytes)+' estimated remaining · about '+Math.max(1,Math.ceil(remainingBytes/rate/60))+' min at measured throughput';
+ }
+ renderSyncLayerBreakdown(stats||{});
 }
-async function runInfrastructurePrefetch(){
- const progress=$('cache-sync-progress'),active=[...INFRA_KEYS],tiles=infrastructureTilesForViewport(),allTasks=active.flatMap(key=>tiles.map(tile=>({key,tile}))),records=await cacheAll(),recordMap=new Map(records.filter(x=>String(x.key||'').startsWith('infra:')).map(x=>[x.key,x]));
- const now=Date.now(),tasks=allTasks.filter(({key,tile})=>{const cacheKey=`infra:${key}:${tile.key}`,row=recordMap.get(cacheKey);return !row?.value?.geojson||now-(row.savedAt||0)>=CACHE_TTL;});
- const retained=allTasks.length-tasks.length,total=tasks.length,startedAt=Date.now();LOCAL.setItem('context.cacheLastAttempt',String(startedAt));
- if(progress)progress.hidden=false;
- if(!total){updateSyncProgress(0,0,'Geographic cache is current',startedAt,`${retained} cached tile/layer checks retained · no incomplete or expired checks require retrieval.`);if($('cache-sync-fill'))$('cache-sync-fill').style.width='100%';if($('cache-sync-percent'))$('cache-sync-percent').textContent='100%';if($('cache-sync-eta'))$('cache-sync-eta').textContent='No work required';await updateCacheStatus();return{total:allTasks.length,checked:0,success:retained,failed:safeParse('context.cacheSyncFailedTasks',[]),failedCurrent:[],tiles:tiles.length,categories:active.length,retained};}
- updateSyncProgress(0,total,'Preparing selective geographic synchronisation',startedAt,`${retained} successful cached checks retained · ${total} missing, failed or expired checks queued`);
- let done=0,success=0,failed=[];let cursor=0;
- const workers=Array.from({length:2},async()=>{while(cursor<tasks.length){const {key,tile}=tasks[cursor++];updateSyncProgress(done,total,`Synchronising ${LAYER_LABELS[key]||key}`,startedAt,`Checking ${tile.key} · ${done} of ${total} queued checks · ${retained} retained`);const ok=await loadInfrastructureTile(key,tile,false);done++;if(ok)success++;else failed.push(`${key}:${tile.key}`);updateSyncProgress(done,total,`Synchronising ${LAYER_LABELS[key]||key}`,startedAt,`${done} of ${total} queued checks completed · ${success} successful · ${failed.length} failed · ${retained} cached checks retained`);}});
+async function runInfrastructurePrefetchOnce(requestedLayers){
+ const active=[...new Set((requestedLayers||[]).filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key]))];
+ const tiles=infrastructureTilesForViewport(),records=await cacheAll(),recordMap=new Map(records.filter(x=>String(x.key||'').startsWith('infra:')).map(x=>[x.key,x]));
+ const startedAt=Date.now();LOCAL.setItem('context.cacheLastAttempt',String(startedAt));
+ const stats={},history={},retryState=safeParse('context.cacheSyncRetryState',{}),tasks=[];
+ for(const key of active){
+  stats[key]={queued:0,done:0,success:0,failed:0,split:0,upstreamBytes:0,sourceBytes:0,geojsonBytes:0,localResponseBytes:0,cacheBytes:0,cachedBytes:0,features:0,provider:'Measuring',historyAverage:0};
+ }
+ for(const row of records){
+  if(!String(row.key||'').startsWith('infra:')||!row.value?.geojson)continue;
+  const key=String(row.key).split(':')[1];if(!stats[key])continue;
+  stats[key].cachedBytes+=Number(row.value.cache_bytes)||new TextEncoder().encode(JSON.stringify(row.value.geojson)).length;
+  if(Number(row.value.source_bytes)>0){history[key]??={bytes:0,count:0};history[key].bytes+=Number(row.value.source_bytes);history[key].count++;}
+ }
+ for(const key of active)if(history[key]?.count)stats[key].historyAverage=history[key].bytes/history[key].count;
+ let retained=0,cooldown=0;
+ function enqueueTile(key,tile){
+  const tileKey=infrastructureTileKey(tile),cacheKey='infra:'+key+':'+tileKey,row=recordMap.get(cacheKey);
+  if(row?.value?.geojson&&(Date.now()-(row.savedAt||0)<CACHE_TTL)){retained++;return;}
+  if(Array.isArray(row?.value?.children)&&row.value.children.length){
+   for(const child of row.value.children)enqueueTile(key,{...child,key:infrastructureTileKey(child)});
+   return;
+  }
+  const retry=retryState[key+':'+tileKey];
+  if(retry&&Number(retry.nextRetryAt)>Date.now()){cooldown++;return;}
+  tasks.push({key,tile:{...tile,key:tileKey},tileKey});stats[key].queued++;
+ }
+ for(const key of active)for(const tile of tiles)enqueueTile(key,tile);
+ const progress=$('cache-sync-progress');if(progress)progress.hidden=false;
+ if(!active.length){
+  updateSyncProgress(0,0,'No infrastructure layers selected',startedAt,'Enable only the infrastructure layers you need in Map Controls. No Overpass requests were sent.',{});
+  if($('cache-sync-eta'))$('cache-sync-eta').textContent='No layers selected';
+  await updateCacheStatus();return{total:0,checked:0,success:0,failed:safeParse('context.cacheSyncFailedTasks',[]),failedCurrent:[],tiles:tiles.length,categories:0,retained:0,cooldown:0};
+ }
+ if(!tasks.length){
+  const stage=cooldown?'Provider cooldown — incomplete checks deferred':'Geographic cache is current';
+  const detail=retained+' cached tile/layer checks retained · '+cooldown+' checks waiting for provider cooldown.';
+  updateSyncProgress(0,0,stage,startedAt,detail,stats);
+  if($('cache-sync-eta'))$('cache-sync-eta').textContent=cooldown?'Retry after the recorded cooldown':'No work required';
+  await updateCacheStatus();return{total:active.length*tiles.length,checked:0,success:retained,failed:safeParse('context.cacheSyncFailedTasks',[]),failedCurrent:[],tiles:tiles.length,categories:active.length,retained,cooldown};
+ }
+ let total=tasks.length,done=0,success=0,cursor=0;const queue=tasks.slice(),failed=[],attemptedKeys=new Set();
+ updateSyncProgress(0,total,'Preparing selected-layer synchronisation',startedAt,retained+' cached checks retained · '+cooldown+' checks deferred · '+total+' requests queued across '+active.length+' enabled layers.',stats);
+ const workers=Array.from({length:2},async()=>{
+  while(cursor<queue.length){
+   const task=queue[cursor++],key=task.key,tile=task.tile,tileKey=task.tileKey,id=key+':'+tileKey;
+   if(!state.layerEnabled[key]){done++;stats[key].done++;attemptedKeys.add(id);updateSyncProgress(done,total,'Layer disabled',startedAt,'Skipped '+id+' because the layer was disabled during synchronisation.',stats);continue;}
+   const result=await loadInfrastructureTile(key,tile,false);done++;stats[key].done++;attemptedKeys.add(id);
+   if(result.split){
+    stats[key].split++;stats[key].sourceBytes+=result.sourceBytes||0;stats[key].upstreamBytes+=result.upstreamBytes||0;stats[key].localResponseBytes+=result.localResponseBytes||0;stats[key].provider=result.provider||stats[key].provider;
+    const children=[];
+    for(const child of result.children){const childTile={...child,key:infrastructureTileKey(child)};const before=tasks.length;enqueueTile(key,childTile);if(tasks.length>before){const added=tasks[tasks.length-1];children.push(added);queue.push(added);total++;}}
+    const parentKey='infra:'+key+':'+tileKey;recordMap.set(parentKey,{key:parentKey,value:{children:result.children},savedAt:Date.now()});
+   }else if(result.ok){
+    success++;stats[key].success++;stats[key].sourceBytes+=result.sourceBytes||0;stats[key].upstreamBytes+=result.upstreamBytes||0;stats[key].geojsonBytes+=result.geojsonBytes||0;stats[key].localResponseBytes+=result.localResponseBytes||0;stats[key].cacheBytes+=result.cacheBytes||0;stats[key].features+=result.featureCount||0;stats[key].provider=result.provider||stats[key].provider;
+    const ck='infra:'+key+':'+tileKey,record=await cacheGet(ck);if(record)recordMap.set(ck,record);
+   }else{
+    stats[key].failed++;failed.push(id);
+    if(result.error?.retryAfterSeconds)retryState[id]={...(retryState[id]||{}),retryAfterSeconds:result.error.retryAfterSeconds};
+   }
+   updateSyncProgress(done,total,'Synchronising '+(LAYER_LABELS[key]||key),startedAt,done+' of '+total+' checks completed · '+success+' successful · '+failed.length+' failed · '+retained+' cached · '+cooldown+' deferred.',stats);
+  }
+ });
  await Promise.all(workers);
- const previousFailed=safeParse('context.cacheSyncFailedTasks',[]),checkedKeys=new Set(tasks.map(({key,tile})=>`${key}:${tile.key}`)),failedNow=[...previousFailed.filter(x=>!checkedKeys.has(x)),...failed];
- LOCAL.setItem('context.cacheSyncFailedTasks',JSON.stringify(failedNow));
+ const previousFailed=safeParse('context.cacheSyncFailedTasks',[]),failedNow=[...previousFailed.filter(x=>!attemptedKeys.has(x)),...failed];
+ LOCAL.setItem('context.cacheSyncFailedTasks',JSON.stringify([...new Set(failedNow)]));
+ LOCAL.setItem('context.cacheSyncRetryState',JSON.stringify(retryState));
  if(success)LOCAL.setItem('context.cacheLastSync',String(Date.now()));
- LOCAL.setItem('context.cacheSyncLastResult',JSON.stringify({completedAt:Date.now(),total:allTasks.length,checked:total,success:success+retained,retained,failed:failedNow.length,tiles:tiles.length,categories:active.length}));
+ LOCAL.setItem('context.cacheSyncLastResult',JSON.stringify({completedAt:Date.now(),total,checked:done,success:success+retained,retained,failed:failedNow.length,tiles:tiles.length,categories:active.length,upstreamBytes:Object.values(stats).reduce((n,x)=>n+x.upstreamBytes,0)}));
  await updateCacheStatus();
- updateSyncProgress(total,total,failedNow.length?'Synchronisation completed with errors':'Synchronisation complete',startedAt,`${success} updated or validated · ${retained} successful cached checks retained · ${failedNow.length} failed or incomplete checks remain in the recorded cache`);
- if($('cache-sync-eta'))$('cache-sync-eta').textContent=failedNow.length?'Retry incomplete checks; successful cached tiles will be skipped.':'Complete';
- return{total:allTasks.length,checked:total,success:success+retained,failed:failedNow,failedCurrent:failed,tiles:tiles.length,categories:active.length,retained};
+ updateSyncProgress(done,total,failedNow.length?'Synchronisation completed with errors':'Synchronisation complete',startedAt,success+' tiles downloaded or validated · '+retained+' cached checks retained · '+cooldown+' deferred · '+failedNow.length+' failed/incomplete checks remain.',stats);
+ if($('cache-sync-eta'))$('cache-sync-eta').textContent=failedNow.length?'Retry only incomplete checks after the recorded cooldown.':'Complete';
+ return{total,checked:done,success:success+retained,failed:failedNow,failedCurrent:failed,tiles:tiles.length,categories:active.length,retained,cooldown,stats};
 }
-async function refreshDataCache(){const btn=$('refresh-data-cache');if(btn)btn.disabled=true;try{const result=await runInfrastructurePrefetch();const message=`Visible map coverage: ${result.tiles} geographic tiles · ${result.success}/${result.total} successful · ${result.retained} retained without redownload.`;notify(result.failed.length?`${message} ${result.failed.length} incomplete checks remain; retry when the source is available.`:message);}catch(e){notify(`Synchronisation interrupted: ${e.message}. Previously cached data was retained.`);}finally{if(btn)btn.disabled=false;await updateCacheStatus();}}
-let infraMoveTimer=null; let infrastructureSyncTimer=null;
-function scheduleInfrastructureSync(){if(infrastructureSyncTimer)clearTimeout(infrastructureSyncTimer);infrastructureSyncTimer=setTimeout(async()=>{try{await runInfrastructurePrefetch();}catch(e){console.warn('Scheduled geographic cache check failed',e);}scheduleInfrastructureSync();},24*60*60*1000);}
-
+let infrastructureSyncPromise=null;
+const pendingInfrastructureLayers=new Set();
+async function runInfrastructurePrefetch(requestedLayers=null){
+ const requested=requestedLayers===null?[...INFRA_KEYS].filter(key=>state.layerEnabled[key]):requestedLayers.filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key]);
+ if(infrastructureSyncPromise){requested.forEach(key=>pendingInfrastructureLayers.add(key));return infrastructureSyncPromise;}
+ infrastructureSyncPromise=(async()=>{
+  let layers=requested,result=null;
+  do{
+   result=await runInfrastructurePrefetchOnce(layers);
+   layers=[...pendingInfrastructureLayers].filter(key=>state.layerEnabled[key]);pendingInfrastructureLayers.clear();
+  }while(layers.length);
+  return result;
+ })().finally(()=>{infrastructureSyncPromise=null;});
+ return infrastructureSyncPromise;
+}
+async function refreshDataCache(){
+ const btn=$('refresh-data-cache');if(btn)btn.disabled=true;
+ try{const result=await runInfrastructurePrefetch();const message='Visible map: '+result.tiles+' geographic tiles · '+result.success+'/'+result.total+' successful/retained · '+result.retained+' cached without redownload.';
+  notify(result.failed.length?message+' '+result.failed.length+' incomplete checks remain.':message);
+ }catch(error){notify('Synchronisation interrupted: '+error.message+'. Existing cached data was retained.');}
+ finally{if(btn)btn.disabled=false;await updateCacheStatus();}
+}
+let infraMoveTimer=null,infrastructureSyncTimer=null;
+function scheduleInfrastructurePrefetch(layers=null){
+ const selected=layers===null?[...INFRA_KEYS].filter(key=>state.layerEnabled[key]):layers.filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key]);
+ selected.forEach(key=>pendingInfrastructureLayers.add(key));
+ if(infraMoveTimer)clearTimeout(infraMoveTimer);
+ infraMoveTimer=setTimeout(()=>{
+  const queued=[...pendingInfrastructureLayers];pendingInfrastructureLayers.clear();
+  if(queued.length)runInfrastructurePrefetch(queued).catch(error=>console.warn('Scheduled infrastructure sync failed',error));
+ },280);
+}
+function scheduleInfrastructureSync(){
+ if(infrastructureSyncTimer)clearTimeout(infrastructureSyncTimer);
+ infrastructureSyncTimer=setTimeout(async()=>{try{await runInfrastructurePrefetch();}catch(error){console.warn('Scheduled geographic cache check failed',error);}scheduleInfrastructureSync();},24*60*60*1000);
+}
 function initMap(){installPersistentMapTileCache();if(!window.WebGLRenderingContext){$('map-loading').textContent='This browser does not support WebGL map rendering.';return;}const style=LOCAL.getItem('context.mapStyle')||'dark';state.map.style=style;state.map.language=LOCAL.getItem('context.mapLanguage')||'en';if(!LOCAL.getItem('context.mapLanguage'))LOCAL.setItem('context.mapLanguage','en');$('map-style').value=style;$('map-language').value=state.map.language;$('toggle-bathymetry').classList.toggle('active',state.map.bathymetry);const map=new maplibregl.Map({container:'maplibre-map',style:MAP_STYLES[style]||MAP_STYLES.dark,center:[18,5],zoom:2,attributionControl:false,renderWorldCopies:true,maxPitch:70});state.map.instance=map;map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:MAP_ATTR}),'bottom-right');map.addControl(new maplibregl.ScaleControl({maxWidth:120,unit:'metric'}),'bottom-left');map.on('load',()=>{state.map.loaded=true;$('map-loading').classList.add('hidden');state.map.language=LOCAL.getItem('context.mapLanguage')||'en';$('map-language').value=state.map.language;installMapSources();renderLayerControls();bindInfrastructureClicks();updateMapCentre(5,18);restoreInfrastructureCache().then(async()=>{await updateCacheStatus();await runInfrastructurePrefetch();scheduleInfrastructureSync();});requestAnimationFrame(()=>{if(state.map.language==='en')changeMapLanguage('en');});});map.on('style.load',()=>{if(state.map.loaded){installMapSources();requestAnimationFrame(()=>{applyMapLanguage();});}});map.on('error',e=>{const msg=e?.error?.message||'Map resource failed to load.';if($('map-loading')&&!state.map.loaded){$('map-loading').textContent=`Map resource error: ${msg}`;}});map.on('move',()=>{const c=map.getCenter();updateMapCentre(c.lat,c.lng,false);});map.on('moveend',()=>{const c=map.getCenter();state.map.lat=c.lat;state.map.lon=c.lng;state.map.zoom=map.getZoom();clearTimeout(infraMoveTimer);infraMoveTimer=setTimeout(()=>{for(const key of INFRA_KEYS){if(state.layerEnabled[key])loadInfrastructure(key);}},280); });map.on('zoomend',()=>{state.map.zoom=map.getZoom();});map.on('mousemove',e=>{$('map-coords').textContent=`LAT ${e.lngLat.lat.toFixed(4)} · LON ${e.lngLat.lng.toFixed(4)}`;if(state.map.drawStart){const d=haversine(state.map.drawStart,{lat:e.lngLat.lat,lon:e.lngLat.lng});state.map.previewCircle={lat:state.map.drawStart.lat,lon:state.map.drawStart.lon,radiusKm:d};updateCircles();}});map.on('mousedown',e=>{if(state.map.mode!=='radius')return;state.map.drawStart={lat:e.lngLat.lat,lon:e.lngLat.lng};state.map.previewCircle={lat:e.lngLat.lat,lon:e.lngLat.lng,radiusKm:0.01};map.dragPan.disable();});map.on('mouseup',e=>{if(!state.map.drawStart)return;const start=state.map.drawStart,end={lat:e.lngLat.lat,lon:e.lngLat.lng},km=haversine(start,end);state.map.drawStart=null;state.map.previewCircle=null;map.dragPan.enable();if(km>=0.05)createCircle(start.lat,start.lon,km);else updateCircles();});map.on('click',e=>{if(state.map.mode!=='radius')updateMapCentre(e.lngLat.lat,e.lngLat.lng,false);});map.once('idle',()=>{if(style==='topographic')toggleTerrain(true);});}
 function mapSize(){const m=state.map.instance;if(!m)return;try{m.resize();m.triggerRepaint();}catch(e){console.debug('Map resize deferred',e);}}
 window.addEventListener('resize',mapSize);
