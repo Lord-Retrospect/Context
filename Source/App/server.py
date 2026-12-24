@@ -11,6 +11,7 @@ import io
 import json
 import mimetypes
 import os
+import random
 import re
 import sqlite3
 import threading
@@ -24,6 +25,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
@@ -185,6 +187,17 @@ def cached(key: str, ttl: int, loader: Callable[[], dict[str, Any]]) -> dict[str
             return out
     try:
         payload = loader()
+        if payload.get("status") in {"unavailable", "error"}:
+            with CACHE_LOCK:
+                old = CACHE.get(key)
+            if old:
+                out = dict(old["payload"])
+                out.update(cache="stale", cache_age_seconds=int(now - old["stored_at"]),
+                           warning=payload.get("error") or "Refresh failed; showing last successful cached data.",
+                           retry_after_seconds=payload.get("retry_after_seconds"),
+                           provider_errors=payload.get("provider_errors") or payload.get("provider_errors"))
+                return out
+            return payload
         with CACHE_LOCK:
             CACHE[key] = {"stored_at": now, "payload": payload}
         out = dict(payload)
@@ -984,6 +997,228 @@ OVERPASS_DIAGNOSTIC_ENDPOINTS = [
     ("Private.Coffee", "overpass.private.coffee"),
 ]
 
+OVERPASS_PROVIDERS = [
+    {"name": "Africa regional", "host": "ovp.dresel.systems", "url": "https://ovp.dresel.systems/api-af/interpreter", "africa_only": True},
+    {"name": "Kumi", "host": "overpass.kumi.systems", "url": "https://overpass.kumi.systems/api/interpreter"},
+    {"name": "Overpass API", "host": "overpass-api.de", "url": "https://overpass-api.de/api/interpreter"},
+    {"name": "Private.Coffee", "host": "overpass.private.coffee", "url": "https://overpass.private.coffee/api/interpreter"},
+]
+OVERPASS_LOCK = threading.RLock()
+OVERPASS_PROVIDER_STATE: dict[str, dict[str, Any]] = {}
+OVERPASS_SEMAPHORES = {item["host"]: threading.BoundedSemaphore(1) for item in OVERPASS_PROVIDERS}
+OVERPASS_TASK_LOCKS: dict[str, threading.Lock] = {}
+MAX_OVERPASS_RESPONSE_BYTES = 8_000_000
+MAX_OVERPASS_FEATURES = 3000
+MIN_OVERPASS_TILE_WIDTH = 4.5
+MIN_OVERPASS_TILE_HEIGHT = 3.0
+
+
+class OverpassRequestError(RuntimeError):
+    def __init__(self, provider: str, message: str, status: int | None = None,
+                 retry_after_seconds: float | None = None, content_type: str = "",
+                 received_bytes: int = 0, declared_bytes: int | None = None,
+                 elapsed_ms: int = 0, excerpt: str = ""):
+        super().__init__(message)
+        self.provider = provider
+        self.status = status
+        self.retry_after_seconds = retry_after_seconds
+        self.content_type = content_type
+        self.received_bytes = received_bytes
+        self.declared_bytes = declared_bytes
+        self.elapsed_ms = elapsed_ms
+        self.excerpt = excerpt
+
+
+class OverpassTooLargeError(RuntimeError):
+    def __init__(self, provider: str, source_bytes: int, content_type: str,
+                 elapsed_ms: int, http_status: int = 200):
+        super().__init__(f"Overpass response exceeded {MAX_OVERPASS_RESPONSE_BYTES} bytes.")
+        self.provider = provider
+        self.source_bytes = source_bytes
+        self.content_type = content_type
+        self.elapsed_ms = elapsed_ms
+        self.http_status = http_status
+
+
+class OverpassUnavailable(RuntimeError):
+    def __init__(self, message: str, retry_after_seconds: float | None,
+                 provider_errors: list[dict[str, Any]]):
+        super().__init__(message)
+        self.retry_after_seconds = retry_after_seconds
+        self.provider_errors = provider_errors
+
+
+def _retry_after_seconds(value: str | None) -> float | None:
+    if not value:
+        return None
+    try:
+        return max(0.0, float(value.strip()))
+    except (TypeError, ValueError):
+        try:
+            return max(0.0, (parsedate_to_datetime(value).timestamp() - time.time()))
+        except Exception:
+            return None
+
+
+def _overpass_record_failure(host: str, status: int | None, retry_after: float | None, error: str) -> float:
+    with OVERPASS_LOCK:
+        item = OVERPASS_PROVIDER_STATE.setdefault(host, {"failures": 0, "successes": 0, "cooldown_until": 0.0})
+        item["failures"] = int(item.get("failures", 0)) + 1
+        item["last_error"] = error[:500]
+        item["last_status"] = status
+        base = min(900.0, 30.0 * (2 ** min(item["failures"] - 1, 5)))
+        if status == 429:
+            base = max(base, 60.0)
+        elif status in {502, 503, 504}:
+            base = max(base, 45.0)
+        delay = max(base * random.uniform(0.85, 1.15), retry_after or 0.0)
+        item["cooldown_until"] = time.time() + delay
+        return delay
+
+
+def _overpass_record_success(host: str, elapsed_ms: int, source_bytes: int) -> None:
+    with OVERPASS_LOCK:
+        item = OVERPASS_PROVIDER_STATE.setdefault(host, {"failures": 0, "successes": 0, "cooldown_until": 0.0})
+        item["successes"] = int(item.get("successes", 0)) + 1
+        item["failures"] = 0
+        item["cooldown_until"] = 0.0
+        item["last_success"] = utc_now()
+        item["last_elapsed_ms"] = elapsed_ms
+        item["last_source_bytes"] = source_bytes
+        item["last_error"] = None
+        item["last_status"] = 200
+
+
+def overpass_task_lock(key: str) -> threading.Lock:
+    with OVERPASS_LOCK:
+        return OVERPASS_TASK_LOCKS.setdefault(key, threading.Lock())
+
+
+def overpass_provider_diagnostics() -> list[dict[str, Any]]:
+    now = time.time()
+    with OVERPASS_LOCK:
+        rows = []
+        for provider in OVERPASS_PROVIDERS:
+            state = dict(OVERPASS_PROVIDER_STATE.get(provider["host"], {}))
+            until = float(state.get("cooldown_until") or 0)
+            rows.append({"name": provider["name"], "host": provider["host"],
+                         "failures": state.get("failures", 0), "successes": state.get("successes", 0),
+                         "cooldown_seconds": max(0, int(until - now)), "last_success": state.get("last_success"),
+                         "last_status": state.get("last_status"), "last_elapsed_ms": state.get("last_elapsed_ms"),
+                         "last_source_bytes": state.get("last_source_bytes"), "last_error": state.get("last_error")})
+        return rows
+
+
+def _fetch_overpass_provider(provider: dict[str, Any], body: bytes) -> tuple[bytes, dict[str, Any]]:
+    host = provider["host"]
+    started = time.monotonic()
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded"}
+    request = urllib.request.Request(provider["url"], data=body, headers=headers, method="POST")
+    for context in _ssl_contexts():
+        try:
+            with urllib.request.urlopen(request, timeout=30, context=context) as response:
+                content_type = response.headers.get("Content-Type", "")
+                declared = None
+                try:
+                    declared = int(response.headers.get("Content-Length") or 0) or None
+                except (TypeError, ValueError):
+                    declared = None
+                elapsed = int((time.monotonic() - started) * 1000)
+                if declared and declared > MAX_OVERPASS_RESPONSE_BYTES:
+                    raise OverpassTooLargeError(provider["name"], declared, content_type, elapsed)
+                raw = response.read(MAX_OVERPASS_RESPONSE_BYTES + 1)
+                elapsed = int((time.monotonic() - started) * 1000)
+                if len(raw) > MAX_OVERPASS_RESPONSE_BYTES:
+                    raise OverpassTooLargeError(provider["name"], len(raw), content_type, elapsed)
+                return raw, {"provider": provider["name"], "provider_host": host, "http_status": response.status,
+                             "content_type": content_type, "source_bytes": len(raw), "elapsed_ms": elapsed}
+        except urllib.error.HTTPError as exc:
+            excerpt = ""
+            try:
+                excerpt = exc.read(700).decode("utf-8", errors="replace").strip().replace("\n", " ")
+            except Exception:
+                pass
+            retry_after = _retry_after_seconds(exc.headers.get("Retry-After") if exc.headers else None)
+            elapsed = int((time.monotonic() - started) * 1000)
+            raise OverpassRequestError(provider["name"], f"HTTP {exc.code}: {excerpt[:320] or exc.reason}",
+                                       exc.code, retry_after, (exc.headers.get("Content-Type", "") if exc.headers else ""),
+                                       0, None, elapsed, excerpt[:320]) from exc
+        except urllib.error.URLError as exc:
+            reason = getattr(exc, "reason", exc)
+            if "CERTIFICATE_VERIFY_FAILED" in str(reason):
+                continue
+            elapsed = int((time.monotonic() - started) * 1000)
+            raise OverpassRequestError(provider["name"], f"Connection error: {reason}", None, None, "", 0, None, elapsed) from exc
+        except TimeoutError as exc:
+            elapsed = int((time.monotonic() - started) * 1000)
+            raise OverpassRequestError(provider["name"], "Request timed out.", 504, None, "", 0, None, elapsed) from exc
+    elapsed = int((time.monotonic() - started) * 1000)
+    raise OverpassRequestError(provider["name"], "TLS certificate validation failed.", None, None, "", 0, None, elapsed)
+
+
+def fetch_overpass(body: bytes, bbox: tuple[float, float, float, float]) -> tuple[bytes | None, dict[str, Any], list[dict[str, Any]]]:
+    west, south, east, north = bbox
+    center_lat, center_lon = (south + north) / 2, (west + east) / 2
+    candidates = [p for p in OVERPASS_PROVIDERS if not p.get("africa_only") or (-36 <= center_lat <= 38 and -20 <= center_lon <= 60)]
+    now = time.time()
+    available = []
+    errors: list[dict[str, Any]] = []
+    for provider in candidates:
+        host = provider["host"]
+        with OVERPASS_LOCK:
+            state = dict(OVERPASS_PROVIDER_STATE.get(host, {}))
+        cooldown = float(state.get("cooldown_until") or 0)
+        if cooldown > now:
+            errors.append({"provider": provider["name"], "status": state.get("last_status"),
+                           "retry_after_seconds": int(cooldown - now), "error": "Provider is cooling down."})
+            continue
+        semaphore = OVERPASS_SEMAPHORES[host]
+        if not semaphore.acquire(blocking=False):
+            errors.append({"provider": provider["name"], "error": "Provider already has an active request.", "retry_after_seconds": 5})
+            continue
+        available.append((provider, semaphore))
+    if not available:
+        retry_values = [e.get("retry_after_seconds") for e in errors if e.get("retry_after_seconds") is not None]
+        retry = min(retry_values) if retry_values else 5
+        raise OverpassUnavailable("All Overpass providers are cooling down or already at their concurrency limit.",
+                                  float(retry), errors)
+    attempts = 0
+    last_meta: dict[str, Any] = {}
+    for provider, semaphore in available:
+        if attempts >= 2:
+            semaphore.release()
+            continue
+        attempts += 1
+        try:
+            raw, meta = _fetch_overpass_provider(provider, body)
+            _overpass_record_success(provider["host"], meta["elapsed_ms"], len(raw))
+            meta["attempts"] = attempts
+            meta["provider_errors"] = errors
+            return raw, meta, errors
+        except OverpassTooLargeError as exc:
+            _overpass_record_success(provider["host"], exc.elapsed_ms, exc.source_bytes)
+            meta = {"provider": exc.provider, "provider_host": provider["host"], "http_status": exc.http_status,
+                    "content_type": exc.content_type, "source_bytes": exc.source_bytes, "elapsed_ms": exc.elapsed_ms,
+                    "attempts": attempts, "too_large": True, "provider_errors": errors}
+            return None, meta, errors
+        except OverpassRequestError as exc:
+            delay = _overpass_record_failure(provider["host"], exc.status, exc.retry_after_seconds, str(exc))
+            error = {"provider": exc.provider, "status": exc.status, "content_type": exc.content_type,
+                     "elapsed_ms": exc.elapsed_ms, "retry_after_seconds": int(delay), "error": str(exc),
+                     "excerpt": exc.excerpt}
+            errors.append(error)
+            last_meta = {"provider": exc.provider, "provider_host": provider["host"], "http_status": exc.status,
+                         "content_type": exc.content_type, "source_bytes": exc.received_bytes,
+                         "elapsed_ms": exc.elapsed_ms}
+        finally:
+            semaphore.release()
+    retry_values = [e.get("retry_after_seconds") for e in errors if e.get("retry_after_seconds") is not None]
+    retry = min(retry_values) if retry_values else 30
+    detail = " | ".join(f"{e.get('provider')}: {e.get('error')}" for e in errors)
+    raise OverpassUnavailable("No Overpass provider returned a usable response. " + detail, float(retry), errors)
+
+
+
 def diagnose_overpass_tls() -> dict[str, Any]:
     """Test certificate-verified TLS handshakes without sending map queries."""
     trust_contexts: list[tuple[str, ssl.SSLContext]] = [("Windows/Python system trust", ssl.create_default_context())]
@@ -1020,6 +1255,22 @@ def diagnose_overpass_tls() -> dict[str, Any]:
     return {"status": "ok", "source": "Local certificate-verified TLS handshake test", "retrieved_at": utc_now(),
             "certificate_verification_enabled": True, "items": results}
 
+def _split_overpass_bbox(bbox: tuple[float, float, float, float]) -> list[dict[str, float]]:
+    west, south, east, north = bbox
+    mid_lon, mid_lat = (west + east) / 2, (south + north) / 2
+    return [
+        {"west": west, "south": south, "east": mid_lon, "north": mid_lat},
+        {"west": mid_lon, "south": south, "east": east, "north": mid_lat},
+        {"west": west, "south": mid_lat, "east": mid_lon, "north": north},
+        {"west": mid_lon, "south": mid_lat, "east": east, "north": north},
+    ]
+
+
+def _split_is_allowed(bbox: tuple[float, float, float, float]) -> bool:
+    west, south, east, north = bbox
+    return (east - west) > MIN_OVERPASS_TILE_WIDTH and (north - south) > MIN_OVERPASS_TILE_HEIGHT
+
+
 def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> dict[str, Any]:
     if layer not in INFRA_LAYER_TAGS:
         raise ValueError("Unknown infrastructure layer.")
@@ -1030,40 +1281,70 @@ def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> 
         raise ValueError("Infrastructure cache tiles are limited to 18° × 12°. Context subdivides larger views into reusable geographic tiles.")
     element_type, selector = INFRA_LAYER_TAGS[layer]
     bbox_text = f"{south:.5f},{west:.5f},{north:.5f},{east:.5f}"
-    if layer == "bridges-tunnels":
-        selectors = f'way["bridge"]({bbox_text});way["tunnel"]({bbox_text});'
-    elif layer == "submarine-cables":
+    if layer == "submarine-cables":
         selectors = f'way["communication:line"]({bbox_text});way["seamark:type"="cable_submarine"]({bbox_text});'
     elif layer == "seaports":
         selectors = f'nwr["landuse"="port"]({bbox_text});nwr["harbour"]({bbox_text});nwr["man_made"="pier"]({bbox_text});'
     else:
         selectors = f'{element_type}[{selector}]({bbox_text});'
-    query = f"[out:json][timeout:25];({selectors});out body geom;"
-    raw = None
-    errors = []
-    center_lat = (south + north) / 2
-    center_lon = (west + east) / 2
-    endpoints = []
-    # The regional Dresel instance publishes an Africa extract without an API key.
-    if -36 <= center_lat <= 38 and -20 <= center_lon <= 60:
-        endpoints.append("https://ovp.dresel.systems/api-af/interpreter")
-    endpoints.extend([
-        "https://overpass.kumi.systems/api/interpreter",
-        "https://overpass-api.de/api/interpreter",
-        "https://overpass.private.coffee/api/interpreter",
-    ])
+    query = f"[out:json][timeout:20];({selectors});out body geom;"
     body = urllib.parse.urlencode({"data": query}).encode()
-    for endpoint in endpoints:
-        try:
-            raw = fetch_bytes(endpoint, timeout=45, accept="application/json", data=body, content_type="application/x-www-form-urlencoded", max_bytes=30_000_000)
-            break
-        except Exception as exc:
-            errors.append(f"{urllib.parse.urlparse(endpoint).netloc}: {exc}")
-    if raw is None:
-        raise RuntimeError("All public Overpass endpoints failed: " + " | ".join(errors))
-    payload = json.loads(raw.decode("utf-8", errors="replace"))
+    try:
+        raw, meta, provider_errors = fetch_overpass(body, bbox)
+    except OverpassUnavailable as exc:
+        return {"status": "unavailable", "source": "OpenStreetMap via Overpass", "layer": layer,
+                "bbox": [west, south, east, north], "error": str(exc),
+                "retry_after_seconds": exc.retry_after_seconds, "provider_errors": exc.provider_errors,
+                "retrieved_at": utc_now()}
+    if raw is None or meta.get("too_large"):
+        if _split_is_allowed(bbox):
+            return {"status": "split_required", "split_required": True, "source": "OpenStreetMap via Overpass",
+                    "layer": layer, "bbox": [west, south, east, north], "children": _split_overpass_bbox(bbox),
+                    "split_reason": "Provider response exceeded the configured byte limit.",
+                    "provider": meta.get("provider"), "provider_host": meta.get("provider_host"),
+                    "http_status": meta.get("http_status"), "content_type": meta.get("content_type"),
+                    "source_bytes": meta.get("source_bytes"), "response_ms": meta.get("elapsed_ms"),
+                    "provider_errors": provider_errors, "retrieved_at": utc_now()}
+        return {"status": "unavailable", "source": "OpenStreetMap via Overpass", "layer": layer,
+                "bbox": [west, south, east, north],
+                "error": "This layer/tile remains larger than the response limit at the minimum supported tile size. Leave this layer disabled or defer it.",
+                "provider": meta.get("provider"), "source_bytes": meta.get("source_bytes"),
+                "response_ms": meta.get("elapsed_ms"), "provider_errors": provider_errors,
+                "retrieved_at": utc_now()}
+    try:
+        payload = json.loads(raw.decode("utf-8-sig", errors="replace"))
+    except json.JSONDecodeError as exc:
+        sample = raw[:240].decode("utf-8", errors="replace").strip().replace("\n", " ")
+        return {"status": "unavailable", "source": "OpenStreetMap via Overpass", "layer": layer,
+                "error": f"Provider returned non-JSON data: {sample[:200]}", "source_bytes": len(raw),
+                "provider": meta.get("provider"), "response_ms": meta.get("elapsed_ms"),
+                "provider_errors": provider_errors, "retrieved_at": utc_now()}
+    if payload.get("remark"):
+        return {"status": "unavailable", "source": "OpenStreetMap via Overpass", "layer": layer,
+                "error": f"Overpass reported an incomplete query: {str(payload.get('remark'))[:300]}",
+                "source_bytes": len(raw), "provider": meta.get("provider"), "response_ms": meta.get("elapsed_ms"),
+                "provider_errors": provider_errors, "retrieved_at": utc_now()}
+    elements = payload.get("elements")
+    if not isinstance(elements, list):
+        return {"status": "unavailable", "source": "OpenStreetMap via Overpass", "layer": layer,
+                "error": "Provider response did not contain an elements array.", "source_bytes": len(raw),
+                "provider": meta.get("provider"), "response_ms": meta.get("elapsed_ms"),
+                "provider_errors": provider_errors, "retrieved_at": utc_now()}
+    if len(elements) > MAX_OVERPASS_FEATURES:
+        if _split_is_allowed(bbox):
+            return {"status": "split_required", "split_required": True, "source": "OpenStreetMap via Overpass",
+                    "layer": layer, "bbox": [west, south, east, north], "children": _split_overpass_bbox(bbox),
+                    "split_reason": f"Provider returned {len(elements):,} elements, above the {MAX_OVERPASS_FEATURES:,}-feature threshold.",
+                    "provider": meta.get("provider"), "provider_host": meta.get("provider_host"),
+                    "http_status": meta.get("http_status"), "content_type": meta.get("content_type"),
+                    "source_bytes": len(raw), "response_ms": meta.get("elapsed_ms"),
+                    "feature_count": len(elements), "provider_errors": provider_errors, "retrieved_at": utc_now()}
+        return {"status": "unavailable", "source": "OpenStreetMap via Overpass", "layer": layer,
+                "error": f"This layer/tile returned {len(elements):,} elements at the minimum supported tile size. It was not truncated or cached.",
+                "source_bytes": len(raw), "provider": meta.get("provider"), "response_ms": meta.get("elapsed_ms"),
+                "feature_count": len(elements), "provider_errors": provider_errors, "retrieved_at": utc_now()}
     features = []
-    for element in payload.get("elements", [])[:3000]:
+    for element in elements:
         tags = element.get("tags") or {}
         props = {k: tags.get(k) for k in ("name", "operator", "brand", "owner", "network", "ref", "manufacturer", "voltage", "frequency", "cables", "usage", "substance", "location", "wikidata", "website", "route", "telecom", "communication:line", "power", "generator:source", "industrial", "amenity", "aeroway", "railway", "highway") if tags.get(k)}
         props.update({"osm_type": element.get("type"), "osm_id": element.get("id"), "layer": layer})
@@ -1082,7 +1363,18 @@ def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> 
         else:
             continue
         features.append({"type": "Feature", "geometry": geom, "properties": props})
-    return {"status": "live", "source": "OpenStreetMap via Overpass", "source_url": "https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances", "retrieved_at": utc_now(), "layer": layer, "count": len(features), "geojson": {"type": "FeatureCollection", "features": features}, "coverage": "Mapped OpenStreetMap features in the current map bounds; completeness varies by location.", "fallback_errors": errors}
+    geojson = {"type": "FeatureCollection", "features": features}
+    geojson_bytes = len(json.dumps(geojson, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    return {"status": "live", "source": "OpenStreetMap via Overpass",
+            "source_url": "https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances",
+            "retrieved_at": utc_now(), "layer": layer, "bbox": [west, south, east, north],
+            "provider": meta.get("provider"), "provider_host": meta.get("provider_host"),
+            "http_status": meta.get("http_status"), "content_type": meta.get("content_type"),
+            "source_bytes": len(raw), "geojson_bytes": geojson_bytes, "response_ms": meta.get("elapsed_ms"),
+            "attempts": meta.get("attempts", 1), "retry_count": max(0, int(meta.get("attempts", 1)) - 1),
+            "feature_count": len(features), "count": len(features), "empty_result": len(features) == 0,
+            "geojson": geojson, "provider_errors": provider_errors,
+            "coverage": "Mapped OpenStreetMap features in the requested bounds; completeness varies by location."}
 
 def load_peeringdb_facility(name: str) -> dict[str, Any]:
     name = (name or "").strip()[:100]
