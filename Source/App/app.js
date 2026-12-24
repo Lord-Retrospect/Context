@@ -272,6 +272,9 @@ function mergeInfrastructureTile(key,tileKey,fc){
  const merged={type:'FeatureCollection',features:[...byId.values()]};state.infrastructure[key]=merged;addInfrastructureLayers(key,merged);return merged;
 }
 async function restoreInfrastructureCache(){
+ // Core MVP: inspect persistent records for diagnostics, but do not restore or render
+ // deferred infrastructure overlays. Existing IndexedDB records remain untouched.
+ if(!MVP_INFRASTRUCTURE_ENABLED){await updateCacheStatus();return;}
  const records=await cacheAll(),groups={};for(const record of records){if(!String(record.key||'').startsWith('infra:')||!record.value?.geojson)continue;const parts=record.key.split(':');const key=parts[1],tileKey=parts.slice(2).join(':');if(!INFRA_KEYS.has(key))continue;(groups[key]??=[]).push({tileKey,fc:record.value.geojson,savedAt:record.savedAt||0});}
  for(const [key,rows] of Object.entries(groups)){state.infraTileCache[key]={};for(const row of rows)state.infraTileCache[key][row.tileKey]=row.fc;const byId=new Map();for(const row of rows)for(const f of row.fc.features||[]){const p=f.properties||{};byId.set(`${p.osm_type||''}:${p.osm_id||JSON.stringify(f.geometry).slice(0,120)}`,f);}state.infrastructure[key]={type:'FeatureCollection',features:[...byId.values()]};if(state.layerEnabled[key]&&state.map.loaded)addInfrastructureLayers(key,state.infrastructure[key]);}
  await updateCacheStatus();
@@ -816,7 +819,10 @@ function renderIndicators(data, hostId, chartId, chartSelectId, countryName) {
     const source = document.createElement('a'); source.className = 'indicator-source'; source.textContent = (m.source_status === 'stale' ? 'Cached source: ' : 'Source: ') + (m.source || 'Not specified'); source.href = m.source_url || '#'; source.target = '_blank'; source.rel = 'noopener noreferrer'; source.title = m.source_note || m.source || '';
     card.append(cat, label, value, year, source); host.appendChild(card);
   }
-  const select = $(chartSelectId); drawIndicatorChart(data.metrics.find(m => m.id === select.value) || data.metrics[0], chartId, countryName);
+  const select = $(chartSelectId);
+  let selectedMetric=data.metrics.find(m=>m.id===select.value);
+  if(!selectedMetric){selectedMetric=data.metrics[0];select.value=selectedMetric.id;}
+  drawIndicatorChart(selectedMetric, chartId, countryName);
   select.onchange = () => drawIndicatorChart(data.metrics.find(m => m.id === select.value), chartId, countryName);
 }
 function svgNode(tag, attrs={}) { const el=document.createElementNS('http://www.w3.org/2000/svg',tag); for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,String(v)); return el; }
@@ -824,32 +830,61 @@ function renderIndicatorSourceNote(host,metric){const panel=host?.parentElement;
 function drawIndicatorChart(metric, hostId, countryName) {
   const host = $(hostId); host.replaceChildren();
   if (!metric || !metric.series?.length) { host.innerHTML = `<div class="empty-state">${metric?.error ? 'Provider error: '+escapeHTML(metric.error) : 'No historical observations are available for this indicator.'}</div>`; renderIndicatorSourceNote(host,metric); return; }
-  const w=1000,h=260,pad={l:78,r:24,t:18,b:48},values=metric.series.map(x=>Number(x.value)).filter(Number.isFinite);
+  const w=1000,h=300,pad={l:128,r:34,t:20,b:58},values=metric.series.map(x=>Number(x.value)).filter(Number.isFinite);
   let min=Math.min(...values),max=Math.max(...values);if(min===max){min-=1;max+=1;}
   const pts=metric.series.map((p,i)=>({x:pad.l+(i/Math.max(1,metric.series.length-1))*(w-pad.l-pad.r),y:pad.t+(1-(Number(p.value)-min)/(max-min))*(h-pad.t-pad.b),year:p.year,value:p.value}));
   const line=pts.map((p,i)=>`${i?'L':'M'}${p.x},${p.y}`).join(' ');
-  const svg=svgNode('svg',{viewBox:`0 0 ${w} ${h}`,role:'img','aria-label':`${metric.label} in ${countryName}; horizontal axis year; vertical axis ${metric.unit}`});
-  for(let i=0;i<5;i++){const y=pad.t+i*(h-pad.t-pad.b)/4,val=max-i*(max-min)/4;svg.appendChild(svgNode('line',{x1:pad.l,x2:w-pad.r,y1:y,y2:y,stroke:'#30382b','stroke-width':1}));const tick=svgNode('text',{x:pad.l-10,y:y+4,fill:'#a0a896','font-size':12,'text-anchor':'end'});tick.textContent=Number(val).toLocaleString('en-US',{maximumFractionDigits:2});svg.appendChild(tick);}
+  const svg=svgNode('svg',{class:'statistics-chart-svg',viewBox:`0 0 ${w} ${h}`,role:'img','aria-label':`${metric.label} in ${countryName}; horizontal axis year; vertical axis ${metric.unit}`});
+  const formatAxis=value=>Math.abs(value)>=10000?new Intl.NumberFormat('en-US',{notation:'compact',maximumSignificantDigits:3}).format(value):Number(value).toLocaleString('en-US',{maximumFractionDigits:2});
+  for(let i=0;i<5;i++){const y=pad.t+i*(h-pad.t-pad.b)/4,val=max-i*(max-min)/4;svg.appendChild(svgNode('line',{x1:pad.l,x2:w-pad.r,y1:y,y2:y,stroke:'#30382b','stroke-width':1}));const tick=svgNode('text',{x:pad.l-12,y:y+4,fill:'#a0a896','font-size':12,'text-anchor':'end'});tick.textContent=formatAxis(val);svg.appendChild(tick);}
   svg.appendChild(svgNode('path',{d:line,fill:'none',stroke:'#c8a64b','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'}));
   for(const p of pts){const c=svgNode('circle',{cx:p.x,cy:p.y,r:4,fill:'#3dbb70',stroke:'#10140f','stroke-width':1,tabindex:0});const title=svgNode('title',{});title.textContent=`${p.year}: ${Number(p.value).toLocaleString('en-US')} ${metric.unit}`;c.appendChild(title);svg.appendChild(c);}
   for(const p of [pts[0],pts[Math.floor(pts.length/2)],pts[pts.length-1]]){const t=svgNode('text',{x:p.x,y:h-23,fill:'#a0a896','font-size':12,'text-anchor':'middle'});t.textContent=p.year;svg.appendChild(t);}
   const xLabel=svgNode('text',{x:(pad.l+w-pad.r)/2,y:h-4,fill:'#c0c6b9','font-size':13,'text-anchor':'middle'});xLabel.textContent='Year';svg.appendChild(xLabel);
-  const yLabel=svgNode('text',{x:16,y:h/2,fill:'#c0c6b9','font-size':13,'text-anchor':'middle',transform:`rotate(-90 16 ${h/2})`});yLabel.textContent=metric.unit;svg.appendChild(yLabel);
+  const yLabel=svgNode('text',{x:20,y:h/2,fill:'#c0c6b9','font-size':13,'text-anchor':'middle',transform:`rotate(-90 20 ${h/2})`});yLabel.textContent=metric.unit;svg.appendChild(yLabel);
   host.appendChild(svg);renderIndicatorSourceNote(host,metric);const titleId=hostId==='indicator-chart'?'chart-title':'country-chart-title';if($(titleId))$(titleId).textContent=`${metric.label} · ${countryName}`;
 }
+const countryMemberships={
+ EAC:{label:'East African Community',url:'https://www.eac.int/overview-of-eac',members:new Set(['BDI','COD','KEN','RWA','SOM','SSD','TZA','UGA'])},
+ AU:{label:'African Union',url:'https://au.int/en/AU_Member_States',members:new Set(['DZA','AGO','BEN','BWA','BFA','BDI','CPV','CMR','CAF','TCD','COM','COG','CIV','COD','DJI','EGY','GNQ','ERI','SWZ','ETH','GAB','GMB','GHA','GIN','GNB','KEN','LSO','LBR','LBY','MDG','MWI','MLI','MRT','MUS','MAR','MOZ','NAM','NER','NGA','RWA','ESH','STP','SEN','SYC','SLE','SOM','ZAF','SSD','SDN','TZA','TGO','TUN','UGA','ZMB','ZWE'])},
+ NATO:{label:'North Atlantic Treaty Organization (NATO)',url:'https://www.nato.int/en/about-us/organization/nato-member-countries',members:new Set(['ALB','BEL','BGR','CAN','HRV','CZE','DNK','EST','FIN','FRA','DEU','GRC','HUN','ISL','ITA','LVA','LTU','LUX','MNE','MKD','NOR','POL','PRT','ROU','SVK','SVN','ESP','SWE','TUR','NLD','GBR','USA'])}
+};
+const trilateralDefenceAgreement={label:'Türkiye–Saudi Arabia–Pakistan Joint Defence Agreement',url:'https://www.tccb.gov.tr/en/news/542/165878/turkiye-saudi-arabia-and-pakistan-signs-joint-defence-agreement',members:new Set(['PAK','SAU','TUR'])};
+function renderStatisticsCountryBrief(code,country){
+ const host=$('statistics-country-brief');if(!host)return;host.replaceChildren();
+ const heading=document.createElement('div');heading.className='country-brief-heading';
+ const kicker=document.createElement('div');kicker.className='panel-kicker';kicker.textContent='GEOGRAPHIC AND STRATEGIC BRIEF';
+ const title=document.createElement('h2');title.textContent=code==='WLD'?'World':country?.name||code;heading.append(kicker,title);host.append(heading);
+ if(code==='WLD'){const p=document.createElement('p');p.textContent='Global aggregate of published indicators. Sovereign-state memberships and national military posture do not apply to the world aggregate.';host.append(p);return;}
+ const meta=document.createElement('div');meta.className='country-brief-meta';meta.textContent=[country?.region,country?.income,country?.capital?'Capital: '+country.capital:null].filter(Boolean).join(' · ')||'Country metadata unavailable';host.append(meta);
+ const memberships=Object.values(countryMemberships).filter(group=>group.members.has(code));
+ const security=trilateralDefenceAgreement.members.has(code)?[trilateralDefenceAgreement]:[];
+ const groups=document.createElement('div');groups.className='country-brief-groups';
+ const makeGroup=(label,items)=>{const section=document.createElement('section');const h=document.createElement('h3');h.textContent=label;section.append(h);if(!items.length){const p=document.createElement('p');p.className='country-brief-muted';p.textContent='No entry in the currently curated list. This is not evidence that the country has no other memberships or agreements.';section.append(p);}else for(const item of items){const row=document.createElement('div');row.className='country-brief-membership';const link=document.createElement('a');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=item.label;const tag=document.createElement('span');tag.textContent='Source-linked record';row.append(link,tag);section.append(row);}groups.append(section);};
+ makeGroup('Regional and political organisations',memberships);
+ makeGroup('Documented defence arrangements',security);
+ const note=document.createElement('p');note.className='country-brief-note';note.textContent='Limited curated reference list; not a complete diplomatic directory or an assessment of force posture, readiness, deployments or operational capability.';host.append(groups,note);
+}
+
+let statisticsRequestSequence=0;
 async function loadStats(code, hostId = 'indicator-grid') {
   code = code || 'WLD';
-  $('stats-status').textContent = 'Loading published data…';
+  const requestId=++statisticsRequestSequence;
   const country = state.countries.find(c => c.code === code);
+  $('stats-status').textContent = `Loading published data for ${code==='WLD'?'World':country?.name||code}…`;
+  renderStatisticsCountryBrief(code,country);
   const profile = $('statistics-country-meta');
   if (profile) profile.textContent = code === 'WLD' ? 'World aggregate · World Bank regional aggregate' : [country?.region, country?.income, country?.capital ? 'Capital: '+country.capital : null].filter(Boolean).join(' · ') || 'Country metadata unavailable';
+  const chart=$('indicator-chart');if(chart)chart.innerHTML='<div class="empty-state">Loading the selected geography and indicator series…</div>';
   try {
     const d = await getJSON(`/api/indicators?country=${encodeURIComponent(code)}`);
+    if(requestId!==statisticsRequestSequence||$('stats-country')?.value!==code)return;
     state.worldMetrics[code] = d;
     const name = code === 'WLD' ? 'World' : country?.name || code;
     renderIndicators(d, hostId, 'indicator-chart', 'chart-indicator', name);
     $('stats-status').textContent = `Retrieved ${safeDate(d.retrieved_at)} · ${d.published_count ?? '—'} indicators with published observations · latest year varies by indicator`;
   } catch (e) {
+    if(requestId!==statisticsRequestSequence)return;
     $('stats-status').textContent = `Unavailable: ${e.message}`;
     $(hostId).innerHTML = `<div class="panel empty-state">World Bank request failed: ${escapeHTML(e.message)}</div>`;
   }
