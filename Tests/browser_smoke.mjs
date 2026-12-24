@@ -11,6 +11,26 @@ const server = spawn("python", ["Source/App/server.py"], {
   stdio: "ignore",
 });
 
+const stationOmm = {
+  OBJECT_NAME: "ISS (ZARYA)",
+  OBJECT_ID: "1998-067A",
+  EPOCH: new Date().toISOString(),
+  MEAN_MOTION: 15.00555103,
+  ECCENTRICITY: 0.000583,
+  INCLINATION: 51.6432,
+  RA_OF_ASC_NODE: 351.4697,
+  ARG_OF_PERICENTER: 130.5364,
+  MEAN_ANOMALY: 329.6482,
+  EPHEMERIS_TYPE: 0,
+  CLASSIFICATION_TYPE: "U",
+  NORAD_CAT_ID: 25544,
+  ELEMENT_SET_NO: 900,
+  REV_AT_EPOCH: 29935,
+  BSTAR: 0.0001027,
+  MEAN_MOTION_DOT: 0.000016717,
+  MEAN_MOTION_DDOT: 0,
+};
+
 const metricsFor = (country) => {
   const name = country === "UGA" ? "Uganda" : "World";
   const population = country === "UGA" ? 51_384_894 : 8_216_360_214;
@@ -106,7 +126,7 @@ try {
       items: [{ code: "UGA", name: "Uganda", region: "Sub-Saharan Africa", income: "Low income", capital: "Kampala" }],
     };
     else if (path === "/api/indicators") body = metricsFor(url.searchParams.get("country") || "WLD");
-    else if (path === "/api/satellites") body = { status: "live", group: "stations", items: [] };
+    else if (path === "/api/satellites") body = { status: "live", group: "stations", items: [stationOmm], source_bytes: 2814, cache: "provider response" };
     else if (path === "/api/sources") body = { status: "live", count: 0, items: [] };
     else if (path === "/api/fx-currencies") body = {
       status: "live", count: 2,
@@ -136,6 +156,31 @@ try {
     throw error;
   }
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), { timeout: 45_000 });
+
+  // The five layer groups must start collapsed; expanding/collapsing must preserve selections.
+  const layerGroups = page.locator("#map-layer-groups .layer-group");
+  await page.waitForFunction(() => document.querySelectorAll("#map-layer-groups .layer-group").length === 5);
+  assert.deepEqual(await layerGroups.evaluateAll(elements => elements.map(el => el.querySelector("summary")?.textContent.trim())),
+    ["Events", "Aircraft & Space", "Energy Infrastructure", "Comms Infrastructure", "Transport Infrastructure"]);
+  assert.deepEqual(await layerGroups.evaluateAll(elements => elements.map(el => el.open)), [false, false, false, false, false]);
+  const energyGroup = layerGroups.nth(2);
+  await energyGroup.locator("summary").click();
+  const energyToggle = energyGroup.locator('input[type="checkbox"]').first();
+  await energyToggle.check();
+  await energyGroup.locator("summary").click();
+  await energyGroup.locator("summary").click();
+  assert.equal(await energyGroup.locator('input[type="checkbox"]').first().isChecked(), true,
+    "Collapsing and expanding a layer group must preserve the selected layer.");
+  await energyGroup.locator('input[type="checkbox"]').first().uncheck();
+
+  // Exercise the Space Station Finder with a valid OMM record and the satellite.js browser path.
+  await page.locator("#find-space-station").click();
+  await page.locator('#space-station-select option[value="25544"]').waitFor();
+  assert.ok((await page.locator("#station-finder-status").innerText()).includes("1 stations"));
+  await page.locator("#space-station-select").selectOption("25544");
+  assert.ok((await page.locator("#station-finder-selected").innerText()).includes("ISS (ZARYA)"));
+  await page.locator("#jump-space-station").click();
+  assert.ok((await page.locator("#orbital-data-status").innerText()).includes("Station catalogue"));
 
   // The accepted default dashboard layout must expose independent widget controls.
   const counters = page.locator("#dashboard-metrics .metric-chip");
