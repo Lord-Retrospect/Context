@@ -486,7 +486,7 @@ def load_owid_co2_per_capita(country_code: str) -> tuple[list[dict[str, Any]], d
     series.sort(key=lambda item: item["year"])
     source_note = (
         "Global Carbon Budget 2026; territorial fossil-fuel and industrial CO2 per capita; "
-        "land-use change excluded. Processed by Our World in Data. CC BY 4.0; cite both sources."
+        "land-use change excluded. Processed by Our World in Data. Per-capita population estimates from 2024 onward are UN projections. CC BY 4.0; cite both sources."
     )
     if cache_status == "stale":
         source_note += " A previously cached copy was used because the live refresh failed."
