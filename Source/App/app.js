@@ -70,7 +70,7 @@ const state = {
   map:{lat:5,lon:18,zoom:2,mode:'pan',instance:null,markers:[],loaded:false,style:'dark',language:'en',satellite:false,terrain:false,bathymetry:safeParse('context.bathymetry',false),globe:false,drawStart:null,previewCircle:null},
   circles:safeParse('context.circles',[]),lastMapPoint:{lat:5,lon:18},
   activeEventTab:'conflict-event',eventTabs:safeParse('context.eventTabs',[{key:'conflict-event',visible:true},{key:'earthquake',visible:true},{key:'weather-alert',visible:true},{key:'natural-event',visible:true},{key:'aircraft',visible:true},{key:'satellite',visible:true}]),
-  loaded:{core:false,conflicts:false,satellites:false,aircraft:false,countries:false,bitcoin:false,crypto:false,fx:false,commodities:false}, pinnedAssets:safeParse('context.pinnedAssets',[]), pinnedAssetData:safeParse('context.pinnedAssetData',{}), onlyPinned:false, orbitalTypes:safeParse('context.orbitalTypes',{stations:true,satellites:true}), stationFinderOpen:false, trackedAssetKey:LOCAL.getItem('context.trackedAssetKey')||null
+  loaded:{core:false,conflicts:false,satellites:false,satelliteVisual:false,aircraft:false,countries:false,bitcoin:false,crypto:false,fx:false,commodities:false}, pinnedAssets:safeParse('context.pinnedAssets',[]), pinnedAssetData:safeParse('context.pinnedAssetData',{}), onlyPinned:false, orbitalTypes:safeParse('context.orbitalTypes',{stations:true,satellites:true}), stationFinderOpen:false, trackedAssetKey:LOCAL.getItem('context.trackedAssetKey')||null
 };
 function fmt(value){return Number(value||0).toLocaleString('en-US');}
 function number(value,digits=1){return Number(value).toLocaleString('en-US',{maximumFractionDigits:digits});}
@@ -423,7 +423,7 @@ function mapSize(){const m=state.map.instance;if(!m)return;try{m.resize();m.trig
 window.addEventListener('resize',mapSize);
 function toggleMapControls(open){const host=$('map-control-popover'),trigger=$('toggle-map-controls');const show=typeof open==='boolean'?open:host.hidden;host.hidden=!show;trigger.setAttribute('aria-expanded',String(show));trigger.textContent=show?'HIDE CONTROLS ▴':'SHOW CONTROLS ▾';}
 function bindMapControls(){
- $('map-style').addEventListener('change',e=>setMapStyle(e.target.value));$('map-language').addEventListener('change',e=>changeMapLanguage(e.target.value));$('find-space-station').addEventListener('click',async()=>{const panel=$('station-finder-window');panel.hidden=!panel.hidden;$('find-space-station').setAttribute('aria-expanded',String(!panel.hidden));if(!state.loaded.satellites)await loadSpaceStations();if(!panel.hidden)$('space-station-select').focus();});$('close-station-finder')?.addEventListener('click',()=>{$('station-finder-window').hidden=true;$('find-space-station').setAttribute('aria-expanded','false');});$('refresh-space-station-list').addEventListener('click',loadSpaceStations);
+ $('map-style').addEventListener('change',e=>setMapStyle(e.target.value));$('map-language').addEventListener('change',e=>changeMapLanguage(e.target.value));$('find-space-station').addEventListener('click',async()=>{const panel=$('station-finder-window');panel.hidden=!panel.hidden;$('find-space-station').setAttribute('aria-expanded',String(!panel.hidden));if(!state.loaded.satellites)await loadSpaceStations();if(!panel.hidden)$('space-station-select').focus();});$('close-station-finder')?.addEventListener('click',()=>{$('station-finder-window').hidden=true;$('find-space-station').setAttribute('aria-expanded','false');});$('refresh-space-station-list').addEventListener('click',()=>loadSpaceStations(true));
  $('tool-pan').addEventListener('click',()=>setMapMode('pan'));$('tool-radius').addEventListener('click',()=>setMapMode('radius'));
  $('toggle-satellite-imagery').addEventListener('click',()=>{state.map.satellite=!state.map.satellite;addRasterOverlays();$('toggle-satellite-imagery').classList.toggle('active',state.map.satellite);notify(state.map.satellite?'NASA satellite imagery overlay enabled.':'Satellite imagery overlay disabled.');});
  $('toggle-bathymetry').addEventListener('click',()=>{state.map.bathymetry=!state.map.bathymetry;LOCAL.setItem('context.bathymetry',JSON.stringify(state.map.bathymetry));addRasterOverlays();$('toggle-bathymetry').classList.toggle('active',state.map.bathymetry);notify(state.map.bathymetry?'GEBCO global depth/elevation overlay enabled.':'GEBCO overlay disabled.');});
@@ -433,7 +433,7 @@ function bindMapControls(){
  $('locate-user').addEventListener('click',()=>{if(!navigator.geolocation){notify('Location sharing is unavailable in this browser.');return;}navigator.geolocation.getCurrentPosition(pos=>{const lat=Number(pos.coords.latitude),lon=Number(pos.coords.longitude),accuracy=Number(pos.coords.accuracy);setMapCenter(lat,lon);state.map.instance?.easeTo({center:[lon,lat],zoom:Math.max(8,state.map.instance?.getZoom()||8),duration:1000});$('map-center-detail').textContent=`Browser-reported location · accuracy approximately ${Math.round(accuracy)} m · ${lat.toFixed(6)}, ${lon.toFixed(6)}`;notify(`Map centred on your reported location (±${Math.round(accuracy)} m).`);},err=>notify(`Location not available: ${err.message}`),{enableHighAccuracy:true,maximumAge:0,timeout:30000});});
  $('copy-map-centre')?.addEventListener('click',()=>{const txt=`${state.map.lat.toFixed(6)}, ${state.map.lon.toFixed(6)}`;navigator.clipboard?.writeText(txt).then(()=>notify('Map coordinates copied.')).catch(()=>notify(txt));});
  $('space-station-select').addEventListener('change',()=>{const selected=String($('space-station-select').selectedOptions?.[0]?.value||'');const item=state.feeds.satellite.find(x=>String(x.id)===selected&&(x.group==='stations'||/ISS|TIANGONG|CSS|SPACE STATION/i.test(x.name)));if(item){$('station-finder-selected').textContent=`${item.name} · NORAD ${item.id} · ${item.lat.toFixed(3)}°, ${item.lon.toFixed(3)}°`;showItem(item);}});$('jump-space-station').addEventListener('click',()=>{const selected=String($('space-station-select').selectedOptions?.[0]?.value||$('space-station-select').value||'');const item=state.feeds.satellite.find(x=>String(x.id)===selected&&(x.group==='stations'||/ISS|TIANGONG|CSS|SPACE STATION/i.test(x.name)));if(!item){notify('Select a station from the populated station list first.');return;}state.layerEnabled.satellite=true;renderLayerControls();navigateMapTo(item.lat,item.lon,5,item.name);renderMap();showItem(item);});
- $('load-aircraft').addEventListener('click',loadAircraft);$('load-satellites').addEventListener('click',loadSatellites);
+ $('load-aircraft').addEventListener('click',loadAircraft);$('load-satellites').addEventListener('click',()=>loadSatellites(true));
  $('refresh-events').addEventListener('click',async()=>{await loadCoreFeeds();if(!state.loaded.conflicts)await loadConflicts();renderEventStream();});$('weather-at-centre').addEventListener('click',loadWeatherAtCenter);
 }
 function toggleTerrain(force){
@@ -640,30 +640,74 @@ function orbitalPosition(om, date = new Date()) {
     return null;
   }
 }
-async function loadSatellites() {
-  $('satellite-results-panel')?.setAttribute('open','');$('orbital-data-status').textContent='Retrieving public orbital elements…';$('satellite-list').innerHTML = '<div class="empty-state">Retrieving public orbital elements…</div>';
-  try {
-    const d = await getJSON('/api/satellites'); const now = new Date(); const items = [];
-    for (const om of d.items || []) {
-      const pos = orbitalPosition(om, now); if (!pos) continue;
-      const name = om.OBJECT_NAME || om.name || 'Space station';
-      items.push({ ...pos, id: om.NORAD_CAT_ID || om.catalog_number || '', name, group:om._context_group||'stations', kind:'satellite', title:name, source:'CelesTrak', time:now.toISOString(), _tle:om });
-    }
-    state.feeds.satellite = items; state.loaded.satellites = true;
-    const stations = items.filter(x => x.group === 'stations' || /ISS|TIANGONG|CSS|SPACE STATION/i.test(x.name));
-    const select = $('space-station-select'); const previous = String(select.value||'');
-    select.innerHTML = stations.length ? '<option value="">Select a station…</option>' + stations.map(x=>`<option value="${escapeAttr(x.id)}">${escapeHTML(x.name)} · NORAD ${escapeHTML(x.id)}</option>`).join('') : '<option value="">No station records returned</option>'; if(previous&&stations.some(x=>String(x.id)===previous))select.value=previous; $('station-finder-status').textContent=`${stations.length} stations in current orbital catalogue`;
-    const host = $('satellite-list'); host.replaceChildren();
-    if (!items.length) host.innerHTML = '<div class="empty-state">No station orbital elements were returned.</div>';
-    for (const item of items) {
-      const row=document.createElement('button'); row.type='button'; row.className='data-row';
-      const left=document.createElement('div'), b=document.createElement('b'), small=document.createElement('small'); b.textContent=item.name; small.textContent=`NORAD ${item.id} · ${item.lat.toFixed(1)}°, ${item.lon.toFixed(1)}° · orbital elements ${number(item.elementAgeHours,1)}h old · SGP4`;  left.append(b,small);
-      const right=document.createElement('span'); right.className='data-value'; right.textContent=`${Math.round(item.altitudeKm).toLocaleString()} km`; row.append(left,right);
-      row.addEventListener('click',()=>{switchView('overview');state.layerEnabled.satellite=true;renderLayerControls();navigateMapTo(item.lat,item.lon,5,item.name);renderMap();showItem(item);}); host.appendChild(row);
-    }
-    renderLayerControls(); renderMap(); renderEventStream();
-    $('orbital-data-status').textContent=`${items.length} calculated orbital positions loaded from CelesTrak · ${d.source_bytes?`${(d.source_bytes/1048576).toFixed(2)} MB source`:'source size unavailable'}.`;$('map-center-detail').textContent=`${items.length} calculated orbital positions loaded from CelesTrak.`;
-  } catch (e) { $('satellite-results-panel')?.setAttribute('open','');$('orbital-data-status').textContent=`Orbital source error: ${e.message}`;$('satellite-list').innerHTML = `<div class="empty-state">Orbital data unavailable: ${escapeHTML(e.message)}</div>`; $('map-center-detail').textContent=`Orbital source error: ${e.message}`; }
+function orbitalItemsFromResponse(d,group){
+ const now=new Date(),items=[];
+ for(const om of d.items||[]){
+  const pos=orbitalPosition(om,now);if(!pos)continue;
+  const name=om.OBJECT_NAME||om.name||'Space object',id=om.NORAD_CAT_ID||om.catalog_number||'';
+  items.push({...pos,id:String(id),name,group,kind:'satellite',title:name,source:'CelesTrak',time:now.toISOString(),_tle:om});
+ }
+ return items;
+}
+function mergeOrbitalItems(items){
+ const merged=new Map((state.feeds.satellite||[]).map(x=>[String(x.id),x]));
+ for(const item of items)merged.set(String(item.id),item);
+ state.feeds.satellite=[...merged.values()];
+}
+function populateStationFinder(d){
+ const stations=state.feeds.satellite.filter(x=>x.group==='stations'||/ISS|TIANGONG|CSS|SPACE STATION/i.test(x.name));
+ const select=$('space-station-select'),previous=String(select.value||'');
+ select.innerHTML=stations.length?'<option value="">Select a station…</option>'+stations.map(x=>`<option value="${escapeAttr(x.id)}">${escapeHTML(x.name)} · NORAD ${escapeHTML(x.id)}</option>`).join(''):'<option value="">No station records returned</option>';
+ if(previous&&stations.some(x=>String(x.id)===previous))select.value=previous;
+ const size=d.source_bytes?(d.source_bytes/1048576).toFixed(2)+' MB source':'source size unavailable';
+ $('station-finder-status').textContent=`${stations.length} stations · ${d.cache==='persistent'?'persistent local cache':d.cache==='persistent-stale'?'stale local cache':'provider response'} · ${size}`;
+}
+async function loadSpaceStations(force=false){
+ if(state.loaded.satellites&&!force)return true;
+ $('station-finder-status').textContent='Loading the station catalogue…';
+ try{
+  const d=await getJSON('/api/satellites?group=stations'),items=orbitalItemsFromResponse(d,'stations');
+  if(!items.length)throw new Error('No valid station orbital elements were returned.');
+  mergeOrbitalItems(items);state.loaded.satellites=true;populateStationFinder(d);
+  const size=d.source_bytes?(d.source_bytes/1048576).toFixed(2)+' MB':'size unavailable';
+  $('orbital-data-status').textContent=`Station catalogue: ${items.length} objects · ${size} · ${d.cache||'provider response'}`;
+  renderMap();renderEventStream();return true;
+ }catch(e){
+  $('station-finder-status').textContent=`Station catalogue unavailable: ${e.message}`;
+  if(!state.loaded.satellites)console.warn('CelesTrak station catalogue unavailable',e);
+  return false;
+ }
+}
+function renderSatelliteCatalogue(){
+ const host=$('satellite-list');host.replaceChildren();
+ const items=state.feeds.satellite||[];
+ if(!items.length){host.innerHTML='<div class="empty-state">No orbital objects are currently available.</div>';return;}
+ for(const item of items.slice(0,250)){
+  const row=document.createElement('button');row.type='button';row.className='data-row';
+  const left=document.createElement('div'),b=document.createElement('b'),small=document.createElement('small');
+  b.textContent=item.name;small.textContent=`NORAD ${item.id} · ${item.lat.toFixed(1)}°, ${item.lon.toFixed(1)}° · elements ${number(item.elementAgeHours,1)}h old · SGP4`;left.append(b,small);
+  const right=document.createElement('span');right.className='data-value';right.textContent=`${Math.round(item.altitudeKm).toLocaleString()} km`;
+  row.append(left,right);row.addEventListener('click',()=>{switchView('overview');state.layerEnabled.satellite=true;renderLayerControls();navigateMapTo(item.lat,item.lon,5,item.name);renderMap();showItem(item);});host.appendChild(row);
+ }
+ if(items.length>250){const note=document.createElement('div');note.className='small-status';note.textContent=`Showing 250 of ${items.length} orbital objects. Use the station finder for named stations.`;host.append(note);}
+}
+async function loadSatellites(force=false){
+ if(state.loaded.satelliteVisual&&!force){$('satellite-results-panel')?.setAttribute('open','');return true;}
+ $('satellite-results-panel')?.setAttribute('open','');$('orbital-data-status').textContent='Retrieving the visual-satellite catalogue…';
+ try{
+  if(!state.loaded.satellites)await loadSpaceStations();
+  const d=await getJSON('/api/satellites?group=visual'),items=orbitalItemsFromResponse(d,'visual');
+  if(!items.length)throw new Error('No valid visual-satellite orbital elements were returned.');
+  mergeOrbitalItems(items);state.loaded.satelliteVisual=true;
+  populateStationFinder({cache:d.cache,source_bytes:d.source_bytes});
+  const size=d.source_bytes?(d.source_bytes/1048576).toFixed(2)+' MB':'size unavailable';
+  $('orbital-data-status').textContent=`Stations and visual satellites: ${state.feeds.satellite.length} objects · visual catalogue ${size} · ${d.cache||'provider response'}`;
+  renderSatelliteCatalogue();renderLayerControls();renderMap();renderEventStream();return true;
+ }catch(e){
+  $('orbital-data-status').textContent=`Visual-satellite catalogue unavailable: ${e.message}`;
+  $('satellite-list').innerHTML=`<div class="empty-state">Orbital data unavailable: ${escapeHTML(e.message)}</div>`;
+  console.warn('CelesTrak visual catalogue unavailable',e);return false;
+ }
 }
 async function loadAircraft() {
   const host=$('aircraft-list');$('aircraft-results-panel')?.setAttribute('open','');host.innerHTML='<div class="empty-state">Querying ADS-B receiver coverage around the selected map centre…</div>';
@@ -875,7 +919,7 @@ $('refresh-bitcoin-blocks')?.addEventListener('click',loadRecentBitcoinBlocks);
 (async function init(){
   setupSidebar();setupDashboardWorkspace();$('refresh-data-cache')?.addEventListener('click',refreshDataCache);updateCacheStatus();bindMapControls();renderLayerControls();initMap();$('test-infrastructure-connections').addEventListener('click',testInfrastructureConnections);
   try{await getJSON('/api/health');}catch{notify('Context local server is not responding. Restart START.bat.');}
-  await loadSources();await loadCountries();loadSavedDomainQueries();
+  await loadSources();await loadCountries();await loadSpaceStations();if(state.layerEnabled.satellite)await loadSatellites();loadSavedDomainQueries();
   loadCoreFeeds();loadConflicts();
   setInterval(loadCoreFeeds,5*60*1000);setInterval(()=>{if(state.layerEnabled.aircraft&&document.getElementById('view-overview')?.classList.contains('active'))loadAircraft(false);},5*60*1000);setInterval(()=>{if(state.loaded.satellites){const now=new Date();state.feeds.satellite=state.feeds.satellite.map(x=>x._tle?{...x,...orbitalPosition(x._tle,now)}:x);renderMap();const tracked=state.trackedAssetKey?state.feeds.satellite.find(x=>assetKey(x)===state.trackedAssetKey):null;if(tracked&&state.map.instance&&document.getElementById('view-overview')?.classList.contains('active'))state.map.instance.easeTo({center:[tracked.lon,tracked.lat],duration:500});}},7000);
   setMapMode('pan');
