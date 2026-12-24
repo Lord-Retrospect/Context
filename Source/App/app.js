@@ -281,7 +281,7 @@ async function loadInfrastructureTile(key,tile,force=false){
    clearInfrastructureFailure(key,tileKey);
    return{ok:false,split:true,children:d.children,sourceBytes:d.source_bytes_exact===false?0:Number(d.source_bytes)||0,sourceBytesReceived:Number(d.source_bytes_received)||0,declaredBytes:Number(d.source_bytes_declared)||0,upstreamBytes:d.cache==='updated'?(Number(d.source_bytes_received??d.source_bytes)||0):0,provider:d.provider||'—',responseMs:Number(d.response_ms)||0,localResponseBytes:Number(d._contextTransportBytes)||0,reason:d.split_reason||'Oversized request'};
   }
-  if(!d.geojson||!Array.isArray(d.geojson.features))throw new Error('Infrastructure response did not contain a valid FeatureCollection.');
+  if(!d.geojson||!Array.isArray(d.geojson.features)){const failure=new Error(d.error||'Infrastructure response did not contain a valid FeatureCollection.');failure.details=d;failure.retryAfterSeconds=Number(d.retry_after_seconds)||0;throw failure;}
   if(d.cache==='stale'){
    mergeInfrastructureTile(key,tileKey,d.geojson);
    const staleError=new Error(d.warning||'Server returned stale data; it was displayed but not promoted to a fresh browser cache record.');
