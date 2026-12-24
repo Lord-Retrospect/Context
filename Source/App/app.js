@@ -423,7 +423,7 @@ function mapSize(){const m=state.map.instance;if(!m)return;try{m.resize();m.trig
 window.addEventListener('resize',mapSize);
 function toggleMapControls(open){const host=$('map-control-popover'),trigger=$('toggle-map-controls');const show=typeof open==='boolean'?open:host.hidden;host.hidden=!show;trigger.setAttribute('aria-expanded',String(show));trigger.textContent=show?'HIDE CONTROLS ▴':'SHOW CONTROLS ▾';}
 function bindMapControls(){
- $('map-style').addEventListener('change',e=>setMapStyle(e.target.value));$('map-language').addEventListener('change',e=>changeMapLanguage(e.target.value));$('find-space-station').addEventListener('click',async()=>{const panel=$('station-finder-window');panel.hidden=!panel.hidden;$('find-space-station').setAttribute('aria-expanded',String(!panel.hidden));if(!state.loaded.satellites)await loadSatellites();if(!panel.hidden)$('space-station-select').focus();});$('close-station-finder')?.addEventListener('click',()=>{$('station-finder-window').hidden=true;$('find-space-station').setAttribute('aria-expanded','false');});$('refresh-space-station-list').addEventListener('click',loadSatellites);
+ $('map-style').addEventListener('change',e=>setMapStyle(e.target.value));$('map-language').addEventListener('change',e=>changeMapLanguage(e.target.value));$('find-space-station').addEventListener('click',async()=>{const panel=$('station-finder-window');panel.hidden=!panel.hidden;$('find-space-station').setAttribute('aria-expanded',String(!panel.hidden));if(!state.loaded.satellites)await loadSpaceStations();if(!panel.hidden)$('space-station-select').focus();});$('close-station-finder')?.addEventListener('click',()=>{$('station-finder-window').hidden=true;$('find-space-station').setAttribute('aria-expanded','false');});$('refresh-space-station-list').addEventListener('click',loadSpaceStations);
  $('tool-pan').addEventListener('click',()=>setMapMode('pan'));$('tool-radius').addEventListener('click',()=>setMapMode('radius'));
  $('toggle-satellite-imagery').addEventListener('click',()=>{state.map.satellite=!state.map.satellite;addRasterOverlays();$('toggle-satellite-imagery').classList.toggle('active',state.map.satellite);notify(state.map.satellite?'NASA satellite imagery overlay enabled.':'Satellite imagery overlay disabled.');});
  $('toggle-bathymetry').addEventListener('click',()=>{state.map.bathymetry=!state.map.bathymetry;LOCAL.setItem('context.bathymetry',JSON.stringify(state.map.bathymetry));addRasterOverlays();$('toggle-bathymetry').classList.toggle('active',state.map.bathymetry);notify(state.map.bathymetry?'GEBCO global depth/elevation overlay enabled.':'GEBCO overlay disabled.');});
@@ -523,13 +523,11 @@ $('refresh-all').addEventListener('click', () => {
   else if (view === 'view-statistics') loadStats($('stats-country').value, 'indicator-grid');
   
   else if (view === 'view-news') searchNews();
-  else if (view === 'view-space') { loadSatellites(); if ($('aircraft-list').dataset.loaded === '1') loadAircraft(); }
   else if (view === 'view-finances') { loadCurrencyPage(true); }
   else if (view === 'view-commodities') loadCommodities(true);
   else if (view === 'view-research') loadSavedDomainQueries();
 });
-$('refresh-aircraft').addEventListener('click', loadAircraft);$('aircraft-query-radius-space')?.addEventListener('change',e=>{const x=$('aircraft-query-radius');if(x)x.value=e.target.value;});$('aircraft-query-radius')?.addEventListener('change',e=>{const x=$('aircraft-query-radius-space');if(x)x.value=e.target.value;});
-$('refresh-space').addEventListener('click', loadSatellites);
+$('aircraft-query-radius')?.addEventListener('change',()=>{});
 
 // ---------- Country and statistical indicators ----------
 async function loadCountries() {
@@ -827,7 +825,7 @@ function setupDashboardWorkspace(){
   const ops=document.createElement('div');ops.className='operational-tools-widget dashboard-widget';ops.dataset.widgetId='operational-tools';
   if(station){station.classList.add('dashboard-subwidget');station.dataset.subwidgetId='station-finder';addSubwidgetDragHandle(station,'Move Space Station Finder');ops.append(station);}if(metrics){metrics.classList.add('operational-event-counters','dashboard-subwidget');metrics.dataset.subwidgetId='operational-counters';addSubwidgetDragHandle(metrics,'Move operational counters');ops.append(metrics);}if(weather){weather.classList.add('dashboard-subwidget');weather.dataset.subwidgetId='point-weather';addSubwidgetDragHandle(weather,'Move Weather Search');ops.append(weather);}
   const reports=document.createElement('div');reports.className='event-reports-widget dashboard-widget';reports.dataset.widgetId='event-reports';
-  const reportsHead=document.createElement('div');reportsHead.className='event-reports-heading';reportsHead.textContent='EVENT REPORTS';reports.append(reportsHead);
+  const reportsHead=document.createElement('div');reportsHead.className='event-reports-heading';reportsHead.textContent='EVENT REPORTS';const reportsDrag=document.createElement('button');reportsDrag.type='button';reportsDrag.className='widget-drag-handle';reportsDrag.title='Move event reports window';reportsDrag.setAttribute('aria-label','Move event reports window');reportsDrag.textContent='⠿';reportsHead.prepend(reportsDrag);reports.append(reportsHead);
   for(const panel of eventPanels){panel.classList.add('dashboard-subwidget');panel.dataset.subwidgetId=panel.dataset.panelId||'event-report';addSubwidgetDragHandle(panel,`Move ${panel.dataset.panelId||'event report'}`);reports.append(panel);}
   const used=new Set([station,weather,...eventPanels].filter(Boolean));
   const mapControls=below.querySelector('[data-panel-id="map-controls"]');
