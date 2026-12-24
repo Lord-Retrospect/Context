@@ -346,7 +346,12 @@ try {
   // Exercise every remaining primary navigation view and its principal UI surface.
   const remainingViews = ["research", "commodities", "finances", "news", "sources"];
   for (const view of remainingViews) {
-    await page.locator(`.nav-item[data-view="${view}"]`).click();
+    const navTarget = page.locator(`.nav-item[data-view="${view}"]`);
+    if (view === "news") {
+      const hitTest = await navTarget.evaluate(el => { const r = el.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y); return { rect: { x: r.x, y: r.y, width: r.width, height: r.height }, hit: hit ? { tag: hit.tagName, id: hit.id, className: String(hit.className || ""), pointerEvents: getComputedStyle(hit).pointerEvents, zIndex: getComputedStyle(hit).zIndex } : null, target: { pointerEvents: getComputedStyle(el).pointerEvents, zIndex: getComputedStyle(el).zIndex }, activeElement: document.activeElement?.outerHTML?.slice(0, 240) }; });
+      console.log(JSON.stringify({ newsNavigationHitTest: hitTest }));
+    }
+    await navTarget.click();
     await page.waitForTimeout(80);
     assert.ok(await page.locator("#view-" + view).evaluate(el => el.classList.contains("active")),
       `Primary view ${view} must become active after its navigation control is clicked.`);
