@@ -45,8 +45,11 @@ jobs:
       - name: Install browser test dependencies
         run: npm install --no-save --package-lock=false satellite.js@7.2.0 playwright@1.56.0
 
-      - name: Install Microsoft Edge for Playwright
-        run: npx playwright install msedge
+      - name: Verify Microsoft Edge is preinstalled on the Windows runner
+        shell: pwsh
+        run: |
+          $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          if (-not (Test-Path $edge)) { throw "Microsoft Edge was not found at $edge" }
 
       - name: Browser syntax
         run: |
