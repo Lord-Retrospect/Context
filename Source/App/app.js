@@ -770,7 +770,7 @@ function filterCountryOptions() {
   $('stats-country').innerHTML = '<option value="WLD">World</option>' + matches.map(c => `<option value="${escapeAttr(c.code)}">${escapeHTML(c.name)}</option>`).join('');
   $('stats-country').value = current === 'WLD' || matches.some(c => c.code === current) ? current : 'WLD';
 }
-const indicatorIcons = { 'Population':'POPULATION', 'GDP, current US$':'GDP', 'GDP per capita, current US$':'GDP / PERSON', 'GDP growth':'GROWTH', 'Inflation, consumer prices':'INFLATION', 'Unemployment':'LABOUR', 'Life expectancy at birth':'LIFE EXPECTANCY', 'Under-five mortality':'HEALTH', 'Current health expenditure':'HEALTH SPENDING', 'Renewable energy consumption':'RENEWABLES', 'Access to electricity':'ELECTRICITY', 'CO₂ emissions per capita':'EMISSIONS', 'Forest area':'FORESTS', 'Agricultural freshwater withdrawals':'WATER', 'Individuals using the Internet':'CONNECTIVITY', 'Adult literacy rate':'LITERACY', 'Urban population':'URBANISATION', 'Fertility rate':'FERTILITY', 'Agriculture value added':'AGRICULTURE', 'Food production index':'FOOD PRODUCTION', 'Arable land':'ARABLE LAND', 'Cereal yield':'CEREAL YIELD', 'Agricultural land':'AGRICULTURAL LAND', 'Exports of goods and services':'EXPORTS', 'Imports of goods and services':'IMPORTS', 'Central government debt':'PUBLIC DEBT', 'Maternal mortality ratio':'MATERNAL HEALTH', 'Physicians':'HEALTHCARE', 'Energy use per capita':'ENERGY USE / PERSON','Energy use':'TOTAL ENERGY USE', 'Renewable electricity output':'RENEWABLE ELECTRICITY' };
+const indicatorIcons = { 'Population':'POPULATION', 'GDP, current US$':'GDP', 'GDP per capita, current US$':'GDP / PERSON', 'GDP growth':'GROWTH', 'Inflation, consumer prices':'INFLATION', 'Unemployment':'LABOUR', 'Life expectancy at birth':'LIFE EXPECTANCY', 'Under-five mortality':'HEALTH', 'Current health expenditure':'HEALTH SPENDING', 'Renewable energy consumption':'RENEWABLES', 'Access to electricity':'ELECTRICITY', 'CO₂ emissions per capita':'EMISSIONS', 'Forest area':'FORESTS', 'Agricultural freshwater withdrawals':'WATER', 'Individuals using the Internet':'CONNECTIVITY', 'Adult literacy rate':'LITERACY', 'Urban population':'URBANISATION', 'Fertility rate':'FERTILITY', 'Agriculture value added':'AGRICULTURE', 'Food production index':'FOOD PRODUCTION', 'Arable land':'ARABLE LAND', 'Cereal yield':'CEREAL YIELD', 'Agricultural land':'AGRICULTURAL LAND', 'Exports of goods and services':'EXPORTS', 'Imports of goods and services':'IMPORTS', 'Central government debt':'PUBLIC DEBT', 'Maternal mortality ratio':'MATERNAL HEALTH', 'Physicians':'HEALTHCARE', 'Energy use per capita':'ENERGY USE / PERSON','Energy use (derived total)':'TOTAL ENERGY USE', 'Renewable electricity output':'RENEWABLE ELECTRICITY' };
 function formatIndicator(metric) {
   if (!metric.latest) return metric.error ? 'Retrieval failed' : 'No published value';
   const v = metric.latest.value;
@@ -788,7 +788,8 @@ function renderIndicators(data, hostId, chartId, chartSelectId, countryName) {
     const label = document.createElement('div'); label.className = 'indicator-label'; label.textContent = m.label;
     const value = document.createElement('div'); value.className = 'indicator-value'; value.textContent = formatIndicator(m);
     const year = document.createElement('div'); year.className = 'indicator-year'; year.textContent = m.latest ? `${m.latest.year} · ${m.unit}` : (m.error ? `Source error · ${m.error}` : 'No reported observation');
-    card.append(cat, label, value, year); host.appendChild(card);
+    const source = document.createElement('a'); source.className = 'indicator-source'; source.textContent = (m.source_status === 'stale' ? 'Cached source: ' : 'Source: ') + (m.source || 'Not specified'); source.href = m.source_url || '#'; source.target = '_blank'; source.rel = 'noopener noreferrer'; source.title = m.source_note || m.source || '';
+    card.append(cat, label, value, year, source); host.appendChild(card);
   }
   const select = $(chartSelectId); drawIndicatorChart(data.metrics.find(m => m.id === select.value) || data.metrics[0], chartId, countryName);
   select.onchange = () => drawIndicatorChart(data.metrics.find(m => m.id === select.value), chartId, countryName);
@@ -808,7 +809,7 @@ function drawIndicatorChart(metric, hostId, countryName) {
   for(const p of [pts[0],pts[Math.floor(pts.length/2)],pts[pts.length-1]]){const t=svgNode('text',{x:p.x,y:h-23,fill:'#a0a896','font-size':12,'text-anchor':'middle'});t.textContent=p.year;svg.appendChild(t);}
   const xLabel=svgNode('text',{x:(pad.l+w-pad.r)/2,y:h-4,fill:'#c0c6b9','font-size':13,'text-anchor':'middle'});xLabel.textContent='Year';svg.appendChild(xLabel);
   const yLabel=svgNode('text',{x:16,y:h/2,fill:'#c0c6b9','font-size':13,'text-anchor':'middle',transform:`rotate(-90 16 ${h/2})`});yLabel.textContent=metric.unit;svg.appendChild(yLabel);
-  host.appendChild(svg);const titleId=hostId==='indicator-chart'?'chart-title':'country-chart-title';if($(titleId))$(titleId).textContent=`${metric.label} · ${countryName}`;
+  host.appendChild(svg);const sourceNote=document.createElement('div');sourceNote.className='indicator-source-note';sourceNote.textContent=metric.source_note||('Source: '+(metric.source||'Not specified'));host.appendChild(sourceNote);const titleId=hostId==='indicator-chart'?'chart-title':'country-chart-title';if($(titleId))$(titleId).textContent=`${metric.label} · ${countryName}`;
 }
 async function loadStats(code, hostId = 'indicator-grid') {
   code = code || 'WLD';
