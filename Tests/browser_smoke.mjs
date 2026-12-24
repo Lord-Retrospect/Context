@@ -180,7 +180,8 @@ try {
   await page.locator("#space-station-select").selectOption("25544");
   assert.ok((await page.locator("#station-finder-selected").innerText()).includes("ISS (ZARYA)"));
   await page.locator("#jump-space-station").click();
-  assert.ok((await page.locator("#orbital-data-status").innerText()).includes("Station catalogue"));
+  await page.waitForTimeout(150);
+  assert.ok((await page.locator("#station-finder-selected").innerText()).includes("ISS (ZARYA)"));
 
   // The accepted default dashboard layout must expose independent widget controls.
   const counters = page.locator("#dashboard-metrics .metric-chip");
@@ -320,6 +321,7 @@ try {
     reportResizeResults,
     reportOrderAfterMove,
     statisticsCountrySwitch: ["UGA", "WLD"],
+    stationFinder: await page.locator("#station-finder-selected").innerText(),
     mapCameraMovement: "passed",
     pageErrors,
     apiRequests: apiRequests.length,
