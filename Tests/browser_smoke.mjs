@@ -211,10 +211,31 @@ try {
 
   // A deferred infrastructure retry must not delete or overwrite existing cache records.
   const preservedMarker = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("context-local-cache-v1", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
     const key = "infra:power-plants:mvp-preservation";
-    await cachePut(key, { marker: "preserve-existing-cache", geojson: { type: "FeatureCollection", features: [] } });
-    await refreshDataCache();
-    return (await cacheGet(key))?.value?.marker || null;
+    const write = db.transaction("datasets", "readwrite");
+    write.objectStore("datasets").put({
+      key, savedAt: Date.now(),
+      value: { marker: "preserve-existing-cache", geojson: { type: "FeatureCollection", features: [] } },
+    });
+    await new Promise((resolve, reject) => { write.oncomplete = resolve; write.onerror = () => reject(write.error); });
+    const button = document.querySelector("#refresh-data-cache");
+    button.disabled = false;
+    button.click();
+    button.disabled = true;
+    await new Promise(resolve => setTimeout(resolve, 150));
+    const read = db.transaction("datasets", "readonly");
+    const row = await new Promise((resolve, reject) => {
+      const request = read.objectStore("datasets").get(key);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return row?.value?.marker || null;
   });
   assert.equal(preservedMarker, "preserve-existing-cache", "The MVP infrastructure gate must preserve existing IndexedDB records.");
 
