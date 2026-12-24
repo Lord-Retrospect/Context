@@ -87,6 +87,8 @@ class Context051AcceptanceTests(unittest.TestCase):
         self.assertIn("metric.source_note||", self.js)
         self.assertIn("indicator-source-note", self.js)
         self.assertIn("Energy use (derived total)", self.js)
+        self.assertIn("c.code === 'UGA'", self.js)
+        self.assertNotIn("c.code === 'UG'", self.js)
 
     def test_layer_groups_and_map_regressions_are_present(self):
         labels = [
