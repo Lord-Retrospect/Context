@@ -233,11 +233,12 @@ try {
     }
     Object.defineProperty(window, "WebSocket", { value: MockWebSocket, configurable: true });
   });
+  await page.addInitScript(() => { window.__contextWindowErrors = []; window.addEventListener("error", event => window.__contextWindowErrors.push({ message: event.message, filename: event.filename, lineno: event.lineno, colno: event.colno, stack: event.error?.stack || null })); });
   await page.goto(base, { waitUntil: "domcontentloaded", timeout: 60_000 });
   try {
     await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
   } catch (error) {
-    console.error(JSON.stringify({ pageErrors, consoleErrors, failedRequests, scriptResponses }, null, 2));
+    console.error(JSON.stringify({ pageErrors, windowErrors: await page.evaluate(() => window.__contextWindowErrors || []), consoleErrors, consoleWarnings, failedRequests, scriptResponses, requests: await page.evaluate(() => performance.getEntriesByType("resource").map(x => ({name:x.name,initiatorType:x.initiatorType}))) }, null, 2));
     throw error;
   }
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
