@@ -348,8 +348,38 @@ function addRasterOverlays(){
  }
 }
 function applyMapLanguage(){const m=state.map.instance;if(!m||!m.isStyleLoaded())return;const lang=state.map.language||'en';for(const layer of m.getStyle().layers||[]){if(layer.type!=='symbol'||!layer.layout?.['text-field'])continue;const original=JSON.stringify(layer.layout['text-field']);if(!/name(?=[:_"])/i.test(original))continue;const nonLatin=/name:nonlatin|name_nonlatin/i.test(original);if(lang==='en'&&nonLatin){try{m.setLayoutProperty(layer.id,'visibility','none');}catch{}continue;}let field;if(lang==='local')field=['coalesce',['get','name'],['get','name:latin'],['get','name:en']];else field=['coalesce',['get',`name:${lang}`],['get','name:latin'],['get','name:en'],['get','name']];try{m.setLayoutProperty(layer.id,'text-field',field);if(nonLatin&&lang!=='en')m.setLayoutProperty(layer.id,'visibility','visible');}catch{}}}
-function installMapSources(){const m=state.map.instance;if(!m||!m.isStyleLoaded())return;addRasterOverlays();addCircleLayers();ensureMapFeatureLayers();for(const [key,fc] of Object.entries(state.infrastructure)){if(!fc)continue;addInfrastructureLayers(key,fc,false);}applyMapLanguage();renderMap();}
-function setMapStyle(style){const m=state.map.instance;if(!m)return;state.map.style=style;if(style==='topographic')state.map.terrain=true;else state.map.terrain=false;LOCAL.setItem('context.mapStyle',style);LOCAL.setItem('context.terrain',JSON.stringify(state.map.terrain));$('map-style').value=style;$('toggle-terrain').classList.toggle('active',state.map.terrain);m.setStyle(MAP_STYLES[style]||MAP_STYLES.dark);$('map-loading').classList.remove('hidden');$('map-loading').textContent=`Loading ${style} map…`;m.once('style.load',()=>{state.map.loaded=true;installMapSources();$('map-loading').classList.add('hidden');if(style==='topographic')notify('Topographical shading enabled.');});}
+function install3DBuildings(){
+ const m=state.map.instance;if(!m||!m.isStyleLoaded()||state.map.style!=='3d')return false;
+ const style=m.getStyle(),layers=style.layers||[],sources=Object.entries(style.sources||{});
+ const existing=layers.some(layer=>layer.type==='fill-extrusion'&&(layer['source-layer']==='building'||String(layer.id||'').includes('building')));
+ if(!existing&&!m.getLayer('context-3d-buildings')){
+  const entry=sources.find(([id,source])=>source.type==='vector'&&((source.url||'').includes('tiles.openfreemap.org')||(source.tiles||[]).some(url=>url.includes('tiles.openfreemap.org'))));
+  if(!entry){state.map.threeDBuildingsStatus='No compatible OpenFreeMap vector building source in this style.';return false;}
+  const sourceId=entry[0],labelId=layers.find(layer=>layer.type==='symbol'&&layer.layout&&layer.layout['text-field'])?.id;
+  const buildingLayer={id:'context-3d-buildings',type:'fill-extrusion',source:sourceId,'source-layer':'building',minzoom:13,filter:['!=',['get','hide_3d'],true],paint:{'fill-extrusion-color':'#92998f','fill-extrusion-height':['interpolate',['linear'],['zoom'],13,0,14,['coalesce',['get','render_height'],['get','height'],0]],'fill-extrusion-base':['coalesce',['get','render_min_height'],['get','min_height'],0],'fill-extrusion-opacity':0.82}};
+  if(labelId)m.addLayer(buildingLayer,labelId);else m.addLayer(buildingLayer);
+ }
+ state.map.threeDBuildingsStatus=existing||m.getLayer('context-3d-buildings')?'3D building extrusion layer available; visible from zoom 13 where height data exists.':'3D building layer could not be installed.';
+ if(m.getPitch()<40)m.easeTo({pitch:55,duration:650});
+ return true;
+}
+function installMapSources(){const m=state.map.instance;if(!m||!m.isStyleLoaded())return;addRasterOverlays();install3DBuildings();addCircleLayers();ensureMapFeatureLayers();for(const [key,fc] of Object.entries(state.infrastructure)){if(!fc)continue;addInfrastructureLayers(key,fc,false);}applyMapLanguage();renderMap();}
+async function setMapStyle(style){
+ const m=state.map.instance;if(!m)return;const previous=state.map.style;
+ if(style===previous)return;
+ if(style==='3d'&&previous!=='3d')state.map.pre3dPitch=m.getPitch();
+ const requestSeq=++state.map.styleRequestSeq;state.map.style=style;
+ if(style==='topographic')state.map.terrain=true;else state.map.terrain=false;
+ LOCAL.setItem('context.mapStyle',style);LOCAL.setItem('context.terrain',JSON.stringify(state.map.terrain));
+ $('map-style').value=style;$('toggle-terrain').classList.toggle('active',state.map.terrain);
+ if(previous==='3d'&&style!=='3d'){m.easeTo({pitch:state.map.pre3dPitch??0,duration:450});state.map.pre3dPitch=null;}
+ $('map-loading').classList.remove('hidden');$('map-loading').textContent=`Loading ${style} map…`;
+ let definition=MAP_STYLES[style]||MAP_STYLES.dark;
+ try{definition=await loadCachedMapStyle(style);}catch(error){notify(`Map style cache unavailable; requesting provider style directly: ${error.message}`);}
+ if(requestSeq!==state.map.styleRequestSeq)return;
+ m.once('style.load',()=>{state.map.loaded=true;installMapSources();$('map-loading').classList.add('hidden');if(style==='topographic')notify('Topographical shading enabled.');if(style==='3d'&&state.map.threeDBuildingsStatus.startsWith('No compatible'))notify(state.map.threeDBuildingsStatus);});
+ m.setStyle(definition);
+}
 function changeMapLanguage(lang){state.map.language=lang;LOCAL.setItem('context.mapLanguage',lang);applyMapLanguage();}
 function setMapProjection(){const m=state.map.instance;if(!m)return;state.map.globe=!state.map.globe;try{m.setProjection({type:state.map.globe?'globe':'mercator'});}catch{try{m.setProjection(state.map.globe?'globe':'mercator');}catch{}}$('toggle-globe').classList.toggle('active',state.map.globe);}
 const INFRA_GLYPHS={airports:'✈',seaports:'⚓','power-plants':'⚡','power-lines':'⌁',substations:'▦',renewables:'☼',pipelines:'◆','oil-facilities':'▤','fuel-stations':'⛽','submarine-cables':'≋','cable-landings':'⚓','fibre-networks':'⌁','internet-exchanges':'⇄','data-centres':'▣','telecom-sites':'⌖'};
