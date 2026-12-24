@@ -483,7 +483,7 @@ function renderCacheLayerBreakdown(perLayer){
  '</tbody></table><div class="small-status">Cached payload is a serialized JSON estimate, not physical IndexedDB allocation. Upstream size is the sum of measured provider response bodies.</div>';
 }
 function renderSyncLayerBreakdown(stats){
- const host=$('cache-sync-layer-breakdown');if(!host)return;
+ const host=$('cache-sync-run-breakdown');if(!host)return;
  const rows=Object.entries(stats||{}).sort((a,b)=>b[1].upstreamBytes-a[1].upstreamBytes);
  if(!rows.length){host.textContent='No infrastructure layers selected. Enable the layers you need in Map Controls.';return;}
  host.innerHTML='<table><thead><tr><th>Layer</th><th>Cached estimate</th><th>Downloaded this run</th><th>Declared response</th><th>Processed GeoJSON</th><th>Features</th><th>Tiles</th><th>Provider/status</th></tr></thead><tbody>'+
