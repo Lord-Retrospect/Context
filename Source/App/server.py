@@ -1027,13 +1027,17 @@ class OverpassRequestError(RuntimeError):
 
 class OverpassTooLargeError(RuntimeError):
     def __init__(self, provider: str, source_bytes: int, content_type: str,
-                 elapsed_ms: int, http_status: int = 200):
+                 elapsed_ms: int, http_status: int = 200, declared_bytes: int | None = None,
+                 received_bytes: int = 0):
         super().__init__(f"Overpass response exceeded {MAX_OVERPASS_RESPONSE_BYTES} bytes.")
         self.provider = provider
         self.source_bytes = source_bytes
         self.content_type = content_type
         self.elapsed_ms = elapsed_ms
         self.http_status = http_status
+        self.declared_bytes = declared_bytes
+        self.received_bytes = received_bytes
+        self.source_bytes_exact = False
 
 
 class OverpassUnavailable(RuntimeError):
@@ -1121,13 +1125,13 @@ def _fetch_overpass_provider(provider: dict[str, Any], body: bytes) -> tuple[byt
                     declared = None
                 elapsed = int((time.monotonic() - started) * 1000)
                 if declared and declared > MAX_OVERPASS_RESPONSE_BYTES:
-                    raise OverpassTooLargeError(provider["name"], declared, content_type, elapsed)
+                    raise OverpassTooLargeError(provider["name"], declared, content_type, elapsed, declared_bytes=declared, received_bytes=0)
                 raw = response.read(MAX_OVERPASS_RESPONSE_BYTES + 1)
                 elapsed = int((time.monotonic() - started) * 1000)
                 if len(raw) > MAX_OVERPASS_RESPONSE_BYTES:
-                    raise OverpassTooLargeError(provider["name"], len(raw), content_type, elapsed)
+                    raise OverpassTooLargeError(provider["name"], len(raw), content_type, elapsed, declared_bytes=declared, received_bytes=len(raw))
                 return raw, {"provider": provider["name"], "provider_host": host, "http_status": response.status,
-                             "content_type": content_type, "source_bytes": len(raw), "elapsed_ms": elapsed}
+                             "content_type": content_type, "source_bytes": len(raw), "source_bytes_received": len(raw), "source_bytes_declared": declared, "source_bytes_exact": True, "elapsed_ms": elapsed}
         except urllib.error.HTTPError as exc:
             excerpt = ""
             try:
@@ -1194,7 +1198,8 @@ def fetch_overpass(body: bytes, bbox: tuple[float, float, float, float]) -> tupl
         except OverpassTooLargeError as exc:
             _overpass_record_success(provider["host"], exc.elapsed_ms, exc.source_bytes)
             meta = {"provider": exc.provider, "provider_host": provider["host"], "http_status": exc.http_status,
-                    "content_type": exc.content_type, "source_bytes": exc.source_bytes, "elapsed_ms": exc.elapsed_ms,
+                    "content_type": exc.content_type, "source_bytes": exc.source_bytes, "source_bytes_received": exc.received_bytes,
+                    "source_bytes_declared": exc.declared_bytes, "source_bytes_exact": False, "elapsed_ms": exc.elapsed_ms,
                     "attempts": attempts, "too_large": True, "provider_errors": errors}
             return None, meta, errors
         except OverpassRequestError as exc:
@@ -1299,8 +1304,9 @@ def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> 
                     "split_reason": "Provider response exceeded the configured byte limit.",
                     "provider": meta.get("provider"), "provider_host": meta.get("provider_host"),
                     "http_status": meta.get("http_status"), "content_type": meta.get("content_type"),
-                    "source_bytes": meta.get("source_bytes"), "response_ms": meta.get("elapsed_ms"),
-                    "provider_errors": provider_errors, "retrieved_at": utc_now()}
+                    "source_bytes": meta.get("source_bytes"), "source_bytes_received": meta.get("source_bytes_received", 0),
+                    "source_bytes_declared": meta.get("source_bytes_declared"), "source_bytes_exact": meta.get("source_bytes_exact", False),
+                    "response_ms": meta.get("elapsed_ms"), "provider_errors": provider_errors, "retrieved_at": utc_now()}
         return {"status": "unavailable", "source": "OpenStreetMap via Overpass", "layer": layer,
                 "bbox": [west, south, east, north],
                 "error": "This layer/tile remains larger than the response limit at the minimum supported tile size. Leave this layer disabled or defer it.",
@@ -1333,8 +1339,8 @@ def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> 
                     "split_reason": f"Provider returned {len(elements):,} elements, above the {MAX_OVERPASS_FEATURES:,}-feature threshold.",
                     "provider": meta.get("provider"), "provider_host": meta.get("provider_host"),
                     "http_status": meta.get("http_status"), "content_type": meta.get("content_type"),
-                    "source_bytes": len(raw), "response_ms": meta.get("elapsed_ms"),
-                    "feature_count": len(elements), "provider_errors": provider_errors, "retrieved_at": utc_now()}
+                    "source_bytes": len(raw), "source_bytes_received": len(raw), "source_bytes_exact": True,
+                    "response_ms": meta.get("elapsed_ms"), "feature_count": len(elements), "provider_errors": provider_errors, "retrieved_at": utc_now()}
         return {"status": "unavailable", "source": "OpenStreetMap via Overpass", "layer": layer,
                 "error": f"This layer/tile returned {len(elements):,} elements at the minimum supported tile size. It was not truncated or cached.",
                 "source_bytes": len(raw), "provider": meta.get("provider"), "response_ms": meta.get("elapsed_ms"),
@@ -1366,7 +1372,7 @@ def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> 
             "retrieved_at": utc_now(), "layer": layer, "bbox": [west, south, east, north],
             "provider": meta.get("provider"), "provider_host": meta.get("provider_host"),
             "http_status": meta.get("http_status"), "content_type": meta.get("content_type"),
-            "source_bytes": len(raw), "geojson_bytes": geojson_bytes, "response_ms": meta.get("elapsed_ms"),
+            "source_bytes": len(raw), "source_bytes_received": len(raw), "source_bytes_exact": True, "geojson_bytes": geojson_bytes, "response_ms": meta.get("elapsed_ms"),
             "attempts": meta.get("attempts", 1), "retry_count": max(0, int(meta.get("attempts", 1)) - 1),
             "feature_count": len(features), "count": len(features), "empty_result": len(features) == 0,
             "geojson": geojson, "provider_errors": provider_errors,
