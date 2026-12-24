@@ -99,6 +99,8 @@ try {
     : { headless: true, args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"] };
   browser = await chromium.launch(launchOptions);
   const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });
+  page.setDefaultTimeout(15_000);
+  page.setDefaultNavigationTimeout(15_000);
   async function waitForResizeHeight(locator, label) {
     for (let attempt = 0; attempt < 30; attempt++) {
       const value = Number(await locator.getAttribute("data-subwidget-height"));
