@@ -280,7 +280,7 @@ class Context051AcceptanceTests(unittest.TestCase):
     def test_overpass_http_error_records_received_bytes_and_retry_after(self):
         headers = Message()
         headers["Content-Type"] = "text/html; charset=utf-8"
-        headers["Content-Length"] = "15"
+        headers["Content-Length"] = "17"
         headers["Retry-After"] = "120"
         body = b"<html>busy</html>"
         failure = __import__("urllib.error").error.HTTPError(
@@ -292,7 +292,7 @@ class Context051AcceptanceTests(unittest.TestCase):
             with self.assertRaises(server.OverpassRequestError) as caught:
                 server._fetch_overpass_provider(provider, b"data=test")
         self.assertEqual(caught.exception.received_bytes, len(body))
-        self.assertEqual(caught.exception.declared_bytes, 15)
+        self.assertEqual(caught.exception.declared_bytes, 17)
         self.assertEqual(caught.exception.retry_after_seconds, 120)
         self.assertIn("busy", caught.exception.excerpt)
 
