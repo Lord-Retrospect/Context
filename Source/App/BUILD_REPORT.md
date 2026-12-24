@@ -4,7 +4,7 @@
 
 - Repository: `Lord-Retrospect/Context`
 - Working branch: `context-0.5.1-dev`
-- Application source/test commit validated in the latest run: `8b34cd01f718026779aff1c5656b1ea1a9a5418c`
+- Application source/test commit validated in the latest run: `f218b89f8e49a240dd5d2131f9786f4b9e682909`
 - `main` HEAD observed after validation: `50d3e2cc4c34691d92fc90d216ce58025b609e6d` (all corrective commits remain on the development branch).
 - `main` remains unchanged. The corrective branch has not been merged into `main`.
 - The version identity is 0.5.1 in the inspected application files.
@@ -71,7 +71,7 @@ World Bank population observations were available for both countries through 202
 
 ## Automated and runtime validation evidence — core MVP
 
-**Latest successful workflow:** [Context 0.5.1 acceptance validation, run 51530696690](https://github.com/Lord-Retrospect/Context/actions/runs/51530696690)
+**Latest successful workflow:** [Context 0.5.1 acceptance validation, run 51530696690](https://github.com/Lord-Retrospect/Context/actions/runs/51532070307)
 
 **Validated commit:** `8b34cd01f718026779aff1c5656b1ea1a9a5418c`
 
@@ -89,13 +89,13 @@ World Bank population observations were available for both countries through 202
 - JavaScript syntax check passed.
 - Python syntax compilation passed.
 - Pinned `satellite.js@7.2.0` OMM parsing and SGP4 propagation passed.
-- All 24 Python acceptance/regression tests passed.
+- All 29 Python acceptance/regression tests passed.
 - Chromium browser dashboard/map interaction tests passed on Ubuntu 24.04.
 - Microsoft Edge browser dashboard/map interaction tests passed on Windows Server 2025.
 - Both browser suites verified the core feeds, saved infrastructure selection without infrastructure requests, collapsed layer groups, the station finder fixture, Point Weather, Statistics country switching, map camera movement, dashboard controls and view navigation.
 - The Edge run also verified a seeded infrastructure record remained in IndexedDB after the deferred refresh action. It reported `pageErrors: []`.
 - The Edge run exercised resizing of all four operational counters, both operational widgets, and all four detailed report panels. It exercised reordering of a counter and a report panel.
-- Browser API fixtures were used for deterministic application interaction tests; those tests are not live-provider or geographic-sync tests.
+- Browser API fixtures were used for deterministic application interaction tests; the UI test also replaces exchange WebSockets with a deterministic mock so external socket availability cannot affect navigation. The mock does not validate live WebSocket/BFCache behaviour. These tests are not live-provider or geographic-sync tests.
 - Candidate ZIP integrity, required-file presence, and exclusion of the local `data` directory and runtime debris passed.
 
 ### Live-provider checks
@@ -124,11 +124,12 @@ The candidate is ready for controlled user testing of the core MVP. User accepta
 
 ### Validation candidate artifact
 
-- Artifact: [Context-0.5.1-validation-candidate](https://github.com/Lord-Retrospect/Context/actions/runs/51530696690/artifacts/17745596369)
+- Preceding successful candidate: [Context-0.5.1-validation-candidate](https://github.com/Lord-Retrospect/Context/actions/runs/51532070307/artifacts/17745896893)
 - Archive filename: `Context_0.5.1-validation-candidate.zip`
-- Archive size: 630,255 bytes
-- SHA-256: `840a5fdde25f5bbd6eb21b0c3e7c6cae5684dddec2ca39399ea4a241854d16ad`
-- Artifact ID: `17745596369`
+- Archive size: 631,464 bytes
+- SHA-256: `708dd6201468408f9dd961cf6f3fdc6fdb5bc6b7b7907d47d337dfbc7abbb738`
+- Artifact ID: `17745896893`
+- The candidate archive and its `.sha256` companion are uploaded together. For any newer workflow run, its paired checksum file is authoritative; an archive cannot embed its own digest.
 - The archive excludes the local `data` directory and runtime debris. It includes the correction register, sync design and live-provider report.
 - This is a validation candidate, not a final release. The report is being updated on the development branch; a subsequent validation run will rebuild the candidate with this latest report embedded.
 
