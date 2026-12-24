@@ -674,6 +674,23 @@ def load_crypto_markets() -> dict[str, Any]:
     return {"status": "live" if results else "unavailable", "source": "Coinbase public REST market snapshot", "retrieved_at": utc_now(), "items": results, "count": len(results), "provider_errors": errors, "note": "The browser subscribes to public Coinbase, Kraken and Bitfinex WebSocket ticker feeds while the Currency page is open. No trading credentials or trading actions are used."}
 
 
+def load_fx_currencies() -> dict[str, Any]:
+    url = "https://api.frankfurter.dev/v2/currencies"
+    raw = fetch_bytes(url, timeout=30, accept="application/json")
+    try:
+        payload = json.loads(raw.decode("utf-8-sig", errors="replace"))
+    except json.JSONDecodeError as exc:
+        excerpt = raw[:240].decode("utf-8", errors="replace").strip().replace("\n", " ")
+        raise RuntimeError(f"Frankfurter v2 currencies returned non-JSON data: {excerpt}") from exc
+    if not isinstance(payload, list):
+        raise RuntimeError(f"Frankfurter v2 currencies returned {type(payload).__name__}, expected a JSON array.")
+    items = [row for row in payload if isinstance(row, dict) and re.fullmatch(r"[A-Z]{3}", str(row.get("iso_code") or "").upper())]
+    if not items:
+        raise RuntimeError("Frankfurter v2 currencies returned no records with valid ISO currency codes.")
+    return {"status": "live", "source": "Frankfurter v2", "source_url": url, "retrieved_at": utc_now(),
+            "count": len(items), "source_bytes": len(raw), "items": items}
+
+
 def load_fx(base: str = "USD") -> dict[str, Any]:
     """Load Frankfurter v2 reference rates, retaining the publication date per quote."""
     base = (base or "USD").upper()
@@ -1536,7 +1553,7 @@ class Handler(BaseHTTPRequestHandler):
                 base = (qs.get("base") or ["USD"])[0]
                 self.send_json(cached("fx-" + base.upper(), 21600, lambda: load_fx(base))); return
             if path == "/api/fx-currencies":
-                self.send_json(cached("fx-currencies", 86400, lambda: {"items": fetch_json("https://api.frankfurter.dev/v2/currencies", timeout=30)})); return
+                self.send_json(cached("fx-currencies", 86400, load_fx_currencies)); return
             if path == "/api/commodities":
                 force = (qs.get("refresh") or ["0"])[0] == "1"
                 self.send_json(load_commodities(force=force)); return
