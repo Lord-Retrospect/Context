@@ -22,7 +22,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  edge-browser:
+    name: Windows Microsoft Edge acceptance
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out corrective branch
+        uses: actions/checkout@v4
+        with:
+          ref: context-0.5.1-dev
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install browser test dependencies
+        run: npm install --no-save --package-lock=false satellite.js@7.2.0 playwright@1.56.0
+
+      - name: Install Microsoft Edge for Playwright
+        run: npx playwright install msedge
+
+      - name: Browser syntax
+        run: |
+          node --check Source/App/app.js
+          node --check Tests/browser_smoke.mjs
+
+      - name: Run browser acceptance tests in Microsoft Edge
+        run: node Tests/browser_smoke.mjs
+        env:
+          CONTEXT_BROWSER_CHANNEL: msedge
+
   validate-and-package-candidate:
+    needs: edge-browser
     runs-on: ubuntu-24.04
     steps:
       - name: Check out corrective branch
@@ -41,7 +78,8 @@ jobs:
           node-version: '22'
 
       - name: JavaScript syntax
-        run: node --check Source/App/app.js
+        run: |
+          node --check Source/App/app.js
           node --check Tests/browser_smoke.mjs
 
       - name: Python syntax
