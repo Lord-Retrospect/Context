@@ -445,10 +445,12 @@ try {
   assert.ok((await page.locator("#indicator-grid").innerText()).includes("Global Carbon Project / Our World in Data"));
   await page.locator("#chart-indicator").selectOption("EN.ATM.CO2E.PC");
   assert.ok((await page.locator("#indicator-chart").locator("xpath=..").locator(".indicator-source-note").innerText()).includes("Global Carbon Budget 2026"));
+  await page.locator("#chart-indicator").selectOption("SP.POP.TOTL");
   await page.locator("#stats-country").selectOption("WLD");
   await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("World"));
   assert.ok(apiRequests.some(x => x.path === "/api/indicators" && x.query.includes("country=WLD")));
   assert.match(await page.locator("#statistics-country-brief").innerText(), /Global aggregate/);
+  assert.match(await page.locator("#statistics-country-brief").innerText(), /Global population/);
   const chartInteraction = await page.locator("#indicator-chart svg").evaluate(svg => ({
     cursor: getComputedStyle(svg).cursor,
     axisLabels: [...svg.querySelectorAll("text")].map(x => x.textContent),
