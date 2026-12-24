@@ -444,7 +444,7 @@ function renderSyncLayerBreakdown(stats){
  const rows=Object.entries(stats||{}).sort((a,b)=>b[1].upstreamBytes-a[1].upstreamBytes);
  if(!rows.length){host.textContent='No infrastructure layers selected. Enable the layers you need in Map Controls.';return;}
  host.innerHTML='<table><thead><tr><th>Layer</th><th>Cached estimate</th><th>Downloaded this run</th><th>Declared response</th><th>Processed GeoJSON</th><th>Features</th><th>Tiles</th><th>Provider/status</th></tr></thead><tbody>'+
- rows.map(([key,v])=>'<tr><td>'+escapeHTML(LAYER_LABELS[key]||key)+'</td><td>'+bytesMB(v.cachedBytes)+'</td><td>'+bytesMB(v.upstreamBytes)+'</td><td>'+bytesMB(v.geojsonBytes)+'</td><td>'+fmt(v.features)+'</td><td>'+fmt(v.done)+'/'+fmt(v.queued)+'</td><td>'+escapeHTML(v.provider||'Measuring')+'</td></tr>').join('')+
+ rows.map(([key,v])=>'<tr><td>'+escapeHTML(LAYER_LABELS[key]||key)+'</td><td>'+bytesMB(v.cachedBytes)+'</td><td>'+bytesMB(v.upstreamBytes)+'</td><td>'+bytesMB(v.geojsonBytes)+'</td><td>'+fmt(v.features)+'</td><td>'+fmt(v.done)+'/'+fmt(v.queued)+'</td><td>'+escapeHTML((v.provider||'Measuring')+(v.split?' · '+v.split+' split':'')+(v.failed?' · '+v.failed+' failed':''))+'</td></tr>').join('')+
  '</tbody></table><div class="small-status">Downloaded = measured upstream response bytes fetched in this run. Processed = serialized GeoJSON bytes. Cached = serialized cache payload estimate.</div>';
 }
 async function updateCacheStatus(){
@@ -492,7 +492,7 @@ async function updateCacheStatus(){
 }
 function updateSyncProgress(done,total,stage,startedAt,detail,stats){
  const pct=total?Math.min(100,Math.round(done/total*100)):0,elapsed=(Date.now()-startedAt)/1000;
- const upstream=Object.values(stats||{}).reduce((n,x)=>n+x.upstreamBytes,0);
+ const upstream=Object.values(stats||{}).reduce((n,x)=>n+x.upstreamBytes,0),processed=Object.values(stats||{}).reduce((n,x)=>n+x.geojsonBytes,0),declared=Object.values(stats||{}).reduce((n,x)=>n+x.declaredBytes,0);
  const remainingByLayer=Object.values(stats||{}).filter(x=>x.queued>x.done);
  let remainingBytes=0,unknown=false;
  for(const row of remainingByLayer){
@@ -501,7 +501,7 @@ function updateSyncProgress(done,total,stage,startedAt,detail,stats){
  }
  const rate=elapsed>=5?upstream/elapsed:0;
  const fill=$('cache-sync-fill'),percent=$('cache-sync-percent'),stageEl=$('cache-sync-stage'),detailEl=$('cache-sync-detail'),eta=$('cache-sync-eta');
- if(fill)fill.style.width=pct+'%';if(percent)percent.textContent=pct+'%';if(stageEl)stageEl.textContent=stage;if(detailEl)detailEl.textContent=detail||done+' of '+total+' tile/layer checks completed';
+ if(fill)fill.style.width=pct+'%';if(percent)percent.textContent=pct+'%';if(stageEl)stageEl.textContent=stage;if(detailEl)detailEl.textContent=(detail||done+' of '+total+' tile/layer checks completed')+' · '+bytesMB(upstream)+' upstream received · '+bytesMB(processed)+' GeoJSON processed'+(declared?' · '+bytesMB(declared)+' declared oversized response':'');
  if(eta){
   if(!remainingByLayer.length)eta.textContent='No remaining tasks';
   else if(unknown||elapsed<5||upstream===0||rate<=0)eta.textContent='Measuring size and throughput; remaining size is not yet known';
