@@ -1142,7 +1142,7 @@ function installDashboardSubwidgetResizing(ops,reports,metrics){
   if(!root)return;
   root.querySelectorAll(selector).forEach((el,index)=>{
    const id=el.dataset.subwidgetId||el.id||('subwidget-'+index);el.dataset.subwidgetId=id;
-   const config=saved[id]||{},span=Math.max(1,Math.min(defaultColumns,Number(config.span)||defaultSpan));
+   const config=saved[id]||{},itemDefault=id==='operational-counters'?6:defaultSpan,span=Math.max(1,Math.min(defaultColumns,Number(config.span)||itemDefault));
    el.dataset.subwidgetSpan=String(span);el.style.gridColumn='span '+span;
    if(Number(config.height)>0){el.dataset.subwidgetHeight=String(config.height);el.style.height=Number(config.height)+'px';}
    let handle=[...el.children].find(child=>child.classList?.contains('subwidget-resize-handle'));
