@@ -4,7 +4,9 @@
 
 - Repository: `Lord-Retrospect/Context`
 - Working branch: `context-0.5.1-dev`
-- Evidence commit for the successful validation run recorded below: `d5b2f37119b4fe7f08eab2b460307b01f3978b20`
+- Latest core-MVP validation commit: `8b34cd01f718026779aff1c5656b1ea1a9a5418c`
+- `context-0.5.1-dev` HEAD: `8b34cd01f718026779aff1c5656b1ea1a9a5418c`
+- `main` HEAD observed after validation: `50d3e2cc4c34691d92fc90d216ce58025b609e6d` (all corrective commits remain on the development branch).
 - `main` remains unchanged. The corrective branch has not been merged into `main`.
 - The version identity is 0.5.1 in the inspected application files.
 - No final `Context_0.5.1.zip` has been placed in `Source/Releases`.
@@ -68,27 +70,68 @@ World Bank population observations were available for both countries through 202
 - Existing pagehide/pageshow socket lifecycle code remains present.
 - Currency converter UI, order book/trades/charts, Coinbase/Kraken/Bitfinex BFCache recovery, Commodities ETA, Domain Query CRUD, News discovery, Data sources/diagnostics and aircraft rendering still require browser-level regression tests.
 
-## Automated and runtime validation evidence
+## Automated and runtime validation evidence — core MVP
 
-The dedicated workflow `Context 0.5.1 acceptance validation` completed successfully on the corrective branch.
+**Latest successful workflow:** [Context 0.5.1 acceptance validation, run 51530696690](https://github.com/Lord-Retrospect/Context/actions/runs/51530696690)
 
-Verified in the successful run:
+**Validated commit:** `8b34cd01f718026779aff1c5656b1ea1a9a5418c`
+
+### Implemented for the core MVP
+
+- Infrastructure acquisition is explicitly gated off. All known automatic, scheduled, manual and internal tile-loader entry points return a deferred result without sending infrastructure data requests.
+- Infrastructure controls remain visible, labelled **DEFERRED**, and disabled. Bulk controls are disabled. Existing saved layer selections and IndexedDB records are retained.
+- Fresh-install defaults enable earthquakes, natural events, conflict records, global weather alerts, aircraft and tracked orbital objects.
+- Space Station Finder station-catalogue retrieval remains independent of the visual satellite catalogue. The visual catalogue is requested only when the tracked satellite layer is enabled.
+- Point Weather remains active.
+- The synchronization panel explains the MVP scope and the no-Overpass state.
+
+### Automated checks passed
+
 - JavaScript syntax check passed.
 - Python syntax compilation passed.
-- Pinned `satellite.js@7.2.0` OMM JSON parsing and SGP4 propagation passed.
+- Pinned `satellite.js@7.2.0` OMM parsing and SGP4 propagation passed.
 - All 24 Python acceptance/regression tests passed.
-- Browser dashboard and map interaction tests passed in Chromium on Ubuntu 24.04 and Microsoft Edge on Windows.
-- Browser tests verified five collapsed layer groups, selection persistence after collapse/reopen, four independently resizable counters, four independently resizable report panels, per-item dimension persistence, counter/report drag reordering, Statistics UGA/WLD switching, the station finder test fixture, and map camera movement. Both browser runs reported no page errors.
-- Browser tests used controlled API fixtures for app requests. They do not constitute live Overpass or geographic sync tests.
-- Live public-provider smoke checks completed successfully. Four retired World Bank indicator checks are explicitly recorded as `archived`; all replacement-source and remaining provider checks passed.
-- The Our World in Data CO₂ check downloaded 823,234 bytes and parsed 27,238 rows. Frankfurter returned 189 currencies and 200 USD rates. CelesTrak returned 17 station OMM rows, all valid.
-- A non-release validation candidate archive was built, reopened, checked for ZIP integrity, checked for required files and checked to exclude the local `data` directory and runtime debris.
-- Candidate archive size in that run: 627,497 bytes.
-- Candidate archive SHA-256 in that run: `2b7078cd8946eae94e9a13bb492053a65d3659f1d3adc9fc3ae5bc8d5a0b0b9f`.
-- GitHub Actions run (Windows Edge + Chromium + 24 Python tests + live-provider checks + candidate archive): https://github.com/Lord-Retrospect/Context/actions/runs/51516079135
-- The workflow artifact is named `Context-0.5.1-validation-candidate`. It is a validation artifact, not a release. Artifact ID: `17739114829`.
+- Chromium browser dashboard/map interaction tests passed on Ubuntu 24.04.
+- Microsoft Edge browser dashboard/map interaction tests passed on Windows Server 2025.
+- Both browser suites verified the core feeds, saved infrastructure selection without infrastructure requests, collapsed layer groups, the station finder fixture, Point Weather, Statistics country switching, map camera movement, dashboard controls and view navigation.
+- The Edge run also verified a seeded infrastructure record remained in IndexedDB after the deferred refresh action. It reported `pageErrors: []`.
+- The Edge run exercised resizing of all four operational counters, both operational widgets, and all four detailed report panels. It exercised reordering of a counter and a report panel.
+- Browser API fixtures were used for deterministic application interaction tests; those tests are not live-provider or geographic-sync tests.
+- Candidate ZIP integrity, required-file presence, and exclusion of the local `data` directory and runtime debris passed.
 
-The candidate archive above was generated before this report/register update. The next successful workflow run will rebuild the candidate with this report embedded and will emit a new archive checksum.
+### Live-provider checks
+
+The live smoke-check script completed. It performed small availability/schema checks only; it did not run a geographic sync or access the user's local cache.
+
+- **9 checks passed:** World Bank energy use per capita for World and Uganda (WDI source 2); World Bank population for World and Uganda; derived same-year total energy use; Our World in Data CO₂ dataset; Frankfurter v2 currency catalogue; Frankfurter USD reference rates; and CelesTrak station OMM CSV.
+- **4 World Bank indicator checks were classified archived:** `EN.ATM.CO2E.PC` and `EG.USE.COMM.KT.OE` for World and Uganda. The API returned error 175 (indicator not found; possibly deleted or archived). These are not reported as successful live observations.
+- The replacement World Bank/IEA energy-use-per-capita series returned 5 rows, 4 non-empty observations, latest year 2024, for both World and Uganda.
+- World Bank population returned latest year 2025 for World and Uganda. Derived energy totals use matching 2024 inputs.
+- Our World in Data returned 823,234 bytes and 27,238 rows for the CO₂ per-capita series.
+- Frankfurter v2 returned 189 currencies including UGX, and 200 USD reference rates; the UGX observation date was 2026-12-24.
+- CelesTrak returned 2,814 bytes, 17 station records and 17 valid OMM rows.
+
+### Not verified
+
+- Live aircraft query/rendering and live visual satellite rendering were not established by fixture-based browser tests.
+- No Overpass infrastructure acquisition, selected-layer geographic sync, measured sync benchmark, global coverage assessment, or per-layer size ranking was performed. Infrastructure is deliberately deferred in this MVP.
+- Raster cache reuse for NASA GIBS, terrain shading and GEBCO was not tested.
+- Existing user SQLite data, the user's real IndexedDB records, and the user's Edge profile were not opened or modified.
+- Currency WebSocket BFCache behaviour, full Commodities workflows, Domain Query CRUD, News discovery and all Data diagnostics still need the remaining acceptance work listed below.
+
+### User acceptance pending
+
+The candidate is ready for controlled user testing of the core MVP. User acceptance is not yet recorded. Infrastructure layers remain deferred until the core MVP is accepted; they are not marked complete in the 36-item register.
+
+### Validation candidate artifact
+
+- Artifact: [Context-0.5.1-validation-candidate](https://github.com/Lord-Retrospect/Context/actions/runs/51530696690/artifacts/17745596369)
+- Archive filename: `Context_0.5.1-validation-candidate.zip`
+- Archive size: 630,255 bytes
+- SHA-256: `840a5fdde25f5bbd6eb21b0c3e7c6cae5684dddec2ca39399ea4a241854d16ad`
+- Artifact ID: `17745596369`
+- The archive excludes the local `data` directory and runtime debris. It includes the correction register, sync design and live-provider report.
+- This is a validation candidate, not a final release. The report is being updated on the development branch; a subsequent validation run will rebuild the candidate with this latest report embedded.
 
 ## Verification still outstanding
 
