@@ -1,0 +1,61 @@
+# Context 0.5.1 — Corrective Build Acceptance Register
+
+**Purpose:** This is the controlling acceptance register for the corrective 0.5.1 release. It supersedes the incomplete 0.5.0 test build. A requirement is not complete merely because code contains a corresponding function or a static check passes.
+
+**Release rule:** Do not package or publish a 0.5.1 release until every applicable implementation and automated check below passes. Live-provider and Windows/Edge checks must be reported separately. Anything not verifiable in the build environment must be marked **Not verified** or **User acceptance pending**, never PASS.
+
+## Release identity and repository safety
+
+- [ ] **R01 — Version identity:** Set all application-facing version references consistently to 0.5.1: browser title, sidebar/footer, server banner, server identification, health endpoint, User-Agent, README, startup window title and VERSION.txt.
+- [ ] **R02 — Branch isolation:** Work on `context-0.5.1-dev`; keep `main` unchanged. Preserve the incomplete 0.5.0 branch as historical evidence.
+- [ ] **R03 — Persistence:** Preserve the existing `data` directory, SQLite database, browser origin `http://127.0.0.1:8787`, IndexedDB database/store `context-local-cache-v1/datasets`, localStorage selections and user layout preferences. Do not clear caches or force a full-world sync.
+
+## Navigation and Statistics
+
+- [ ] **R04 — Navigation order:** Exactly: Situation Map; Domain Query; Commodities; Currency; Statistics; News; Data. Labels, numbering, active state and breadcrumbs must agree.
+- [ ] **R05 — Statistics consolidation:** Rename World Statistics to Statistics; remove Country Profiles as a separate page and merge any retained useful functions into Statistics.
+- [ ] **R06 — Country selection:** The selected geography is the single source of truth for all Statistics cards, metrics and charts, including World. No hard-coded Afghanistan data or stale chart closures.
+- [ ] **R07 — World Bank indicators:** Verify CO₂ emissions per capita (`EN.ATM.CO2E.PC`), total energy use (`EG.USE.COMM.KT.OE`) and energy use per capita (`EG.USE.PCAP.KG.OE`). Inspect actual source IDs, query parameters and response parsing. Distinguish valid empty observations from provider errors. Test live endpoints for World and at least one country.
+- [ ] **R08 — Statistics chart:** Retain hover values, year/period labels, meaningful X/Y axes and units. Verify the selected geography and indicator are reflected in the chart.
+
+## Situation Map, windows and layer controls
+
+- [ ] **R09 — Accepted default layout:** Preserve the accepted arrangement: Data Synchronisation first; Map and Map Controls side-by-side; operational row below with Space Station Finder and Weather Search at opposite ends and four counters between; detailed reports below.
+- [ ] **R10 — Independent window controls:** Make the following independently movable and resizable, not merely children of one draggable parent: four counters; Space Station Finder; Weather Search; Earthquakes report; Natural Events report; Global Weather Events report; Conflict Records report. Preserve existing saved top-level layout and migrate sub-window settings without deleting user preferences.
+- [ ] **R11 — Exact layer group order and labels:** Events; Aircraft & Space; Energy Infrastructure; Comms Infrastructure; Transport Infrastructure.
+- [ ] **R12 — Collapsed defaults:** All layer groups start collapsed on the corrective first launch. Expanding reveals layer toggles. Collapsing/reopening preserves selections. Reset only the saved open/collapsed state; never clear layer selections.
+- [ ] **R13 — Remove obsolete Space & Air page:** Remove the hidden page, its navigation/refresh branches and dead references. Keep orbital objects, station finding and aircraft query functionality accessible from Situation Map. Do not leave data lists inside a hidden orphaned view.
+- [ ] **R14 — Orbital and aircraft visibility:** Station catalogue must populate the Space Station Finder. The orbital-object layer must load when enabled and render on the map. Aircraft query results must be visible from Situation Map; aircraft positions remain a separate, location-dependent feed.
+- [ ] **R15 — CelesTrak request discipline:** Cache station and visual catalogues separately and persist the cache across server restarts. Respect the provider's two-hour update interval and usage policy. Do not download the visual catalogue unless the satellite layer is requested. Test any CSV-to-OMM conversion before adopting it.
+- [ ] **R16 — Map movement timer:** Verify `infraMoveTimer` has correct module scope and lifecycle. Test pan, zoom, resize, window movement/resizing and repeated view changes. No undefined reference, duplicate listeners, leaked timers or unhandled promise rejections.
+- [ ] **R17 — Map sprite warning:** Resolve the missing `circle-11` style image safely and test all supported map styles. Do not suppress the warning without providing a valid fallback.
+- [ ] **R18 — Map CSS warning:** Investigate the Edge Tracking Prevention warning from the external MapLibre CSS. Prefer a locally hosted, version-pinned stylesheet if the licence and package contents permit it. Verify the warning is removed; do not claim it caused sync failures without evidence.
+
+## Geographic synchronisation and cache
+
+- [ ] **R19 — Selected-layer scope:** Never prefetch all 15 infrastructure layers unconditionally. Queue only enabled layers for the current viewport. An empty selection must generate zero infrastructure requests and a clear explanation.
+- [ ] **R20 — Global scheduler:** Use one bounded scheduler across all enabled layers and map-movement requests. No per-layer worker multiplication. Deduplicate in-flight requests by provider/layer/bounding box across the app and local server.
+- [ ] **R21 — Provider-aware resilience:** Record provider health; enforce provider-specific concurrency; respect HTTP 429/502/503/504 and Retry-After; use bounded exponential backoff with jitter and cooldown. Avoid repeatedly hammering an overloaded provider. Do not block the entire queue while waiting on a cooling provider.
+- [ ] **R22 — Selective subdivision:** Split a request only when response size or query complexity indicates it is oversized. Cache successful child tiles independently; retry only missing/failed children. Never silently truncate a response and cache it as complete.
+- [ ] **R23 — Cache integrity:** Retain valid existing IndexedDB records. Skip valid cached records. Never replace a valid cache entry with malformed, HTML, truncated, failed or stale data. Preserve valid empty FeatureCollections as distinct from failure. Do not force a full resync.
+- [ ] **R24 — Size telemetry:** During sync, show upstream response bytes, processed GeoJSON bytes and cached payload size separately. Show per-layer totals, feature counts, tiles completed/remaining, provider, response time, status and retry count. Clearly label estimates versus exact byte counts.
+- [ ] **R25 — Honest progress and ETA:** Show bytes received and task progress. Estimate remaining bytes and ETA only from measured per-layer payload samples and throughput. Show “Measuring” or “Unknown” when data is insufficient. Do not use average seconds per task as the only ETA.
+- [ ] **R26 — Diagnostics:** Record provider, layer, bbox/tile, HTTP status, content type, declared/received body length, elapsed time, retry count, safe response excerpt and actual failure reason. Identify valid empty, failed, unavailable, expired, cached, downloaded and validated states.
+- [ ] **R27 — Raster cache:** Preserve and reuse NASA GIBS satellite imagery, terrain shading and GEBCO bathymetry/elevation tiles in the existing IndexedDB store. Respect expiry, attribution and provider rules. Do not clear or replace existing raster records during upgrade.
+- [ ] **R28 — Measured performance:** Run a controlled sync with a known viewport and explicitly selected layers. Report actual queue size, bytes, per-layer sizes, cache hits, request counts, throughput, failures and elapsed time. Do not promise a minutes-long sync until measured.
+
+## Other application pages
+
+- [ ] **R29 — Commodities:** Retain catalogue and downloads. Show content length/bytes received where available and a measured ETA; otherwise show measuring/unknown.
+- [ ] **R30 — Currency FX:** Diagnose the actual `/api/fx-currencies` HTTP 400 using the request URL, status and response body. Verify the Frankfurter v2 currencies response schema and the converter.
+- [ ] **R31 — Currency WebSockets:** Correctly suspend and resume Coinbase, Kraken, Bitfinex and the market-terminal Coinbase socket across pagehide/pageshow/BFCache. No hidden-page reconnect loops or stale socket references.
+- [ ] **R32 — Regression preservation:** Retest Domain Query saved-query CRUD and nameserver map navigation; Commodities; Currency converter, market selector, chart intervals, trades and order book; News discovery; Data sources/diagnostics; map event feeds, weather, aircraft, orbital data, layer toggles and reports.
+
+## Build and verification
+
+- [ ] **R33 — Automated checks:** Python syntax; JavaScript syntax; HTML parse and duplicate-ID audit; exact navigation order; exact layer order/labels; obsolete-page removal; version consistency; DOM/CSS control relationships; persistence migration invariants; sync scheduler and provider-policy unit tests; local HTTP smoke tests; ZIP integrity and SHA-256.
+- [ ] **R34 — Runtime checks:** Browser tests for navigation, map pan/zoom/resize, sub-window move/resize, layer collapse/selection persistence, station/aircraft UI, and currency BFCache lifecycle. Live-provider checks must be labelled separately from mocked tests.
+- [ ] **R35 — Build report:** Separate Implemented, Automated checks passed, Live-provider checks passed/failed, Not verified, and User acceptance pending. Do not claim actual user SQLite/IndexedDB data was tested unless it was.
+- [ ] **R36 — Release package:** Name archive `Context_0.5.1.zip`; include README, DATA_SOURCES register and build report; generate SHA-256 from the actual archive bytes. Installation instructions must preserve the existing `data` directory, Edge profile, origin and geographic cache. Do not initiate a full sync after installation.
+
+**Status rule:** Every checkbox remains open until its evidence is recorded in the 0.5.1 build report and the corresponding automated/runtime test result is available.
