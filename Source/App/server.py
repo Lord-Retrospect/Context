@@ -546,20 +546,6 @@ def load_wb_indicators(country: str) -> dict[str, Any]:
         if iid == "EN.ATM.CO2E.PC":
             rows, meta = load_owid_co2_per_capita(code)
             return iid, rows, meta
-        if iid == "EG.USE.COMM.KT.OE":
-            return iid, [], {
-                "source": "IEA Energy Statistics Data Browser + World Bank population (derived)",
-                "source_url": "https://www.iea.org/data-and-statistics/data-tools/energy-statistics-data-browser",
-                "source_note": (
-                    "Derived from same-year IEA-sourced energy use per capita "
-                    "(EG.USE.PCAP.KG.OE) multiplied by World Bank population "
-                    "(SP.POP.TOTL), divided by 1,000,000 to convert kg to kt oil equivalent. "
-                    "This is a derived estimate, not the retired direct WDI total-energy series. "
-                    "IEA data is CC BY 4.0; World Bank data attribution is retained."
-                ),
-                "cache_status": "derived",
-                "source_bytes": 0,
-            }
         explicit = base + iid + "?format=json&source=2&per_page=1000"
         try:
             d = fetch_json(explicit, timeout=30)
@@ -598,10 +584,13 @@ def load_wb_indicators(country: str) -> dict[str, Any]:
                         value = float(row.get("value"))
                     except (TypeError, ValueError):
                         continue
+                    country_value = row.get("country")
+                    if isinstance(country_value, dict):
+                        country_value = country_value.get("value")
                     by_id[iid].append({
                         "year": year,
                         "value": value,
-                        "country": (row.get("country") or {}).get("value"),
+                        "country": country_value,
                     })
             except Exception as exc:
                 errors[iid] = str(exc)
