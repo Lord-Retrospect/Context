@@ -1160,101 +1160,50 @@ def fetch_overpass(body: bytes, bbox: tuple[float, float, float, float]) -> tupl
     west, south, east, north = bbox
     center_lat, center_lon = (south + north) / 2, (west + east) / 2
     candidates = [p for p in OVERPASS_PROVIDERS if not p.get("africa_only") or (-36 <= center_lat <= 38 and -20 <= center_lon <= 60)]
-    now = time.time()
-    available = []
     errors: list[dict[str, Any]] = []
+    attempts = 0
     for provider in candidates:
         host = provider["host"]
         with OVERPASS_LOCK:
             state = dict(OVERPASS_PROVIDER_STATE.get(host, {}))
         cooldown = float(state.get("cooldown_until") or 0)
-        if cooldown > now:
+        if cooldown > time.time():
             errors.append({"provider": provider["name"], "status": state.get("last_status"),
-                           "retry_after_seconds": int(cooldown - now), "error": "Provider is cooling down."})
+                           "retry_after_seconds": int(cooldown - time.time()), "error": "Provider is cooling down."})
             continue
         semaphore = OVERPASS_SEMAPHORES[host]
         if not semaphore.acquire(blocking=False):
             errors.append({"provider": provider["name"], "error": "Provider already has an active request.", "retry_after_seconds": 5})
             continue
-        available.append((provider, semaphore))
-    if not available:
-        retry_values = [e.get("retry_after_seconds") for e in errors if e.get("retry_after_seconds") is not None]
-        retry = min(retry_values) if retry_values else 5
-        raise OverpassUnavailable("All Overpass providers are cooling down or already at their concurrency limit.",
-                                  float(retry), errors)
-    attempts = 0
-    last_meta: dict[str, Any] = {}
-    for provider, semaphore in available:
-        if attempts >= 2:
-            semaphore.release()
-            continue
         attempts += 1
         try:
             raw, meta = _fetch_overpass_provider(provider, body)
-            _overpass_record_success(provider["host"], meta["elapsed_ms"], len(raw))
+            _overpass_record_success(host, meta["elapsed_ms"], len(raw))
             meta["attempts"] = attempts
-            meta["provider_errors"] = errors
+            meta["provider_errors"] = list(errors)
             return raw, meta, errors
         except OverpassTooLargeError as exc:
-            _overpass_record_success(provider["host"], exc.elapsed_ms, exc.source_bytes)
-            meta = {"provider": exc.provider, "provider_host": provider["host"], "http_status": exc.http_status,
-                    "content_type": exc.content_type, "source_bytes": exc.source_bytes, "source_bytes_received": exc.received_bytes,
-                    "source_bytes_declared": exc.declared_bytes, "source_bytes_exact": False, "elapsed_ms": exc.elapsed_ms,
-                    "attempts": attempts, "too_large": True, "provider_errors": errors}
+            _overpass_record_success(host, exc.elapsed_ms, exc.source_bytes)
+            meta = {"provider": exc.provider, "provider_host": host, "http_status": exc.http_status,
+                    "content_type": exc.content_type, "source_bytes": exc.source_bytes,
+                    "source_bytes_received": exc.received_bytes, "source_bytes_declared": exc.declared_bytes,
+                    "source_bytes_exact": False, "elapsed_ms": exc.elapsed_ms,
+                    "attempts": attempts, "too_large": True, "provider_errors": list(errors)}
             return None, meta, errors
         except OverpassRequestError as exc:
-            delay = _overpass_record_failure(provider["host"], exc.status, exc.retry_after_seconds, str(exc))
-            error = {"provider": exc.provider, "status": exc.status, "content_type": exc.content_type,
-                     "elapsed_ms": exc.elapsed_ms, "retry_after_seconds": int(delay), "error": str(exc),
-                     "excerpt": exc.excerpt}
-            errors.append(error)
-            last_meta = {"provider": exc.provider, "provider_host": provider["host"], "http_status": exc.status,
-                         "content_type": exc.content_type, "source_bytes": exc.received_bytes,
-                         "elapsed_ms": exc.elapsed_ms}
+            delay = _overpass_record_failure(host, exc.status, exc.retry_after_seconds, str(exc))
+            errors.append({"provider": exc.provider, "status": exc.status, "content_type": exc.content_type,
+                           "elapsed_ms": exc.elapsed_ms, "retry_after_seconds": int(delay), "error": str(exc),
+                           "excerpt": exc.excerpt})
         finally:
             semaphore.release()
+        if attempts >= 2:
+            break
     retry_values = [e.get("retry_after_seconds") for e in errors if e.get("retry_after_seconds") is not None]
     retry = min(retry_values) if retry_values else 30
     detail = " | ".join(f"{e.get('provider')}: {e.get('error')}" for e in errors)
     raise OverpassUnavailable("No Overpass provider returned a usable response. " + detail, float(retry), errors)
 
-
-
-def diagnose_overpass_tls() -> dict[str, Any]:
-    """Test certificate-verified TLS handshakes without sending map queries."""
-    trust_contexts: list[tuple[str, ssl.SSLContext]] = [("Windows/Python system trust", ssl.create_default_context())]
-    bundle = Path(__file__).resolve().parent / "cacert.pem"
-    if bundle.exists():
-        try:
-            trust_contexts.append(("Bundled Mozilla CA bundle", ssl.create_default_context(cafile=str(bundle))))
-        except Exception:
-            pass
-    try:
-        import certifi  # type: ignore
-        trust_contexts.append(("Certifi CA bundle", ssl.create_default_context(cafile=certifi.where())))
-    except Exception:
-        pass
-
-    def probe(item: tuple[str, str]) -> dict[str, Any]:
-        label, host = item
-        errors = []
-        for trust_name, context in trust_contexts:
-            try:
-                with socket.create_connection((host, 443), timeout=5) as raw:
-                    with context.wrap_socket(raw, server_hostname=host) as tls:
-                        cert = tls.getpeercert() or {}
-                        issuer = ", ".join(f"{k}={v}" for rdn in cert.get("issuer", ()) for k, v in rdn)
-                        return {"name": label, "host": host, "status": "verified", "trust_store": trust_name,
-                                "tls_version": tls.version(), "issuer": issuer or "Certificate issuer not exposed",
-                                "not_after": cert.get("notAfter")}
-            except Exception as exc:
-                errors.append(f"{trust_name}: {type(exc).__name__}: {exc}")
-        return {"name": label, "host": host, "status": "failed", "errors": errors}
-
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        results = list(pool.map(probe, OVERPASS_DIAGNOSTIC_ENDPOINTS))
-    return {"status": "ok", "source": "Local certificate-verified TLS handshake test", "retrieved_at": utc_now(),
-            "certificate_verification_enabled": True, "items": results}
 
 def _split_overpass_bbox(bbox: tuple[float, float, float, float]) -> list[dict[str, float]]:
     west, south, east, north = bbox
