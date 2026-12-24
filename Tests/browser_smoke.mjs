@@ -115,6 +115,7 @@ try {
   page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
   page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
 
+  let delayedWorldIndicatorOnce = false;
   await page.route("**/api/**", async route => {
     const url = new URL(route.request().url());
     const path = url.pathname;
@@ -130,7 +131,11 @@ try {
         { code: "SAU", name: "Saudi Arabia", region: "Middle East & North Africa", income: "High income", capital: "Riyadh" },
       ],
     };
-    else if (path === "/api/indicators") body = metricsFor(url.searchParams.get("country") || "WLD");
+    else if (path === "/api/indicators") {
+      const code = url.searchParams.get("country") || "WLD";
+      if (code === "WLD" && !delayedWorldIndicatorOnce) { delayedWorldIndicatorOnce = true; await delay(350); }
+      body = metricsFor(code);
+    }
     else if (path === "/api/satellites") {
       const group = url.searchParams.get("group") || "stations";
       body = { status: "live", group, items: [{ ...stationOmm, OBJECT_NAME: group === "stations" ? "ISS (ZARYA)" : "TEST VISUAL SATELLITE", NORAD_CAT_ID: group === "stations" ? 25544 : 43210 }], source_bytes: 2814, cache: "provider response" };
@@ -154,6 +159,8 @@ try {
   });
 
   await page.route("https://tiles.openfreemap.org/styles/**", async route => {
+    // Let the mocked feeds resolve before MapLibre emits its first style-load event.
+    await delay(350);
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -168,6 +175,27 @@ try {
 
   await page.addInitScript(() => {
     localStorage.setItem("context.layerEnabled", JSON.stringify({ "power-plants": true }));
+    const seed = indexedDB.open("context-local-cache-v1", 1);
+    seed.onupgradeneeded = () => seed.result.createObjectStore("datasets", { keyPath: "key" });
+    seed.onsuccess = () => {
+      const db = seed.result;
+      const tx = db.transaction("datasets", "readwrite");
+      tx.objectStore("datasets").put({
+        key: "infra:power-plants:0_0_1_1",
+        savedAt: Date.now(),
+        value: {
+          cache_bytes: 140,
+          source_bytes: 80,
+          geojson_bytes: 110,
+          geojson: { type: "FeatureCollection", features: [{
+            type: "Feature",
+            properties: { osm_type: "node", osm_id: 987654, name: "Cached test power plant" },
+            geometry: { type: "Point", coordinates: [18.1, 5.1] },
+          }] },
+        },
+      });
+      tx.oncomplete = () => db.close();
+    };
     // Keep deterministic UI tests independent of external exchange WebSocket availability.
     class MockWebSocket {
       static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
@@ -409,6 +437,8 @@ try {
   await page.waitForFunction(() => document.querySelector("#stats-country")?.value === "UGA");
   await page.locator("#stats-country").selectOption("UGA");
   await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("Uganda"));
+  assert.match(await page.locator("#statistics-country-brief").innerText(), /East African Community/);
+  assert.match(await page.locator("#statistics-country-brief").innerText(), /African Union/);
   assert.ok(await page.locator("#indicator-grid .indicator-card").count() >= 4);
   assert.ok((await page.locator("#indicator-grid").innerText()).includes("Global Carbon Project / Our World in Data"));
   await page.locator("#chart-indicator").selectOption("EN.ATM.CO2E.PC");
@@ -428,7 +458,17 @@ try {
   assert.ok(chartInteraction.axisLabels.some(x => /[KMB]/.test(x)), "Large Y-axis values should use compact labels to avoid crowding the unit label.");
   await page.locator("#stats-country").selectOption("PAK");
   await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("Pakistan"));
-  assert.match(await page.locator("#statistics-country-brief").innerText(), /Pakistan|Joint Defence Agreement|Türkiye|Saudi Arabia/);
+  assert.match(await page.locator("#statistics-country-brief").innerText(), /Türkiye–Saudi Arabia–Pakistan Joint Defence Agreement/);
+  await page.locator("#stats-country").selectOption("TUR");
+  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("Türkiye"));
+  assert.match(await page.locator("#statistics-country-brief").innerText(), /North Atlantic Treaty Organization/);
+  await page.locator("#stats-country").selectOption("WLD");
+  await page.waitForTimeout(25);
+  await page.locator("#stats-country").selectOption("UGA");
+  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("Uganda"));
+  await page.waitForTimeout(450);
+  assert.ok(document.querySelector("#chart-title")?.textContent.includes("Uganda"),
+    "A late World response must not overwrite the latest selected country's chart.");
   await page.locator("#stats-country").selectOption("WLD");
   await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("World"));
 
@@ -468,6 +508,8 @@ try {
   assert.equal(await page.locator("#view-overview #cache-sync-layer-breakdown").count(), 0,
     "Detailed cache payload and layer diagnostics must not appear on the Situation Map.");
   await page.locator('.nav-item[data-view="overview"]').click();
+  await page.waitForFunction(() => Number(document.querySelector("#mapped-count")?.textContent || 0) > 0,
+    { timeout: 10_000 });
   const canvas = page.locator("#maplibre-map canvas").first();
   const box = await canvas.boundingBox();
   assert.ok(box, "Map canvas must remain present after view navigation.");
