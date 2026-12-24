@@ -1012,7 +1012,7 @@ async function loadAircraft() {
     }
     renderLayerControls();renderMap();renderEventStream();
     $('map-center-detail').textContent=`${d.count} aircraft returned by ${d.source||'ADS-B network'} · query radius ${radius} NM · ${d.coverage||''}`;
-  } catch(e){$('aircraft-results-panel')?.setAttribute('open','');host.innerHTML=`<div class="empty-state">Aircraft data unavailable: ${escapeHTML(e.message)}</div>`;$('map-center-detail').textContent=`Aircraft query failed at ${lat.toFixed(4)}, ${lon.toFixed(4)}: ${e.message}`;}
+  } catch(e){const message=String(e?.message||e),unreachable=/Failed to fetch|ERR_CONNECTION_REFUSED|NetworkError/i.test(message),detail=unreachable?'The local Context API is unreachable. Keep the START.bat window open; if it has closed, restart it and reload the application.':message;$('aircraft-results-panel')?.setAttribute('open','');host.innerHTML=`<div class="empty-state">Aircraft data unavailable: ${escapeHTML(detail)}</div>`;$('map-center-detail').textContent=`Aircraft query failed at ${lat.toFixed(4)}, ${lon.toFixed(4)}: ${detail}`;}
 }
 
 // ---------- Domain Query and Bitcoin block records ----------
