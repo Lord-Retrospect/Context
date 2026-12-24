@@ -88,7 +88,7 @@ class Context051AcceptanceTests(unittest.TestCase):
             "Comms Infrastructure",
             "Transport Infrastructure",
         ]
-        group_start = self.js.find("const LAYER_GROUPS")
+        group_start = self.js.find("const LAYER_GROUPS=")
         self.assertGreaterEqual(group_start, 0)
         positions = [self.js.find(label, group_start) for label in labels]
         self.assertTrue(all(p >= 0 for p in positions), positions)
