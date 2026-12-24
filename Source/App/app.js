@@ -160,7 +160,7 @@ function svgIcon(kind,color,heading=0){
  }else if(kind==='space-station')paths='<path d="M24 17v14M17 24h14M8 19l8 5-8 5M40 19l-8 5 8 5M17 9l7 8 7-8M17 39l7-8 7 8"/><rect x="18" y="18" width="12" height="12" rx="2"/>';
  else if(kind==='satellite')paths='<path d="m20 20 8 8M15 11l7 7-7 7-7-7Z M33 29l7 7-7 7-7-7Z M24 24l-5 5M29 19l-5 5M24 10l-3 3M38 38l-3 3"/><path d="m26 9 4 4-4 4-4-4Z"/>';
  else paths='<circle cx="24" cy="24" r="8"/><path d="M24 2v7M24 39v7M2 24h7M39 24h7"/>';
- return `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#09100b" fill-opacity=".94" stroke="#f0dfaa" stroke-width="1.4"/><g ${common}>${paths}</g></svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#09100b" fill-opacity=".94" stroke="#f0dfaa" stroke-width="1.4"/><g ${common}>${paths}</g></svg>`;
 }
 function eventSvgIcon(kind,color){
  const shapes={
@@ -178,7 +178,7 @@ function eventSvgIcon(kind,color){
  let icon=kind;
  if(kind==='natural-event'){const c=(window.__ctxNaturalCategory||'').toLowerCase();icon=c.includes('fire')?'wildfire':c.includes('flood')?'flood':c.includes('volcan')?'volcano':'natural-event';}
  const path=shapes[icon]||shapes['natural-event'];
- return `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#08100b" fill-opacity=".96" stroke="#f2e4b8" stroke-width="1.6"/><path d="${''}" fill="none"/><g fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${path}</g></svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#08100b" fill-opacity=".96" stroke="#f2e4b8" stroke-width="1.6"/><g fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${path}</g></svg>`;
 }
 function assetKey(item){return `${item.kind}:${String(item.id||item.callsign||item.registration||item.name||'unknown')}`;}
 function isPinned(item){return state.pinnedAssets.includes(assetKey(item));}
