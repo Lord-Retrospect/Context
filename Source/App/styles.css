@@ -275,6 +275,9 @@
 .dashboard-widget .panel-head,.dashboard-widget .map-panel-head,.dashboard-widget .sync-panel-head{min-width:0}
 .dashboard-widget .panel-head{padding-right:22px}
 .dashboard-layout-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;position:relative}
+.map-visibility-footer{margin:0;padding:10px 34px 9px 12px;border-top:1px solid var(--line);background:#0d110c}
+.map-visibility-footer .dashboard-widget-manager{margin-top:8px}
+@media(max-width:680px){.map-visibility-footer .dashboard-widget-manager{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .dashboard-widget-manager{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:11px;background:#0c110b;border:1px solid var(--line2);border-radius:7px;width:100%;margin-top:7px}
 .dashboard-widget-manager[hidden]{display:none!important}
 .dashboard-widget-manager>b{grid-column:1/-1;color:var(--gold2);font-size:9px;letter-spacing:.1em}

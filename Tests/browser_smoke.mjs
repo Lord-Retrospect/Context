@@ -311,6 +311,22 @@ try {
   });
   assert.equal(preservedMarker, "preserve-existing-cache", "The MVP infrastructure gate must preserve existing IndexedDB records.");
 
+  // Visibility controls must remain accessible when the synchronisation window is hidden.
+  const visibilityFooter = page.locator("#map-panel, .map-panel").locator("#dashboard-layout-tools");
+  await page.locator("#manage-dashboard-widgets").waitFor();
+  assert.equal(await visibilityFooter.count(), 1, "Window visibility controls must live in the persistent map footer.");
+  assert.equal(await page.locator("#sync-panel #dashboard-layout-tools").count(), 0, "Visibility controls must not be nested in the synchronisation window.");
+  await page.locator("#manage-dashboard-widgets").click();
+  const syncVisibility = page.locator('#dashboard-widget-manager [data-widget-visible="sync"]');
+  await syncVisibility.waitFor();
+  await syncVisibility.uncheck();
+  await page.waitForFunction(() => document.querySelector("#sync-panel")?.hidden === true);
+  assert.equal(await page.locator("#manage-dashboard-widgets").isVisible(), true, "The visibility control must remain available after hiding synchronisation.");
+  assert.equal(await page.locator("#dashboard-widget-manager").isVisible(), true, "The widget manager must remain visible after hiding synchronisation.");
+  await syncVisibility.check();
+  await page.waitForFunction(() => document.querySelector("#sync-panel")?.hidden === false);
+  await page.locator("#manage-dashboard-widgets").click();
+
   // The accepted default dashboard layout must expose independent widget controls.
   const counters = page.locator("#dashboard-metrics .metric-chip");
   assert.equal(await counters.count(), 4, "Expected four operational counters.");

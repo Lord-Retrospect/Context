@@ -1227,8 +1227,8 @@ function setupDashboardWorkspace(){
   const head=el.querySelector('.map-panel-head,.sync-panel-head,.panel-head');if(head&&!head.querySelector('.widget-drag-handle,.panel-drag-handle')){const drag=document.createElement('button');drag.type='button';drag.className='widget-drag-handle';drag.title='Drag widget to reposition';drag.setAttribute('aria-label','Move '+id+' widget');drag.textContent='⠿';head.prepend(drag);}
   workspace.append(el);
  }
- // Put dashboard layout tools in the synchronisation widget rather than leaving a dead strip below the map.
- if(tools&&sync){sync.append(tools);tools.hidden=false;}
+ // Keep visibility controls in a persistent map footer, independent of the windows they control.
+ if(tools&&map){tools.classList.add('map-visibility-footer');tools.setAttribute('role','group');tools.setAttribute('aria-label','Situation Map window visibility controls');map.append(tools);tools.hidden=false;}
  if(manage&&manager){manage.addEventListener('click',()=>{manager.hidden=!manager.hidden;manage.setAttribute('aria-expanded',String(!manager.hidden));manage.textContent=manager.hidden?'MANAGE WIDGETS ▾':'HIDE WIDGETS ▴';renderDashboardWidgetManager();});}
  if(reset){reset.addEventListener('click',resetDashboardLayout);}
  applyDashboardLayout();renderDashboardWidgetManager();installDashboardInteractions();if(ops&&reports)installDashboardSubwidgetSorting(ops,reports,metrics);
