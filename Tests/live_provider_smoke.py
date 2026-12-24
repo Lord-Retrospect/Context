@@ -48,27 +48,45 @@ def main() -> int:
         for code, label in indicators.items():
             def check_wdi(country=country, code=code):
                 query = urllib.parse.urlencode({"format": "json", "source": "2", "per_page": "5"})
-                url = f"https://api.worldbank.org/v2/country/{country}/indicator/{code}?{query}"
-                raw = get_bytes(url)
-                payload = json.loads(raw.decode("utf-8-sig"))
-                if isinstance(payload, list) and payload and isinstance(payload[0], dict) and payload[0].get("message"):
-                    raise RuntimeError("World Bank API error: " + str(payload[0]["message"]))
-                if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[0], dict):
-                    excerpt = raw[:240].decode("utf-8", errors="replace").strip().replace("\\n", " ")
-                    raise RuntimeError("World Bank response did not match the expected JSON envelope: " + excerpt)
-                rows = payload[1] if isinstance(payload[1], list) else []
+                explicit_url = f"https://api.worldbank.org/v2/country/{country}/indicator/{code}?{query}"
+
+                def parse_response(url):
+                    raw = get_bytes(url)
+                    payload = json.loads(raw.decode("utf-8-sig"))
+                    if isinstance(payload, list) and payload and isinstance(payload[0], dict) and payload[0].get("message"):
+                        raise RuntimeError("World Bank API error: " + str(payload[0]["message"]))
+                    if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[0], dict):
+                        excerpt = raw[:240].decode("utf-8", errors="replace").strip().replace("\\n", " ")
+                        raise RuntimeError("World Bank response did not match the expected JSON envelope: " + excerpt)
+                    rows = payload[1] if isinstance(payload[1], list) else []
+                    return rows
+
+                source_mode = "WDI source 2"
+                primary_error = None
+                try:
+                    rows = parse_response(explicit_url)
+                    used_url = explicit_url
+                except Exception as primary:
+                    primary_error = str(primary)
+                    fallback_url = f"https://api.worldbank.org/v2/country/{country}/indicator/{code}?format=json&per_page=5"
+                    rows = parse_response(fallback_url)
+                    used_url = fallback_url
+                    source_mode = "default-source fallback"
+
                 valid = [row for row in rows if isinstance(row, dict) and row.get("value") is not None]
                 latest = max(valid, key=lambda row: int(row.get("date") or 0)) if valid else None
                 return {
                     "country": country,
                     "indicator": code,
                     "indicator_name": label,
+                    "source_mode": source_mode,
+                    "primary_source_error": primary_error,
                     "rows_returned": len(rows),
                     "non_empty_observations": len(valid),
                     "latest_year": latest.get("date") if latest else None,
                     "latest_value": latest.get("value") if latest else None,
                     "valid_empty": not rows or not valid,
-                    "url": url,
+                    "url": used_url,
                 }
             record(f"World Bank {country} {code}", check_wdi)
 
