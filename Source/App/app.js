@@ -50,7 +50,7 @@ function installPersistentMapTileCache(){
   const provider=mapTileProvider(remote);
   if(!provider)throw new Error('Unregistered map tile provider.');
   const policy=MAP_TILE_CACHE_POLICY[provider],key=`maptile:${remote}`,cached=await cacheGet(key),now=Date.now();
-  if(cached?.value?.bytes&&cached.value.version===policy.version&&cached.value.expiresAt>now)return{data:cached.value.bytes};
+  if(cached?.value?.bytes&&cached.value.version===policy.version&&cached.value.expiresAt>now)return{data:String(cached.value.mime||'').toLowerCase().includes('application/json')?new TextDecoder().decode(cached.value.bytes):cached.value.bytes};
   try{
    const response=await fetch(remote,{signal:abortController?.signal,mode:'cors',credentials:'omit'});
    if(!response.ok)throw new Error(`Tile request failed: HTTP ${response.status}`);
@@ -840,7 +840,77 @@ async function initMap(){installPersistentMapTileCache();if(!window.WebGLRenderi
 function mapSize(){const m=state.map.instance;if(!m)return;try{m.resize();m.triggerRepaint();}catch(e){console.debug('Map resize deferred',e);}}
 window.addEventListener('resize',mapSize);
 function toggleMapControls(open){const host=$('map-control-popover'),trigger=$('toggle-map-controls');const show=typeof open==='boolean'?open:host.hidden;host.hidden=!show;trigger.setAttribute('aria-expanded',String(show));trigger.textContent=show?'HIDE CONTROLS ▴':'SHOW CONTROLS ▾';}
-async function runCoreManualSync(){const button=$('sync-now'),status=$('sync-now-status');if(button)button.disabled=true;if(status)status.textContent='Synchronising enabled core feeds and refreshing currently active map resources…';const results=[];const run=async(label,fn)=>{try{await fn();results.push(label+': complete');}catch(error){results.push(label+': failed — '+(error?.message||String(error)));}};try{await run('Earthquakes and natural events',()=>loadCoreFeeds());await run('Conflict records',()=>loadConflicts(true));if(state.layerEnabled.aircraft)await run('Aircraft positions',()=>loadAircraft(true));if(state.layerEnabled.satellite)await run('Orbital objects',()=>loadSatellites(true));await run('Point weather',()=>loadWeatherAtCenter());if(state.map.instance?.isStyleLoaded()){try{state.map.instance.triggerRepaint();addRasterOverlays();}catch(error){results.push('Visible map resources: failed — '+(error?.message||String(error)));}}await updateCacheStatus();if(status)status.textContent=results.join(' · ')+' · Infrastructure remains excluded. Map styles and overlay tiles are cached on eligible requests; full map-resource prefetch is not yet confirmed.';notify('Core data synchronisation finished. Review the status for any failures.');}finally{if(button)button.disabled=false;}}
+async function prefetchOpenFreeMapArea(statusNode){
+ const result={tilesConsidered:0,downloaded:0,reused:0,failed:0,bytes:0,limitReached:false,rateLimited:false,skipped:false};
+ const m=state.map.instance;if(!m||!m.isStyleLoaded()){result.skipped=true;return result;}
+ const style=m.getStyle(),templates=new Set(),sourceEntries=Object.entries(style.sources||{}).filter(([id,source])=>source.type==='vector');
+ for(const [sourceId,source] of sourceEntries){
+  if(Array.isArray(source.tiles))for(const template of source.tiles)if(String(template).includes('tiles.openfreemap.org'))templates.add(template);
+  if(source.url&&source.url.includes('tiles.openfreemap.org')){
+   const key='maptile:'+source.url,cached=await cacheGet(key);let tileJson=null;
+   if(cached?.value?.bytes&&String(cached.value.mime||'').toLowerCase().includes('application/json')){try{tileJson=JSON.parse(new TextDecoder().decode(cached.value.bytes));}catch{}}
+   if(!tileJson||cached?.value?.expiresAt<=Date.now()){
+    try{
+     const response=await fetch(source.url,{mode:'cors',credentials:'omit'});
+     if(!response.ok)throw new Error('TileJSON HTTP '+response.status);
+     const mime=response.headers.get('content-type')||'';if(!mime.toLowerCase().includes('application/json'))throw new Error('Unexpected TileJSON content type: '+mime);
+     const bytes=await response.arrayBuffer();if(!bytes.byteLength||bytes.byteLength>8*1024*1024)throw new Error('TileJSON response size invalid.');
+     tileJson=JSON.parse(new TextDecoder().decode(bytes));
+     const cacheControl=response.headers.get('cache-control')||'',expiresHeader=Date.parse(response.headers.get('expires')||'');let expiresAt=Date.now()+60*60*1000;
+     const maxAge=cacheControl.match(/max-age=(\d+)/i);if(maxAge)expiresAt=Math.min(expiresAt,Date.now()+Number(maxAge[1])*1000);if(Number.isFinite(expiresHeader))expiresAt=Math.min(expiresAt,expiresHeader);
+     const lower=cacheControl.toLowerCase();if(!lower.includes('no-store')&&!lower.includes('no-cache'))await cachePut(key,{bytes,mime,provider:'openfreemap',providerLabel:'OpenFreeMap TileJSON',version:MAP_TILE_CACHE_POLICY.openfreemap.version,storedAt:Date.now(),expiresAt,byteLength:bytes.byteLength,sourceUrl:source.url,cacheControl});
+    }catch(error){if(!tileJson)throw error;}
+   }
+   for(const template of tileJson?.tiles||[])if(String(template).includes('tiles.openfreemap.org'))templates.add(template);
+  }
+ }
+ const tileTemplates=[...templates].filter(template=>template.includes('{z}')&&template.includes('{x}')&&(template.includes('{y}')||template.includes('{-y}')));
+ if(!tileTemplates.length){result.skipped=true;return result;}
+ const bounds=m.getBounds(),zoom=Math.floor(m.getZoom()),minZoom=Math.max(0,Math.max(...sourceEntries.map(([,source])=>Number(source.minzoom)||0),zoom-1)),maxZoom=Math.min(20,Math.min(...sourceEntries.map(([,source])=>Number(source.maxzoom)||20),zoom+1));
+ const clampLat=lat=>Math.max(-85.05112878,Math.min(85.05112878,lat));
+ const tileX=(lon,z)=>Math.floor((lon+180)/360*Math.pow(2,z));
+ const tileY=(lat,z)=>Math.floor((1-Math.asinh(Math.tan(clampLat(lat)*Math.PI/180))/Math.PI)/2*Math.pow(2,z));
+ const segments=bounds.getWest()<=bounds.getEast()?[[bounds.getWest(),bounds.getEast()]]:[[bounds.getWest(),180],[-180,bounds.getEast()]];
+ const urls=new Set();
+ for(let z=minZoom;z<=maxZoom;z++){
+  const n=Math.pow(2,z),y0=Math.max(0,Math.min(n-1,tileY(bounds.getNorth(),z))),y1=Math.max(0,Math.min(n-1,tileY(bounds.getSouth(),z)));
+  for(const [west,east] of segments){const x0=Math.max(0,Math.min(n-1,tileX(west,z))),x1=Math.max(0,Math.min(n-1,tileX(east,z)));
+   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(const template of tileTemplates){const url=template.replaceAll('{-y}',String(n-1-y)).replaceAll('{z}',String(z)).replaceAll('{x}',String(x)).replaceAll('{y}',String(y));urls.add(url);if(urls.size>=3000)break;}
+  }
+  if(urls.size>=3000)break;
+ }
+ const tileUrls=[...urls];result.tilesConsidered=tileUrls.length;result.limitReached=tileUrls.length>=3000;
+ const policy=MAP_TILE_CACHE_POLICY.openfreemap,limit=50*1024*1024;
+ for(let i=0;i<tileUrls.length;i++){
+  const url=tileUrls[i],key='maptile:'+url,cached=await cacheGet(key);
+  if(cached?.value?.bytes&&cached.value.version===policy.version&&cached.value.expiresAt>Date.now()){result.reused++;continue;}
+  const remaining=limit-result.bytes;if(remaining<=0){result.limitReached=true;break;}
+  try{
+   const response=await fetch(url,{mode:'cors',credentials:'omit'});
+   if(response.status===429){result.failed++;result.rateLimited=true;break;}
+   if(!response.ok)throw new Error('HTTP '+response.status);
+   const mime=response.headers.get('content-type')||'',lowerMime=mime.toLowerCase();
+   if(!(lowerMime.includes('x-protobuf')||lowerMime.includes('vnd.mapbox-vector-tile')||lowerMime.includes('application/octet-stream')))throw new Error('Unexpected vector tile MIME: '+mime);
+   const contentLength=Number(response.headers.get('content-length')||0);if(contentLength>remaining){await response.body?.cancel();result.limitReached=true;break;}
+   let bytes;
+   if(response.body?.getReader){
+    const reader=response.body.getReader(),chunks=[];let total=0,overflow=false;
+    while(true){const part=await reader.read();if(part.done)break;if(total+part.value.byteLength>remaining){overflow=true;await reader.cancel();break;}chunks.push(part.value);total+=part.value.byteLength;}
+    if(overflow){result.limitReached=true;break;}
+    const joined=new Uint8Array(total);let offset=0;for(const chunk of chunks){joined.set(chunk,offset);offset+=chunk.byteLength;}bytes=joined.buffer;
+   }else{bytes=await response.arrayBuffer();if(bytes.byteLength>remaining){result.limitReached=true;break;}}
+   if(!bytes.byteLength)throw new Error('Empty vector tile.');
+   const cacheControl=response.headers.get('cache-control')||'',expiresHeader=Date.parse(response.headers.get('expires')||'');let expiresAt=Date.now()+policy.ttl;
+   const maxAge=cacheControl.match(/max-age=(\d+)/i);if(maxAge)expiresAt=Math.min(expiresAt,Date.now()+Number(maxAge[1])*1000);if(Number.isFinite(expiresHeader))expiresAt=Math.min(expiresAt,expiresHeader);
+   const lower=cacheControl.toLowerCase();if(!lower.includes('no-store')&&!lower.includes('no-cache')&&expiresAt>Date.now())await cachePut(key,{bytes,mime,provider:'openfreemap',providerLabel:policy.label,version:policy.version,storedAt:Date.now(),expiresAt,byteLength:bytes.byteLength,sourceUrl:url,cacheControl});
+   result.bytes+=bytes.byteLength;result.downloaded++;
+  }catch(error){result.failed++;if(statusNode)statusNode.textContent='Preparing map tiles '+(i+1)+'/'+tileUrls.length+' · '+result.downloaded+' downloaded · '+result.failed+' failed';}
+  if(statusNode&&((i+1)%20===0||i===tileUrls.length-1))statusNode.textContent='Preparing OpenFreeMap tiles '+(i+1)+'/'+tileUrls.length+' · '+result.downloaded+' downloaded · '+result.reused+' reused · '+(result.bytes/1048576).toFixed(1)+' MB';
+  if(result.rateLimited||result.limitReached)break;
+ }
+ return result;
+}
+async function runCoreManualSync(){const button=$('sync-now'),status=$('sync-now-status');if(button)button.disabled=true;if(status)status.textContent='Synchronising enabled core feeds and refreshing currently active map resources…';const results=[];const run=async(label,fn)=>{try{await fn();results.push(label+': complete');}catch(error){results.push(label+': failed — '+(error?.message||String(error)));}};try{await run('Earthquakes and natural events',()=>loadCoreFeeds());await run('Conflict records',()=>loadConflicts(true));if(state.layerEnabled.aircraft)await run('Aircraft positions',()=>loadAircraft(true));if(state.layerEnabled.satellite)await run('Orbital objects',()=>loadSatellites(true));await run('Point weather',()=>loadWeatherAtCenter());if(state.map.instance?.isStyleLoaded()){try{state.map.instance.triggerRepaint();addRasterOverlays();const mapStats=await prefetchOpenFreeMapArea(status);results.push('Map tiles: '+mapStats.downloaded+' downloaded, '+mapStats.reused+' reused, '+mapStats.failed+' failed, '+(mapStats.bytes/1048576).toFixed(1)+' MB'+(mapStats.limitReached?' · bounded limit reached':'')+(mapStats.rateLimited?' · provider rate limit received':'')+(mapStats.skipped?' · vector prefetch not available for this style':'')+'. Visible raster overlays are requested and cached separately.');}catch(error){results.push('Visible map resources: failed — '+(error?.message||String(error)));}}await updateCacheStatus();if(status)status.textContent=results.join(' · ')+' · Infrastructure remains excluded. Style documents, eligible vector resources and visible overlay tiles use the persistent local cache.';notify('Core data synchronisation finished. Review the status for any failures.');}finally{if(button)button.disabled=false;}}
 function bindMapControls(){
  $('sync-now')?.addEventListener('click',runCoreManualSync);
  $('map-style').addEventListener('change',e=>setMapStyle(e.target.value));$('map-language').addEventListener('change',e=>changeMapLanguage(e.target.value));$('find-space-station').addEventListener('click',async()=>{const panel=$('station-finder-window');panel.hidden=!panel.hidden;$('find-space-station').setAttribute('aria-expanded',String(!panel.hidden));if(!state.loaded.satellites)await loadSpaceStations();if(!panel.hidden)$('space-station-select').focus();});$('close-station-finder')?.addEventListener('click',()=>{$('station-finder-window').hidden=true;$('find-space-station').setAttribute('aria-expanded','false');});$('refresh-space-station-list').addEventListener('click',()=>loadSpaceStations(true));
