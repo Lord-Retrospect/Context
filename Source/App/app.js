@@ -666,8 +666,8 @@ function scheduleInfrastructureSync(){
  infrastructureSyncTimer=setTimeout(async()=>{try{await runInfrastructurePrefetch();}catch(error){console.warn('Scheduled geographic cache check failed',error);}scheduleInfrastructureSync();},24*60*60*1000);
 }
 function initMap(){installPersistentMapTileCache();if(!window.WebGLRenderingContext){$('map-loading').textContent='This browser does not support WebGL map rendering.';return;}const style=LOCAL.getItem('context.mapStyle')||'dark';state.map.style=style;state.map.language=LOCAL.getItem('context.mapLanguage')||'en';if(!LOCAL.getItem('context.mapLanguage'))LOCAL.setItem('context.mapLanguage','en');$('map-style').value=style;$('map-language').value=state.map.language;$('toggle-bathymetry').classList.toggle('active',state.map.bathymetry);const map=new maplibregl.Map({container:'maplibre-map',style:MAP_STYLES[style]||MAP_STYLES.dark,center:[18,5],zoom:2,attributionControl:false,renderWorldCopies:true,maxPitch:70});state.map.instance=map;
- map.on('styleimagemissing',event=>{
-  if(event.id!=='circle-11'||map.hasImage('circle-11'))return;
+ map.setMissingStyleImageResolver(id=>{
+  if(id!=='circle-11'||map.hasImage('circle-11'))return;
   const size=22,data=new Uint8Array(size*size*4),centre=(size-1)/2,radius=9.5;
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){const distance=Math.hypot(x-centre,y-centre),alpha=Math.max(0,Math.min(255,Math.round((radius+0.75-distance)*255)));const offset=(y*size+x)*4;data[offset]=255;data[offset+1]=255;data[offset+2]=255;data[offset+3]=alpha;}
   map.addImage('circle-11',{width:size,height:size,data},{sdf:true,pixelRatio:2});
