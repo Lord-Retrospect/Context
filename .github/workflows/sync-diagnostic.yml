@@ -1,0 +1,44 @@
+name: Context 0.5.1 limited infrastructure sync diagnostic
+
+on:
+  push:
+    branches:
+      - context-0.5.1-dev
+    paths:
+      - Tests/sync_layer_benchmark.py
+      - .github/workflows/sync-diagnostic.yml
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Measure five infrastructure layers in one real map tile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out corrective branch
+        uses: actions/checkout@v4
+        with:
+          ref: context-0.5.1-dev
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate diagnostic script
+        run: python -m py_compile Tests/sync_layer_benchmark.py
+
+      - name: Run bounded live Overpass diagnostic
+        run: python Tests/sync_layer_benchmark.py
+
+      - name: Upload measured layer report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Context-0.5.1-sync-layer-diagnostic
+          path: |
+            Artifacts/sync_layer_benchmark.json
+            Artifacts/sync_layer_benchmark.md
+          if-no-files-found: error
+          retention-days: 14
