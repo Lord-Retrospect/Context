@@ -90,6 +90,57 @@ def main() -> int:
                 }
             record(f"World Bank {country} {code}", check_wdi)
 
+    for country in ("WLD", "UGA"):
+        def check_population(country=country):
+            query = urllib.parse.urlencode({"format": "json", "source": "2", "per_page": "5"})
+            url = f"https://api.worldbank.org/v2/country/{country}/indicator/SP.POP.TOTL?{query}"
+            raw = get_bytes(url)
+            payload = json.loads(raw.decode("utf-8-sig"))
+            if isinstance(payload, list) and payload and isinstance(payload[0], dict) and payload[0].get("message"):
+                raise RuntimeError("World Bank population API error: " + str(payload[0]["message"]))
+            if not isinstance(payload, list) or len(payload) < 2:
+                raise RuntimeError("World Bank population response did not match the expected envelope.")
+            rows = payload[1] if isinstance(payload[1], list) else []
+            valid = [row for row in rows if isinstance(row, dict) and row.get("value") is not None]
+            latest = max(valid, key=lambda row: int(row.get("date") or 0)) if valid else None
+            return {"country": country, "rows_returned": len(rows),
+                    "latest_year": latest.get("date") if latest else None,
+                    "latest_population": latest.get("value") if latest else None, "url": url}
+        record(f"World Bank population {country}", check_population)
+
+    def check_owid_co2_per_capita():
+        params = urllib.parse.urlencode({
+            "v": "1", "csvType": "full", "useColumnShortNames": "false",
+            "gas": "co2", "accounting": "territorial", "fuel": "all_fossil",
+            "count": "per_capita", "relative_to_world": "total",
+        })
+        url = f"https://ourworldindata.org/grapher/co2.csv?{params}"
+        raw = get_bytes(url, accept="text/csv, text/plain;q=0.9, */*;q=0.5", timeout=35)
+        reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig", errors="replace")))
+        fields = reader.fieldnames or []
+        entity_field = next((x for x in fields if x.lower() in {"entity", "country"}), None)
+        year_field = next((x for x in fields if x.lower() == "year"), None)
+        value_field = next((x for x in fields if "per capita" in x.lower() or "emissions_total_per_capita" in x.lower()), None)
+        if not entity_field or not year_field or not value_field:
+            raise RuntimeError("OWID CO2 CSV did not contain recognizable entity, year and per-capita fields: " + repr(fields))
+        latest_by_entity = {}
+        for row in reader:
+            entity = row.get(entity_field)
+            try:
+                year = int(row.get(year_field) or 0)
+                value = float(row.get(value_field) or "")
+            except (TypeError, ValueError):
+                continue
+            if entity in {"World", "Uganda"} and (entity not in latest_by_entity or year > latest_by_entity[entity]["year"]):
+                latest_by_entity[entity] = {"year": year, "value": value}
+        if not {"World", "Uganda"}.issubset(latest_by_entity):
+            raise RuntimeError("OWID CO2 per-capita CSV did not include both World and Uganda: " + repr(latest_by_entity))
+        return {"source_bytes": len(raw), "rows": sum(1 for _ in []), "value_field": value_field,
+                "world": latest_by_entity["World"], "uganda": latest_by_entity["Uganda"],
+                "source": "Global Carbon Budget 2026; Our World in Data processing",
+                "url": url}
+    record("Our World in Data CO2 emissions per capita", check_owid_co2_per_capita)
+
     def check_frankfurter_currencies():
         url = "https://api.frankfurter.dev/v2/currencies"
         payload = json.loads(get_bytes(url).decode("utf-8-sig"))
