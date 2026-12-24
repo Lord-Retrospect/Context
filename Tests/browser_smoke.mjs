@@ -1,0 +1,191 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+import { chromium } from "playwright";
+
+const port = 8788;
+const base = `http://127.0.0.1:${port}`;
+const server = spawn("python", ["Source/App/server.py"], {
+  cwd: process.cwd(),
+  env: { ...process.env, CONTEXT_HOST: "127.0.0.1", CONTEXT_PORT: String(port) },
+  stdio: "ignore",
+});
+
+const metricsFor = (country) => {
+  const name = country === "UGA" ? "Uganda" : "World";
+  const population = country === "UGA" ? 51_384_894 : 8_216_360_214;
+  const co2 = country === "UGA" ? 0.13686897 : 4.737237;
+  const energy = country === "UGA" ? 25_169.2462 : 15_403_805.891;
+  return {
+    status: "live",
+    country_code: country,
+    retrieved_at: "2026-12-24T00:00:00Z",
+    published_count: 4,
+    failed_count: 0,
+    metrics: [
+      {
+        id: "SP.POP.TOTL", label: "Population", unit: "people", category: "Demographics",
+        latest: { year: 2025, value: population },
+        series: [{ year: 2024, value: population * 0.99 }, { year: 2025, value: population }],
+        source: "World Bank World Development Indicators",
+        source_url: "https://datahelpdesk.worldbank.org/knowledgebase/articles/898599-indicator-api-queries",
+        source_note: "World Bank population source note.", source_status: "live",
+      },
+      {
+        id: "EN.ATM.CO2E.PC", label: "CO₂ emissions per capita", unit: "t/person", category: "Environment",
+        latest: { year: 2025, value: co2 },
+        series: [{ year: 2024, value: co2 * 0.98 }, { year: 2025, value: co2 }],
+        source: "Global Carbon Project / Our World in Data",
+        source_url: "https://ourworldindata.org/grapher/co2",
+        source_note: "OWID source note; Global Carbon Budget 2026.", source_status: "persistent",
+      },
+      {
+        id: "EG.USE.PCAP.KG.OE", label: "Energy use per capita", unit: "kg oil equivalent/person", category: "Energy",
+        latest: { year: 2024, value: country === "UGA" ? 503.233028 : 1891.87569 },
+        series: [{ year: 2023, value: 450 }, { year: 2024, value: country === "UGA" ? 503.233028 : 1891.87569 }],
+        source: "World Bank World Development Indicators (source 2)",
+        source_url: "https://datahelpdesk.worldbank.org/knowledgebase/articles/898599-indicator-api-queries",
+        source_note: "IEA-sourced energy use per capita.", source_status: "live",
+      },
+      {
+        id: "EG.USE.COMM.KT.OE", label: "Energy use (derived total)", unit: "kt oil equivalent", category: "Energy",
+        latest: { year: 2024, value: energy },
+        series: [{ year: 2023, value: energy * 0.97 }, { year: 2024, value: energy }],
+        source: "IEA Energy Statistics Data Browser + World Bank population (derived)",
+        source_url: "https://www.iea.org/data-and-statistics/data-tools/energy-statistics-data-browser",
+        source_note: "Derived from same-year energy use per capita × population.", source_status: "derived",
+      },
+    ],
+  };
+};
+
+async function waitForServer() {
+  for (let i = 0; i < 80; i++) {
+    try {
+      const response = await fetch(`${base}/api/health`);
+      if (response.ok) return;
+    } catch {}
+    await delay(250);
+  }
+  throw new Error("Local Context test server did not become ready.");
+}
+
+let browser;
+try {
+  await waitForServer();
+  browser = await chromium.launch({
+    headless: true,
+    args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"],
+  });
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });
+  const pageErrors = [];
+  const apiRequests = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+
+  await page.route("**/api/**", async route => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    apiRequests.push({ path, query: url.search });
+    let body = { status: "live", count: 0, items: [], sources: [], metrics: [] };
+    if (path === "/api/health") body = { status: "ok", version: "0.5.1" };
+    else if (path === "/api/countries") body = {
+      status: "live", count: 1,
+      items: [{ code: "UGA", name: "Uganda", region: "Sub-Saharan Africa", income: "Low income", capital: "Kampala" }],
+    };
+    else if (path === "/api/indicators") body = metricsFor(url.searchParams.get("country") || "WLD");
+    else if (path === "/api/satellites") body = { status: "live", group: "stations", items: [] };
+    else if (path === "/api/sources") body = { status: "live", count: 0, items: [] };
+    else if (path === "/api/fx-currencies") body = {
+      status: "live", count: 2,
+      items: [{ iso_code: "USD", name: "US Dollar" }, { iso_code: "UGX", name: "Ugandan Shilling" }],
+    };
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  });
+
+  await page.route("https://tiles.openfreemap.org/styles/**", async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        version: 8,
+        name: "Context browser test style",
+        sources: {},
+        layers: [{ id: "background", type: "background", paint: { "background-color": "#10140f" } }],
+      }),
+    });
+  });
+
+  await page.goto(base, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
+
+  // The accepted default dashboard layout must expose independent widget controls.
+  const counters = page.locator("#dashboard-metrics .metric-chip");
+  assert.equal(await counters.count(), 4, "Expected four operational counters.");
+  for (let i = 0; i < await counters.count(); i++) {
+    const chip = counters.nth(i);
+    await chip.locator(".metric-drag-handle").waitFor();
+    await chip.locator(".subwidget-resize-handle").waitFor();
+  }
+  const reportPanels = page.locator(".event-reports-widget .dashboard-subwidget");
+  assert.equal(await reportPanels.count(), 4, "Expected four independent event report panels.");
+  for (let i = 0; i < await reportPanels.count(); i++) {
+    await reportPanels.nth(i).locator(".subwidget-drag-handle").waitFor();
+    await reportPanels.nth(i).locator(".subwidget-resize-handle").waitFor();
+  }
+  await page.locator('.operational-tools-widget [data-subwidget-id="station-finder"] .subwidget-resize-handle').waitFor();
+  await page.locator('.operational-tools-widget [data-subwidget-id="point-weather"] .subwidget-resize-handle').waitFor();
+
+  // Exercise a real resize interaction on one report panel.
+  const report = reportPanels.first();
+  const beforeHeight = await report.evaluate(el => el.getBoundingClientRect().height);
+  const grip = report.locator(".subwidget-resize-handle");
+  const gripBox = await grip.boundingBox();
+  assert.ok(gripBox, "Report resize handle must be visible.");
+  await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2 + 70, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+  const afterHeight = await report.evaluate(el => el.getBoundingClientRect().height);
+  assert.ok(afterHeight > beforeHeight + 20, "Report panel resize interaction did not change its height.");
+
+  // Statistics must default to Uganda's actual World Bank ISO3 code and update when the selector changes.
+  await page.locator('.nav-item[data-view="statistics"]').click();
+  await page.waitForFunction(() => document.querySelector("#stats-country")?.value === "UGA");
+  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("Uganda"));
+  assert.ok(await page.locator("#indicator-grid .indicator-card").count() >= 4);
+  assert.ok((await page.locator("#indicator-grid").innerText()).includes("Global Carbon Project / Our World in Data"));
+  await page.locator("#stats-country").selectOption("WLD");
+  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("World"));
+  assert.ok(apiRequests.some(x => x.path === "/api/indicators" && x.query.includes("country=WLD")));
+
+  // Return to the map and exercise camera movement; the previous infraMoveTimer failure must not recur.
+  await page.locator('.nav-item[data-view="overview"]').click();
+  const canvas = page.locator("#maplibre-map canvas").first();
+  const box = await canvas.boundingBox();
+  assert.ok(box, "Map canvas must remain present after view navigation.");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -250);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 90, box.y + box.height / 2 + 35, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  assert.ok(!pageErrors.some(message => message.includes("infraMoveTimer")), "Map camera movement raised the old infraMoveTimer error.");
+  assert.ok(!pageErrors.some(message => /Uncaught ReferenceError/.test(message)), "Browser raised an uncaught ReferenceError.");
+
+  console.log(JSON.stringify({
+    status: "passed",
+    mapCanvas: true,
+    operationalCounters: await counters.count(),
+    independentReportPanels: await reportPanels.count(),
+    reportResize: { beforeHeight, afterHeight },
+    statisticsCountrySwitch: ["UGA", "WLD"],
+    mapCameraMovement: "passed",
+    pageErrors,
+    apiRequests: apiRequests.length,
+  }, null, 2));
+} finally {
+  if (browser) await browser.close();
+  server.kill("SIGTERM");
+  await new Promise(resolve => server.once("exit", resolve));
+}
