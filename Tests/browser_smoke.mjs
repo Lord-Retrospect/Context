@@ -156,6 +156,9 @@ try {
     throw error;
   }
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), { timeout: 45_000 });
+  await page.waitForTimeout(450);
+  assert.equal(apiRequests.filter(x => x.path === "/api/infrastructure").length, 0,
+    "An empty infrastructure-layer selection must issue zero infrastructure requests.");
 
   // The five layer groups must start collapsed; expanding/collapsing must preserve selections.
   const layerGroups = page.locator("#map-layer-groups .layer-group");
@@ -167,6 +170,10 @@ try {
   await energyGroup.locator("summary").click();
   const energyToggle = energyGroup.locator('input[type="checkbox"]').first();
   await energyToggle.check();
+  await page.waitForFunction(() => window.localStorage.getItem("context.layerEnabled") !== null);
+  await page.waitForTimeout(650);
+  assert.ok(apiRequests.some(x => x.path === "/api/infrastructure" && x.query.includes("layer=power-plants")),
+    "Enabling an infrastructure layer must queue a request for that selected layer.");
   await energyGroup.locator("summary").click();
   await energyGroup.locator("summary").click();
   assert.equal(await energyGroup.locator('input[type="checkbox"]').first().isChecked(), true,
