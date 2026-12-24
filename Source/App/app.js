@@ -1100,7 +1100,7 @@ function setupDashboardWorkspace(){
   if(station){station.classList.add('dashboard-subwidget');station.dataset.subwidgetId='station-finder';addSubwidgetDragHandle(station,'Move Space Station Finder');ops.append(station);}if(metrics){metrics.classList.add('operational-event-counters','dashboard-subwidget');metrics.dataset.subwidgetId='operational-counters';addSubwidgetDragHandle(metrics,'Move operational counters');ops.append(metrics);}if(weather){weather.classList.add('dashboard-subwidget');weather.dataset.subwidgetId='point-weather';addSubwidgetDragHandle(weather,'Move Weather Search');ops.append(weather);}
   const reports=document.createElement('div');reports.className='event-reports-widget dashboard-widget';reports.dataset.widgetId='event-reports';
   const reportsHead=document.createElement('div');reportsHead.className='event-reports-heading';reportsHead.textContent='EVENT REPORTS';const reportsDrag=document.createElement('button');reportsDrag.type='button';reportsDrag.className='widget-drag-handle';reportsDrag.title='Move event reports window';reportsDrag.setAttribute('aria-label','Move event reports window');reportsDrag.textContent='⠿';reportsHead.prepend(reportsDrag);reports.append(reportsHead);
-  for(const panel of eventPanels){panel.classList.add('dashboard-subwidget');panel.dataset.subwidgetId=panel.dataset.panelId||'event-report';addSubwidgetDragHandle(panel,`Move ${panel.dataset.panelId||'event report'}`);reports.append(panel);}
+  for(const panel of eventPanels){panel.classList.add('dashboard-subwidget');panel.dataset.subwidgetId=panel.dataset.panelId||panel.id||'event-report';addSubwidgetDragHandle(panel,`Move ${panel.dataset.panelId||'event report'}`);reports.append(panel);}
   const used=new Set([station,weather,...eventPanels].filter(Boolean));
   const mapControls=below.querySelector('[data-panel-id="map-controls"]');
   const hiddenReadout=below.querySelector('[aria-hidden="true"]');
@@ -1123,8 +1123,57 @@ function setupDashboardWorkspace(){
  if(reset){reset.addEventListener('click',resetDashboardLayout);}
  applyDashboardLayout();renderDashboardWidgetManager();installDashboardInteractions();installDashboardSubwidgetSorting(ops,reports,metrics);
 }
-function addSubwidgetDragHandle(panel,label){const head=panel.querySelector('.panel-head,.event-panel-head,.metric-panel-head')||panel; if(head.querySelector('.subwidget-drag-handle,.metric-drag-handle'))return;const drag=document.createElement('button');drag.type='button';drag.className='subwidget-drag-handle';drag.title=label;drag.setAttribute('aria-label',label);drag.textContent='⠿';head.prepend(drag);}
-function installDashboardSubwidgetSorting(ops,reports,metrics){if(ops)installSortable(ops,'.dashboard-subwidget','.subwidget-drag-handle','context.dashboardOperationalOrder');if(reports)installSortable(reports,'.dashboard-subwidget','.subwidget-drag-handle','context.dashboardReportsOrder');if(metrics)installSortable(metrics,'.metric-chip','.metric-drag-handle','context.dashboardMetricsOrder');}
+function addSubwidgetDragHandle(panel,label){
+ const head=panel.querySelector('.panel-head,.event-panel-head,.metric-panel-head')||panel;
+ if([...head.children].some(child=>child.classList?.contains('subwidget-drag-handle')))return;
+ const drag=document.createElement('button');drag.type='button';drag.className='subwidget-drag-handle';drag.title=label;drag.setAttribute('aria-label',label);drag.textContent='⠿';head.prepend(drag);
+}
+function saveDashboardSubwidgetLayout(roots){
+ const saved=safeParse('context.dashboardSubLayout',{});
+ for(const root of roots.filter(Boolean))for(const el of root.querySelectorAll('.dashboard-subwidget,.metric-chip')){
+  const id=el.dataset.subwidgetId||el.id;if(!id)continue;
+  saved[id]={span:Number(el.dataset.subwidgetSpan)||1,height:Number(el.dataset.subwidgetHeight)||0};
+ }
+ LOCAL.setItem('context.dashboardSubLayout',JSON.stringify(saved));
+}
+function installDashboardSubwidgetResizing(ops,reports,metrics){
+ const saved=safeParse('context.dashboardSubLayout',{});
+ const install=(root,selector,defaultColumns,defaultSpan,minHeight)=>{
+  if(!root)return;
+  root.querySelectorAll(selector).forEach((el,index)=>{
+   const id=el.dataset.subwidgetId||el.id||('subwidget-'+index);el.dataset.subwidgetId=id;
+   const config=saved[id]||{},span=Math.max(1,Math.min(defaultColumns,Number(config.span)||defaultSpan));
+   el.dataset.subwidgetSpan=String(span);el.style.gridColumn='span '+span;
+   if(Number(config.height)>0){el.dataset.subwidgetHeight=String(config.height);el.style.height=Number(config.height)+'px';}
+   let handle=[...el.children].find(child=>child.classList?.contains('subwidget-resize-handle'));
+   if(!handle){handle=document.createElement('button');handle.type='button';handle.className='subwidget-resize-handle';handle.title='Resize panel';handle.setAttribute('aria-label','Resize '+id);handle.textContent='◢';el.append(handle);}
+   if(handle.dataset.bound==='1')return;handle.dataset.bound='1';
+   handle.addEventListener('pointerdown',event=>{
+    event.preventDefault();event.stopPropagation();
+    const columns=Math.max(1,getComputedStyle(root).gridTemplateColumns.split(' ').filter(Boolean).length||defaultColumns);
+    const startX=event.clientX,startY=event.clientY,startSpan=Number(el.dataset.subwidgetSpan)||defaultSpan;
+    const startHeight=el.getBoundingClientRect().height,cellWidth=Math.max(1,root.clientWidth/columns);
+    const move=moveEvent=>{
+     const nextSpan=Math.max(1,Math.min(columns,startSpan+Math.round((moveEvent.clientX-startX)/cellWidth)));
+     const nextHeight=Math.max(minHeight,Math.min(800,startHeight+(moveEvent.clientY-startY)));
+     el.dataset.subwidgetSpan=String(nextSpan);el.dataset.subwidgetHeight=String(Math.round(nextHeight));
+     el.style.gridColumn='span '+nextSpan;el.style.height=Math.round(nextHeight)+'px';
+    };
+    const up=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);saveDashboardSubwidgetLayout([ops,reports,metrics]);};
+    window.addEventListener('pointermove',move);window.addEventListener('pointerup',up,{once:true});
+   });
+  });
+ };
+ install(ops,'.dashboard-subwidget',12,3,150);
+ install(reports,'.dashboard-subwidget',2,1,180);
+ install(metrics,'.metric-chip',4,1,80);
+}
+function installDashboardSubwidgetSorting(ops,reports,metrics){
+ if(ops)installSortable(ops,'.dashboard-subwidget','.subwidget-drag-handle','context.dashboardOperationalOrder');
+ if(reports)installSortable(reports,'.dashboard-subwidget','.subwidget-drag-handle','context.dashboardReportsOrder');
+ if(metrics)installSortable(metrics,'.metric-chip','.metric-drag-handle','context.dashboardMetricsOrder');
+ installDashboardSubwidgetResizing(ops,reports,metrics);
+}
 function defaultDashboardOrder(){return ['sync','map','map-controls','operational-tools','event-reports'];}
 function dashboardWidgetLabel(el){const id=el.dataset.widgetId;const map={map:'Map',sync:'Data synchronisation','operational-tools':'Operational tools','event-reports':'Event reports','map-controls':'Map controls'};return map[id]||id;}
 function getDashboardWidgets(){return [...document.querySelectorAll('#dashboard-workspace > .dashboard-widget')];}
