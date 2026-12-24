@@ -1,0 +1,125 @@
+from __future__ import annotations
+
+import csv
+import io
+import json
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "dist" / "live-provider-checks.json"
+USER_AGENT = "ContextLocal/0.5.1 (provider smoke test; no user data)"
+
+
+def get_bytes(url: str, accept: str = "application/json", timeout: int = 25) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        if response.status != 200:
+            raise RuntimeError(f"HTTP {response.status}")
+        return response.read()
+
+
+def main() -> int:
+    report = {
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        "scope": "Small live-provider availability/schema checks only; no geographic sync or user cache access.",
+        "checks": [],
+    }
+
+    def record(name: str, fn):
+        try:
+            detail = fn()
+            report["checks"].append({"name": name, "status": "passed", "detail": detail})
+        except Exception as exc:
+            report["checks"].append({"name": name, "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
+
+    indicators = {
+        "EN.ATM.CO2E.PC": "CO2 emissions per capita",
+        "EG.USE.COMM.KT.OE": "Total energy use",
+        "EG.USE.PCAP.KG.OE": "Energy use per capita",
+    }
+
+    for country in ("WLD", "UGA"):
+        for code, label in indicators.items():
+            def check_wdi(country=country, code=code):
+                query = urllib.parse.urlencode({"format": "json", "source": "2", "per_page": "5"})
+                url = f"https://api.worldbank.org/v2/country/{country}/indicator/{code}?{query}"
+                payload = json.loads(get_bytes(url).decode("utf-8-sig"))
+                if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[0], dict):
+                    raise RuntimeError("World Bank response did not match the expected JSON envelope.")
+                if payload[0].get("message"):
+                    raise RuntimeError("World Bank API error: " + str(payload[0]["message"]))
+                rows = payload[1] if isinstance(payload[1], list) else []
+                valid = [row for row in rows if isinstance(row, dict) and row.get("value") is not None]
+                latest = max(valid, key=lambda row: int(row.get("date") or 0)) if valid else None
+                return {
+                    "country": country,
+                    "indicator": code,
+                    "indicator_name": label,
+                    "rows_returned": len(rows),
+                    "non_empty_observations": len(valid),
+                    "latest_year": latest.get("date") if latest else None,
+                    "latest_value": latest.get("value") if latest else None,
+                    "valid_empty": not rows or not valid,
+                    "url": url,
+                }
+            record(f"World Bank {country} {code}", check_wdi)
+
+    def check_frankfurter_currencies():
+        url = "https://api.frankfurter.dev/v2/currencies"
+        payload = json.loads(get_bytes(url).decode("utf-8-sig"))
+        if not isinstance(payload, list):
+            raise RuntimeError("Expected a JSON array of currencies.")
+        codes = sorted({str(row.get("iso_code") or "").upper() for row in payload
+                        if isinstance(row, dict) and re.fullmatch(r"[A-Z]{3}", str(row.get("iso_code") or "").upper())})
+        if not codes:
+            raise RuntimeError("No valid ISO currency codes were returned.")
+        return {"currency_count": len(codes), "contains_UGX": "UGX" in codes, "url": url}
+
+    record("Frankfurter v2 currency catalogue", check_frankfurter_currencies)
+
+    def check_frankfurter_rates():
+        url = "https://api.frankfurter.dev/v2/rates?base=USD"
+        payload = json.loads(get_bytes(url).decode("utf-8-sig"))
+        if not isinstance(payload, list):
+            raise RuntimeError("Expected a JSON array of dated reference rates.")
+        rows = [row for row in payload if isinstance(row, dict) and row.get("quote") and row.get("rate") is not None]
+        if not rows:
+            raise RuntimeError("No valid dated reference rates were returned.")
+        ugx = next((row for row in rows if str(row.get("quote")).upper() == "UGX"), None)
+        return {"rate_count": len(rows), "USD_UGX_available": ugx is not None,
+                "UGX_date": ugx.get("date") if ugx else None, "url": url}
+
+    record("Frankfurter v2 USD reference rates", check_frankfurter_rates)
+
+    def check_celestrak_stations():
+        url = "https://celestrak.org/NORAD/elements/gp.php?GROUP=STATIONS&FORMAT=CSV"
+        raw = get_bytes(url, accept="text/csv, text/plain;q=0.9, */*;q=0.5", timeout=35)
+        reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig", errors="replace")))
+        required = {"OBJECT_NAME", "EPOCH", "NORAD_CAT_ID", "MEAN_MOTION", "ECCENTRICITY",
+                    "INCLINATION", "RA_OF_ASC_NODE", "ARG_OF_PERICENTER", "MEAN_ANOMALY"}
+        if not reader.fieldnames or not required.issubset(set(reader.fieldnames)):
+            raise RuntimeError("CelesTrak CSV did not contain the required OMM fields.")
+        rows = list(reader)
+        valid = [row for row in rows if row.get("OBJECT_NAME") and row.get("EPOCH")
+                 and row.get("NORAD_CAT_ID") and all(row.get(key) for key in required - {"OBJECT_NAME", "EPOCH", "NORAD_CAT_ID"})]
+        if not valid:
+            raise RuntimeError("No valid station OMM rows were returned.")
+        return {"source_bytes": len(raw), "rows_returned": len(rows),
+                "valid_omm_rows": len(valid), "sample_station": valid[0].get("OBJECT_NAME"), "url": url}
+
+    record("CelesTrak stations OMM CSV", check_celestrak_stations)
+
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if all(item["status"] == "passed" for item in report["checks"]) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
