@@ -55,12 +55,13 @@ This release is the corrective implementation of the 0.5 scope. The controlling 
 
 - Navigation order: Situation Map, Domain Query, Commodities, Currency, Statistics, News, Data.
 - Statistics consolidates World Statistics and Country Profiles. The country selector controls all displayed indicators and charts.
+- CO₂ emissions per capita uses Global Carbon Budget 2026 data from Our World in Data. Total energy use is a clearly labelled derived estimate calculated from same-year IEA-sourced energy use per capita and World Bank population; it is not presented as a direct World Bank observation.
 - Situation Map layer groups are Events, Aircraft & Space, Energy Infrastructure, Comms Infrastructure and Transport Infrastructure; groups start collapsed while saved layer selections are retained.
 - The standalone Space & Air page is removed. Station finding, orbital objects and aircraft query controls are on Situation Map.
 - Infrastructure sync is limited to enabled layers and a single two-worker browser queue. The server applies per-provider concurrency limits, cooldowns, bounded retry/backoff, and selective geographic subdivision for oversized responses. Failed, malformed, truncated and valid-empty responses are distinguished.
-- Sync reports per-layer upstream bytes, processed GeoJSON size, cached payload estimates, feature counts, provider and tile progress. ETA remains unknown until there is sufficient measured size and throughput.
+- Sync reports per-layer received upstream bytes, provider-declared response bytes, processed GeoJSON size, cached payload estimates, feature counts, provider and tile progress. ETA remains unknown until there is sufficient measured size and throughput.
 - Valid existing IndexedDB cache records and raster imagery/terrain/bathymetry tiles are retained. Installation does not require a cache reset or a full sync.
-- CelesTrak station and visual-object catalogues are requested separately and retained in a persistent local cache. The station finder can load without downloading the full visual catalogue.
+- CelesTrak station and visual-object catalogues are requested separately and retained in a persistent local cache. GP OMM CSV records are converted to numeric OMM JSON objects for satellite.js `json2satrec` and SGP4 propagation. The station finder can load without downloading the full visual catalogue; legacy incomplete OMM cache entries are not reused.
 - MapLibre 6.23.0 stylesheet and its required SVG controls are locally hosted with the upstream licence included.
 - Currency market sockets are suspended on pagehide and resumed when the Currency view becomes active again.
 
