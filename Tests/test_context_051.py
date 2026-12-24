@@ -110,6 +110,10 @@ class Context051AcceptanceTests(unittest.TestCase):
         self.assertIn("upstream received", self.js)
         self.assertIn("GeoJSON processed", self.js)
         self.assertIn("renderSyncLayerBreakdown(stats||{})", self.js)
+        self.assertIn("bytesMB(v.declaredBytes)", self.js)
+        self.assertIn("bytesMB(v.geojsonBytes)", self.js)
+        self.assertIn("failure.details=d", self.js)
+        self.assertIn("failure.retryAfterSeconds=Number(d.retry_after_seconds)||0", self.js)
         self.assertIn("navigator.storage?.estimate?.()", self.js)
 
     def test_orbital_data_is_separated_and_station_catalogue_loads(self):
@@ -158,6 +162,14 @@ class Context051AcceptanceTests(unittest.TestCase):
             self.assertTrue(all(x["series"] == [] and x["error"] is None for x in result["metrics"]))
         finally:
             server.INDICATORS = original
+
+    def test_partial_world_bank_responses_are_not_cached(self):
+        key = "test-wb-partial-051"
+        server.CACHE.pop(key, None)
+        payload = {"status": "partial", "failed_count": 1, "metrics": []}
+        result = server.cached(key, 21600, lambda: payload)
+        self.assertEqual(result["status"], "partial")
+        self.assertNotIn(key, server.CACHE)
 
     def test_world_bank_source_failure_can_use_default_fallback(self):
         original = server.INDICATORS
