@@ -246,7 +246,7 @@ try {
 
   // The five layer groups must start collapsed; expanding/collapsing must preserve selections.
   const layerGroups = page.locator("#map-layer-groups .layer-group");
-  await page.waitForFunction(() => document.querySelectorAll("#map-layer-groups .layer-group").length === 5);
+  await page.waitForFunction(() => document.querySelectorAll("#map-layer-groups .layer-group").length === 5, null, { timeout: 15_000 });
   assert.deepEqual(await layerGroups.evaluateAll(elements => elements.map(el => el.querySelector("summary")?.textContent.trim())),
     ["Events", "Aircraft & Space", "Energy Infrastructure", "Comms Infrastructure", "Transport Infrastructure"]);
   assert.deepEqual(await layerGroups.evaluateAll(elements => elements.map(el => el.open)), [false, false, false, false, false]);
@@ -266,7 +266,7 @@ try {
 
   // Exercise the Space Station Finder with a valid OMM record and the satellite.js browser path.
   await page.locator("#find-space-station").click();
-  await page.waitForFunction(() => [...(document.querySelector("#space-station-select")?.options || [])].some(option => option.value === "25544"));
+  await page.waitForFunction(() => [...(document.querySelector("#space-station-select")?.options || [])].some(option => option.value === "25544"), null, { timeout: 15_000 });
   assert.ok((await page.locator("#station-finder-status").innerText()).includes("1 stations"));
   await page.locator("#space-station-select").selectOption("25544");
   assert.ok((await page.locator("#station-finder-selected").innerText()).includes("ISS (ZARYA)"));
@@ -391,7 +391,7 @@ try {
   await page.waitForFunction(() => {
     const saved = JSON.parse(localStorage.getItem("context.dashboardSubLayout") || "{}");
     return Number(saved["station-finder"]?.height) > 0 && Number(saved["point-weather"]?.height) > 0;
-  }, { timeout: 5000 });
+  }, null, { timeout: 5000 });
 
   // Exercise independent resize interactions on all four report panels.
   const reportResizeResults = [];
@@ -448,9 +448,9 @@ try {
 
   // Statistics must default to Uganda's actual World Bank ISO3 code and update when the selector changes.
   await page.locator('.nav-item[data-view="statistics"]').click();
-  await page.waitForFunction(() => document.querySelector("#stats-country")?.value === "UGA");
+  await page.waitForFunction(() => document.querySelector("#stats-country")?.value === "UGA", null, { timeout: 15_000 });
   await page.locator("#stats-country").selectOption("UGA");
-  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("Uganda"));
+  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("Uganda"), null, { timeout: 15_000 });
   assert.match(await page.locator("#statistics-country-brief").innerText(), /East African Community/);
   assert.match(await page.locator("#statistics-country-brief").innerText(), /African Union/);
   assert.ok(await page.locator("#indicator-grid .indicator-card").count() >= 4);
@@ -459,7 +459,7 @@ try {
   assert.ok((await page.locator("#indicator-chart").locator("xpath=..").locator(".indicator-source-note").innerText()).includes("Global Carbon Budget 2026"));
   await page.locator("#chart-indicator").selectOption("SP.POP.TOTL");
   await page.locator("#stats-country").selectOption("WLD");
-  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("World"));
+  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("World"), null, { timeout: 15_000 });
   assert.ok(apiRequests.some(x => x.path === "/api/indicators" && x.query.includes("country=WLD")));
   assert.match(await page.locator("#statistics-country-brief").innerText(), /Global aggregate/);
   assert.match(await page.locator("#statistics-country-brief").innerText(), /Global population/i);
@@ -473,10 +473,10 @@ try {
   assert.ok(chartInteraction.axisLabels.includes("people"), "Statistics chart must label its Y axis with the indicator unit.");
   assert.ok(chartInteraction.axisLabels.some(x => /[KMB]/.test(x)), "Large Y-axis values should use compact labels to avoid crowding the unit label.");
   await page.locator("#stats-country").selectOption("PAK");
-  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("Pakistan"));
+  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("Pakistan"), null, { timeout: 15_000 });
   assert.match(await page.locator("#statistics-country-brief").innerText(), /Türkiye–Saudi Arabia–Pakistan Joint Defence Agreement/);
   await page.locator("#stats-country").selectOption("TUR");
-  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("Türkiye"));
+  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("Türkiye"), null, { timeout: 15_000 });
   assert.match(await page.locator("#statistics-country-brief").innerText(), /North Atlantic Treaty Organization/);
   await page.locator("#stats-country").selectOption("WLD");
   await page.waitForTimeout(25);
@@ -499,7 +499,7 @@ try {
     console.log(JSON.stringify({ navigationHitTest: { view, ...hitTest } }));
     // These are SPA view switches, not document navigations. Do not make Playwright wait for a full-page navigation.
     await navTarget.click({ noWaitAfter: true });
-    await page.waitForFunction(viewName => document.querySelector("#view-" + viewName)?.classList.contains("active"), view);
+    await page.waitForFunction(viewName => document.querySelector("#view-" + viewName)?.classList.contains("active"), view, { timeout: 15_000 });
     assert.equal(page.url(), initialDocumentUrl, `Switching to ${view} must not navigate away from the local application document.`);
     assert.ok(await page.locator("#view-" + view).evaluate(el => el.classList.contains("active")),
       `Primary view ${view} must become active after its navigation control is clicked.`);
@@ -514,11 +514,11 @@ try {
   assert.ok(await page.locator("#news-form").count() === 1, "News discovery form must be available.");
   assert.ok(await page.locator("#saved-domain-queries").count() === 1, "Domain Query local archive must be available.");
   await page.locator('.nav-item[data-view="overview"]').click();
-  await page.waitForFunction(() => document.querySelector("#view-overview")?.classList.contains("active"));
+  await page.waitForFunction(() => document.querySelector("#view-overview")?.classList.contains("active"), null, { timeout: 15_000 });
 
   // Return to the map and exercise camera movement; the previous infraMoveTimer failure must not recur.
   await page.locator('.nav-item[data-view="sources"]').click();
-  await page.waitForFunction(() => document.querySelector("#cache-sync-layer-breakdown")?.textContent.includes("Power plants"));
+  await page.waitForFunction(() => document.querySelector("#cache-sync-layer-breakdown")?.textContent.includes("Power plants"), null, { timeout: 15_000 });
   assert.match(await page.locator("#cache-sync-layer-breakdown").innerText(), /Features/i);
   assert.match(await page.locator("#cache-sync-layer-breakdown").innerText(), /Tile records/i);
   assert.equal(await page.locator("#view-overview #cache-sync-layer-breakdown").count(), 0,
