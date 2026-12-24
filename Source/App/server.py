@@ -1404,6 +1404,32 @@ def fetch_overpass(body: bytes, bbox: tuple[float, float, float, float]) -> tupl
         attempts += 1
         try:
             raw, meta = _fetch_overpass_provider(provider, body)
+            response_error = None
+            try:
+                decoded = json.loads(raw.decode("utf-8-sig", errors="replace"))
+                if not isinstance(decoded, dict):
+                    response_error = "Provider returned a JSON response that was not an object."
+                elif decoded.get("remark"):
+                    response_error = f"Overpass query-level error: {str(decoded.get('remark'))[:500]}"
+                elif not isinstance(decoded.get("elements"), list):
+                    response_error = "Provider returned JSON without an elements array."
+            except json.JSONDecodeError:
+                sample = raw[:240].decode("utf-8", errors="replace").strip().replace("\\n", " ")
+                response_error = f"Provider returned malformed JSON: {sample[:200]}"
+            if response_error:
+                delay = _overpass_record_failure(host, meta.get("http_status", 200), None, response_error)
+                errors.append({
+                    "provider": provider["name"],
+                    "status": meta.get("http_status", 200),
+                    "content_type": meta.get("content_type"),
+                    "source_bytes_received": meta.get("source_bytes_received", len(raw)),
+                    "source_bytes_declared": meta.get("source_bytes_declared"),
+                    "elapsed_ms": meta.get("elapsed_ms"),
+                    "retry_after_seconds": int(delay),
+                    "error": response_error,
+                    "excerpt": raw[:240].decode("utf-8", errors="replace").strip().replace("\\n", " ")[:240],
+                })
+                continue
             _overpass_record_success(host, meta["elapsed_ms"], len(raw))
             meta["attempts"] = attempts
             meta["provider_errors"] = list(errors)
