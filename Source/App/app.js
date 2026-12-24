@@ -285,6 +285,7 @@ function infrastructureTileKey(tile){
  return [tile.west,tile.south,tile.east,tile.north].map(clean).join('_');
 }
 async function _loadInfrastructureTileOnce(key,tile,force=false){
+ if(!MVP_INFRASTRUCTURE_ENABLED&&INFRA_KEYS.has(key))return{ok:false,deferred:true};
  const tileKey=infrastructureTileKey(tile),cacheKey='infra:'+key+':'+tileKey;
  try{
   const cached=await cacheGet(cacheKey);
@@ -319,6 +320,7 @@ async function _loadInfrastructureTileOnce(key,tile,force=false){
 }
 const infrastructureTilePromises=new Map();
 async function loadInfrastructureTile(key,tile,force=false){
+ if(!MVP_INFRASTRUCTURE_ENABLED&&INFRA_KEYS.has(key))return{ok:false,deferred:true};
  const tileKey=infrastructureTileKey(tile),cacheKey='infra:'+key+':'+tileKey;
  const existing=infrastructureTilePromises.get(cacheKey);
  if(existing){
@@ -548,6 +550,7 @@ function updateSyncProgress(done,total,stage,startedAt,detail,stats){
  renderSyncLayerBreakdown(stats||{});
 }
 async function runInfrastructurePrefetchOnce(requestedLayers){
+ if(!MVP_INFRASTRUCTURE_ENABLED)return{total:0,checked:0,success:0,failed:[],failedCurrent:[],tiles:0,categories:0,retained:0,cooldown:0,deferred:true};
  const active=[...new Set((requestedLayers||[]).filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key]))];
  const tiles=infrastructureTilesForViewport(),records=await cacheAll(),recordMap=new Map(records.filter(x=>String(x.key||'').startsWith('infra:')).map(x=>[x.key,x]));
  const startedAt=Date.now();LOCAL.setItem('context.cacheLastAttempt',String(startedAt));
