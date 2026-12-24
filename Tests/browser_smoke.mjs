@@ -120,6 +120,8 @@ try {
     if (message.type() === "warning") consoleWarnings.push(message.text());
   });
   page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
+  const scriptResponses = [];
+  page.on("response", response => { const request=response.request(); if (request.resourceType()==="script" || /\.mjs?(?:[?#]|$)/i.test(response.url())) scriptResponses.push({url:response.url(),status:response.status(),contentType:response.headers()["content-type"]||null}); });
 
   let worldIndicatorRequests = 0;
   await page.route("**/api/**", async route => {
@@ -235,7 +237,7 @@ try {
   try {
     await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
   } catch (error) {
-    console.error(JSON.stringify({ pageErrors, consoleErrors, failedRequests }, null, 2));
+    console.error(JSON.stringify({ pageErrors, consoleErrors, failedRequests, scriptResponses }, null, 2));
     throw error;
   }
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
