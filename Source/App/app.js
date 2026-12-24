@@ -96,7 +96,7 @@ const defaultLayerColors = {
 };
 const state = {
   feeds:{earthquake:[],'natural-event':[],'conflict-event':[],'weather-alert':[],aircraft:[],satellite:[]},
-  layerEnabled:{earthquake:true,'natural-event':true,'conflict-event':true,'weather-alert':false,aircraft:false,satellite:false,...safeParse('context.layerEnabled',{})},
+  layerEnabled:{earthquake:true,'natural-event':true,'conflict-event':true,'weather-alert':true,aircraft:true,satellite:true,...safeParse('context.layerEnabled',{})},
   layerColors:{...defaultLayerColors,...safeParse('context.layerColors',{})},
   layerOpacity:safeParse('context.layerOpacity',{}), infrastructure:{}, infraBounds:{}, infraTileCache:{}, mapItemsByKey:new Map(), mapRenderSeq:0,
   sourceList:[],countries:[],countryMetrics:{},worldMetrics:{},
@@ -137,6 +137,8 @@ const LAYER_GROUPS=[
  {title:'Transport Infrastructure',items:[['airports','Airports & airfields'],['seaports','Seaports & harbours']]}
 ];
 const INFRA_KEYS=new Set(LAYER_GROUPS.flatMap(g=>g.items.map(x=>x[0])).filter(k=>!['earthquake','natural-event','conflict-event','weather-alert','aircraft','satellite'].includes(k)));
+// The 0.5.1 core MVP keeps infrastructure data and controls intact but defers all Overpass acquisition until the core feeds are accepted.
+const MVP_INFRASTRUCTURE_ENABLED=false;
 const LAYER_LABELS=Object.fromEntries(LAYER_GROUPS.flatMap(g=>g.items));
 const MAP_ATTR='© OpenStreetMap contributors · OpenFreeMap · NASA GIBS · GEBCO 2026';
 function persistMapSettings(){LOCAL.setItem('context.layerEnabled',JSON.stringify(state.layerEnabled));LOCAL.setItem('context.layerColors',JSON.stringify(state.layerColors));LOCAL.setItem('context.layerOpacity',JSON.stringify(state.layerOpacity));LOCAL.setItem('context.circles',JSON.stringify(state.circles));}
@@ -330,11 +332,13 @@ async function loadInfrastructureTile(key,tile,force=false){
  finally{if(infrastructureTilePromises.get(cacheKey)===promise)infrastructureTilePromises.delete(cacheKey);}
 }
 async function loadInfrastructure(key,force=false,allowDisabled=false){
+ if(!MVP_INFRASTRUCTURE_ENABLED&&INFRA_KEYS.has(key))return false;
  if(!state.layerEnabled[key]&&!force&&!allowDisabled)return false;
  const result=await runInfrastructurePrefetch([key]);
  return !result.failedCurrent?.some(x=>x.startsWith(key+':'));
 }
 function refreshInfrastructureVisibility(key){
+ if(!MVP_INFRASTRUCTURE_ENABLED&&INFRA_KEYS.has(key)){const map=state.map.instance,sourceId='infra-'+key;if(map?.isStyleLoaded())for(const suffix of['line','point','fill','symbol']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');}return;}
  const map=state.map.instance;
  if(map?.isStyleLoaded()){
   const sourceId='infra-'+key;
@@ -350,12 +354,12 @@ function renderLayerControls(){
  const makeSubColor=(key,label)=>{const row=document.createElement('div');row.className='layer-subcolor';const text=document.createElement('span');text.textContent=label;const color=document.createElement('input');color.type='color';color.value=state.layerColors[key]||'#c8a64b';color.title=`${label} symbol colour`;color.addEventListener('input',()=>{state.layerColors[key]=color.value;persistMapSettings();renderMap();});row.append(text,color);return row;};
  for(const group of LAYER_GROUPS){
   const details=document.createElement('details');details.className='layer-group';const groupOpen=safeParse('context.layerGroupsOpen',{});details.open=!!groupOpen[group.title];details.addEventListener('toggle',()=>{const current=safeParse('context.layerGroupsOpen',{});current[group.title]=details.open;LOCAL.setItem('context.layerGroupsOpen',JSON.stringify(current));});
-  const summary=document.createElement('summary');summary.textContent=group.title;details.appendChild(summary);const groupActions=document.createElement('div');groupActions.className='layer-group-actions';const allBtn=document.createElement('button');allBtn.type='button';allBtn.textContent='SELECT ALL';const noneBtn=document.createElement('button');noneBtn.type='button';noneBtn.textContent='DESELECT ALL';allBtn.addEventListener('click',async()=>{for(const[k]of group.items)state.layerEnabled[k]=true;persistMapSettings();renderLayerControls();for(const[k]of group.items){if(k==='conflict-event')loadConflicts();else if(k==='aircraft')loadAircraft();else if(k==='satellite')loadSatellites();else if(INFRA_KEYS.has(k))refreshInfrastructureVisibility(k);}renderMap();});noneBtn.addEventListener('click',()=>{for(const[k]of group.items)state.layerEnabled[k]=false;persistMapSettings();renderLayerControls();for(const[k]of group.items)if(INFRA_KEYS.has(k))refreshInfrastructureVisibility(k);renderMap();});groupActions.append(allBtn,noneBtn);details.appendChild(groupActions);
+  const summary=document.createElement('summary');summary.textContent=group.title;details.appendChild(summary);const groupActions=document.createElement('div');groupActions.className='layer-group-actions';const allBtn=document.createElement('button');allBtn.type='button';allBtn.textContent='SELECT ALL';const noneBtn=document.createElement('button');noneBtn.type='button';noneBtn.textContent='DESELECT ALL';const groupDeferred=!MVP_INFRASTRUCTURE_ENABLED&&group.items.every(([key])=>INFRA_KEYS.has(key));allBtn.disabled=groupDeferred;noneBtn.disabled=groupDeferred;if(groupDeferred){allBtn.title='Infrastructure layers are deferred in the core MVP.';noneBtn.title=allBtn.title;}allBtn.addEventListener('click',async()=>{for(const[k]of group.items)state.layerEnabled[k]=true;persistMapSettings();renderLayerControls();for(const[k]of group.items){if(k==='conflict-event')loadConflicts();else if(k==='aircraft')loadAircraft();else if(k==='satellite')loadSatellites();else if(INFRA_KEYS.has(k))refreshInfrastructureVisibility(k);}renderMap();});noneBtn.addEventListener('click',()=>{for(const[k]of group.items)state.layerEnabled[k]=false;persistMapSettings();renderLayerControls();for(const[k]of group.items)if(INFRA_KEYS.has(k))refreshInfrastructureVisibility(k);renderMap();});groupActions.append(allBtn,noneBtn);details.appendChild(groupActions);
   for(const[key,label]of group.items){
    const row=document.createElement('div');row.className='layer-setting';const top=document.createElement('div');top.className='layer-setting-top';
-   const name=document.createElement('label');name.className='layer-setting-name';const check=document.createElement('input');check.type='checkbox';check.checked=!!state.layerEnabled[key];
+   const name=document.createElement('label');name.className='layer-setting-name';const check=document.createElement('input');check.type='checkbox';check.checked=!!state.layerEnabled[key];const deferred=!MVP_INFRASTRUCTURE_ENABLED&&INFRA_KEYS.has(key);check.disabled=deferred;if(deferred)check.title='Deferred until the core MVP is accepted; saved selection is preserved.';
    check.addEventListener('change',async()=>{state.layerEnabled[key]=check.checked;persistMapSettings();if(key==='conflict-event'&&check.checked)await loadConflicts();if(key==='aircraft'&&check.checked&&!state.loaded.aircraft)await loadAircraft();if(key==='satellite'&&check.checked&&!state.loaded.satelliteVisual)await loadSatellites();if(INFRA_KEYS.has(key))refreshInfrastructureVisibility(key);else renderMap();renderLayerControls();});
-   const text=document.createElement('span');text.textContent=label;name.append(check,text);
+   const text=document.createElement('span');text.textContent=deferred?label+' · DEFERRED':label;name.append(check,text);
    const color=document.createElement('input');color.type='color';color.className='layer-color';color.value=state.layerColors[key]||'#c8a64b';color.title=`Colour for ${label}`;
    color.addEventListener('input',()=>{state.layerColors[key]=color.value;persistMapSettings();if(INFRA_KEYS.has(key)&&state.infrastructure[key])addInfrastructureLayers(key,state.infrastructure[key]);renderMap();});top.append(name,color);
    const opacity=document.createElement('input');opacity.type='range';opacity.min='0.15';opacity.max='1';opacity.step='0.05';opacity.value=state.layerOpacity[key]??0.9;opacity.className='layer-opacity';opacity.title=`Opacity for ${label}`;
@@ -620,6 +624,7 @@ async function runInfrastructurePrefetchOnce(requestedLayers){
 let infrastructureSyncPromise=null;
 const pendingInfrastructureLayers=new Set();
 async function runInfrastructurePrefetch(requestedLayers=null){
+ if(!MVP_INFRASTRUCTURE_ENABLED){const tiles=infrastructureTilesForViewport();updateSyncProgress(0,0,'Infrastructure deferred in core MVP',Date.now(),'Infrastructure layers are retained but inactive. No Overpass requests were sent.',{});if($('cache-sync-eta'))$('cache-sync-eta').textContent='Deferred until core MVP acceptance';await updateCacheStatus();return{total:0,checked:0,success:0,failed:[],failedCurrent:[],tiles:tiles.length,categories:0,retained:0,cooldown:0,deferred:true};}
  const requested=requestedLayers===null?[...INFRA_KEYS].filter(key=>state.layerEnabled[key]):requestedLayers.filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key]);
  if(infrastructureSyncPromise){requested.forEach(key=>pendingInfrastructureLayers.add(key));return infrastructureSyncPromise;}
  infrastructureSyncPromise=(async()=>{
@@ -633,7 +638,7 @@ async function runInfrastructurePrefetch(requestedLayers=null){
  return infrastructureSyncPromise;
 }
 async function refreshDataCache(){
- const btn=$('refresh-data-cache');if(btn)btn.disabled=true;
+ const btn=$('refresh-data-cache');if(!MVP_INFRASTRUCTURE_ENABLED){notify('Infrastructure acquisition is deferred in the core MVP. Existing cached data and selections are retained; no Overpass requests were sent.');await updateCacheStatus();return;}if(btn)btn.disabled=true;
  try{const result=await runInfrastructurePrefetch();const message='Visible map: '+result.tiles+' geographic tiles · '+result.success+'/'+result.total+' successful/retained · '+result.retained+' cached without redownload.';
   notify(result.failed.length?message+' '+result.failed.length+' incomplete checks remain.':message);
  }catch(error){notify('Synchronisation interrupted: '+error.message+'. Existing cached data was retained.');}
@@ -641,6 +646,7 @@ async function refreshDataCache(){
 }
 let infraMoveTimer=null,infrastructureSyncTimer=null;
 function scheduleInfrastructurePrefetch(layers=null){
+ if(!MVP_INFRASTRUCTURE_ENABLED)return;
  const selected=layers===null?[...INFRA_KEYS].filter(key=>state.layerEnabled[key]):layers.filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key]);
  selected.forEach(key=>pendingInfrastructureLayers.add(key));
  if(infraMoveTimer)clearTimeout(infraMoveTimer);
@@ -1240,7 +1246,7 @@ $('refresh-bitcoin-blocks')?.addEventListener('click',loadRecentBitcoinBlocks);
   setupSidebar();setupDashboardWorkspace();$('refresh-data-cache')?.addEventListener('click',refreshDataCache);updateCacheStatus();bindMapControls();renderLayerControls();initMap();$('test-infrastructure-connections').addEventListener('click',testInfrastructureConnections);
   try{await getJSON('/api/health');}catch{notify('Context local server is not responding. Restart START.bat.');}
   await loadSources();await loadCountries();await loadSpaceStations();if(state.layerEnabled.satellite)await loadSatellites();loadSavedDomainQueries();
-  loadCoreFeeds();loadConflicts();
+  loadCoreFeeds();loadConflicts();if(state.layerEnabled.aircraft)loadAircraft();
   setInterval(loadCoreFeeds,5*60*1000);setInterval(()=>{if(state.layerEnabled.aircraft&&document.getElementById('view-overview')?.classList.contains('active'))loadAircraft(false);},5*60*1000);setInterval(()=>{if(state.loaded.satellites){const now=new Date();state.feeds.satellite=state.feeds.satellite.map(x=>x._tle?{...x,...orbitalPosition(x._tle,now)}:x);renderMap();const tracked=state.trackedAssetKey?state.feeds.satellite.find(x=>assetKey(x)===state.trackedAssetKey):null;if(tracked&&state.map.instance&&document.getElementById('view-overview')?.classList.contains('active'))state.map.instance.easeTo({center:[tracked.lon,tracked.lat],duration:500});}},7000);
   setMapMode('pan');
 })();
