@@ -195,9 +195,9 @@ class Context051AcceptanceTests(unittest.TestCase):
 
     def test_owid_co2_per_capita_parser_selects_world_and_country(self):
         raw = (
-            "Entity,Code,Year,CO2 emissions per capita\\n"
-            "World,OWID_WRL,2025,4.7\\n"
-            "Uganda,UGA,2025,0.13\\n"
+            "Entity,Code,Year,CO2 emissions per capita\n"
+            "World,OWID_WRL,2025,4.7\n"
+            "Uganda,UGA,2025,0.13\n"
         ).encode()
         with mock.patch.object(server, "_load_owid_co2_csv", return_value=(raw, "downloaded")):
             series, meta = server.load_owid_co2_per_capita("UGA")
@@ -270,7 +270,7 @@ class Context051AcceptanceTests(unittest.TestCase):
 
     def test_world_bank_source_failure_can_use_default_fallback(self):
         original = server.INDICATORS
-        selected = {"EN.ATM.CO2E.PC": ("CO2", "t/person", "Environment")}
+        selected = {"EG.USE.PCAP.KG.OE": ("Energy per capita", "kg oil equivalent/person", "Energy")}
         try:
             server.INDICATORS = selected
             calls = []
