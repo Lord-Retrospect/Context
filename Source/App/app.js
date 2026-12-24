@@ -100,7 +100,7 @@ const state = {
   layerColors:{...defaultLayerColors,...safeParse('context.layerColors',{})},
   layerOpacity:safeParse('context.layerOpacity',{}), infrastructure:{}, infraBounds:{}, infraTileCache:{}, mapItemsByKey:new Map(), mapRenderSeq:0,
   sourceList:[],countries:[],countryMetrics:{},worldMetrics:{},
-  map:{lat:5,lon:18,zoom:2,mode:'pan',instance:null,markers:[],loaded:false,markerRenderRetryScheduled:false,style:'dark',language:'en',satellite:false,terrain:false,bathymetry:safeParse('context.bathymetry',false),globe:false,drawStart:null,previewCircle:null},
+  map:{lat:5,lon:18,zoom:2,mode:'pan',instance:null,markers:[],loaded:false,markerRenderRetryScheduled:false,style:'dark',language:'en',satellite:safeParse('context.satelliteImagery',false),terrain:safeParse('context.terrain',false),bathymetry:safeParse('context.bathymetry',false),globe:false,drawStart:null,previewCircle:null},
   circles:safeParse('context.circles',[]),lastMapPoint:{lat:5,lon:18},
   activeEventTab:'conflict-event',eventTabs:safeParse('context.eventTabs',[{key:'conflict-event',visible:true},{key:'earthquake',visible:true},{key:'weather-alert',visible:true},{key:'natural-event',visible:true},{key:'aircraft',visible:true},{key:'satellite',visible:true}]),
   loaded:{core:false,conflicts:false,satellites:false,satelliteVisual:false,aircraft:false,countries:false,bitcoin:false,crypto:false,fx:false,commodities:false}, pinnedAssets:safeParse('context.pinnedAssets',[]), pinnedAssetData:safeParse('context.pinnedAssetData',{}), onlyPinned:safeParse('context.onlyPinned',false), aircraftFilters:safeParse('context.aircraftFilters',{commercial:true,private:true,military:true,unknown:true}), aircraftRefreshInFlight:false, orbitalTypes:safeParse('context.orbitalTypes',{stations:true,satellites:true}), stationFinderOpen:false, trackedAssetKey:LOCAL.getItem('context.trackedAssetKey')||null
@@ -243,7 +243,7 @@ function ensureMapFeatureLayers(){const m=state.map.instance;if(!m||!m.isStyleLo
       const item = items[Number(button.dataset.clusterIndex)];
       if (item) {
        popup.remove();
-       if (item.kind === 'conflict-event') openConflictReport(item);
+       if (['conflict-event','earthquake','natural-event','weather-alert'].includes(item.kind)) openEventReport(item);
        else showItem(item);
       }
      });
@@ -253,7 +253,7 @@ function ensureMapFeatureLayers(){const m=state.map.instance;if(!m||!m.isStyleLo
  };
  m.on('click', 'context-event-clusters', e => inspectCluster('context-event-points', 'context-event-clusters', e));
  m.on('click', 'context-asset-clusters', e => inspectCluster('context-asset-points', 'context-asset-clusters', e));
- for(const layer of ['context-event-dots','context-asset-dots','context-event-symbol','context-asset-symbol']){m.on('click',layer,e=>{const f=m.queryRenderedFeatures(e.point,{layers:[layer]})[0];if(!f)return;const item=state.mapItemsByKey.get(f.properties.key);if(!item)return;if(item.kind==='conflict-event')openConflictReport(item);else showItem(item);});m.on('mouseenter',layer,()=>{m.getCanvas().style.cursor='pointer';});m.on('mouseleave',layer,()=>{m.getCanvas().style.cursor=state.map.mode==='radius'?'crosshair':'grab';});}
+ for(const layer of ['context-event-dots','context-asset-dots','context-event-symbol','context-asset-symbol']){m.on('click',layer,e=>{const f=m.queryRenderedFeatures(e.point,{layers:[layer]})[0];if(!f)return;const item=state.mapItemsByKey.get(f.properties.key);if(!item)return;if(['conflict-event','earthquake','natural-event','weather-alert'].includes(item.kind))openEventReport(item);else showItem(item);});m.on('mouseenter',layer,()=>{m.getCanvas().style.cursor='pointer';});m.on('mouseleave',layer,()=>{m.getCanvas().style.cursor=state.map.mode==='radius'?'crosshair':'grab';});}
 }
 function renderMapMarkers(){
  const m=state.map.instance;if(!m||!state.map.loaded)return;
@@ -268,7 +268,7 @@ function renderMapMarkers(){
  const eventFeatures=[],assetFeatures=[],itemsByKey=new Map(),all=[...liveItems,...snapshots];
  for(const item of all){
   const pinned=isPinned(item);if(item._stalePin&&!pinned)continue;const kind=item.kind;
-  if(!pinned&&!state.layerEnabled[kind])continue;if(state.onlyPinned&&!pinned)continue;
+  if(!pinned&&!state.layerEnabled[kind])continue;if(state.onlyPinned&&['aircraft','satellite'].includes(kind)&&!pinned)continue;
   const lat=Number(item.lat),lon=Number(item.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)continue;
   const mk=markerKind(item);if(kind==='aircraft'&&!state.aircraftFilters[mk.startsWith('aircraftMilitary')?'military':mk==='aircraftCommercial'?'commercial':mk==='aircraftPrivate'?'private':'unknown'])continue;if(kind==='satellite'&&((mk==='space-station'&&!state.orbitalTypes.stations)||(mk==='satellite'&&!state.orbitalTypes.satellites)))continue;
   const color=markerColorKey(item),key=assetKey(item),iconKind=mk;itemsByKey.set(key,item);
@@ -325,7 +325,7 @@ function addRasterOverlays(){
 }
 function applyMapLanguage(){const m=state.map.instance;if(!m||!m.isStyleLoaded())return;const lang=state.map.language||'en';for(const layer of m.getStyle().layers||[]){if(layer.type!=='symbol'||!layer.layout?.['text-field'])continue;const original=JSON.stringify(layer.layout['text-field']);if(!/name(?=[:_"])/i.test(original))continue;const nonLatin=/name:nonlatin|name_nonlatin/i.test(original);if(lang==='en'&&nonLatin){try{m.setLayoutProperty(layer.id,'visibility','none');}catch{}continue;}let field;if(lang==='local')field=['coalesce',['get','name'],['get','name:latin'],['get','name:en']];else field=['coalesce',['get',`name:${lang}`],['get','name:latin'],['get','name:en'],['get','name']];try{m.setLayoutProperty(layer.id,'text-field',field);if(nonLatin&&lang!=='en')m.setLayoutProperty(layer.id,'visibility','visible');}catch{}}}
 function installMapSources(){const m=state.map.instance;if(!m||!m.isStyleLoaded())return;addRasterOverlays();addCircleLayers();ensureMapFeatureLayers();for(const [key,fc] of Object.entries(state.infrastructure)){if(!fc)continue;addInfrastructureLayers(key,fc,false);}applyMapLanguage();renderMap();}
-function setMapStyle(style){const m=state.map.instance;if(!m)return;state.map.style=style;if(style==='topographic')state.map.terrain=true;else state.map.terrain=false;LOCAL.setItem('context.mapStyle',style);$('map-style').value=style;$('toggle-terrain').classList.toggle('active',state.map.terrain);m.setStyle(MAP_STYLES[style]||MAP_STYLES.dark);$('map-loading').classList.remove('hidden');$('map-loading').textContent=`Loading ${style} map…`;m.once('style.load',()=>{state.map.loaded=true;installMapSources();$('map-loading').classList.add('hidden');if(style==='topographic')notify('Topographical shading enabled.');});}
+function setMapStyle(style){const m=state.map.instance;if(!m)return;state.map.style=style;if(style==='topographic')state.map.terrain=true;else state.map.terrain=false;LOCAL.setItem('context.mapStyle',style);LOCAL.setItem('context.terrain',JSON.stringify(state.map.terrain));$('map-style').value=style;$('toggle-terrain').classList.toggle('active',state.map.terrain);m.setStyle(MAP_STYLES[style]||MAP_STYLES.dark);$('map-loading').classList.remove('hidden');$('map-loading').textContent=`Loading ${style} map…`;m.once('style.load',()=>{state.map.loaded=true;installMapSources();$('map-loading').classList.add('hidden');if(style==='topographic')notify('Topographical shading enabled.');});}
 function changeMapLanguage(lang){state.map.language=lang;LOCAL.setItem('context.mapLanguage',lang);applyMapLanguage();}
 function setMapProjection(){const m=state.map.instance;if(!m)return;state.map.globe=!state.map.globe;try{m.setProjection({type:state.map.globe?'globe':'mercator'});}catch{try{m.setProjection(state.map.globe?'globe':'mercator');}catch{}}$('toggle-globe').classList.toggle('active',state.map.globe);}
 const INFRA_GLYPHS={airports:'✈',seaports:'⚓','power-plants':'⚡','power-lines':'⌁',substations:'▦',renewables:'☼',pipelines:'◆','oil-facilities':'▤','fuel-stations':'⛽','submarine-cables':'≋','cable-landings':'⚓','fibre-networks':'⌁','internet-exchanges':'⇄','data-centres':'▣','telecom-sites':'⌖'};
@@ -493,7 +493,7 @@ function renderEventStream(){
   {key:'weather-alert',host:'stream-weather',count:'count-weather',name:'Global weather alerts'}
  ];
  for(const cfg of panels){const host=$(cfg.host);if(!host)continue;const items=state.feeds[cfg.key]||[];const count=$(cfg.count);if(count)count.textContent=fmt(items.length);host.innerHTML='';if(!items.length){host.innerHTML=`<div class="empty-state">No ${escapeHTML(cfg.name.toLowerCase())} are currently available. The source may still be loading or may have returned no records.</div>`;continue;}
-  for(const item of items.slice(0,80)){const b=document.createElement('button');b.type='button';b.className='event-record';const title=document.createElement('b');title.textContent=eventTitle(item);const meta=document.createElement('small');meta.textContent=cfg.key==='earthquake'?`${item.place||'Location unavailable'} · ${safeDate(item.time)}`:cfg.key==='conflict-event'?`${item.country||''} · ${item.date||'Date unavailable'} · ${item.code_status||'Candidate'}`:cfg.key==='weather-alert'?`${item.area||''} · ${item.severity||''} · ${safeDate(item.effective||item.sent)}`:`${item.category||'Natural event'} · ${safeDate(item.time)}`;b.append(title,meta);b.addEventListener('click',()=>{if(Number.isFinite(Number(item.lat))&&Number.isFinite(Number(item.lon)))state.map.instance?.easeTo({center:[Number(item.lon),Number(item.lat)],duration:650});if(cfg.key==='conflict-event')openConflictReport(item);else showItem(item);});host.appendChild(b);}
+  for(const item of items.slice(0,80)){const b=document.createElement('button');b.type='button';b.className='event-record';const title=document.createElement('b');title.textContent=eventTitle(item);const meta=document.createElement('small');meta.textContent=cfg.key==='earthquake'?`${item.place||'Location unavailable'} · ${safeDate(item.time)}`:cfg.key==='conflict-event'?`${item.country||''} · ${item.date||'Date unavailable'} · ${item.code_status||'Candidate'}`:cfg.key==='weather-alert'?`${item.area||''} · ${item.severity||''} · ${safeDate(item.effective||item.sent)}`:`${item.category||'Natural event'} · ${safeDate(item.time)}`;b.append(title,meta);b.addEventListener('click',()=>{if(Number.isFinite(Number(item.lat))&&Number.isFinite(Number(item.lon)))state.map.instance?.easeTo({center:[Number(item.lon),Number(item.lat)],duration:650});if(['conflict-event','earthquake','natural-event','weather-alert'].includes(cfg.key))openEventReport(item);else showItem(item);});host.appendChild(b);}
  }
 }
 
@@ -791,7 +791,7 @@ function bindMapControls(){
  $('sync-now')?.addEventListener('click',runCoreManualSync);
  $('map-style').addEventListener('change',e=>setMapStyle(e.target.value));$('map-language').addEventListener('change',e=>changeMapLanguage(e.target.value));$('find-space-station').addEventListener('click',async()=>{const panel=$('station-finder-window');panel.hidden=!panel.hidden;$('find-space-station').setAttribute('aria-expanded',String(!panel.hidden));if(!state.loaded.satellites)await loadSpaceStations();if(!panel.hidden)$('space-station-select').focus();});$('close-station-finder')?.addEventListener('click',()=>{$('station-finder-window').hidden=true;$('find-space-station').setAttribute('aria-expanded','false');});$('refresh-space-station-list').addEventListener('click',()=>loadSpaceStations(true));
  $('tool-pan').addEventListener('click',()=>setMapMode('pan'));$('tool-radius').addEventListener('click',()=>setMapMode('radius'));
- $('toggle-satellite-imagery').addEventListener('click',()=>{state.map.satellite=!state.map.satellite;addRasterOverlays();$('toggle-satellite-imagery').classList.toggle('active',state.map.satellite);notify(state.map.satellite?'NASA satellite imagery overlay enabled.':'Satellite imagery overlay disabled.');});
+ $('toggle-satellite-imagery').addEventListener('click',()=>{state.map.satellite=!state.map.satellite;LOCAL.setItem('context.satelliteImagery',JSON.stringify(state.map.satellite));addRasterOverlays();$('toggle-satellite-imagery').classList.toggle('active',state.map.satellite);notify(state.map.satellite?'NASA satellite imagery overlay enabled.':'Satellite imagery overlay disabled.');});
  $('toggle-bathymetry').addEventListener('click',()=>{state.map.bathymetry=!state.map.bathymetry;LOCAL.setItem('context.bathymetry',JSON.stringify(state.map.bathymetry));addRasterOverlays();$('toggle-bathymetry').classList.toggle('active',state.map.bathymetry);notify(state.map.bathymetry?'GEBCO global depth/elevation overlay enabled.':'GEBCO overlay disabled.');});
  $('toggle-terrain').addEventListener('click',()=>toggleTerrain());$('toggle-globe').addEventListener('click',setMapProjection);
  $('zoom-in').addEventListener('click',()=>state.map.instance?.zoomIn());$('zoom-out').addEventListener('click',()=>state.map.instance?.zoomOut());$('reset-map').addEventListener('click',()=>{state.map.instance?.easeTo({center:[18,5],zoom:2,duration:700,pitch:0});});
@@ -803,7 +803,7 @@ function bindMapControls(){
  $('refresh-events').addEventListener('click',async()=>{await loadCoreFeeds();if(!state.loaded.conflicts)await loadConflicts();renderEventStream();});$('weather-at-centre').addEventListener('click',loadWeatherAtCenter);
 }
 function toggleTerrain(force){
- state.map.terrain=typeof force==='boolean'?force:!state.map.terrain;
+ state.map.terrain=typeof force==='boolean'?force:!state.map.terrain;LOCAL.setItem('context.terrain',JSON.stringify(state.map.terrain));
  if(state.map.instance?.isStyleLoaded())addRasterOverlays();
  $('toggle-terrain').classList.toggle('active',state.map.terrain);
  notify(state.map.terrain?'Terrain shading enabled.':'Terrain shading disabled.');
@@ -833,18 +833,27 @@ function showItem(item) {
   if (host) {const url=safeHttpUrl(item.url);const pinKinds=['aircraft','satellite'].includes(item.kind);host.innerHTML=`<b>${escapeHTML(eventTitle(item))}</b><br>${escapeHTML(detail)}${url?` · <a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer">SOURCE</a>`:''}${pinKinds?`<div class="asset-actions"><button id="pin-selected-asset" class="btn subtle small">${isPinned(item)?'UNPIN ASSET':'PIN ASSET'}</button><button id="track-selected-asset" class="btn subtle small">${isTracked(item)?'STOP TRACKING':'TRACK ASSET'}</button><button id="clear-asset-pins" class="btn subtle small">CLEAR ALL PINS</button></div>`:''}`;if(pinKinds){$('pin-selected-asset').addEventListener('click',()=>{togglePinned(item);$('pin-selected-asset').textContent=isPinned(item)?'UNPIN ASSET':'PIN ASSET';});$('track-selected-asset').addEventListener('click',()=>toggleTracking(item));$('clear-asset-pins').addEventListener('click',()=>{state.pinnedAssets=[];state.pinnedAssetData={};LOCAL.setItem('context.pinnedAssets','[]');LOCAL.setItem('context.pinnedAssetData','{}');renderMap();notify('All asset pins cleared.');$('pin-selected-asset').textContent='PIN ASSET';});}}
   notify(`${eventTitle(item)} · ${detail}`);
 }
-async function openConflictReport(item){
- const dlg=$('conflict-report-dialog');$('conflict-report-title').textContent=item.title||`${item.event_type||'Conflict event'} · ${item.country||'Location not supplied'}`;
- const facts=[['Country',item.country],['Location',item.place],['Date',item.date],['Event type',item.event_type],['Actors',[item.actor1,item.actor2].filter(Boolean).join(' · ')],['Fatalities',item.fatalities],['Source status',item.code_status],['Dataset',item.source||'UCDP']].filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1])!=='');
- $('conflict-report-body').innerHTML=`<div class="detail-grid">${facts.map(([k,v])=>`<span>${escapeHTML(k)}</span><span>${escapeHTML(v)}</span>`).join('')}</div><p class="report-caveat">Structured conflict records are source-reported dataset entries. They are not necessarily independently verified real-time reports. Consult the originating dataset and linked publishers for context.</p>${item.url?`<p><a target="_blank" rel="noopener" href="${escapeAttr(safeHttpUrl(item.url)||'#')}">OPEN SOURCE RECORD ↗</a></p>`:''}`;
- $('conflict-related-news').innerHTML='<div class="empty-state">Searching for related publisher coverage…</div>';$('conflict-news-status').textContent='';dlg.showModal();
- const q=[item.event_type,item.country,item.place].filter(Boolean).join(' ');
- try{const d=await getJSON(`/api/news-rss?q=${encodeURIComponent(q||'conflict')}&window=7d`);$('conflict-news-status').textContent=`${d.count} related articles · ${d.source}`;const host=$('conflict-related-news');host.replaceChildren();if(!d.items?.length){host.innerHTML='<div class="empty-state">No related publisher articles were returned.</div>';return;}for(const article of d.items.slice(0,12)){const card=document.createElement('div');card.className='conflict-news-item';const link=document.createElement('a');link.href=safeHttpUrl(article.url)||'#';link.target='_blank';link.rel='noopener noreferrer';link.textContent=article.title||'Untitled article';const meta=document.createElement('small');meta.textContent=`${article.domain||article.source_name||'Publisher'} · ${safeDate(article.seendate)}`;card.append(link,meta);host.append(card);}}
+async function openEventReport(item){
+ const dlg=$('conflict-report-dialog'),kind=item.kind;
+ const labels={'conflict-event':'Conflict event',earthquake:'Earthquake','natural-event':'Natural event','weather-alert':'Weather event'};
+ $('conflict-report-title').textContent=item.title||eventTitle(item)||labels[kind]||'Event details';
+ let facts=[];
+ if(kind==='conflict-event')facts=[['Country',item.country],['Location',item.place],['Date',item.date],['Event type',item.event_type],['Actors',[item.actor1,item.actor2].filter(Boolean).join(' · ')],['Fatalities',item.fatalities],['Source status',item.code_status],['Dataset',item.source||'UCDP']];
+ else if(kind==='earthquake')facts=[['Location',item.place],['Magnitude',item.magnitude],['Depth (km)',item.depth_km],['Time',safeDate(item.time)],['Coordinates',Number.isFinite(Number(item.lat))&&Number.isFinite(Number(item.lon))?`${item.lat}, ${item.lon}`:null],['Source',item.source||'USGS']];
+ else if(kind==='weather-alert')facts=[['Area',item.area],['Severity',item.severity],['Headline',item.title],['Effective',safeDate(item.effective||item.sent)],['Expires',safeDate(item.expires)],['Source',item.source]];
+ else facts=[['Category',item.category],['Location',item.place||item.area],['Time',safeDate(item.time)],['Coordinates',Number.isFinite(Number(item.lat))&&Number.isFinite(Number(item.lon))?`${item.lat}, ${item.lon}`:null],['Source',item.source]];
+ facts=facts.filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1])!=='');
+ const caveat=kind==='conflict-event'?'Structured conflict records are source-reported dataset entries and may be provisional; they are not necessarily independently verified real-time reports.':kind==='weather-alert'?'Weather alerts are source-issued notices. Geographic coverage and update frequency vary by issuing authority.':'Event details reflect the source record; related publisher reporting is separate and is not independent confirmation.';
+ const sourceUrl=safeHttpUrl(item.url);
+ $('conflict-report-body').innerHTML=`<div class="detail-grid">${facts.map(([k,v])=>`<span>${escapeHTML(k)}</span><span>${escapeHTML(v)}</span>`).join('')}</div><p class="report-caveat">${caveat}</p>${sourceUrl?`<p><a target="_blank" rel="noopener" href="${escapeAttr(sourceUrl)}">OPEN SOURCE RECORD ↗</a></p>`:''}`;
+ $('conflict-related-news').innerHTML='<div class="empty-state">Searching for event-specific publisher coverage…</div>';$('conflict-news-status').textContent='';if(!dlg.open)dlg.showModal();
+ const q=[item.title,item.event_type,item.category,item.country,item.place,item.area,item.region].filter(Boolean).join(' ');
+ try{const d=await getJSON(`/api/news-rss?q=${encodeURIComponent(q||eventTitle(item)||labels[kind]||'event')}&window=7d`);const host=$('conflict-related-news'),articles=(d.items||[]).filter(article=>safeHttpUrl(article.url));$('conflict-news-status').textContent=`${articles.length} publisher results · ${d.source||'News search'} · 7-day window`;host.replaceChildren();if(!articles.length){host.innerHTML='<div class="empty-state">No related publisher reporting was found for this event in the selected search window.</div>';return;}for(const article of articles.slice(0,12)){const card=document.createElement('div');card.className='conflict-news-item';const link=document.createElement('a');link.href=safeHttpUrl(article.url);link.target='_blank';link.rel='noopener noreferrer';link.textContent=article.title||'Untitled article';const meta=document.createElement('small');meta.textContent=`${article.domain||article.source_name||'Publisher'} · ${safeDate(article.seendate)}`;card.append(link,meta);host.append(card);}}
  catch(e){$('conflict-news-status').textContent='Related coverage unavailable';$('conflict-related-news').innerHTML=`<div class="empty-state">Publisher search failed: ${escapeHTML(e.message)}</div>`;}
 }
 $('close-conflict-report').addEventListener('click',()=>$('conflict-report-dialog').close());
 function aircraftClassName(kind) {
-  return ({aircraftCommercial:'Commercial',aircraftPrivate:'Private / general aviation',aircraftMilitary:'Military',aircraftUnknown:'Unknown'})[kind] || 'Unknown';
+  return ({aircraftCommercial:'Commercial',aircraftPrivate:'Private / general aviation',aircraftMilitary:'Military',aircraftMilitaryCargo:'Military · cargo / transport',aircraftMilitaryBomber:'Military · bomber',aircraftMilitaryFighter:'Military · fighter',aircraftMilitaryDrone:'Military · drone',aircraftMilitaryOther:'Military · other / special mission',aircraftUnknown:'Unknown'})[kind] || 'Unknown';
 }
 function renderStream() { renderEventStream(); }
 async function loadCoreFeeds() {
@@ -1112,11 +1121,13 @@ async function loadSatellites(force=false){
  }
 }
 async function loadAircraft() {
+  if(state.aircraftRefreshInFlight)return;
+  state.aircraftRefreshInFlight=true;
   const host=$('aircraft-list');$('aircraft-results-panel')?.setAttribute('open','');host.innerHTML='<div class="empty-state">Querying ADS-B receiver coverage around the selected map centre…</div>';
   const {lat,lon}=state.map;
   try {
     const radius=Number($('aircraft-query-radius')?.value||250);const d=await getJSON(`/api/aircraft?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&radius=${encodeURIComponent(radius)}`);
-    state.feeds.aircraft=(d.items||[]).map(x=>({...x,title:x.callsign||x.registration||'Aircraft'})); state.loaded.aircraft=true; state.layerEnabled.aircraft=true; const followed=state.trackedAssetKey?state.feeds.aircraft.find(x=>assetKey(x)===state.trackedAssetKey):null;if(followed&&state.map.instance&&document.getElementById('view-overview')?.classList.contains('active'))state.map.instance.easeTo({center:[followed.lon,followed.lat],duration:500});
+    state.feeds.aircraft=(d.items||[]).map(x=>({...x,title:x.callsign||x.registration||'Aircraft'})); state.loaded.aircraft=true; const followed=state.trackedAssetKey?state.feeds.aircraft.find(x=>assetKey(x)===state.trackedAssetKey):null;if(followed&&state.map.instance&&document.getElementById('view-overview')?.classList.contains('active'))state.map.instance.easeTo({center:[followed.lon,followed.lat],duration:500});
     host.dataset.loaded='1'; host.replaceChildren();
     if(!d.items?.length)host.innerHTML=`<div class="empty-state">No aircraft positions were returned within ${radius} nautical miles of ${lat.toFixed(3)}, ${lon.toFixed(3)}. This is a receiver-coverage result, not evidence that no aircraft are present.<br><small>Provider: ${escapeHTML(d.source||'ADS-B community feeds')} · ${escapeHTML((d.provider_errors||[]).join(' · '))}</small></div>`;
     for(const item of state.feeds.aircraft.slice(0,150)){
@@ -1124,7 +1135,7 @@ async function loadAircraft() {
     }
     renderLayerControls();renderMap();renderEventStream();
     $('map-center-detail').textContent=`${d.count} aircraft returned by ${d.source||'ADS-B network'} · query radius ${radius} NM · ${d.coverage||''}`;
-  } catch(e){const message=String(e?.message||e),unreachable=/Failed to fetch|ERR_CONNECTION_REFUSED|NetworkError/i.test(message),detail=unreachable?'The local Context API is unreachable. Keep the START.bat window open; if it has closed, restart it and reload the application.':message;$('aircraft-results-panel')?.setAttribute('open','');host.innerHTML=`<div class="empty-state">Aircraft data unavailable: ${escapeHTML(detail)}</div>`;$('map-center-detail').textContent=`Aircraft query failed at ${lat.toFixed(4)}, ${lon.toFixed(4)}: ${detail}`;}
+  } catch(e){const message=String(e?.message||e),unreachable=/Failed to fetch|ERR_CONNECTION_REFUSED|NetworkError/i.test(message),detail=unreachable?'The local Context API is unreachable. Keep the START.bat window open; if it has closed, restart it and reload the application.':message;$('aircraft-results-panel')?.setAttribute('open','');host.innerHTML=`<div class="empty-state">Aircraft data unavailable: ${escapeHTML(detail)}</div>`;$('map-center-detail').textContent=`Aircraft query failed at ${lat.toFixed(4)}, ${lon.toFixed(4)}: ${detail}`;} finally {state.aircraftRefreshInFlight=false;}
 }
 
 // ---------- Domain Query and Bitcoin block records ----------
