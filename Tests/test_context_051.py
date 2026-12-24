@@ -7,7 +7,9 @@ from email.message import Message
 import sys
 import tempfile
 import threading
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
@@ -411,6 +413,30 @@ class Context051AcceptanceTests(unittest.TestCase):
         self.assertEqual(result["provider_errors"][0]["status"], 200)
         self.assertIn("Query timed out", result["provider_errors"][0]["error"])
         self.assertEqual(result["provider_errors"][0]["source_bytes_received"], len(timeout_body))
+
+    def test_identical_concurrent_infrastructure_requests_are_coalesced(self):
+        started = threading.Event()
+        release = threading.Event()
+        calls = []
+
+        def slow_load(layer, bbox):
+            calls.append((layer, bbox))
+            started.set()
+            if not release.wait(timeout=5):
+                raise TimeoutError("Test release was not signalled.")
+            return {"status": "live", "layer": layer, "bbox": list(bbox), "geojson": {"type": "FeatureCollection", "features": []}}
+
+        bbox = (18.0, -6.0, 36.0, 6.0)
+        with mock.patch.object(server, "_load_infrastructure_uncached", side_effect=slow_load):
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                futures = [pool.submit(server.load_infrastructure, "renewables", bbox) for _ in range(8)]
+                self.assertTrue(started.wait(timeout=2))
+                time.sleep(0.1)
+                release.set()
+                results = [future.result(timeout=5) for future in futures]
+
+        self.assertEqual(len(calls), 1, "Identical concurrent layer/tile requests must share one upstream operation.")
+        self.assertTrue(all(result is results[0] for result in results))
 
     def test_overpass_http_error_records_received_bytes_and_retry_after(self):
         headers = Message()
