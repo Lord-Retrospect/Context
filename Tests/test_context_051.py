@@ -422,6 +422,26 @@ class Context051AcceptanceTests(unittest.TestCase):
         self.assertEqual(result["source_bytes"], len(payload))
         self.assertEqual({x["iso_code"] for x in result["items"]}, {"USD", "UGX"})
 
+    def test_fx_currency_http_route_returns_normalized_catalogue(self):
+        server.CACHE.pop("fx-currencies", None)
+        payload = {"status": "live", "count": 1, "items": [{"iso_code": "USD", "name": "US Dollar"}],
+                   "source_bytes": 10}
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with mock.patch.object(server, "load_fx_currencies", return_value=payload):
+                with urlopen(f"http://127.0.0.1:{httpd.server_port}/api/fx-currencies", timeout=5) as response:
+                    result = json.loads(response.read().decode("utf-8"))
+                    self.assertEqual(response.status, 200)
+            self.assertEqual(result["items"][0]["iso_code"], "USD")
+            self.assertEqual(result["count"], 1)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join(timeout=5)
+            server.CACHE.pop("fx-currencies", None)
+
     def test_health_endpoint_smoke(self):
         httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
         thread = threading.Thread(target=httpd.serve_forever, daemon=True)
