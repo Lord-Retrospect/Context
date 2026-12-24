@@ -78,6 +78,14 @@ try {
     args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"],
   });
   const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });
+  async function waitForResizeHeight(locator, label) {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const value = Number(await locator.getAttribute("data-subwidget-height"));
+      if (value > 0) return value;
+      await page.waitForTimeout(50);
+    }
+    throw new Error(`${label} did not record an independent resize height.`);
+  }
   const pageErrors = [];
   const consoleErrors = [];
   const failedRequests = [];
@@ -152,7 +160,7 @@ try {
     await page.mouse.down();
     await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2 + 30, { steps: 4 });
     await page.mouse.up();
-    await page.waitForFunction(el => Number(el.dataset.subwidgetHeight) > 0, chip);
+    await waitForResizeHeight(chip, `Counter ${counterIds[i]}`);
     const afterHeight = await chip.evaluate(el => el.getBoundingClientRect().height);
     assert.ok(afterHeight > beforeHeight + 8, `Counter ${counterIds[i]} resize interaction did not change its height.`);
     counterResizeResults.push({ counter: counterIds[i], beforeHeight, afterHeight });
@@ -181,7 +189,7 @@ try {
     await page.mouse.down();
     await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2 + 45, { steps: 5 });
     await page.mouse.up();
-    await page.waitForFunction(el => Number(el.dataset.subwidgetHeight) > 0, report);
+    await waitForResizeHeight(report, `Report panel ${reportIds[i]}`);
     const afterHeight = await report.evaluate(el => el.getBoundingClientRect().height);
     assert.ok(afterHeight > beforeHeight + 10, `Report panel ${i} resize interaction did not change its height.`);
     reportResizeResults.push({ panel: reportIds[i], beforeHeight, afterHeight });
