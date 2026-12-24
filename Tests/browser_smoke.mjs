@@ -73,10 +73,11 @@ async function waitForServer() {
 let browser;
 try {
   await waitForServer();
-  browser = await chromium.launch({
-    headless: true,
-    args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"],
-  });
+  const channel = process.env.CONTEXT_BROWSER_CHANNEL;
+  const launchOptions = channel
+    ? { headless: true, channel, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }
+    : { headless: true, args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"] };
+  browser = await chromium.launch(launchOptions);
   const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });
   async function waitForResizeHeight(locator, label) {
     for (let attempt = 0; attempt < 30; attempt++) {
