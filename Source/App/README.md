@@ -1,13 +1,13 @@
-# Context 0.4.5 — OSINT
+# Context 0.5.1 — OSINT
 
 ## Windows launch
-1. Extract the complete `Context_0.4.4` folder.
-2. Preserve the existing local `data` directory and SQLite database.
+1. Extract the complete `Context_0.5.1` folder.
+2. Copy your existing installation's `data` directory into the new folder before first launch. Merge only if needed; do not overwrite your existing SQLite database or other user data with package contents.
 3. Run `START.bat`.
 4. Keep the terminal open while using Context.
 5. Stop the local server with Ctrl+C.
 
-The application uses `http://127.0.0.1:8787`. Keep the same browser profile and origin to retain the geographic IndexedDB cache. The 0.4.5 dashboard default layout is applied once on first launch of 0.4.5; subsequent layout changes are saved locally. Existing saved Domain Query records remain in SQLite. Do not replace your existing database with the clean starter database in this package. Copy your existing installation's `data` directory into the new 0.4.5 folder before first launch.
+The application uses `http://127.0.0.1:8787`. Keep the same Edge browser profile and origin to retain the geographic IndexedDB cache. Preserve the existing `data` directory, SQLite records, browser storage and saved layer selections. The 0.5.1 update adds a separate saved sub-window layout record and does not require clearing the browser cache. Do not clear site data or initiate a full-world synchronisation during an upgrade.
 
 ## 0.4.4 changes
 - Added a determinate Data Synchronisation progress bar with category/tile status, percentage and a live estimated remaining time based on observed processing rate. Completion and failure summaries are retained in local browser storage.
@@ -49,5 +49,19 @@ Local Python/JavaScript syntax, HTML structure, unique IDs, local server routes,
 The 24-hour and 30-day periods are Context's local freshness/revalidation settings, not claims that NASA, GEBCO or AWS require those exact expiry periods. Provider terms, attribution and dataset versioning remain controlling. NASA GIBS imagery is time-keyed; GEBCO's `latest` WMS layer is periodically revalidated; the Mapzen terrain dataset may be updated through community feedback. No map cache is redistributed by Context.
 
 
-## Context 0.5 test build
-This is a development test build. See `BUILD_REPORT.md` for changes, automated checks and remaining acceptance tests. Preserve the existing browser profile and local origin when upgrading so the geographic IndexedDB cache remains available.
+## Context 0.5.1 corrective build
+
+This release is the corrective implementation of the 0.5 scope. The controlling requirements and verification evidence are in `Docs/Development/CONTEXT_0.5.1_CORRECTION_REGISTER.md` and `BUILD_REPORT.md`.
+
+- Navigation order: Situation Map, Domain Query, Commodities, Currency, Statistics, News, Data.
+- Statistics consolidates World Statistics and Country Profiles. The country selector controls all displayed indicators and charts.
+- Situation Map layer groups are Events, Aircraft & Space, Energy Infrastructure, Comms Infrastructure and Transport Infrastructure; groups start collapsed while saved layer selections are retained.
+- The standalone Space & Air page is removed. Station finding, orbital objects and aircraft query controls are on Situation Map.
+- Infrastructure sync is limited to enabled layers and a single two-worker browser queue. The server applies per-provider concurrency limits, cooldowns, bounded retry/backoff, and selective geographic subdivision for oversized responses. Failed, malformed, truncated and valid-empty responses are distinguished.
+- Sync reports per-layer upstream bytes, processed GeoJSON size, cached payload estimates, feature counts, provider and tile progress. ETA remains unknown until there is sufficient measured size and throughput.
+- Valid existing IndexedDB cache records and raster imagery/terrain/bathymetry tiles are retained. Installation does not require a cache reset or a full sync.
+- CelesTrak station and visual-object catalogues are requested separately and retained in a persistent local cache. The station finder can load without downloading the full visual catalogue.
+- MapLibre 6.23.0 stylesheet and its required SVG controls are locally hosted with the upstream licence included.
+- Currency market sockets are suspended on pagehide and resumed when the Currency view becomes active again.
+
+See `BUILD_REPORT.md` for the exact automated and runtime verification status. A static check is not a substitute for live provider or Windows/Edge interaction testing.

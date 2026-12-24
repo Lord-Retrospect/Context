@@ -1,4 +1,4 @@
-# Context 0.4.5 — data-source register
+# Context 0.5.1 — data-source register
 
 | Source | Use | Access and conditions |
 |---|---|---|
@@ -63,3 +63,13 @@ Infrastructure data remains keyed by category and geographic tile. A synchronisa
 - World Bank WDI source 2 is requested explicitly first for indicator retrieval; default source selection is a fallback. Indicator observations are displayed with their reporting year; unavailable values must not be invented.
 - Added total energy use (EG.USE.COMM.KT.OE) alongside energy use per capita (EG.USE.PCAP.KG.OE). The total energy-use series is sourced from IEA Statistics and carries its applicable IEA terms; do not assume it is unrestricted merely because the World Bank API is public.
 - Frankfurter v2 currency metadata is wrapped as an `items` collection by the local server and normalised by the client.
+
+
+## 0.5.1 provider and cache implementation notes
+
+- **OpenStreetMap Overpass:** Only infrastructure layers enabled in Map Controls are eligible for viewport sync. Requests use a shared browser queue, bounded to two active tasks, plus a per-provider server semaphore. The server honours `Retry-After`, applies bounded exponential cooldown/backoff with jitter for throttling and transient errors, and skips providers already cooling down. Public endpoint availability and coverage remain outside Context's control.
+- **Overpass response integrity:** Responses above the configured 8 MB or 3,000-element thresholds are subdivided when the geographic tile is large enough. Child tiles are cached independently. Results are never silently truncated and stored as complete. The minimum tile size is 4.5° × 3°; an oversized result at that size is reported as deferred rather than silently omitted.
+- **Overpass size diagnostics:** Exact upstream response bytes, provider-declared size, bytes actually received, processed GeoJSON bytes and serialized cache payload estimates are kept distinct. Serialized IndexedDB payload size is not a measurement of physical browser storage allocation.
+- **CelesTrak:** Station and visual groups use the GP OMM CSV format and satellite.js CSV propagation. Each group is stored separately under the local `data/celestrak-cache` directory with a 2-hour-5-minute revalidation interval. The visual catalogue is requested only when the orbital-object layer is enabled. This is a local cache policy; provider policy and availability remain controlling.
+- **MapLibre:** The MapLibre GL JS 6.23.0 stylesheet and required SVG controls are hosted locally. The upstream licence is included in `MAPLIBRE-LICENSE.txt`. The JavaScript module remains version-pinned to the external MapLibre distribution.
+- **Frankfurter:** Currency catalogue responses are validated for ISO currency codes and measured by response bytes. Provider errors include status and a bounded response excerpt; a built-in currency list remains available if the catalogue is unavailable. Exchange/reference-rate requests remain read-only.
