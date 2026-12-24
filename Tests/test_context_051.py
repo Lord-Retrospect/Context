@@ -119,8 +119,12 @@ class Context051AcceptanceTests(unittest.TestCase):
         self.assertTrue(all(p >= 0 for p in positions), positions)
         self.assertEqual(positions, sorted(positions))
         self.assertIn("let infraMoveTimer=null", self.js)
-        self.assertIn("event.id!=='circle-11'", self.js)
+        self.assertIn("map.setMissingStyleImageResolver(id=>", self.js)
+        self.assertIn("id!=='circle-11'", self.js)
         self.assertIn("map.addImage('circle-11'", self.js)
+        self.assertIn("context-event-dots", self.js)
+        self.assertIn("context-asset-dots", self.js)
+        self.assertIn("markerRenderRetryScheduled", self.js)
         self.assertNotIn('data-view="space-air"', self.html)
         self.assertNotIn('id="view-space-air"', self.html)
 
