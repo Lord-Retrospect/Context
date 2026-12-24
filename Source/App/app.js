@@ -168,7 +168,7 @@ function svgIcon(kind,color,heading=0){
 function eventSvgIcon(kind,color){
  const shapes={
   earthquake:'<path d="M5 26h8l4-12 7 23 5-17 4 6h10"/>',
-  'conflict-event':'<path d="m9 8 7-3 27 27-3 7L9 8Z"/><path d="m39 8-7-3L5 32l3 7L39 8Z"/>,
+  'conflict-event':'<path d="m9 8 7-3 27 27-3 7L9 8Z"/><path d="m39 8-7-3L5 32l3 7L39 8Z"/>',
   'weather-alert':'<path d="M12 33h22a8 8 0 0 0 0-16 11 11 0 0 0-21-2 9 9 0 0 0-1 18Z"/><path d="m25 20-5 8h6l-2 8 8-12h-7l2-4"/>',
   wildfire:'<path d="M25 5c2 8-4 9-2 15 2-3 5-5 7-9 7 7 9 13 6 21-2 6-7 9-13 9S12 37 12 29c0-6 4-12 8-16-1 6 1 8 3 10 3-6 4-11 2-18Z"/>',
   flood:'<path d="M7 17c5-6 10 6 15 0s10 6 19 0M7 27c5-6 10 6 15 0s10 6 19 0M7 37c5-6 10 6 15 0s10 6 19 0"/>',
