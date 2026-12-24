@@ -1152,7 +1152,8 @@ function addSubwidgetDragHandle(panel,label){
 function saveDashboardSubwidgetLayout(roots){
  const saved=safeParse('context.dashboardSubLayout',{});
  for(const root of roots.filter(Boolean))for(const el of root.querySelectorAll('.dashboard-subwidget,.metric-chip')){
-  const id=el.dataset.subwidgetId||el.id;if(!id)continue;
+  if(el.classList.contains('operational-event-counters'))continue;
+  const id=el.dataset.subwidgetId||el.dataset.metricId||el.id;if(!id)continue;
   saved[id]={span:Number(el.dataset.subwidgetSpan)||1,height:Number(el.dataset.subwidgetHeight)||0};
  }
  LOCAL.setItem('context.dashboardSubLayout',JSON.stringify(saved));
@@ -1162,11 +1163,14 @@ function installDashboardSubwidgetResizing(ops,reports,metrics){
  const install=(root,selector,defaultColumns,defaultSpan,minHeight)=>{
   if(!root)return;
   root.querySelectorAll(selector).forEach((el,index)=>{
-   const id=el.dataset.subwidgetId||el.id||('subwidget-'+index);el.dataset.subwidgetId=id;
+   const isCountersGroup=el.classList.contains('operational-event-counters');
+   const id=el.dataset.subwidgetId||el.dataset.metricId||el.id||('subwidget-'+index);if(!el.dataset.subwidgetId&&!el.dataset.metricId)el.dataset.subwidgetId=id;
    const config=saved[id]||{},itemDefault=id==='operational-counters'?6:defaultSpan,span=Math.max(1,Math.min(defaultColumns,Number(config.span)||itemDefault));
    el.dataset.subwidgetSpan=String(span);el.style.gridColumn='span '+span;
-   if(Number(config.height)>0){el.dataset.subwidgetHeight=String(config.height);el.style.height=Number(config.height)+'px';}
+   if(Number(config.height)>0&&!isCountersGroup){el.dataset.subwidgetHeight=String(config.height);el.style.height=Number(config.height)+'px';}
+   else if(isCountersGroup){delete el.dataset.subwidgetHeight;el.style.removeProperty('height');}
    let handle=[...el.children].find(child=>child.classList?.contains('subwidget-resize-handle'));
+   if(isCountersGroup){if(handle)handle.remove();return;}
    if(!handle){handle=document.createElement('button');handle.type='button';handle.className='subwidget-resize-handle';handle.title='Resize panel';handle.setAttribute('aria-label','Resize '+id);handle.textContent='◢';el.append(handle);}
    if(handle.dataset.bound==='1')return;handle.dataset.bound='1';
    handle.addEventListener('pointerdown',event=>{
