@@ -214,6 +214,43 @@ class Context051AcceptanceTests(unittest.TestCase):
         self.assertEqual(item["CLASSIFICATION_TYPE"], "U")
         self.assertNotIn("_csv", item)
 
+    def test_legacy_celestrak_cache_is_not_served_as_valid_or_stale_omm(self):
+        original_dir = server.CELESTRAK_CACHE_DIR
+        with tempfile.TemporaryDirectory() as tmp:
+            server.CELESTRAK_CACHE_DIR = Path(tmp)
+            legacy = {
+                "fetched_at_epoch": __import__("time").time(),
+                "items": [{"OBJECT_NAME": "ISS", "EPOCH": "2025-01-01T00:00:00", "NORAD_CAT_ID": 25544}],
+            }
+            (Path(tmp) / "stations.json").write_text(json.dumps(legacy), encoding="utf-8")
+            try:
+                with mock.patch.object(server, "fetch_bytes", side_effect=RuntimeError("provider offline")):
+                    with self.assertRaisesRegex(RuntimeError, "catalogue unavailable"):
+                        server.load_satellite_group("stations")
+            finally:
+                server.CELESTRAK_CACHE_DIR = original_dir
+
+    def test_versioned_celestrak_omm_cache_is_reused(self):
+        original_dir = server.CELESTRAK_CACHE_DIR
+        with tempfile.TemporaryDirectory() as tmp:
+            server.CELESTRAK_CACHE_DIR = Path(tmp)
+            item = {
+                "OBJECT_NAME": "ISS (ZARYA)", "EPOCH": "2025-03-26T05:19:34.116960",
+                "NORAD_CAT_ID": 25544, "MEAN_MOTION": 15.00555103, "ECCENTRICITY": 0.000583,
+                "INCLINATION": 51.6432, "RA_OF_ASC_NODE": 351.4697,
+                "ARG_OF_PERICENTER": 130.5364, "MEAN_ANOMALY": 329.6482,
+            }
+            payload = {"schema_version": 2, "group": "stations",
+                       "fetched_at_epoch": __import__("time").time(), "items": [item]}
+            (Path(tmp) / "stations.json").write_text(json.dumps(payload), encoding="utf-8")
+            try:
+                with mock.patch.object(server, "fetch_bytes", side_effect=AssertionError("Cache should be reused")):
+                    result = server.load_satellite_group("stations")
+                self.assertEqual(result["cache"], "persistent")
+                self.assertEqual(result["items"][0]["NORAD_CAT_ID"], 25544)
+            finally:
+                server.CELESTRAK_CACHE_DIR = original_dir
+
     def test_overpass_valid_empty_is_distinct_from_malformed_provider_response(self):
         meta = {
             "provider": "test-provider",
