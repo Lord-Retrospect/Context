@@ -151,7 +151,12 @@ function svgIcon(kind,color,heading=0){
  const common=`fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"`;
  let paths='';
  if(kind.startsWith('aircraft')){
-   if(kind==='aircraftMilitary')paths='<path d="M24 4 28 17 44 25 44 30 28 27 26 42 31 46 31 49 24 47 17 49 17 46 22 42 20 27 4 30 4 25 20 17Z"/>';
+   if(kind==='aircraftMilitaryCargo')paths='<path d="M22 3h4l3 14 16 8v5l-16-3v10l6 5v3l-9-2-9 2v-3l6-5V27L7 30v-5l16-8Z"/><path d="M18 18h12M18 34h12"/>';
+   else if(kind==='aircraftMilitaryBomber')paths='<path d="M24 3 30 18 46 27 46 31 29 28 26 43 33 47 33 50 24 48 15 50 15 47 22 43 19 28 2 31 2 27 18 18Z"/><path d="m12 27 12-5 12 5"/>';
+   else if(kind==='aircraftMilitaryFighter'||kind==='aircraftMilitary')paths='<path d="M24 3 29 18 44 25 44 29 28 27 26 42 32 47 32 50 24 47 16 50 16 47 22 42 20 27 4 29 4 25 19 18Z"/>';
+   else if(kind==='aircraftMilitaryDrone')paths='<path d="M24 8v32M5 23h38M24 8l-4 5h8Z"/><path d="m5 23 5-4v8ZM43 23l-5-4v8ZM24 40l-4-5h8Z"/>';
+   else if(kind==='aircraftMilitaryOther')paths='<path d="M24 5 28 18 43 25 43 29 28 27 26 42 32 47 32 50 24 48 16 50 16 47 22 42 20 27 5 29 5 25 20 18Z"/><ellipse cx="24" cy="18" rx="12" ry="3"/>';
+   else if(kind==='aircraftUnknown')paths='<ellipse cx="24" cy="25" rx="20" ry="8"/><path d="M12 24c2-9 8-13 12-13s10 4 12 13M14 29l3 5m8-5v6m8-6-3 5"/>';
    else if(kind==='aircraftPrivate')paths='<path d="M24 4 27 18 43 25 43 29 27 27 26 41 31 45 31 48 24 46 17 48 17 45 22 41 21 27 5 29 5 25 21 18Z"/><path d="M18 24 12 28M30 24 36 28"/>';
    else paths='<path d="M24 3 29 19 45 25 45 30 29 28 27 43 33 47 33 50 24 48 15 50 15 47 21 43 19 28 3 30 3 25 19 19Z"/>';
    paths=`<g transform="rotate(${Number(heading)||0} 24 24)">${paths}</g>`;
@@ -181,9 +186,9 @@ function eventSvgIcon(kind,color){
 function assetKey(item){return `${item.kind}:${String(item.id||item.callsign||item.registration||item.name||'unknown')}`;}
 function isPinned(item){return state.pinnedAssets.includes(assetKey(item));}
 function togglePinned(item){const key=assetKey(item);if(isPinned(item)){state.pinnedAssets=state.pinnedAssets.filter(x=>x!==key);delete state.pinnedAssetData[key];}else{state.pinnedAssets=[...state.pinnedAssets,key];state.pinnedAssetData[key]={...item,_pinnedSnapshot:true,_stalePin:false};}LOCAL.setItem('context.pinnedAssets',JSON.stringify(state.pinnedAssets));LOCAL.setItem('context.pinnedAssetData',JSON.stringify(state.pinnedAssetData));renderMap();notify(isPinned(item)?'Asset pinned.':'Asset unpinned.');}
-function classifyAircraft(item){if(item.military_flag)return'aircraftMilitary';const category=String(item.category_code||'').toUpperCase();if(/^A[1-2]$/.test(category)&&!item.operator)return'aircraftPrivate';if(item.operator||/^[A-Z]{3,4}\d{1,5}[A-Z]?$/.test(item.callsign||''))return'aircraftCommercial';return'aircraftUnknown';}
+function classifyAircraft(item){if(item.military_flag){const type=String(item.aircraft_type||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const desc=String(item.description||'').toLowerCase();const matches=(codes)=>codes.includes(type);if(matches(['C17','C130','C30J','A400','A124','IL76','KC10','KC135','KC46','C5M'])||/military transport|cargo aircraft|airlift/.test(desc))return'aircraftMilitaryCargo';if(matches(['B1','B1B','B2','B52','TU95','TU160'])||/bomber/.test(desc))return'aircraftMilitaryBomber';if(matches(['F15','F16','F18','F22','F35','F4','SU27','SU30','SU35','MIG29','MIG31','RAFALE','TYPHOON'])||/fighter|interceptor/.test(desc))return'aircraftMilitaryFighter';if(matches(['MQ9','MQ1','RQ4','RQ7','TB2','HERO'])||/unmanned|uav|drone/.test(desc))return'aircraftMilitaryDrone';if(matches(['E3','E7','E8','RC135','P8','P3','U2'])||/surveillance|reconnaissance|early warning|maritime patrol/.test(desc))return'aircraftMilitaryOther';return'aircraftMilitary;}const category=String(item.category_code||'').toUpperCase();if(/^A[1-2]$/.test(category)&&!item.operator)return'aircraftPrivate';if(item.operator||/^[A-Z]{3,4}\d{1,5}[A-Z]?$/.test(item.callsign||''))return'aircraftCommercial';return'aircraftUnknown;}
 function markerKind(item){if(item.kind==='aircraft')return classifyAircraft(item);if(item.kind==='satellite'){const n=String(item.name||'').toUpperCase();return item.group==='stations'||/ISS|TIANGONG|CSS|SPACE STATION/.test(n)?'space-station':'satellite';}if(item.kind==='natural-event'){const c=String(item.category||'').toLowerCase();if(c.includes('fire'))return'wildfire';if(c.includes('flood'))return'flood';if(c.includes('volcan'))return'volcano';return'natural-event';}return item.kind;}
-function markerColorKey(item){const k=markerKind(item);return state.layerColors[k]||state.layerColors[item.kind]||'#d8c16b';}
+function markerColorKey(item){const k=markerKind(item);if(k.startsWith('aircraftMilitary')&&k!=='aircraftMilitary')return state.layerColors.aircraftMilitary||'#ef625d';return state.layerColors[k]||state.layerColors[item.kind]||'#d8c16b';}
 const mapIconPromises=new Map();
 function ensureFallbackMapIcon(color){
  const m=state.map.instance;if(!m||!m.isStyleLoaded())return null;
