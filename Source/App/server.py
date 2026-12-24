@@ -430,13 +430,10 @@ def load_wb_indicators(country: str) -> dict[str, Any]:
         explicit = base + iid + "?format=json&source=2&per_page=1000"
         try:
             d = fetch_json(explicit, timeout=30)
-            rows = _parse_wb_rows(d)
-            if rows:
-                return iid, rows
-            # A valid empty WDI response is not an error; try the API's default source
-            # only to check whether it publishes this series elsewhere.
-            fallback = fetch_json(base + iid + params, timeout=30)
-            return iid, _parse_wb_rows(fallback)
+            # A syntactically valid WDI response with no observations is a valid
+            # empty series. Do not turn it into a provider error by retrying the
+            # same indicator without its explicit source selector.
+            return iid, _parse_wb_rows(d)
         except Exception as primary:
             try:
                 fallback = fetch_json(base + iid + params, timeout=30)
