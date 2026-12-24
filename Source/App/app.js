@@ -760,7 +760,7 @@ async function loadCountries() {
   try {
     const d = await getJSON('/api/countries'); state.countries = d.items || []; state.loaded.countries = true;
     filterCountryOptions();
-    $('stats-country').value = state.countries.some(c => c.code === 'UG') ? 'UG' : 'WLD';
+    $('stats-country').value = state.countries.some(c => c.code === 'UGA') ? 'UGA' : 'WLD';
   } catch (e) { console.warn('Country metadata unavailable', e); }
 }
 function filterCountryOptions() {
