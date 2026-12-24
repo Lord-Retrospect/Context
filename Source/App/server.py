@@ -36,6 +36,11 @@ DATA_DIR.mkdir(exist_ok=True)
 CELESTRAK_CACHE_DIR = DATA_DIR / "celestrak-cache"
 CELESTRAK_CACHE_DIR.mkdir(exist_ok=True)
 CELESTRAK_CACHE_TTL = 2 * 60 * 60 + 5 * 60
+OWID_CO2_CACHE_PATH = DATA_DIR / "owid-co2-per-capita.csv"
+OWID_CO2_CACHE_TTL = 24 * 60 * 60
+OWID_CO2_DATA_URL = "https://ourworldindata.org/grapher/co2.csv?v=1&csvType=full&useColumnShortNames=false&gas=co2&accounting=territorial&fuel=all_fossil&count=per_capita&relative_to_world=total"
+OWID_CO2_SOURCE_URL = "https://ourworldindata.org/grapher/co2"
+OWID_CO2_LOCK = threading.Lock()
 HOST = os.environ.get("CONTEXT_HOST", "127.0.0.1")
 PORT = int(os.environ.get("CONTEXT_PORT", "8787"))
 USER_AGENT = "ContextLocal/0.5.1 (personal research dashboard; local installation)"
@@ -414,6 +419,115 @@ def _parse_wb_rows(data: Any) -> list[dict[str, Any]]:
     if isinstance(data, list) and len(data) > 1 and isinstance(data[1], list):
         return data[1]
     return []
+
+
+def _load_owid_co2_csv() -> tuple[bytes, str]:
+    """Return a cached or freshly downloaded OWID CO2-per-capita CSV."""
+    with OWID_CO2_LOCK:
+        cached_raw = None
+        age = None
+        try:
+            if OWID_CO2_CACHE_PATH.is_file():
+                cached_raw = OWID_CO2_CACHE_PATH.read_bytes()
+                age = max(0.0, time.time() - OWID_CO2_CACHE_PATH.stat().st_mtime)
+                if age < OWID_CO2_CACHE_TTL:
+                    return cached_raw, "persistent"
+        except OSError:
+            cached_raw = None
+        try:
+            raw = fetch_bytes(
+                OWID_CO2_DATA_URL,
+                timeout=45,
+                accept="text/csv, text/plain;q=0.9, */*;q=0.5",
+                max_bytes=12_000_000,
+            )
+            temporary = OWID_CO2_CACHE_PATH.with_suffix(".csv.tmp")
+            temporary.write_bytes(raw)
+            os.replace(temporary, OWID_CO2_CACHE_PATH)
+            return raw, "downloaded"
+        except Exception:
+            if cached_raw:
+                return cached_raw, "stale"
+            raise
+
+
+def load_owid_co2_per_capita(country_code: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    code = country_code.upper()
+    raw, cache_status = _load_owid_co2_csv()
+    reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig", errors="replace")))
+    fields = reader.fieldnames or []
+    entity_field = next((field for field in fields if field.lower() in {"entity", "country"}), None)
+    code_field = next((field for field in fields if field.lower() == "code"), None)
+    year_field = next((field for field in fields if field.lower() == "year"), None)
+    value_field = next((field for field in fields if "per capita" in field.lower()), None)
+    if not entity_field or not year_field or not value_field:
+        raise RuntimeError("Our World in Data CO2 CSV is missing its entity, year or per-capita value column.")
+    target_code = "OWID_WRL" if code == "WLD" else code
+    series: list[dict[str, Any]] = []
+    for row in reader:
+        entity = (row.get(entity_field) or "").strip()
+        row_code = (row.get(code_field) or "").strip().upper() if code_field else ""
+        if code == "WLD":
+            matches = entity == "World" or row_code == "OWID_WRL"
+        else:
+            matches = row_code == target_code
+        if not matches:
+            continue
+        try:
+            year = int(row.get(year_field) or "")
+            value = float(row.get(value_field) or "")
+        except (TypeError, ValueError):
+            continue
+        if not (value >= 0):
+            continue
+        series.append({"year": year, "value": value, "country": entity})
+    series.sort(key=lambda item: item["year"])
+    source_note = (
+        "Global Carbon Budget 2026; territorial fossil-fuel and industrial CO2 per capita; "
+        "land-use change excluded. Processed by Our World in Data. CC BY 4.0; cite both sources."
+    )
+    if cache_status == "stale":
+        source_note += " A previously cached copy was used because the live refresh failed."
+    meta = {
+        "source": "Global Carbon Project / Our World in Data",
+        "source_url": OWID_CO2_SOURCE_URL,
+        "source_note": source_note,
+        "cache_status": cache_status,
+        "source_bytes": len(raw),
+    }
+    return series, meta
+
+
+def derive_energy_total_series(
+    energy_per_capita: list[dict[str, Any]],
+    population: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Derive kt oil equivalent from kg oil equivalent/person and same-year population."""
+    population_by_year: dict[int, float] = {}
+    for row in population:
+        try:
+            year = int(row["year"])
+            value = float(row["value"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if value > 0:
+            population_by_year[year] = value
+    derived = []
+    for row in energy_per_capita:
+        try:
+            year = int(row["year"])
+            per_capita = float(row["value"])
+            people = population_by_year[year]
+        except (KeyError, TypeError, ValueError):
+            continue
+        if per_capita < 0:
+            continue
+        derived.append({
+            "year": year,
+            "value": per_capita * people / 1_000_000,
+            "country": row.get("country"),
+        })
+    return sorted(derived, key=lambda item: item["year"])
 
 
 def load_wb_indicators(country: str) -> dict[str, Any]:
