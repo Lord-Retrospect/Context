@@ -377,6 +377,7 @@ try {
     mapCanvas: true,
     operationalCounters: await counters.count(),
     counterResizeResults,
+    operationalResizeResults,
     counterOrderAfterMove,
     independentReportPanels: await reportPanels.count(),
     reportResizeResults,
