@@ -328,6 +328,24 @@ try {
   await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("World"));
   assert.ok(apiRequests.some(x => x.path === "/api/indicators" && x.query.includes("country=WLD")));
 
+  // Exercise every remaining primary navigation view and its principal UI surface.
+  const remainingViews = ["research", "commodities", "finances", "news", "sources"];
+  for (const view of remainingViews) {
+    await page.locator(`.nav-item[data-view="${view}"]`).click();
+    await page.waitForFunction(id => document.querySelector("#view-" + id)?.classList.contains("active"), view);
+    assert.equal(await page.locator("#view-" + view).count(), 1, `Primary view ${view} must remain mounted.`);
+  }
+  assert.ok((await page.locator("#commodity-progress-eta").innerText()).length > 0,
+    "Commodities must display its progress/ETA state.");
+  await page.waitForFunction(() => document.querySelector("#fx-catalogue-status")?.textContent.includes("189") ||
+    document.querySelector("#fx-catalogue-status")?.textContent.toLowerCase().includes("loaded") ||
+    document.querySelector("#fx-base")?.options.length > 2, { timeout: 5000 });
+  assert.ok(await page.locator("#fx-base option").count() >= 2, "Currency converter controls must be available.");
+  assert.ok(await page.locator("#news-form").count() === 1, "News discovery form must be available.");
+  assert.ok(await page.locator("#saved-domain-queries").count() === 1, "Domain Query local archive must be available.");
+  await page.locator('.nav-item[data-view="overview"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-overview")?.classList.contains("active"));
+
   // Return to the map and exercise camera movement; the previous infraMoveTimer failure must not recur.
   await page.locator('.nav-item[data-view="overview"]').click();
   const canvas = page.locator("#maplibre-map canvas").first();
