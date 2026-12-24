@@ -117,6 +117,7 @@ try {
 
   await page.goto(base, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
+  await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), { timeout: 45_000 });
 
   // The accepted default dashboard layout must expose independent widget controls.
   const counters = page.locator("#dashboard-metrics .metric-chip");
@@ -139,6 +140,7 @@ try {
   const report = reportPanels.first();
   const beforeHeight = await report.evaluate(el => el.getBoundingClientRect().height);
   const grip = report.locator(".subwidget-resize-handle");
+  await grip.scrollIntoViewIfNeeded();
   const gripBox = await grip.boundingBox();
   assert.ok(gripBox, "Report resize handle must be visible.");
   await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
@@ -152,9 +154,12 @@ try {
   // Statistics must default to Uganda's actual World Bank ISO3 code and update when the selector changes.
   await page.locator('.nav-item[data-view="statistics"]').click();
   await page.waitForFunction(() => document.querySelector("#stats-country")?.value === "UGA");
+  await page.locator("#stats-country").selectOption("UGA");
   await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("Uganda"));
   assert.ok(await page.locator("#indicator-grid .indicator-card").count() >= 4);
   assert.ok((await page.locator("#indicator-grid").innerText()).includes("Global Carbon Project / Our World in Data"));
+  await page.locator("#chart-indicator").selectOption("EN.ATM.CO2E.PC");
+  assert.ok((await page.locator("#indicator-chart").locator("xpath=..").locator(".indicator-source-note").innerText()).includes("Global Carbon Budget 2026"));
   await page.locator("#stats-country").selectOption("WLD");
   await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("World"));
   assert.ok(apiRequests.some(x => x.path === "/api/indicators" && x.query.includes("country=WLD")));
@@ -186,6 +191,8 @@ try {
   }, null, 2));
 } finally {
   if (browser) await browser.close();
-  server.kill("SIGTERM");
-  await new Promise(resolve => server.once("exit", resolve));
+  if (server.exitCode === null) {
+    server.kill("SIGTERM");
+    await Promise.race([new Promise(resolve => server.once("exit", resolve)), delay(2000)]);
+  }
 }
