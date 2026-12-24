@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import io
 import re
+from email.message import Message
 import sys
 import tempfile
 import threading
@@ -274,6 +276,34 @@ class Context051AcceptanceTests(unittest.TestCase):
             malformed = server.load_infrastructure("fuel-stations", (0, 0, 1, 1))
         self.assertEqual(malformed["status"], "unavailable")
         self.assertNotIn("geojson", malformed)
+
+    def test_overpass_http_error_records_received_bytes_and_retry_after(self):
+        headers = Message()
+        headers["Content-Type"] = "text/html; charset=utf-8"
+        headers["Content-Length"] = "15"
+        headers["Retry-After"] = "120"
+        body = b"<html>busy</html>"
+        failure = __import__("urllib.error").error.HTTPError(
+            "https://test.invalid/api", 429, "Too Many Requests", headers, io.BytesIO(body)
+        )
+        provider = {"name": "Test Overpass", "host": "test.invalid", "url": "https://test.invalid/api"}
+        with mock.patch.object(server, "_ssl_contexts", return_value=[None]), \
+             mock.patch.object(server.urllib.request, "urlopen", side_effect=failure):
+            with self.assertRaises(server.OverpassRequestError) as caught:
+                server._fetch_overpass_provider(provider, b"data=test")
+        self.assertEqual(caught.exception.received_bytes, len(body))
+        self.assertEqual(caught.exception.declared_bytes, 15)
+        self.assertEqual(caught.exception.retry_after_seconds, 120)
+        self.assertIn("busy", caught.exception.excerpt)
+
+    def test_overpass_provider_cooldown_honours_retry_after(self):
+        state = {}
+        with mock.patch.object(server, "OVERPASS_PROVIDER_STATE", state), \
+             mock.patch.object(server.time, "time", return_value=1000.0), \
+             mock.patch.object(server.random, "uniform", return_value=1.0):
+            delay = server._overpass_record_failure("test.invalid", 429, 120, "throttled")
+        self.assertEqual(delay, 120)
+        self.assertEqual(state["test.invalid"]["cooldown_until"], 1120.0)
 
     def test_overpass_oversized_result_is_split_not_truncated(self):
         raw = json.dumps({"elements": [{}] * (server.MAX_OVERPASS_FEATURES + 1)}).encode()
