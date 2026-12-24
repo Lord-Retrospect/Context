@@ -44,7 +44,7 @@ jobs:
         run: node --check Source/App/app.js
 
       - name: Python syntax
-        run: python -m py_compile Source/App/server.py Tests/test_context_051.py
+        run: python -m py_compile Source/App/server.py Tests/test_context_051.py Tests/live_provider_smoke.py
 
       - name: Install pinned orbital propagation test dependency
         run: npm install --no-save --package-lock=false satellite.js@7.2.0
@@ -54,6 +54,10 @@ jobs:
 
       - name: Acceptance and regression tests
         run: python -m unittest discover -s Tests -v
+
+      - name: Live public-provider smoke checks
+        continue-on-error: true
+        run: python Tests/live_provider_smoke.py
 
       - name: Build and verify a non-release candidate archive
         run: |
@@ -77,6 +81,12 @@ jobs:
               target.parent.mkdir(parents=True, exist_ok=True)
               target.write_bytes(path.read_bytes())
 
+          live_report = dist / "live-provider-checks.json"
+          validation = stage / "Validation"
+          validation.mkdir(parents=True, exist_ok=True)
+          if live_report.is_file():
+              (validation / "live-provider-checks.json").write_bytes(live_report.read_bytes())
+
           docs = stage / "Docs" / "Development"
           docs.mkdir(parents=True, exist_ok=True)
           for name in ("CONTEXT_0.5.1_CORRECTION_REGISTER.md", "CONTEXT_0.5.1_SYNC_DESIGN.md"):
@@ -91,6 +101,7 @@ jobs:
               stage / "DATA_SOURCES.md",
               docs / "CONTEXT_0.5.1_CORRECTION_REGISTER.md",
               docs / "CONTEXT_0.5.1_SYNC_DESIGN.md",
+              validation / "live-provider-checks.json",
           ]
           missing = [str(p.relative_to(dist)) for p in required if not p.is_file()]
           if missing:
