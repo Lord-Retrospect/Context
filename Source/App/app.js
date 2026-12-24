@@ -100,7 +100,7 @@ const state = {
   layerColors:{...defaultLayerColors,...safeParse('context.layerColors',{})},
   layerOpacity:safeParse('context.layerOpacity',{}), infrastructure:{}, infraBounds:{}, infraTileCache:{}, mapItemsByKey:new Map(), mapRenderSeq:0,
   sourceList:[],countries:[],countryMetrics:{},worldMetrics:{},
-  map:{lat:5,lon:18,zoom:2,mode:'pan',instance:null,markers:[],loaded:false,style:'dark',language:'en',satellite:false,terrain:false,bathymetry:safeParse('context.bathymetry',false),globe:false,drawStart:null,previewCircle:null},
+  map:{lat:5,lon:18,zoom:2,mode:'pan',instance:null,markers:[],loaded:false,markerRenderRetryScheduled:false,style:'dark',language:'en',satellite:false,terrain:false,bathymetry:safeParse('context.bathymetry',false),globe:false,drawStart:null,previewCircle:null},
   circles:safeParse('context.circles',[]),lastMapPoint:{lat:5,lon:18},
   activeEventTab:'conflict-event',eventTabs:safeParse('context.eventTabs',[{key:'conflict-event',visible:true},{key:'earthquake',visible:true},{key:'weather-alert',visible:true},{key:'natural-event',visible:true},{key:'aircraft',visible:true},{key:'satellite',visible:true}]),
   loaded:{core:false,conflicts:false,satellites:false,satelliteVisual:false,aircraft:false,countries:false,bitcoin:false,crypto:false,fx:false,commodities:false}, pinnedAssets:safeParse('context.pinnedAssets',[]), pinnedAssetData:safeParse('context.pinnedAssetData',{}), onlyPinned:false, orbitalTypes:safeParse('context.orbitalTypes',{stations:true,satellites:true}), stationFinderOpen:false, trackedAssetKey:LOCAL.getItem('context.trackedAssetKey')||null
@@ -208,23 +208,39 @@ function ensureMapFeatureLayers(){const m=state.map.instance;if(!m||!m.isStyleLo
  if(!m.getSource('context-event-points'))m.addSource('context-event-points',{type:'geojson',data:{type:'FeatureCollection',features:[]},cluster:true,clusterRadius:48,clusterMaxZoom:5});
  if(!m.getLayer('context-event-clusters'))m.addLayer({id:'context-event-clusters',type:'circle',source:'context-event-points',filter:['has','point_count'],paint:{'circle-color':'#c9a64b','circle-opacity':.88,'circle-stroke-color':'#11160e','circle-stroke-width':2,'circle-radius':['step',['get','point_count'],13,10,17,50,22,200,28]}});
  if(!m.getLayer('context-event-cluster-count'))m.addLayer({id:'context-event-cluster-count',type:'symbol',source:'context-event-points',filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':11,'text-font':['Open Sans Bold','Arial Unicode MS Bold'],'text-allow-overlap':true},paint:{'text-color':'#10140d'}});
- if(!m.getLayer('context-event-symbol'))m.addLayer({id:'context-event-symbol',type:'symbol',source:'context-event-points',filter:['!', ['has','point_count']],layout:{'icon-image':['get','icon'],'icon-size':['interpolate',['linear'],['zoom'],1,.27,3,.34,6,.48,10,.66,15,.82],'icon-allow-overlap':false,'icon-ignore-placement':false,'icon-padding':2}});
+ if(!m.getLayer('context-event-dots'))m.addLayer({id:'context-event-dots',type:'circle',source:'context-event-points',filter:['!', ['has','point_count']],paint:{'circle-color':['get','color'],'circle-radius':['interpolate',['linear'],['zoom'],1,3,3,4.5,6,6,10,7],'circle-stroke-color':'#10140e','circle-stroke-width':1.5,'circle-opacity':0.96}});
+ if(!m.getLayer('context-event-symbol'))m.addLayer({id:'context-event-symbol',type:'symbol',source:'context-event-points',filter:['all',['!', ['has','point_count']],['has','icon']],layout:{'icon-image':['get','icon'],'icon-size':['interpolate',['linear'],['zoom'],1,.27,3,.34,6,.48,10,.66,15,.82],'icon-allow-overlap':false,'icon-ignore-placement':false,'icon-padding':2}});
  if(!m.getSource('context-asset-points'))m.addSource('context-asset-points',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
- if(!m.getLayer('context-asset-symbol'))m.addLayer({id:'context-asset-symbol',type:'symbol',source:'context-asset-points',layout:{'icon-image':['get','icon'],'icon-size':['interpolate',['linear'],['zoom'],1,.22,3,.3,6,.44,10,.62,15,.82],'icon-rotate':['get','heading'],'icon-rotation-alignment':'map','icon-allow-overlap':false,'icon-ignore-placement':false,'icon-padding':2}});
+ if(!m.getLayer('context-asset-dots'))m.addLayer({id:'context-asset-dots',type:'circle',source:'context-asset-points',paint:{'circle-color':['get','color'],'circle-radius':['interpolate',['linear'],['zoom'],1,3.5,3,5,6,6.5,10,8],'circle-stroke-color':'#10140e','circle-stroke-width':1.5,'circle-opacity':0.98}});
+ if(!m.getLayer('context-asset-symbol'))m.addLayer({id:'context-asset-symbol',type:'symbol',source:'context-asset-points',filter:['has','icon'],layout:{'icon-image':['get','icon'],'icon-size':['interpolate',['linear'],['zoom'],1,.22,3,.3,6,.44,10,.62,15,.82],'icon-rotate':['get','heading'],'icon-rotation-alignment':'map','icon-allow-overlap':false,'icon-ignore-placement':false,'icon-padding':2}});
  if(state.map.mapClickHandlersBound)return;state.map.mapClickHandlersBound=true;
  m.on('click','context-event-clusters',e=>{const f=m.queryRenderedFeatures(e.point,{layers:['context-event-clusters']})[0];if(!f)return;const id=f.properties.cluster_id;m.getSource('context-event-points').getClusterExpansionZoom(id,(err,zoom)=>{if(!err)m.easeTo({center:f.geometry.coordinates,zoom:zoom+0.3,duration:500});});});
- for(const layer of ['context-event-symbol','context-asset-symbol']){m.on('click',layer,e=>{const f=m.queryRenderedFeatures(e.point,{layers:[layer]})[0];if(!f)return;const item=state.mapItemsByKey.get(f.properties.key);if(!item)return;if(item.kind==='conflict-event')openConflictReport(item);else showItem(item);});m.on('mouseenter',layer,()=>{m.getCanvas().style.cursor='pointer';});m.on('mouseleave',layer,()=>{m.getCanvas().style.cursor=state.map.mode==='radius'?'crosshair':'grab';});}
+ for(const layer of ['context-event-dots','context-asset-dots','context-event-symbol','context-asset-symbol']){m.on('click',layer,e=>{const f=m.queryRenderedFeatures(e.point,{layers:[layer]})[0];if(!f)return;const item=state.mapItemsByKey.get(f.properties.key);if(!item)return;if(item.kind==='conflict-event')openConflictReport(item);else showItem(item);});m.on('mouseenter',layer,()=>{m.getCanvas().style.cursor='pointer';});m.on('mouseleave',layer,()=>{m.getCanvas().style.cursor=state.map.mode==='radius'?'crosshair':'grab';});}
 }
-async function renderMapMarkers(){const m=state.map.instance;if(!m||!state.map.loaded||!m.isStyleLoaded())return;ensureMapFeatureLayers();const renderId=++state.map.mapRenderSeq;
- const liveItems=Object.values(state.feeds).flat();for(const item of liveItems){if(isPinned(item))state.pinnedAssetData[assetKey(item)]={...item,_pinnedSnapshot:true,_stalePin:false};}LOCAL.setItem('context.pinnedAssetData',JSON.stringify(state.pinnedAssetData));
- const snapshots=Object.values(state.pinnedAssetData||{}).filter(x=>!liveItems.some(l=>assetKey(l)===assetKey(x))).map(x=>({...x,_stalePin:true}));
- const eventFeatures=[],assetFeatures=[],itemsByKey=new Map(),imageJobs=[];
- const all=[...liveItems,...snapshots];for(const item of all){const pinned=isPinned(item);if(item._stalePin&&!pinned)continue;const kind=item.kind;if(!pinned&&!state.layerEnabled[kind])continue;if(state.onlyPinned&&!pinned)continue;const lat=Number(item.lat),lon=Number(item.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)continue;const mk=markerKind(item);if(kind==='satellite'&&((mk==='space-station'&&!state.orbitalTypes.stations)||(mk==='satellite'&&!state.orbitalTypes.satellites)))continue;
-  const color=markerColorKey(item),key=assetKey(item),iconKind=mk;itemsByKey.set(key,item);const promise=ensureMapIcon(iconKind,color,item.track||0).then(icon=>({item,key,lat,lon,icon,kind,mk,color,pinned}));imageJobs.push(promise);
+function renderMapMarkers(){
+ const m=state.map.instance;if(!m||!state.map.loaded)return;
+ if(!m.isStyleLoaded()){
+  if(!state.map.markerRenderRetryScheduled){state.map.markerRenderRetryScheduled=true;m.once('idle',()=>{state.map.markerRenderRetryScheduled=false;renderMap();});}
+  return;
  }
- const prepared=await Promise.all(imageJobs);if(renderId!==state.map.mapRenderSeq)return;for(const x of prepared){if(!x.icon)continue;const properties={key:x.key,kind:x.kind,icon:x.icon,heading:Number(x.item.track)||0,pinned:x.pinned?1:0,title:eventTitle(x.item)};const feature={type:'Feature',id:x.key,properties,geometry:{type:'Point',coordinates:[x.lon,x.lat]}};if(['aircraft','satellite'].includes(x.kind))assetFeatures.push(feature);else eventFeatures.push(feature);}
+ ensureMapFeatureLayers();const liveItems=Object.values(state.feeds).flat();
+ for(const item of liveItems){if(isPinned(item))state.pinnedAssetData[assetKey(item)]={...item,_pinnedSnapshot:true,_stalePin:false};}
+ LOCAL.setItem('context.pinnedAssetData',JSON.stringify(state.pinnedAssetData));
+ const snapshots=Object.values(state.pinnedAssetData||{}).filter(x=>!liveItems.some(l=>assetKey(l)===assetKey(x))).map(x=>({...x,_stalePin:true}));
+ const eventFeatures=[],assetFeatures=[],itemsByKey=new Map(),all=[...liveItems,...snapshots];
+ for(const item of all){
+  const pinned=isPinned(item);if(item._stalePin&&!pinned)continue;const kind=item.kind;
+  if(!pinned&&!state.layerEnabled[kind])continue;if(state.onlyPinned&&!pinned)continue;
+  const lat=Number(item.lat),lon=Number(item.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)continue;
+  const mk=markerKind(item);if(kind==='satellite'&&((mk==='space-station'&&!state.orbitalTypes.stations)||(mk==='satellite'&&!state.orbitalTypes.satellites)))continue;
+  const color=markerColorKey(item),key=assetKey(item);itemsByKey.set(key,item);
+  const properties={key,kind,color,heading:Number(item.track)||0,pinned:pinned?1:0,title:eventTitle(item)};
+  const feature={type:'Feature',id:key,properties,geometry:{type:'Point',coordinates:[lon,lat]}};
+  if(['aircraft','satellite'].includes(kind))assetFeatures.push(feature);else eventFeatures.push(feature);
+ }
  state.mapItemsByKey=itemsByKey;
- const ev=m.getSource('context-event-points'),as=m.getSource('context-asset-points');if(ev)ev.setData({type:'FeatureCollection',features:eventFeatures});if(as)as.setData({type:'FeatureCollection',features:assetFeatures});
+ const ev=m.getSource('context-event-points'),as=m.getSource('context-asset-points');
+ if(ev)ev.setData({type:'FeatureCollection',features:eventFeatures});if(as)as.setData({type:'FeatureCollection',features:assetFeatures});
  $('mapped-count').textContent=fmt(eventFeatures.length+assetFeatures.length);renderMapLegend();
 }
 
