@@ -38,7 +38,7 @@ class IdAuditParser:
         self.parser = Parser()
 
 
-class Context051AcceptanceTests(unittest.TestCase):
+class Context060AcceptanceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.html = (APP / "index.html").read_text(encoding="utf-8")
@@ -72,14 +72,14 @@ class Context051AcceptanceTests(unittest.TestCase):
         self.assertEqual(duplicates, [], f"Duplicate HTML IDs: {duplicates}")
 
     def test_version_identity_and_local_maplibre_stylesheet(self):
-        self.assertEqual(self.version, "0.5.1")
-        self.assertIn("CONTEXT 0.5.1", self.html)
-        self.assertIn("0.5.1", self.readme)
+        self.assertEqual(self.version, "0.6")
+        self.assertIn("CONTEXT 0.6", self.html)
+        self.assertIn("0.6", self.readme)
         server_source = (APP / "server.py").read_text(encoding="utf-8")
         startup = (APP / "START.bat").read_text(encoding="utf-8")
-        self.assertIn("ContextLocal/0.5.1", server_source)
-        self.assertIn('version": "0.5.1"', server_source)
-        self.assertIn("Context 0.5.1", startup)
+        self.assertIn("ContextLocal/0.6", server_source)
+        self.assertIn('version": "0.6"', server_source)
+        self.assertIn("Context 0.6", startup)
         self.assertTrue((APP / "maplibre-gl.css").is_file())
         self.assertTrue((APP / "MAPLIBRE-LICENSE.txt").is_file())
         self.assertRegex(self.html, r'href=["\'][^"\']*maplibre-gl\.css["\']')
@@ -106,18 +106,22 @@ class Context051AcceptanceTests(unittest.TestCase):
         self.assertIn("Mapzen/AWS terrain tiles", self.js)
 
     def test_layer_groups_and_map_regressions_are_present(self):
-        labels = [
-            "Events",
-            "Aircraft & Space",
-            "Energy Infrastructure",
-            "Comms Infrastructure",
-            "Transport Infrastructure",
-        ]
+        labels = ["Events", "Aircraft & Space"]
         group_start = self.js.find("const LAYER_GROUPS=")
         self.assertGreaterEqual(group_start, 0)
-        positions = [self.js.find(label, group_start) for label in labels]
+        infra_start = self.js.find("const INFRA_KEYS=", group_start)
+        self.assertGreater(infra_start, group_start)
+        group_block = self.js[group_start:infra_start]
+        positions = [group_block.find(label) for label in labels]
         self.assertTrue(all(p >= 0 for p in positions), positions)
         self.assertEqual(positions, sorted(positions))
+        self.assertNotIn("Energy Infrastructure", group_block)
+        self.assertNotIn("Comms Infrastructure", group_block)
+        self.assertNotIn("Transport Infrastructure", group_block)
+        self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=false", self.js)
+        self.assertIn("async function clearDeferredInfrastructureCache()", self.js)
+        self.assertIn("store.delete(key)", self.js)
+        self.assertIn("context.0.6.infrastructure-cache-cleanup", self.js)
         self.assertIn("let infraMoveTimer=null", self.js)
         self.assertIn("map.setMissingStyleImageResolver(id=>", self.js)
         self.assertIn("id!=='circle-11'", self.js)
@@ -540,7 +544,7 @@ class Context051AcceptanceTests(unittest.TestCase):
             with urlopen(f"http://127.0.0.1:{httpd.server_port}/api/health", timeout=5) as response:
                 payload = json.loads(response.read().decode("utf-8"))
             self.assertEqual(payload["status"], "ok")
-            self.assertEqual(payload["version"], "0.5.1")
+            self.assertEqual(payload["version"], "0.6")
         finally:
             httpd.shutdown()
             httpd.server_close()
