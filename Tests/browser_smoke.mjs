@@ -549,6 +549,8 @@ try {
       aircraftRows: document.querySelectorAll("#aircraft-list .data-row").length,
       earthquakeRows: document.querySelectorAll("#stream-earthquakes .event-record").length,
       enabledLayers: [...document.querySelectorAll("#map-layer-groups .layer-setting-name")].map(x => ({label:x.innerText, enabled:x.querySelector("input")?.checked})),
+      mapDebug: window.__contextMapDebug?.(),
+      sourceFeatureCounts: window.__contextMapDebug ? (() => { const m=window.__contextMap; return null; })() : null,
     }));
     console.error("Map marker diagnostics:", JSON.stringify({diagnostics, apiRequests:apiRequests.filter(x=>["/api/aircraft","/api/earthquakes","/api/natural-events","/api/weather-alerts","/api/conflicts","/api/satellites"].includes(x.path)),pageErrors,consoleErrors,consoleWarnings}));
     throw error;
