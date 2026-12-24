@@ -230,10 +230,10 @@ try {
     console.error(JSON.stringify({ pageErrors, consoleErrors, failedRequests }, null, 2));
     throw error;
   }
-  await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), { timeout: 45_000 });
+  await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
   await page.waitForTimeout(450);
-  await page.waitForFunction(() => document.querySelectorAll("#aircraft-list .data-row").length > 0, { timeout: 10_000 });
-  await page.waitForFunction(() => document.querySelectorAll("#stream-earthquakes .event-record").length > 0, { timeout: 10_000 });
+  await page.waitForFunction(() => document.querySelectorAll("#aircraft-list .data-row").length > 0, null, { timeout: 10_000 });
+  await page.waitForFunction(() => document.querySelectorAll("#stream-earthquakes .event-record").length > 0, null, { timeout: 10_000 });
   const corePaths = ["/api/earthquakes", "/api/natural-events", "/api/weather-alerts", "/api/conflicts", "/api/aircraft"];
   for (let attempt = 0; attempt < 80 && !corePaths.every(path => apiRequests.some(x => x.path === path)); attempt++) await delay(100);
   for (const path of corePaths) assert.ok(apiRequests.some(x => x.path === path), `Core MVP feed must request ${path}.`);
@@ -276,7 +276,7 @@ try {
 
   // Point Weather must remain callable in the core MVP.
   await page.locator("#weather-at-centre").click({ noWaitAfter: true });
-  await page.waitForFunction(() => document.querySelector("#weather-summary")?.textContent.includes("25°"), { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector("#weather-summary")?.textContent.includes("25°"), null, { timeout: 5000 });
   assert.ok(apiRequests.some(x => x.path === "/api/weather"), "Point Weather must request a forecast for the map centre.");
 
   // A deferred infrastructure retry must not delete or overwrite existing cache records.
@@ -509,7 +509,7 @@ try {
     "Commodities must display its progress/ETA state.");
   await page.waitForFunction(() => document.querySelector("#fx-catalogue-status")?.textContent.includes("189") ||
     document.querySelector("#fx-catalogue-status")?.textContent.toLowerCase().includes("loaded") ||
-    document.querySelector("#fx-base")?.options.length > 2, { timeout: 5000 });
+    document.querySelector("#fx-base")?.options.length > 2, null, { timeout: 5000 });
   assert.ok(await page.locator("#fx-base option").count() >= 2, "Currency converter controls must be available.");
   assert.ok(await page.locator("#news-form").count() === 1, "News discovery form must be available.");
   assert.ok(await page.locator("#saved-domain-queries").count() === 1, "Domain Query local archive must be available.");
@@ -525,7 +525,7 @@ try {
     "Detailed cache payload and layer diagnostics must not appear on the Situation Map.");
   await page.locator('.nav-item[data-view="overview"]').click();
   await page.waitForFunction(() => Number(document.querySelector("#mapped-count")?.textContent || 0) > 0,
-    { timeout: 10_000 });
+    null, { timeout: 10_000 });
   const canvas = page.locator("#maplibre-map canvas").first();
   const box = await canvas.boundingBox();
   assert.ok(box, "Map canvas must remain present after view navigation.");
