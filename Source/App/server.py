@@ -594,22 +594,18 @@ def _parse_celestrak_omm_csv(raw: bytes, group: str) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     for row in reader:
         item: dict[str, Any] = {}
-        for key, raw_value in row.items():
-            if not key or raw_value is None:
-                continue
-            value = raw_value.strip()
+        for key in ("OBJECT_NAME", "OBJECT_ID", "EPOCH", "NORAD_CAT_ID"):
+            value = (row.get(key) or "").strip()
             if not value:
                 continue
             try:
-                if key in integer_fields:
-                    item[key] = int(float(value))
-                elif key in float_fields:
-                    item[key] = float(value)
-                else:
-                    item[key] = value
+                item[key] = int(float(value)) if key == "NORAD_CAT_ID" else value
             except (TypeError, ValueError):
                 item[key] = value
+        csv_buffer = io.StringIO()
+        csv.writer(csv_buffer, lineterminator="").writerow([row.get(field, "") or "" for field in reader.fieldnames])
         if item.get("OBJECT_NAME") and item.get("EPOCH") and item.get("NORAD_CAT_ID") is not None:
+            item["_csv"] = csv_buffer.getvalue()
             item["_context_group"] = group
             items.append(item)
     return items
