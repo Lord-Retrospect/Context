@@ -109,10 +109,14 @@ try {
   }
   const pageErrors = [];
   const consoleErrors = [];
+  const consoleWarnings = [];
   const failedRequests = [];
   const apiRequests = [];
   page.on("pageerror", error => pageErrors.push(error.message));
-  page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
+  page.on("console", message => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+    if (message.type() === "warning") consoleWarnings.push(message.text());
+  });
   page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
 
   let worldIndicatorRequests = 0;
@@ -167,8 +171,16 @@ try {
       body: JSON.stringify({
         version: 8,
         name: "Context browser test style",
-        sources: {},
-        layers: [{ id: "background", type: "background", paint: { "background-color": "#10140f" } }],
+        sources: {
+          "circle-11-fixture": {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "Point", coordinates: [0, 0] }, properties: {} }] },
+          },
+        },
+        layers: [
+          { id: "background", type: "background", paint: { "background-color": "#10140f" } },
+          { id: "circle-11-resolver-fixture", type: "symbol", source: "circle-11-fixture", layout: { "icon-image": "circle-11", "icon-size": 0.5, "icon-allow-overlap": true } },
+        ],
       }),
     });
   });
@@ -450,7 +462,7 @@ try {
   await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("World"));
   assert.ok(apiRequests.some(x => x.path === "/api/indicators" && x.query.includes("country=WLD")));
   assert.match(await page.locator("#statistics-country-brief").innerText(), /Global aggregate/);
-  assert.match(await page.locator("#statistics-country-brief").innerText(), /Global population/);
+  assert.match(await page.locator("#statistics-country-brief").innerText(), /Global population/i);
   const chartInteraction = await page.locator("#indicator-chart svg").evaluate(svg => ({
     cursor: getComputedStyle(svg).cursor,
     axisLabels: [...svg.querySelectorAll("text")].map(x => x.textContent),
@@ -525,6 +537,7 @@ try {
   await page.waitForTimeout(500);
   assert.ok(!pageErrors.some(message => message.includes("infraMoveTimer")), "Map camera movement raised the old infraMoveTimer error.");
   assert.ok(!pageErrors.some(message => /Uncaught ReferenceError/.test(message)), "Browser raised an uncaught ReferenceError.");
+  assert.ok(!consoleWarnings.some(message => message.includes('circle-11')), "MapLibre should resolve circle-11 before emitting a missing-image warning.");
 
   console.log(JSON.stringify({
     status: "passed",
