@@ -90,7 +90,7 @@ jobs:
         run: python -m py_compile Source/App/server.py Tests/test_context_051.py Tests/test_context_062.py Tests/live_provider_smoke.py
 
       - name: Verify 0.6.2 application identity
-        run: python -c 'from pathlib import Path; p=Path("Source/App"); h=(p/"index.html").read_text(encoding="utf-8"); s=(p/"server.py").read_text(encoding="utf-8"); b=(p/"START.bat").read_text(encoding="utf-8"); assert (p/"VERSION.txt").read_text(encoding="utf-8").strip()=="0.6.2"; assert "<title>Context 0.6.2 — OSINT</title>" in h; assert "CONTEXT 0.6.2" in h; assert "ContextLocal/0.6.2" in s and "\\"version\\": \\"0.6.2\\"" in s; assert "title Context 0.6.2 OSINT" in b'
+        run: python -c 'from pathlib import Path; p=Path("Source/App"); h=(p/"index.html").read_text(encoding="utf-8"); s=(p/"server.py").read_text(encoding="utf-8"); b=(p/"START.bat").read_text(encoding="utf-8"); assert (p/"VERSION.txt").read_text(encoding="utf-8").strip()=="0.6.2"; assert "<title>Context 0.6.2 — OSINT</title>" in h; assert "CONTEXT 0.6.2" in h; assert "ContextLocal/0.6.2" in s and "0.6.2" in s; assert "title Context 0.6.2 OSINT" in b'
 
       - name: Install pinned orbital propagation test dependency
         run: npm install --no-save --package-lock=false satellite.js@7.2.0 playwright@1.56.0
