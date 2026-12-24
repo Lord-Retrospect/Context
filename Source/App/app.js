@@ -54,12 +54,30 @@ const safeParse = (key, fallback) => { try { const v = JSON.parse(LOCAL.getItem(
 let cacheSyncFailureDetails=safeParse('context.cacheSyncFailureDetails',{});
 let cacheSyncRetryState=safeParse('context.cacheSyncRetryState',{});
 function recordInfrastructureFailure(key,tileKey,error){
- const id=key+':'+tileKey,attempt=(Number(cacheSyncRetryState[id]?.attempts)||0)+1;
- const providerDelay=Math.max(0,Number(error?.retryAfterSeconds||error?.details?.retry_after_seconds||0));
+ const id=key+':'+tileKey,attempt=(Number(cacheSyncRetryState[id]?.attempts)||0)+1,details=error?.details||{};
+ const providerErrors=Array.isArray(details.provider_errors)?details.provider_errors:[];
+ const latestProvider=providerErrors[providerErrors.length-1]||{};
+ const message=String(error?.message||error||'Unknown provider error');
+ const providerDelay=Math.max(0,Number(error?.retryAfterSeconds||details.retry_after_seconds||latestProvider.retry_after_seconds||0));
  const backoff=Math.min(900,30*Math.pow(2,Math.min(attempt-1,5)));
- const delay=Math.max(providerDelay,backoff)*(0.85+Math.random()*0.3),nextRetryAt=Date.now()+delay*1000;
- cacheSyncFailureDetails[id]=String(error?.message||error||'Unknown provider error');
- cacheSyncRetryState[id]={attempts:attempt,nextRetryAt,retryAfterSeconds:providerDelay,lastError:cacheSyncFailureDetails[id]};
+ const delay=Math.max(providerDelay,backoff*(0.85+Math.random()*0.3)),nextRetryAt=Date.now()+delay*1000;
+ cacheSyncFailureDetails[id]={
+  message,provider:details.provider||latestProvider.provider||null,
+  httpStatus:details.http_status??latestProvider.status??null,
+  contentType:details.content_type||latestProvider.content_type||null,
+  receivedBytes:Number(details.source_bytes_received??latestProvider.source_bytes_received??0),
+  declaredBytes:Number(details.source_bytes_declared??latestProvider.source_bytes_declared??0),
+  responseMs:Number(details.response_ms??latestProvider.elapsed_ms??0),
+  retryAfterSeconds:providerDelay,retryCount:Number(details.retry_count??latestProvider.retry_count??0),
+  excerpt:String(latestProvider.excerpt||details.error||'').slice(0,320),
+  providerErrors:providerErrors.slice(0,4).map(x=>({
+   provider:x.provider||null,status:x.status??null,contentType:x.content_type||null,
+   receivedBytes:Number(x.source_bytes_received)||0,declaredBytes:Number(x.source_bytes_declared)||0,
+   elapsedMs:Number(x.elapsed_ms)||0,retryAfterSeconds:Number(x.retry_after_seconds)||0,
+   error:String(x.error||'').slice(0,240),excerpt:String(x.excerpt||'').slice(0,240)
+  }))
+ };
+ cacheSyncRetryState[id]={attempts:attempt,nextRetryAt,retryAfterSeconds:providerDelay,lastError:message};
  LOCAL.setItem('context.cacheSyncFailureDetails',JSON.stringify(cacheSyncFailureDetails));
  LOCAL.setItem('context.cacheSyncRetryState',JSON.stringify(cacheSyncRetryState));
 }
@@ -486,7 +504,7 @@ async function updateCacheStatus(){
  set('cache-last-sync-data',LOCAL.getItem('context.cacheLastSync')?new Date(Number(LOCAL.getItem('context.cacheLastSync'))).toLocaleString():'Not yet synced');
  set('cache-last-attempt',LOCAL.getItem('context.cacheLastAttempt')?new Date(Number(LOCAL.getItem('context.cacheLastAttempt'))).toLocaleString():'Not yet attempted');
  set('cache-failed-count',failed.length+' failed or incomplete tile/layer checks');
- const details=safeParse('context.cacheSyncFailureDetails',{}),failText=failed.length?failed.slice(0,250).map(x=>{const split=x.indexOf(':');const key=x.slice(0,split),tile=x.slice(split+1);return key+' · '+tile+' · '+(details[x]||'No error detail recorded');}).join('\n'):'No failed or incomplete checks are recorded.';
+ const details=safeParse('context.cacheSyncFailureDetails',{}),failText=failed.length?failed.slice(0,250).map(x=>{const split=x.indexOf(':');const key=x.slice(0,split),tile=x.slice(split+1),value=details[x];if(typeof value==='string')return key+' · '+tile+' · '+value;if(!value)return key+' · '+tile+' · No error detail recorded';const providerDetails=(value.providerErrors||[]).map(p=>(p.provider||'provider')+(p.status?' HTTP '+p.status:'')+(p.error?': '+p.error:'')+(p.excerpt?' ['+p.excerpt+']':'')).join(' | ');const detail=[value.message,value.provider?'provider '+value.provider:null,value.httpStatus?'HTTP '+value.httpStatus:null,value.contentType?'type '+value.contentType:null,Number.isFinite(value.receivedBytes)?'received '+fmt(value.receivedBytes)+' B':null,value.declaredBytes?'declared '+fmt(value.declaredBytes)+' B':null,value.responseMs?fmt(value.responseMs)+' ms':null,value.retryAfterSeconds?'retry after '+fmt(value.retryAfterSeconds)+'s':null,value.excerpt,providerDetails].filter(Boolean).join(' · ');return key+' · '+tile+' · '+detail;}).join('\\n'):'No failed or incomplete checks are recorded.';
  const failList=$('cache-failed-list');if(failList)failList.textContent=failText;const failListData=$('cache-failed-list-data');if(failListData)failListData.textContent=failText;
  try{const estimate=await navigator.storage?.estimate?.();if(estimate)set('cache-origin-usage',bytesMB(estimate.usage)+' used of '+(estimate.quota/1048576).toFixed(0)+' MB estimated origin quota');}catch{}
 }
