@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Context 0.4.5 — local-first OSINT dashboard.
+"""Context 0.5.1 — local-first OSINT dashboard.
 
 Only Python's standard library is required. The server binds to loopback only.
 Public data sources are proxied with caching and explicit attribution metadata.
@@ -31,9 +31,12 @@ from typing import Any, Callable
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
 DATA_DIR.mkdir(exist_ok=True)
+CELESTRAK_CACHE_DIR = DATA_DIR / "celestrak-cache"
+CELESTRAK_CACHE_DIR.mkdir(exist_ok=True)
+CELESTRAK_CACHE_TTL = 2 * 60 * 60 + 5 * 60
 HOST = os.environ.get("CONTEXT_HOST", "127.0.0.1")
 PORT = int(os.environ.get("CONTEXT_PORT", "8787"))
-USER_AGENT = "ContextLocal/0.4.5 (personal research dashboard; local installation)"
+USER_AGENT = "ContextLocal/0.5.1 (personal research dashboard; local installation)"
 CACHE: dict[str, dict[str, Any]] = {}
 CACHE_LOCK = threading.RLock()
 DB_PATH = DATA_DIR / "context.sqlite3"
@@ -568,33 +571,82 @@ def load_aircraft(lat: float, lon: float, radius: int) -> dict[str, Any]:
     raise RuntimeError("All public aircraft sources failed: " + " | ".join(errors))
 
 
-def load_satellites() -> dict[str, Any]:
-    groups = {"stations": "https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=JSON",
-              "visual": "https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=JSON"}
-    results: dict[str, list[dict[str, Any]]] = {}
-    errors: list[str] = []
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        futures = {group: pool.submit(fetch_json, url, 40) for group, url in groups.items()}
-        for group, future in futures.items():
-            try:
-                data = future.result()
-                results[group] = data if isinstance(data, list) else []
-            except Exception as exc:
-                errors.append(f"{group}: {exc}")
-                results[group] = []
-    merged: dict[str, dict[str, Any]] = {}
-    for group, rows in results.items():
-        for row in rows:
-            norad = row.get("NORAD_CAT_ID") or row.get("OBJECT_ID") or row.get("OBJECT_NAME")
-            if not norad:
+def _parse_celestrak_omm_csv(raw: bytes, group: str) -> list[dict[str, Any]]:
+    text = raw.decode("utf-8-sig", errors="replace")
+    reader = csv.DictReader(io.StringIO(text))
+    if not reader.fieldnames or "OBJECT_NAME" not in reader.fieldnames or "EPOCH" not in reader.fieldnames:
+        raise RuntimeError("CelesTrak CSV did not contain the expected OMM column headings.")
+    integer_fields = {"NORAD_CAT_ID", "ELEMENT_SET_NO", "REV_AT_EPOCH", "EPHEMERIS_TYPE"}
+    float_fields = {"MEAN_MOTION", "ECCENTRICITY", "INCLINATION", "RA_OF_ASC_NODE", "ARG_OF_PERICENTER", "MEAN_ANOMALY", "BSTAR", "MEAN_MOTION_DOT", "MEAN_MOTION_DDOT"}
+    items: list[dict[str, Any]] = []
+    for row in reader:
+        item: dict[str, Any] = {}
+        for key, raw_value in row.items():
+            if not key or raw_value is None:
                 continue
-            item = dict(row)
+            value = raw_value.strip()
+            if not value:
+                continue
+            try:
+                if key in integer_fields:
+                    item[key] = int(float(value))
+                elif key in float_fields:
+                    item[key] = float(value)
+                else:
+                    item[key] = value
+            except (TypeError, ValueError):
+                item[key] = value
+        if item.get("OBJECT_NAME") and item.get("EPOCH") and item.get("NORAD_CAT_ID") is not None:
             item["_context_group"] = group
-            merged[str(norad)] = item
-    items = list(merged.values())
-    if not items:
-        raise RuntimeError("CelesTrak returned no station or visual-satellite orbital elements. " + "; ".join(errors))
-    return {"status": "live", "source": "CelesTrak GP/OMM data", "source_url": "https://celestrak.org/NORAD/elements/", "retrieved_at": utc_now(), "count": len(items), "items": items, "coverage": "Space stations plus the visual-satellite catalogue. Positions are calculated locally using SGP4/SDP4 from public orbital elements, not radar observations.", "warnings": errors}
+            items.append(item)
+    return items
+
+
+def load_satellite_group(group: str = "stations") -> dict[str, Any]:
+    group = (group or "stations").strip().lower()
+    if group not in {"stations", "visual"}:
+        raise ValueError("Satellite group must be stations or visual.")
+    cache_path = CELESTRAK_CACHE_DIR / f"{group}.json"
+    now = time.time()
+    cached_payload: dict[str, Any] | None = None
+    if cache_path.exists():
+        try:
+            cached_payload = json.loads(cache_path.read_text(encoding="utf-8"))
+            fetched_at = float(cached_payload.get("fetched_at_epoch") or 0)
+            age = max(0, int(now - fetched_at))
+            if isinstance(cached_payload.get("items"), list) and fetched_at and age < CELESTRAK_CACHE_TTL:
+                out = dict(cached_payload)
+                out.update(status="cached", cache="persistent", cache_age_seconds=age)
+                return out
+        except Exception:
+            cached_payload = None
+    url = f"https://celestrak.org/NORAD/elements/gp.php?GROUP={group.upper()}&FORMAT=CSV"
+    try:
+        raw = fetch_bytes(url, timeout=45, accept="text/csv, text/plain;q=0.9, */*;q=0.5", max_bytes=25_000_000)
+        items = _parse_celestrak_omm_csv(raw, group)
+        if not items:
+            raise RuntimeError(f"CelesTrak returned no OMM records for the {group} group.")
+        payload = {
+            "status": "live", "cache": "updated", "group": group,
+            "source": "CelesTrak GP/OMM CSV", "source_url": "https://celestrak.org/NORAD/elements/",
+            "source_format": "OMM CSV converted to OMM objects", "retrieved_at": utc_now(),
+            "fetched_at_epoch": now, "source_bytes": len(raw),
+            "cache_bytes": len(json.dumps(items, ensure_ascii=False, separators=(",", ":")).encode("utf-8")),
+            "count": len(items), "items": items,
+            "coverage": "Orbital positions are calculated locally using SGP4/SDP4 from public OMM elements; they are not radar observations."
+        }
+        temporary = cache_path.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        os.replace(temporary, cache_path)
+        payload["cache_age_seconds"] = 0
+        return payload
+    except Exception as exc:
+        if cached_payload and isinstance(cached_payload.get("items"), list):
+            age = max(0, int(now - float(cached_payload.get("fetched_at_epoch") or now)))
+            out = dict(cached_payload)
+            out.update(status="stale", cache="persistent-stale", cache_age_seconds=age, warning=f"CelesTrak refresh failed; retained last successful {group} catalogue: {exc}")
+            return out
+        raise RuntimeError(f"CelesTrak {group} catalogue unavailable: {exc}") from exc
 
 
 def load_crypto_markets() -> dict[str, Any]:
@@ -1176,7 +1228,7 @@ init_db()
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ContextLocal/0.4.5"
+    server_version = "ContextLocal/0.5.1"
 
     def log_message(self, fmt: str, *args):
         print(f"[{utc_now()}] {self.address_string()} {fmt % args}")
@@ -1200,7 +1252,7 @@ class Handler(BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
         try:
             if path == "/api/health":
-                self.send_json({"status": "ok", "app": "Context", "version": "0.4.5", "time": utc_now()}); return
+                self.send_json({"status": "ok", "app": "Context", "version": "0.5.1", "time": utc_now()}); return
             if path == "/api/sources":
                 self.send_json({"status": "ok", "count": len(SOURCES), "items": SOURCES}); return
             if path == "/api/earthquakes":
@@ -1233,7 +1285,8 @@ class Handler(BaseHTTPRequestHandler):
                 key = f"aircraft-{round(lat,1)}-{round(lon,1)}-{radius}"
                 self.send_json(cached(key, 30, lambda: load_aircraft(lat, lon, radius))); return
             if path == "/api/satellites":
-                self.send_json(cached("satellites-stations", 14400, load_satellites)); return
+                group = (qs.get("group") or ["stations"])[0]
+                self.send_json(load_satellite_group(group)); return
             if path == "/api/crypto":
                 self.send_json(cached("crypto-markets", 20, load_crypto_markets)); return
             if path == "/api/fx":
@@ -1334,7 +1387,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     print("=" * 58)
-    print(" CONTEXT 0.4.5 — LOCAL OSINT DASHBOARD")
+    print(" CONTEXT 0.5.1 — LOCAL OSINT DASHBOARD")
     print(f" Local address: http://{HOST}:{PORT}")
     print(" Stop with Ctrl+C. The server is bound to this computer only.")
     print("=" * 58)
