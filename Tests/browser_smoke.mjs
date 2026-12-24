@@ -132,6 +132,12 @@ try {
       status: "live", count: 2,
       items: [{ iso_code: "USD", name: "US Dollar" }, { iso_code: "UGX", name: "Ugandan Shilling" }],
     };
+    else if (path === "/api/weather") body = {
+      status: "live", data: {
+        current: { temperature_2m: 25, apparent_temperature: 26, relative_humidity_2m: 70, wind_speed_10m: 10, wind_gusts_10m: 14, weather_code: 1, time: "2026-12-24T06:00" },
+        daily: { temperature_2m_max: [28], temperature_2m_min: [21], precipitation_probability_max: [20] },
+      },
+    };
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
 
@@ -197,6 +203,20 @@ try {
   await page.locator("#jump-space-station").click();
   await page.waitForTimeout(150);
   assert.ok((await page.locator("#station-finder-selected").innerText()).includes("ISS (ZARYA)"));
+
+  // Point Weather must remain callable in the core MVP.
+  await page.locator("#weather-at-centre").click({ noWaitAfter: true });
+  await page.waitForFunction(() => document.querySelector("#weather-summary")?.textContent.includes("25°"), { timeout: 5000 });
+  assert.ok(apiRequests.some(x => x.path === "/api/weather"), "Point Weather must request a forecast for the map centre.");
+
+  // A deferred infrastructure retry must not delete or overwrite existing cache records.
+  const preservedMarker = await page.evaluate(async () => {
+    const key = "infra:power-plants:mvp-preservation";
+    await cachePut(key, { marker: "preserve-existing-cache", geojson: { type: "FeatureCollection", features: [] } });
+    await refreshDataCache();
+    return (await cacheGet(key))?.value?.marker || null;
+  });
+  assert.equal(preservedMarker, "preserve-existing-cache", "The MVP infrastructure gate must preserve existing IndexedDB records.");
 
   // The accepted default dashboard layout must expose independent widget controls.
   const counters = page.locator("#dashboard-metrics .metric-chip");
@@ -350,17 +370,21 @@ try {
 
   // Exercise every remaining primary navigation view and its principal UI surface.
   const remainingViews = ["research", "commodities", "finances", "news", "sources"];
+  const initialDocumentUrl = page.url();
+  const mainFrameNavigations = [];
+  page.on("framenavigated", frame => { if (frame === page.mainFrame()) mainFrameNavigations.push(frame.url()); });
   for (const view of remainingViews) {
     const navTarget = page.locator(`.nav-item[data-view="${view}"]`);
-    if (view === "news") {
-      const hitTest = await navTarget.evaluate(el => { const r = el.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y); return { rect: { x: r.x, y: r.y, width: r.width, height: r.height }, hit: hit ? { tag: hit.tagName, id: hit.id, className: String(hit.className || ""), pointerEvents: getComputedStyle(hit).pointerEvents, zIndex: getComputedStyle(hit).zIndex } : null, target: { pointerEvents: getComputedStyle(el).pointerEvents, zIndex: getComputedStyle(el).zIndex }, activeElement: document.activeElement?.outerHTML?.slice(0, 240) }; });
-      console.log(JSON.stringify({ newsNavigationHitTest: hitTest }));
-    }
-    await navTarget.click();
-    await page.waitForTimeout(80);
+    const hitTest = await navTarget.evaluate(el => { const r = el.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y); return { rect: { x: r.x, y: r.y, width: r.width, height: r.height }, hit: hit ? { tag: hit.tagName, id: hit.id, className: String(hit.className || ""), pointerEvents: getComputedStyle(hit).pointerEvents, zIndex: getComputedStyle(hit).zIndex } : null, target: { pointerEvents: getComputedStyle(el).pointerEvents, zIndex: getComputedStyle(el).zIndex }, activeElement: document.activeElement?.outerHTML?.slice(0, 240) }; });
+    console.log(JSON.stringify({ navigationHitTest: { view, ...hitTest } }));
+    // These are SPA view switches, not document navigations. Do not make Playwright wait for a full-page navigation.
+    await navTarget.click({ noWaitAfter: true });
+    await page.waitForFunction(viewName => document.querySelector("#view-" + viewName)?.classList.contains("active"), view);
+    assert.equal(page.url(), initialDocumentUrl, `Switching to ${view} must not navigate away from the local application document.`);
     assert.ok(await page.locator("#view-" + view).evaluate(el => el.classList.contains("active")),
       `Primary view ${view} must become active after its navigation control is clicked.`);
   }
+  assert.deepEqual(mainFrameNavigations, [], "Primary navigation must remain within the single-page application.");
   assert.ok((await page.locator("#commodity-progress-eta").innerText()).length > 0,
     "Commodities must display its progress/ETA state.");
   await page.waitForFunction(() => document.querySelector("#fx-catalogue-status")?.textContent.includes("189") ||
