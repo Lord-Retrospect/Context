@@ -20,7 +20,7 @@ import ssl
 import socket
 import zipfile
 import xml.etree.ElementTree as ET
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -1476,7 +1476,7 @@ def _split_is_allowed(bbox: tuple[float, float, float, float]) -> bool:
     return (east - west) > MIN_OVERPASS_TILE_WIDTH and (north - south) > MIN_OVERPASS_TILE_HEIGHT
 
 
-def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> dict[str, Any]:
+def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, float]) -> dict[str, Any]:
     if layer not in INFRA_LAYER_TAGS:
         raise ValueError("Unknown infrastructure layer.")
     west, south, east, north = bbox
@@ -1583,6 +1583,37 @@ def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> 
             "feature_count": len(features), "count": len(features), "empty_result": len(features) == 0,
             "geojson": geojson, "provider_errors": provider_errors,
             "coverage": "Mapped OpenStreetMap features in the requested bounds; completeness varies by location."}
+
+
+# Coalesce concurrent requests for the same infrastructure layer and tile.
+# This is process-local single-flight deduplication; it does not persist results
+# or replace the browser's validated IndexedDB cache.
+_INFRA_INFLIGHT_LOCK = threading.Lock()
+_INFRA_INFLIGHT: dict[tuple[str, tuple[float, float, float, float]], Future] = {}
+
+
+def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> dict[str, Any]:
+    key = (str(layer), tuple(round(float(value), 5) for value in bbox))
+    with _INFRA_INFLIGHT_LOCK:
+        future = _INFRA_INFLIGHT.get(key)
+        owner = future is None
+        if owner:
+            future = Future()
+            _INFRA_INFLIGHT[key] = future
+    if not owner:
+        return future.result()
+    try:
+        result = _load_infrastructure_uncached(layer, bbox)
+        future.set_result(result)
+        return result
+    except BaseException as exc:
+        future.set_exception(exc)
+        raise
+    finally:
+        with _INFRA_INFLIGHT_LOCK:
+            if _INFRA_INFLIGHT.get(key) is future:
+                del _INFRA_INFLIGHT[key]
+
 
 def load_peeringdb_facility(name: str) -> dict[str, Any]:
     name = (name or "").strip()[:100]
