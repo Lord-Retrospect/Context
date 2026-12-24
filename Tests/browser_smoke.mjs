@@ -154,7 +154,23 @@ try {
     });
   });
 
-  await page.addInitScript(() => localStorage.setItem("context.layerEnabled", JSON.stringify({ "power-plants": true })));
+  await page.addInitScript(() => {
+    localStorage.setItem("context.layerEnabled", JSON.stringify({ "power-plants": true }));
+    // Keep deterministic UI tests independent of external exchange WebSocket availability.
+    class MockWebSocket {
+      static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
+      constructor(url) {
+        this.url = url; this.readyState = MockWebSocket.CONNECTING;
+        this.onopen = null; this.onmessage = null; this.onerror = null; this.onclose = null;
+        setTimeout(() => { if (this.readyState === MockWebSocket.CONNECTING) { this.readyState = MockWebSocket.OPEN; this.onopen?.({ target: this }); } }, 0);
+      }
+      send() {}
+      close() { if (this.readyState === MockWebSocket.CLOSED) return; this.readyState = MockWebSocket.CLOSED; this.onclose?.({ target: this }); }
+      addEventListener(type, callback) { this["on" + type] = callback; }
+      removeEventListener() {}
+    }
+    Object.defineProperty(window, "WebSocket", { value: MockWebSocket, configurable: true });
+  });
   await page.goto(base, { waitUntil: "domcontentloaded", timeout: 60_000 });
   try {
     await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
