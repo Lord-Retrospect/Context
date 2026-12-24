@@ -641,7 +641,7 @@ def load_satellite_group(group: str = "stations") -> dict[str, Any]:
                 return out
         except Exception:
             cached_payload = None
-        if cached_payload and cached_payload.get("schema_version") != 2:
+        if cached_payload and (cached_payload.get("schema_version") != 2 or not valid_omm):
             cached_payload = None
     url = f"https://celestrak.org/NORAD/elements/gp.php?GROUP={group.upper()}&FORMAT=CSV"
     try:
