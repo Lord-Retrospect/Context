@@ -114,7 +114,7 @@ try {
   const consoleWarnings = [];
   const failedRequests = [];
   const apiRequests = [];
-  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("pageerror", error => pageErrors.push({ message: error.message, stack: error.stack || null }));
   page.on("console", message => {
     if (message.type() === "error") consoleErrors.push(message.text());
     if (message.type() === "warning") consoleWarnings.push(message.text());
