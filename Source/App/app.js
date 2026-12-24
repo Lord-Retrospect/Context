@@ -26,7 +26,7 @@ function installPersistentMapTileCache(){
   const provider=mapTileProvider(remote);
   if(!provider)throw new Error('Unregistered map tile provider.');
   const policy=MAP_TILE_CACHE_POLICY[provider],key=`maptile:${remote}`,cached=await cacheGet(key),now=Date.now();
-  if(cached?.value?.bytes&&cached.value.expiresAt>now)return{data:cached.value.bytes};
+  if(cached?.value?.bytes&&cached.value.version===policy.version&&cached.value.expiresAt>now)return{data:cached.value.bytes};
   try{
    const response=await fetch(remote,{signal:abortController?.signal,mode:'cors',credentials:'omit'});
    if(!response.ok)throw new Error(`Tile request failed: HTTP ${response.status}`);
@@ -98,7 +98,7 @@ const state = {
   feeds:{earthquake:[],'natural-event':[],'conflict-event':[],'weather-alert':[],aircraft:[],satellite:[]},
   layerEnabled:{earthquake:true,'natural-event':true,'conflict-event':true,'weather-alert':false,aircraft:false,satellite:false,...safeParse('context.layerEnabled',{})},
   layerColors:{...defaultLayerColors,...safeParse('context.layerColors',{})},
-  layerOpacity:safeParse('context.layerOpacity',{}), infrastructure:{}, infraBounds:{}, infraLoading:new Set(), infraTileCache:{}, mapItemsByKey:new Map(), mapRenderSeq:0,
+  layerOpacity:safeParse('context.layerOpacity',{}), infrastructure:{}, infraBounds:{}, infraTileCache:{}, mapItemsByKey:new Map(), mapRenderSeq:0,
   sourceList:[],countries:[],countryMetrics:{},worldMetrics:{},
   map:{lat:5,lon:18,zoom:2,mode:'pan',instance:null,markers:[],loaded:false,style:'dark',language:'en',satellite:false,terrain:false,bathymetry:safeParse('context.bathymetry',false),globe:false,drawStart:null,previewCircle:null},
   circles:safeParse('context.circles',[]),lastMapPoint:{lat:5,lon:18},
@@ -282,10 +282,8 @@ function infrastructureTileKey(tile){
  const clean=value=>Number(value).toFixed(4).replace(/\.?0+$/,'');
  return [tile.west,tile.south,tile.east,tile.north].map(clean).join('_');
 }
-async function loadInfrastructureTile(key,tile,force=false){
+async function _loadInfrastructureTileOnce(key,tile,force=false){
  const tileKey=infrastructureTileKey(tile),cacheKey='infra:'+key+':'+tileKey;
- if(state.infraLoading.has(cacheKey))return{ok:false,duplicate:true};
- state.infraLoading.add(cacheKey);
  try{
   const cached=await cacheGet(cacheKey);
   if(cached?.value?.geojson){
@@ -315,7 +313,20 @@ async function loadInfrastructureTile(key,tile,force=false){
  }catch(error){
   recordInfrastructureFailure(key,tileKey,error);console.warn('Infrastructure tile sync failed',key,tileKey,error);
   return{ok:false,error,sourceBytes:Number(error?.details?.source_bytes)||0,upstreamBytes:0,localResponseBytes:Number(error?.details?._contextTransportBytes)||0,provider:error?.details?.provider||'—'};
- }finally{state.infraLoading.delete(cacheKey);}
+}
+const infrastructureTilePromises=new Map();
+async function loadInfrastructureTile(key,tile,force=false){
+ const tileKey=infrastructureTileKey(tile),cacheKey='infra:'+key+':'+tileKey;
+ const existing=infrastructureTilePromises.get(cacheKey);
+ if(existing){
+  const result=await existing;
+  if(force&&result.cached)return _loadInfrastructureTileOnce(key,tile,true);
+  return result;
+ }
+ const promise=_loadInfrastructureTileOnce(key,tile,force);
+ infrastructureTilePromises.set(cacheKey,promise);
+ try{return await promise;}
+ finally{if(infrastructureTilePromises.get(cacheKey)===promise)infrastructureTilePromises.delete(cacheKey);}
 }
 async function loadInfrastructure(key,force=false,allowDisabled=false){
  if(!state.layerEnabled[key]&&!force&&!allowDisabled)return false;
