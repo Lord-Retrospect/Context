@@ -123,10 +123,22 @@ try {
     if (path === "/api/health") body = { status: "ok", version: "0.5.1" };
     else if (path === "/api/countries") body = {
       status: "live", count: 1,
-      items: [{ code: "UGA", name: "Uganda", region: "Sub-Saharan Africa", income: "Low income", capital: "Kampala" }],
+      items: [
+        { code: "UGA", name: "Uganda", region: "Sub-Saharan Africa", income: "Low income", capital: "Kampala" },
+        { code: "PAK", name: "Pakistan", region: "South Asia", income: "Lower middle income", capital: "Islamabad" },
+        { code: "TUR", name: "Türkiye", region: "Europe & Central Asia", income: "Upper middle income", capital: "Ankara" },
+        { code: "SAU", name: "Saudi Arabia", region: "Middle East & North Africa", income: "High income", capital: "Riyadh" },
+      ],
     };
     else if (path === "/api/indicators") body = metricsFor(url.searchParams.get("country") || "WLD");
-    else if (path === "/api/satellites") body = { status: "live", group: "stations", items: [stationOmm], source_bytes: 2814, cache: "provider response" };
+    else if (path === "/api/satellites") {
+      const group = url.searchParams.get("group") || "stations";
+      body = { status: "live", group, items: [{ ...stationOmm, OBJECT_NAME: group === "stations" ? "ISS (ZARYA)" : "TEST VISUAL SATELLITE", NORAD_CAT_ID: group === "stations" ? 25544 : 43210 }], source_bytes: 2814, cache: "provider response" };
+    } else if (path === "/api/earthquakes") body = { status: "live", count: 1, items: [{ id: "eq-test-1", kind: "earthquake", title: "Test earthquake", lat: 5.2, lon: 18.2, magnitude: 4.2, time: "2026-12-24T06:00:00Z" }] };
+    else if (path === "/api/natural-events") body = { status: "live", count: 1, items: [{ id: "nat-test-1", kind: "natural-event", title: "Test natural event", lat: 5.3, lon: 18.3, time: "2026-12-24T06:00:00Z" }] };
+    else if (path === "/api/weather-alerts") body = { status: "live", count: 1, items: [{ id: "weather-test-1", kind: "weather-alert", title: "Test weather alert", lat: 5.4, lon: 18.4, time: "2026-12-24T06:00:00Z" }] };
+    else if (path === "/api/conflicts") body = { status: "live", count: 1, items: [{ id: "conflict-test-1", kind: "conflict-event", title: "Test conflict record", country: "Uganda", lat: 5.5, lon: 18.5, date: "2026-12-24" }] };
+    else if (path === "/api/aircraft") body = { status: "live", count: 1, items: [{ id: "aircraft-test-1", kind: "aircraft", callsign: "TEST01", lat: 5.6, lon: 18.6, heading: 90, track: 90, altitude: 12000 }] };
     else if (path === "/api/sources") body = { status: "live", count: 0, items: [] };
     else if (path === "/api/fx-currencies") body = {
       status: "live", count: 2,
@@ -404,6 +416,21 @@ try {
   await page.locator("#stats-country").selectOption("WLD");
   await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("World"));
   assert.ok(apiRequests.some(x => x.path === "/api/indicators" && x.query.includes("country=WLD")));
+  assert.match(await page.locator("#statistics-country-brief").innerText(), /Global aggregate/);
+  const chartInteraction = await page.locator("#indicator-chart svg").evaluate(svg => ({
+    cursor: getComputedStyle(svg).cursor,
+    axisLabels: [...svg.querySelectorAll("text")].map(x => x.textContent),
+    viewBox: svg.getAttribute("viewBox"),
+  }));
+  assert.equal(chartInteraction.cursor, "crosshair", "Statistics chart should signal precise hover inspection with a crosshair cursor.");
+  assert.ok(chartInteraction.axisLabels.includes("Year"), "Statistics chart must label its X axis.");
+  assert.ok(chartInteraction.axisLabels.includes("people"), "Statistics chart must label its Y axis with the indicator unit.");
+  assert.ok(chartInteraction.axisLabels.some(x => /[KMB]/.test(x)), "Large Y-axis values should use compact labels to avoid crowding the unit label.");
+  await page.locator("#stats-country").selectOption("PAK");
+  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("Pakistan"));
+  assert.match(await page.locator("#statistics-country-brief").innerText(), /Pakistan|Joint Defence Agreement|Türkiye|Saudi Arabia/);
+  await page.locator("#stats-country").selectOption("WLD");
+  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("World"));
 
   // Exercise every remaining primary navigation view and its principal UI surface.
   const remainingViews = ["research", "commodities", "finances", "news", "sources"];
@@ -434,6 +461,12 @@ try {
   await page.waitForFunction(() => document.querySelector("#view-overview")?.classList.contains("active"));
 
   // Return to the map and exercise camera movement; the previous infraMoveTimer failure must not recur.
+  await page.locator('.nav-item[data-view="sources"]').click();
+  await page.waitForFunction(() => document.querySelector("#cache-sync-layer-breakdown")?.textContent.includes("Power plants"));
+  assert.ok((await page.locator("#cache-sync-layer-breakdown").innerText()).includes("Features"));
+  assert.ok((await page.locator("#cache-sync-layer-breakdown").innerText()).includes("Tile records"));
+  assert.equal(await page.locator("#view-overview #cache-sync-layer-breakdown").count(), 0,
+    "Detailed cache payload and layer diagnostics must not appear on the Situation Map.");
   await page.locator('.nav-item[data-view="overview"]').click();
   const canvas = page.locator("#maplibre-map canvas").first();
   const box = await canvas.boundingBox();
@@ -457,7 +490,10 @@ try {
     independentReportPanels: await reportPanels.count(),
     reportResizeResults,
     reportOrderAfterMove,
-    statisticsCountrySwitch: ["UGA", "WLD"],
+    statisticsCountrySwitch: ["UGA", "WLD", "PAK"],
+    statisticsChartCursor: chartInteraction.cursor,
+    statisticsCountryBrief: true,
+    mapCoreFeedsFixtureCount: await page.locator("#mapped-count").innerText(),
     stationFinder: await page.locator("#station-finder-selected").innerText(),
     mapCameraMovement: "passed",
     pageErrors,
