@@ -481,12 +481,12 @@ try {
   await page.locator("#stats-country").selectOption("WLD");
   await page.waitForTimeout(25);
   await page.locator("#stats-country").selectOption("UGA");
-  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("Uganda"));
+  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("Uganda"), null, { timeout: 15_000 });
   await page.waitForTimeout(450);
   assert.ok((await page.locator("#chart-title").textContent())?.includes("Uganda"),
     "A late World response must not overwrite the latest selected country's chart.");
   await page.locator("#stats-country").selectOption("WLD");
-  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("World"));
+  await page.waitForFunction(() => document.querySelector("#chart-title")?.textContent.includes("World"), null, { timeout: 15_000 });
 
   // Exercise every remaining primary navigation view and its principal UI surface.
   const remainingViews = ["research", "commodities", "finances", "news", "sources"];
