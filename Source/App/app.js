@@ -951,9 +951,10 @@ function renderIndicatorSourceNote(host,metric){const panel=host?.parentElement;
 function drawIndicatorChart(metric, hostId, countryName) {
   const host = $(hostId); host.replaceChildren();
   if (!metric || !metric.series?.length) { host.innerHTML = `<div class="empty-state">${metric?.error ? 'Provider error: '+escapeHTML(metric.error) : 'No historical observations are available for this indicator.'}</div>`; renderIndicatorSourceNote(host,metric); return; }
-  const w=1000,h=300,pad={l:128,r:34,t:20,b:58},values=metric.series.map(x=>Number(x.value)).filter(Number.isFinite);
+  const series=metric.series.filter(x=>Number.isFinite(Number(x.value)));if(!series.length){host.innerHTML='<div class="empty-state">No numeric observations are available for this indicator.</div>';renderIndicatorSourceNote(host,metric);return;}
+  const w=1000,h=300,pad={l:128,r:34,t:20,b:58},values=series.map(x=>Number(x.value));
   let min=Math.min(...values),max=Math.max(...values);if(min===max){min-=1;max+=1;}
-  const pts=metric.series.map((p,i)=>({x:pad.l+(i/Math.max(1,metric.series.length-1))*(w-pad.l-pad.r),y:pad.t+(1-(Number(p.value)-min)/(max-min))*(h-pad.t-pad.b),year:p.year,value:p.value}));
+  const pts=series.map((p,i)=>({x:pad.l+(i/Math.max(1,series.length-1))*(w-pad.l-pad.r),y:pad.t+(1-(Number(p.value)-min)/(max-min))*(h-pad.t-pad.b),year:p.year,value:p.value}));
   const line=pts.map((p,i)=>`${i?'L':'M'}${p.x},${p.y}`).join(' ');
   const svg=svgNode('svg',{class:'statistics-chart-svg',viewBox:`0 0 ${w} ${h}`,role:'img','aria-label':`${metric.label} in ${countryName}; horizontal axis year; vertical axis ${metric.unit}`});
   const formatAxis=value=>Math.abs(value)>=10000?new Intl.NumberFormat('en-US',{notation:'compact',maximumSignificantDigits:3}).format(value):Number(value).toLocaleString('en-US',{maximumFractionDigits:2});
