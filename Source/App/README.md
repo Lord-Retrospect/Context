@@ -9,6 +9,19 @@
 
 The application uses `http://127.0.0.1:8787`. Keep the same Edge browser profile and origin to retain the geographic IndexedDB cache. Preserve the existing `data` directory, SQLite records, browser storage and saved layer selections. The 0.5.1 update adds a separate saved sub-window layout record and does not require clearing the browser cache. Do not clear site data or initiate a full-world synchronisation during an upgrade.
 
+## 0.5.1 core MVP validation candidate
+
+This candidate is intentionally scoped to the first core-MVP acceptance stage:
+
+- Active feeds: earthquakes, natural events, conflict records, global weather alerts, aircraft and tracked orbital objects.
+- Point Weather remains available.
+- The Space Station Finder station catalogue loads independently of the visual satellite catalogue. Visual satellite data is requested only when the tracked-satellite layer is enabled.
+- Energy, communications and transport infrastructure acquisition is **deferred** in this candidate. Infrastructure controls remain visible but are labelled DEFERRED and disabled. Automatic, scheduled, manual and internal infrastructure data loaders are gated off; this candidate sends no Overpass infrastructure requests.
+- Existing infrastructure cache records and saved layer selections are retained. Do not delete them or clear browser storage. Deferred layers will be reintroduced incrementally after core-MVP acceptance.
+- This is a validation candidate for user testing, not the final accepted 0.5.1 release. Do not initiate a full-world sync.
+
+
+
 ## 0.4.4 changes
 - Added a determinate Data Synchronisation progress bar with category/tile status, percentage and a live estimated remaining time based on observed processing rate. Completion and failure summaries are retained in local browser storage.
 - Kept geographic infrastructure data in the browser's IndexedDB cache. Cached tile data is displayed while a refresh runs. A tile is replaced only after a valid new response is received; failed or interrupted requests leave the previous cached tile intact. Successful refreshes compare returned feature collections with the previous cached collection before recording whether the tile changed.
