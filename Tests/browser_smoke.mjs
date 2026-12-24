@@ -344,8 +344,9 @@ try {
   const remainingViews = ["research", "commodities", "finances", "news", "sources"];
   for (const view of remainingViews) {
     await page.locator(`.nav-item[data-view="${view}"]`).click();
-    await page.waitForFunction(id => document.querySelector("#view-" + id)?.classList.contains("active"), view);
-    assert.equal(await page.locator("#view-" + view).count(), 1, `Primary view ${view} must remain mounted.`);
+    await page.waitForTimeout(80);
+    assert.ok(await page.locator("#view-" + view).evaluate(el => el.classList.contains("active")),
+      `Primary view ${view} must become active after its navigation control is clicked.`);
   }
   assert.ok((await page.locator("#commodity-progress-eta").innerText()).length > 0,
     "Commodities must display its progress/ETA state.");
