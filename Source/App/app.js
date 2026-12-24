@@ -872,12 +872,11 @@ async function prefetchOpenFreeMapArea(statusNode){
  const tileY=(lat,z)=>Math.floor((1-Math.asinh(Math.tan(clampLat(lat)*Math.PI/180))/Math.PI)/2*Math.pow(2,z));
  const segments=bounds.getWest()<=bounds.getEast()?[[bounds.getWest(),bounds.getEast()]]:[[bounds.getWest(),180],[-180,bounds.getEast()]];
  const urls=new Set();
- for(let z=minZoom;z<=maxZoom;z++){
+ tileZoomLoop:for(let z=minZoom;z<=maxZoom;z++){
   const n=Math.pow(2,z),y0=Math.max(0,Math.min(n-1,tileY(bounds.getNorth(),z))),y1=Math.max(0,Math.min(n-1,tileY(bounds.getSouth(),z)));
   for(const [west,east] of segments){const x0=Math.max(0,Math.min(n-1,tileX(west,z))),x1=Math.max(0,Math.min(n-1,tileX(east,z)));
-   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(const template of tileTemplates){const url=template.replaceAll('{-y}',String(n-1-y)).replaceAll('{z}',String(z)).replaceAll('{x}',String(x)).replaceAll('{y}',String(y));urls.add(url);if(urls.size>=3000)break;}
+   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(const template of tileTemplates){const url=template.replaceAll('{-y}',String(n-1-y)).replaceAll('{z}',String(z)).replaceAll('{x}',String(x)).replaceAll('{y}',String(y));urls.add(url);if(urls.size>=3000)break tileZoomLoop;}
   }
-  if(urls.size>=3000)break;
  }
  const tileUrls=[...urls];result.tilesConsidered=tileUrls.length;result.limitReached=tileUrls.length>=3000;
  const policy=MAP_TILE_CACHE_POLICY.openfreemap,limit=50*1024*1024;
