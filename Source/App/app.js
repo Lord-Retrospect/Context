@@ -307,15 +307,17 @@ function removeDeferredInfrastructureMapLayers(){
 }
 async function clearDeferredInfrastructureCache(){
  if(MVP_INFRASTRUCTURE_ENABLED)return{removed:0,skipped:true};
- const marker='context.0.6.infrastructure-cache-cleanup';
- if(LOCAL.getItem(marker)==='complete'){removeDeferredInfrastructureMapLayers();return{removed:0,alreadyComplete:true};}
- const db=await openCacheDB();
- const rows=await new Promise((resolve,reject)=>{const request=db.transaction(CACHE_STORE).objectStore(CACHE_STORE).getAll();request.onsuccess=()=>resolve(request.result||[]);request.onerror=()=>reject(request.error);});
- const staleKeys=rows.filter(row=>{const parts=String(row.key||'').split(':');return parts[0]==='infra'&&parts.length>=3&&INFRA_KEYS.has(parts[1]);}).map(row=>row.key);
- if(staleKeys.length){
-  await new Promise((resolve,reject)=>{const tx=db.transaction(CACHE_STORE,'readwrite'),store=tx.objectStore(CACHE_STORE);for(const key of staleKeys)store.delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Infrastructure cache cleanup was aborted.'));});
+ const marker='context.0.6.infrastructure-cache-cleanup',alreadyComplete=LOCAL.getItem(marker)==='complete';
+ let removed=0;
+ if(!alreadyComplete){
+  const db=await openCacheDB();
+  try{
+   const rows=await new Promise((resolve,reject)=>{const request=db.transaction(CACHE_STORE).objectStore(CACHE_STORE).getAll();request.onsuccess=()=>resolve(request.result||[]);request.onerror=()=>reject(request.error);});
+   const staleKeys=rows.filter(row=>{const parts=String(row.key||'').split(':');return parts[0]==='infra'&&parts.length>=3&&INFRA_KEYS.has(parts[1]);}).map(row=>row.key);
+   if(staleKeys.length)await new Promise((resolve,reject)=>{const tx=db.transaction(CACHE_STORE,'readwrite'),store=tx.objectStore(CACHE_STORE);for(const key of staleKeys)store.delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Infrastructure cache cleanup was aborted.'));});
+   removed=staleKeys.length;
+  }finally{db.close();}
  }
- db.close();
  for(const key of INFRA_KEYS)state.layerEnabled[key]=false;
  persistMapSettings();
  for(const storageKey of ['context.cacheSyncRetryState','context.cacheSyncFailureDetails']){
@@ -324,8 +326,10 @@ async function clearDeferredInfrastructureCache(){
   LOCAL.setItem(storageKey,JSON.stringify(next));
  }
  removeDeferredInfrastructureMapLayers();
+ renderLayerControls();
+ renderMapLegend();
  LOCAL.setItem(marker,'complete');
- return{removed:staleKeys.length};
+ return{removed,alreadyComplete};
 }
 async function restoreInfrastructureCache(){
  // 0.6 removes only the obsolete infrastructure dataset records; raster and core-feed caches remain intact.
@@ -699,7 +703,7 @@ async function runInfrastructurePrefetch(requestedLayers=null){
  return infrastructureSyncPromise;
 }
 async function refreshDataCache(){
- const btn=$('refresh-data-cache');if(!MVP_INFRASTRUCTURE_ENABLED){notify('Infrastructure acquisition is deferred in the core MVP. Existing cached data and selections are retained; no Overpass requests were sent.');await updateCacheStatus();return;}if(btn)btn.disabled=true;
+ const btn=$('refresh-data-cache');if(!MVP_INFRASTRUCTURE_ENABLED){notify('Infrastructure acquisition is excluded from the 0.6 core MVP. Non-infrastructure caches are retained; no Overpass requests were sent.');await updateCacheStatus();return;}if(btn)btn.disabled=true;
  try{const result=await runInfrastructurePrefetch();const message='Visible map: '+result.tiles+' geographic tiles · '+result.success+'/'+result.total+' successful/retained · '+result.retained+' cached without redownload.';
   notify(result.failed.length?message+' '+result.failed.length+' incomplete checks remain.':message);
  }catch(error){notify('Synchronisation interrupted: '+error.message+'. Existing cached data was retained.');}
@@ -718,6 +722,8 @@ function scheduleInfrastructurePrefetch(layers=null){
 }
 function scheduleInfrastructureSync(){
  if(infrastructureSyncTimer)clearTimeout(infrastructureSyncTimer);
+ infrastructureSyncTimer=null;
+ if(!MVP_INFRASTRUCTURE_ENABLED)return;
  infrastructureSyncTimer=setTimeout(async()=>{try{await runInfrastructurePrefetch();}catch(error){console.warn('Scheduled geographic cache check failed',error);}scheduleInfrastructureSync();},24*60*60*1000);
 }
 function initMap(){installPersistentMapTileCache();if(!window.WebGLRenderingContext){$('map-loading').textContent='This browser does not support WebGL map rendering.';return;}const style=LOCAL.getItem('context.mapStyle')||'dark';state.map.style=style;state.map.language=LOCAL.getItem('context.mapLanguage')||'en';if(!LOCAL.getItem('context.mapLanguage'))LOCAL.setItem('context.mapLanguage','en');$('map-style').value=style;$('map-language').value=state.map.language;$('toggle-bathymetry').classList.toggle('active',state.map.bathymetry);const map=new maplibregl.Map({container:'maplibre-map',style:MAP_STYLES[style]||MAP_STYLES.dark,center:[18,5],zoom:2,attributionControl:false,renderWorldCopies:true,maxPitch:70});state.map.instance=map;

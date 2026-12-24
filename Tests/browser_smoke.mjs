@@ -520,9 +520,11 @@ try {
 
   // Return to the map and exercise camera movement; the previous infraMoveTimer failure must not recur.
   await page.locator('.nav-item[data-view="sources"]').click();
-  await page.waitForFunction(() => document.querySelector("#cache-sync-layer-breakdown")?.textContent.includes("Power plants"), null, { timeout: 15_000 });
-  assert.match(await page.locator("#cache-sync-layer-breakdown").innerText(), /Features/i);
-  assert.match(await page.locator("#cache-sync-layer-breakdown").innerText(), /Tile records/i);
+  await page.waitForFunction(() => document.querySelector("#cache-sync-layer-breakdown")?.textContent.includes("No infrastructure layer payloads are cached yet."), null, { timeout: 15_000 });
+  assert.equal((await page.locator("#cache-sync-layer-breakdown").innerText()).includes("Power plants"), false,
+    "The Data page must not report infrastructure payloads after the selective cleanup.");
+  assert.ok(await page.locator("#cache-infra-status").innerText().then(value => value.includes("No cached infrastructure tiles yet")),
+    "The Data page must continue to expose cache diagnostics after migration.");
   assert.equal(await page.locator("#view-overview #cache-sync-layer-breakdown").count(), 0,
     "Detailed cache payload and layer diagnostics must not appear on the Situation Map.");
   await page.locator('.nav-item[data-view="overview"]').click();
