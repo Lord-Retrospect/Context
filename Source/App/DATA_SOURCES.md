@@ -1,4 +1,4 @@
-# Context 0.5.1 — data-source register
+# Context 0.6 — data-source register
 
 | Source | Use | Access and conditions |
 |---|---|---|
@@ -65,7 +65,7 @@ Infrastructure data remains keyed by category and geographic tile. A synchronisa
 - Frankfurter v2 currency metadata is wrapped as an `items` collection by the local server and normalised by the client.
 
 
-## 0.5.1 provider and cache implementation notes
+## 0.6 inherited provider and cache implementation notes
 
 - **OpenStreetMap Overpass:** Only infrastructure layers enabled in Map Controls are eligible for viewport sync. Requests use a shared browser queue, bounded to two active tasks, plus a per-provider server semaphore. The server honours `Retry-After`, applies bounded exponential cooldown/backoff with jitter for throttling and transient errors, and skips providers already cooling down. Public endpoint availability and coverage remain outside Context's control.
 - **Overpass response integrity:** Responses above the configured 8 MB or 3,000-element thresholds are subdivided when the geographic tile is large enough. Child tiles are cached independently. Results are never silently truncated and stored as complete. The minimum tile size is 4.5° × 3°; an oversized result at that size is reported as deferred rather than silently omitted.
