@@ -92,6 +92,19 @@ class Context051AcceptanceTests(unittest.TestCase):
         self.assertIn("c.code === 'UGA'", self.js)
         self.assertNotIn("c.code === 'UG'", self.js)
 
+    def test_raster_tile_cache_is_persistent_provider_aware_and_expiring(self):
+        self.assertIn("const CACHE_DB='context-local-cache-v1'", self.js)
+        self.assertIn("const CACHE_STORE='datasets'", self.js)
+        self.assertIn("function installPersistentMapTileCache()", self.js)
+        self.assertIn("maplibregl.addProtocol('ctxcache'", self.js)
+        self.assertIn("maptile:${remote}", self.js)
+        self.assertIn("expiresAt>now", self.js)
+        self.assertIn("no-store", self.js)
+        self.assertIn("NASA GIBS satellite imagery", self.js)
+        self.assertIn("GEBCO bathymetry/elevation", self.js)
+        self.assertIn("Mapzen/AWS terrain tiles", self.js)
+        self.assertIn("context-local-cache-v1", self.html)
+
     def test_layer_groups_and_map_regressions_are_present(self):
         labels = [
             "Events",
@@ -272,7 +285,7 @@ class Context051AcceptanceTests(unittest.TestCase):
         self.assertEqual(result["status"], "partial")
         self.assertNotIn(key, server.CACHE)
 
-    def test_world_bank_source_failure_can_use_default_fallback(self):
+    def test_world_bank_source_failure_fallback_preserves_source_note(self):
         original = server.INDICATORS
         selected = {"EG.USE.PCAP.KG.OE": ("Energy per capita", "kg oil equivalent/person", "Energy")}
         try:
