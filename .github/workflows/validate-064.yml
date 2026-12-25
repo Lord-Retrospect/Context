@@ -44,11 +44,9 @@ jobs:
           New-Item -ItemType Directory -Force Source/App/vendor | Out-Null
           Copy-Item node_modules/maplibre-gl/dist/maplibre-gl.mjs Source/App/vendor/maplibre-gl.mjs
           Copy-Item node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs Source/App/vendor/maplibre-gl-worker.mjs
-          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl-shared.mjs Source/App/vendor/maplibre-gl-shared.mjs
           Copy-Item node_modules/maplibre-gl/dist/maplibre-gl.css Source/App/vendor/maplibre-gl.css
           Copy-Item node_modules/maplibre-gl/LICENSE.txt Source/App/vendor/LICENSE.txt
           if (-not (Test-Path Source/App/vendor/maplibre-gl-worker.mjs)) { throw "MapLibre worker bundle missing." }
-          if (-not (Test-Path Source/App/vendor/maplibre-gl-shared.mjs)) { throw "MapLibre shared bundle missing." }
       - name: Browser syntax
         run: |
           node --check Source/App/app.js
@@ -80,7 +78,6 @@ jobs:
           mkdir -p Source/App/vendor
           cp node_modules/maplibre-gl/dist/maplibre-gl.mjs Source/App/vendor/maplibre-gl.mjs
           cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs Source/App/vendor/maplibre-gl-worker.mjs
-          cp node_modules/maplibre-gl/dist/maplibre-gl-shared.mjs Source/App/vendor/maplibre-gl-shared.mjs
           cp node_modules/maplibre-gl/dist/maplibre-gl.css Source/App/vendor/maplibre-gl.css
           cp node_modules/maplibre-gl/LICENSE.txt Source/App/vendor/LICENSE.txt
           test -s Source/App/vendor/maplibre-gl.mjs
@@ -95,7 +92,7 @@ jobs:
           node --check Tests/map_display_acceptance.mjs
           python -m py_compile Source/App/server.py Tests/test_context_051.py Tests/test_context_062.py Tests/test_context_064.py Tests/live_provider_smoke.py Tests/map_provider_smoke.py
       - name: Verify 0.6.4 application identity and vendored runtime
-        run: python -c 'from pathlib import Path; p=Path("Source/App"); h=(p/"index.html").read_text(encoding="utf-8"); s=(p/"server.py").read_text(encoding="utf-8"); b=(p/"START.bat").read_text(encoding="utf-8"); assert (p/"VERSION.txt").read_text(encoding="utf-8").strip()=="0.6.4"; assert "<title>Context 0.6.4 — OSINT</title>" in h; assert "CONTEXT 0.6.4" in h; assert "ContextLocal/0.6.4" in s; assert "title Context 0.6.4 OSINT" in b; assert all((p/"vendor"/n).is_file() for n in ("maplibre-gl.mjs","maplibre-gl-worker.mjs","maplibre-gl-shared.mjs","maplibre-gl.css","LICENSE.txt"))'
+        run: python -c 'from pathlib import Path; p=Path("Source/App"); h=(p/"index.html").read_text(encoding="utf-8"); s=(p/"server.py").read_text(encoding="utf-8"); b=(p/"START.bat").read_text(encoding="utf-8"); assert (p/"VERSION.txt").read_text(encoding="utf-8").strip()=="0.6.4"; assert "<title>Context 0.6.4 — OSINT</title>" in h; assert "CONTEXT 0.6.4" in h; assert "ContextLocal/0.6.4" in s; assert "title Context 0.6.4 OSINT" in b; assert all((p/"vendor"/n).is_file() for n in ("maplibre-gl.mjs","maplibre-gl-worker.mjs","maplibre-gl.css","LICENSE.txt"))'
       - name: Satellite OMM and SGP4 propagation
         run: node Tests/test_satellite_omm.mjs
       - name: Install Chromium
@@ -170,7 +167,7 @@ jobs:
 
           ## Map-display correction
 
-          - MapLibre GL JS 6.23.0, its worker bundle, shared module, matching CSS and licence are packaged locally. The app no longer imports the MapLibre runtime from a public CDN.
+          - MapLibre GL JS 6.23.0, its self-contained worker bundle, matching CSS and licence are packaged locally. The app no longer imports the MapLibre runtime from a public CDN.
           - Satellite.js is loaded asynchronously and failure is isolated from base-map startup.
           - The local server serves .mjs modules with a JavaScript MIME type.
           - Map resource cache reuse checks provider version and expiry; empty and HTML error payloads are rejected.
@@ -205,7 +202,7 @@ jobs:
           required = [
               stage / "README.md", stage / "VERSION.txt", stage / "BUILD_REPORT.md", stage / "Tests" / "map_display_acceptance.mjs", stage / "Tests" / "map_provider_smoke.py",
               stage / "DATA_SOURCES.md", stage / "vendor" / "maplibre-gl.mjs",
-              stage / "vendor" / "maplibre-gl-worker.mjs", stage / "vendor" / "maplibre-gl-shared.mjs", stage / "vendor" / "maplibre-gl.css", stage / "vendor" / "LICENSE.txt",
+              stage / "vendor" / "maplibre-gl-worker.mjs", stage / "vendor" / "maplibre-gl.css", stage / "vendor" / "LICENSE.txt",
               docs / "CONTEXT_0.6.4_ACCEPTANCE_REGISTER.md",
               docs / "CONTEXT_0.6.4_BUILD_SPEC.md",
           ]
