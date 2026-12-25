@@ -206,6 +206,9 @@ try {
   });
   assert.equal(cached, true, "Base style bytes must be persisted in IndexedDB.");
 
+  // Return to the app's initial viewport so the reload cache check compares identical tile coordinates.
+  await page.evaluate(()=>window.__contextMap.jumpTo({center:[18,5],zoom:2,bearing:0,pitch:0}));
+  await page.waitForTimeout(250);
   await page.locator("#map-overlay").selectOption("satellite");
   await page.waitForFunction(date => window.__contextMapDebug?.().gibsDate === date, availableGibsDate, { timeout: 20_000 });
   assert.ok(gibsRequests.some(item => item.day === unavailableGibsDate), "NASA date resolver must detect the unavailable most-recent date.");
