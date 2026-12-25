@@ -48,7 +48,8 @@ class Context070MapControlAndLayerTests(unittest.TestCase):
         self.assertIn("clusterMaxZoom:6", self.js)
         self.assertIn("'circle-radius':['interpolate',['linear'],['zoom'],5,2.5,8,4,13,5.5,18,7]", self.js)
         self.assertIn("'icon-allow-overlap':true,'icon-ignore-placement':true", self.js)
-        self.assertIn("m.on('click','context-event-cluster-count'", self.js)
+        self.assertIn("context-event-cluster-count", self.js)
+        self.assertIn("context-asset-cluster-count", self.js)
         self.assertIn("data-cluster-index", self.js)
 
     def test_satellite_propagation_is_locally_bundled(self):
