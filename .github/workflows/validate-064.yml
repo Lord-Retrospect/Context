@@ -1,0 +1,178 @@
+name: Context 0.6.4 map display corrective validation
+
+on:
+  push:
+    branches:
+      - context-0.6.4-dev
+    paths:
+      - 'Source/App/**'
+      - 'Docs/**'
+      - 'Tests/**'
+      - '.github/workflows/validate-064.yml'
+  pull_request:
+    branches:
+      - context-0.6.4-dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: context-064-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  edge-browser:
+    name: Windows Microsoft Edge map acceptance
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: context-0.6.4-dev
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned browser and map dependencies
+        run: npm install --no-save --package-lock=false maplibre-gl@6.23.0 satellite.js@7.2.0 playwright@1.56.0
+      - name: Stage local MapLibre runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force Source/App/vendor | Out-Null
+          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl.mjs Source/App/vendor/maplibre-gl.mjs
+          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs Source/App/vendor/maplibre-gl-worker.mjs
+          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl.css Source/App/vendor/maplibre-gl.css
+          if (-not (Test-Path Source/App/vendor/maplibre-gl-worker.mjs)) { throw "MapLibre worker bundle missing." }
+      - name: Browser syntax
+        run: |
+          node --check Source/App/app.js
+          node --check Tests/browser_smoke.mjs
+      - name: Run Microsoft Edge browser acceptance
+        timeout-minutes: 8
+        run: node Tests/browser_smoke.mjs
+        env:
+          CONTEXT_BROWSER_CHANNEL: msedge
+
+  validate-and-package-candidate:
+    needs: edge-browser
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: context-0.6.4-dev
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned runtime and browser dependencies
+        run: npm install --no-save --package-lock=false maplibre-gl@6.23.0 satellite.js@7.2.0 playwright@1.56.0
+      - name: Stage local MapLibre runtime
+        run: |
+          mkdir -p Source/App/vendor
+          cp node_modules/maplibre-gl/dist/maplibre-gl.mjs Source/App/vendor/maplibre-gl.mjs
+          cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs Source/App/vendor/maplibre-gl-worker.mjs
+          cp node_modules/maplibre-gl/dist/maplibre-gl.css Source/App/vendor/maplibre-gl.css
+          test -s Source/App/vendor/maplibre-gl.mjs
+          test -s Source/App/vendor/maplibre-gl-worker.mjs
+          test -s Source/App/vendor/maplibre-gl.css
+      - name: JavaScript and Python syntax
+        run: |
+          node --check Source/App/app.js
+          node --check Tests/browser_smoke.mjs
+          python -m py_compile Source/App/server.py Tests/test_context_051.py Tests/test_context_062.py Tests/test_context_064.py Tests/live_provider_smoke.py
+      - name: Verify 0.6.4 application identity and vendored runtime
+        run: python -c 'from pathlib import Path; p=Path("Source/App"); h=(p/"index.html").read_text(encoding="utf-8"); s=(p/"server.py").read_text(encoding="utf-8"); b=(p/"START.bat").read_text(encoding="utf-8"); assert (p/"VERSION.txt").read_text(encoding="utf-8").strip()=="0.6.4"; assert "<title>Context 0.6.4 — OSINT</title>" in h; assert "CONTEXT 0.6.4" in h; assert "ContextLocal/0.6.4" in s; assert "title Context 0.6.4 OSINT" in b; assert all((p/"vendor"/n).is_file() for n in ("maplibre-gl.mjs","maplibre-gl-worker.mjs","maplibre-gl.css"))'
+      - name: Satellite OMM and SGP4 propagation
+        run: node Tests/test_satellite_omm.mjs
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Chromium browser acceptance
+        run: node Tests/browser_smoke.mjs
+      - name: Python acceptance and regression tests
+        run: python -m unittest discover -s Tests -v
+      - name: Live public-provider smoke checks
+        continue-on-error: true
+        run: python Tests/live_provider_smoke.py
+      - name: Build and verify 0.6.4 validation candidate
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          import hashlib
+
+          root = Path.cwd()
+          app = root / "Source" / "App"
+          dist = root / "dist"
+          stage = dist / "Context_0.6.4"
+          stage.mkdir(parents=True, exist_ok=True)
+          for path in app.rglob("*"):
+              if not path.is_file():
+                  continue
+              rel = path.relative_to(app)
+              if "data" in rel.parts or "__pycache__" in rel.parts or path.suffix in {".pyc", ".db", ".sqlite", ".sqlite3"}:
+                  continue
+              target = stage / rel
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_bytes(path.read_bytes())
+
+          validation = stage / "Validation"
+          validation.mkdir(parents=True, exist_ok=True)
+          live_report = dist / "live-provider-checks.json"
+          if live_report.is_file():
+              (validation / "live-provider-checks.json").write_bytes(live_report.read_bytes())
+
+          docs = stage / "Docs" / "Development"
+          docs.mkdir(parents=True, exist_ok=True)
+          for name in ("CONTEXT_0.6.4_ACCEPTANCE_REGISTER.md", "CONTEXT_0.6.4_BUILD_SPEC.md", "CONTEXT_0.6.3_ACCEPTANCE_REGISTER.md", "CONTEXT_0.5.1_SYNC_DESIGN.md"):
+              source = root / "Docs" / "Development" / name
+              if source.is_file():
+                  (docs / name).write_bytes(source.read_bytes())
+
+          required = [
+              stage / "README.md", stage / "VERSION.txt", stage / "BUILD_REPORT.md",
+              stage / "DATA_SOURCES.md", stage / "vendor" / "maplibre-gl.mjs",
+              stage / "vendor" / "maplibre-gl-worker.mjs", stage / "vendor" / "maplibre-gl.css",
+              docs / "CONTEXT_0.6.4_ACCEPTANCE_REGISTER.md",
+              docs / "CONTEXT_0.6.4_BUILD_SPEC.md",
+          ]
+          missing = [str(p.relative_to(dist)) for p in required if not p.is_file()]
+          if missing:
+              raise SystemExit("Candidate missing required files: " + ", ".join(missing))
+          if (stage / "data").exists():
+              raise SystemExit("User data directory must not be packaged.")
+
+          archive = dist / "Context_0.6.4-validation-candidate.zip"
+          with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=9) as zf:
+              for path in sorted(stage.rglob("*")):
+                  if path.is_file():
+                      zf.write(path, Path("Context_0.6.4") / path.relative_to(stage))
+          with ZipFile(archive) as zf:
+              bad = zf.testzip()
+              if bad:
+                  raise SystemExit("ZIP integrity failed: " + bad)
+              names = set(zf.namelist())
+              for p in required:
+                  rel = (Path("Context_0.6.4") / p.relative_to(stage)).as_posix()
+                  if rel not in names:
+                      raise SystemExit("ZIP missing " + rel)
+              if any("/data/" in name or name.endswith((".pyc",".sqlite3")) for name in names):
+                  raise SystemExit("Archive contains local user data or runtime debris.")
+
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          (dist / "Context_0.6.4-validation-candidate.sha256").write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
+          print(f"Candidate archive: {archive.stat().st_size} bytes")
+          print(f"SHA-256: {digest}")
+          print("ZIP integrity and required-file checks passed.")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Context-0.6.4-validation-candidate
+          path: |
+            dist/Context_0.6.4-validation-candidate.zip
+            dist/Context_0.6.4-validation-candidate.sha256
+          if-no-files-found: error
