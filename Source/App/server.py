@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Context 0.6.2 — local-first OSINT dashboard.
+"""Context 0.6.3 — local-first OSINT dashboard.
 
 Only Python's standard library is required. The server binds to loopback only.
 Public data sources are proxied with caching and explicit attribution metadata.
@@ -43,7 +43,7 @@ OWID_CO2_SOURCE_URL = "https://ourworldindata.org/grapher/co2"
 OWID_CO2_LOCK = threading.Lock()
 HOST = os.environ.get("CONTEXT_HOST", "127.0.0.1")
 PORT = int(os.environ.get("CONTEXT_PORT", "8787"))
-USER_AGENT = "ContextLocal/0.6.2 (personal research dashboard; local installation)"
+USER_AGENT = "ContextLocal/0.6.3 (personal research dashboard; local installation)"
 CACHE: dict[str, dict[str, Any]] = {}
 CACHE_LOCK = threading.RLock()
 DB_PATH = DATA_DIR / "context.sqlite3"
@@ -1783,7 +1783,7 @@ class Handler(BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
         try:
             if path == "/api/health":
-                self.send_json({"status": "ok", "app": "Context", "version": "0.6.2", "time": utc_now()}); return
+                self.send_json({"status": "ok", "app": "Context", "version": "0.6.3", "time": utc_now()}); return
             if path == "/api/sources":
                 self.send_json({"status": "ok", "count": len(SOURCES), "items": SOURCES}); return
             if path == "/api/earthquakes":

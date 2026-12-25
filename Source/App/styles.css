@@ -397,7 +397,7 @@
 
 .aircraft-class-filters{display:flex;flex-wrap:wrap;align-items:center;gap:7px 12px;padding:7px 0 3px 23px;color:var(--muted);font-size:9px}.aircraft-class-filters>b{width:100%;font-size:8px;letter-spacing:.08em;color:var(--gold)}.aircraft-class-filters label{display:flex;align-items:center;gap:4px;white-space:nowrap}.aircraft-class-filters input{accent-color:var(--green)}
 
-/* 0.6.2: clear hierarchy for group and individual dashboard visibility controls. */
+/* 0.6.3: clear hierarchy for group and individual dashboard visibility controls. */
 .dashboard-subvisibility-group{grid-column:1/-1;border-top:1px solid var(--line);padding-top:8px;margin-top:4px;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:7px 16px;min-width:0}.dashboard-subvisibility-group>label:first-child{font-weight:700;color:var(--gold2);margin-right:6px;white-space:nowrap}.dashboard-subvisibility-group .dashboard-subvisibility-child{padding-left:0;color:var(--muted);font-weight:400;white-space:nowrap}
 
 /* 0.6.3: visible-window controls stay compact and horizontal; Sync Now exposes real stage progress. */
