@@ -175,6 +175,7 @@ jobs:
           - The local server serves .mjs modules with a JavaScript MIME type.
           - Map resource cache reuse checks provider version and expiry; empty and HTML error payloads are rejected.
           - Base-style cache write and reuse were verified across a browser reload.
+          - NASA GIBS imagery date selection probes up to seven recent UTC dates and uses the first available tile for display and cache preparation.
           - An earthquake fixture reached the map and produced a visible map-record count.
           - Sync Now does not report 100% when map preparation is skipped; it displays the completed feed-stage fraction and the map failure.
           
