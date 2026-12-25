@@ -217,7 +217,7 @@ try {
   assert.ok(gibsRequests.some(item => item.day === availableGibsDate), "NASA date resolver must select the next available imagery date.");
   await page.waitForFunction(() => !!window.__contextMap?.getLayer("context-nasa-satellite-layer"), null, {timeout:10000});
   const probeUrl=await page.evaluate(()=>window.__contextMapDebug?.().gibsProbeUrl);
-  await page.waitForFunction(() => true, null, {timeout:100});
+  for(let attempt=0;attempt<30&&!gibsRequests.some(item=>item.day===availableGibsDate&&item.url!==probeUrl);attempt++)await page.waitForTimeout(100);
   const actualGibsTileUrls=gibsRequests.filter(item=>item.day===availableGibsDate&&item.url!==probeUrl).map(item=>item.url);
   assert.ok(actualGibsTileUrls.length>0,"NASA imagery layer must request at least one viewport tile, not just its availability probe.");
   const gibsTileCached = await page.evaluate(async url => {
@@ -293,7 +293,7 @@ try {
   assert.equal(await page.locator("#map-overlay").inputValue(), "satellite", "The selected overlay must persist after reload.");
   await page.waitForFunction(date => window.__contextMapDebug?.().gibsDate === date, availableGibsDate, { timeout: 20_000 });
   assert.equal(styleRequests, beforeReload, "Second load must reuse the cached style without another style fetch.");
-  assert.equal(gibsRequests.some(item=>item.url===actualGibsTileUrls[0]&&gibsRequests.indexOf(item)>=availableGibsRequestsBeforeReload),false,
+  assert.equal(gibsRequests.slice(availableGibsRequestsBeforeReload).some(item=>item.url===actualGibsTileUrls[0]),false,
     "The previously cached visible NASA tile must be reused after reload without a new provider request.");
   assert.ok(!pageErrors.some(x => /Uncaught ReferenceError|Cannot read properties of undefined/.test(x)),
     "Map startup must not produce an uncaught application error.");
