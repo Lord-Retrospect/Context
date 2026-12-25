@@ -10,10 +10,10 @@ class Context063SituationMapTests(unittest.TestCase):
         cls.js = (APP / "app.js").read_text(encoding="utf-8")
         cls.html = (APP / "index.html").read_text(encoding="utf-8")
 
-    def test_all_version_surfaces_are_064(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.6.4")
-        self.assertIn("<title>Context 0.6.4 — OSINT</title>", self.html)
-        self.assertIn("CONTEXT 0.6.4", self.html)
+    def test_all_version_surfaces_are_065(self):
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.6.5")
+        self.assertIn("<title>Context 0.6.5 — OSINT</title>", self.html)
+        self.assertIn("CONTEXT 0.6.5", self.html)
 
     def test_3d_uses_valid_base_style(self):
         self.assertIn("'3d':'https://tiles.openfreemap.org/styles/liberty'", self.js)
