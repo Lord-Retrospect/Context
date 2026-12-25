@@ -1,6 +1,16 @@
-import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.23.0/dist/maplibre-gl.mjs';
-import * as satellitejs from 'https://cdn.jsdelivr.net/npm/satellite.js@7.2.0/+esm';
+import * as maplibregl from './vendor/maplibre-gl.mjs';
 'use strict';
+
+// Satellite propagation is isolated from application startup. A failure to reach
+// the optional satellite module must not prevent the base map or other pages loading.
+let satellitejs = null;
+const satellitejsReady = import('https://cdn.jsdelivr.net/npm/satellite.js@7.2.0/+esm')
+  .then(module => { satellitejs = module; return module; })
+  .catch(error => {
+    window.__contextSatelliteModuleError = String(error?.message || error);
+    console.warn('Satellite propagation module unavailable; map startup will continue.', error);
+    return null;
+  });
 
 const $ = (id) => document.getElementById(id);
 const nf = new Intl.NumberFormat('en-US');
@@ -1229,6 +1239,7 @@ $('news-form').addEventListener('submit', e => { e.preventDefault(); searchNews(
 
 // ---------- Satellite Kepler estimates and ADS-B ----------
 function orbitalPosition(om, date = new Date()) {
+  if (!satellitejs) return null;
   try {
     const satrec = satellitejs.json2satrec(om);
     const propagated = satellitejs.propagate(satrec, date);
@@ -1273,7 +1284,7 @@ async function loadSpaceStations(force=false){
  if(state.loaded.satellites&&!force)return true;
  $('station-finder-status').textContent='Loading the station catalogue…';
  try{
-  const d=await getJSON('/api/satellites?group=stations'),items=orbitalItemsFromResponse(d,'stations');
+  const satModule=await satellitejsReady;if(!satModule)throw new Error('Satellite propagation module is unavailable; the base map remains available.');const d=await getJSON('/api/satellites?group=stations'),items=orbitalItemsFromResponse(d,'stations');
   if(!items.length)throw new Error('No valid station orbital elements were returned.');
   mergeOrbitalItems(items);state.loaded.satellites=true;populateStationFinder(d);
   const size=d.source_bytes?(d.source_bytes/1048576).toFixed(2)+' MB':'size unavailable';
@@ -1303,7 +1314,7 @@ async function loadSatellites(force=false){
  $('satellite-results-panel')?.setAttribute('open','');$('orbital-data-status').textContent='Retrieving the visual-satellite catalogue…';
  try{
   if(!state.loaded.satellites)await loadSpaceStations();
-  const d=await getJSON('/api/satellites?group=visual'),items=orbitalItemsFromResponse(d,'visual');
+  const satModule=await satellitejsReady;if(!satModule)throw new Error('Satellite propagation module is unavailable; the base map remains available.');const d=await getJSON('/api/satellites?group=visual'),items=orbitalItemsFromResponse(d,'visual');
   if(!items.length)throw new Error('No valid visual-satellite orbital elements were returned.');
   mergeOrbitalItems(items);state.loaded.satelliteVisual=true;
   populateStationFinder({cache:d.cache,source_bytes:d.source_bytes});
