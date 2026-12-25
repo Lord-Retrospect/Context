@@ -125,6 +125,11 @@ try {
   assert.ok(clusterPoint && clusterPoint.count===3 && clusterPoint.countLabel, "The three overlapping events must form a selectable cluster with a rendered count label at world zoom.");
   const canvasBox=await page.locator("#maplibre-map canvas").first().boundingBox();
   await page.mouse.click(canvasBox.x+clusterPoint.x,canvasBox.y+clusterPoint.y);
+  await page.waitForFunction(() => (window.__contextClusterClickDebug?.clicks || 0) > 0, null, {timeout:5000});
+  await page.waitForFunction(() => (window.__contextClusterClickDebug?.leafCount || 0) > 0 || !!window.__contextClusterClickDebug?.error, null, {timeout:5000});
+  const clusterClickDebug=await page.evaluate(()=>window.__contextClusterClickDebug);
+  assert.ok(clusterClickDebug.hits>0, "Cluster click did not hit a rendered cluster layer: "+JSON.stringify(clusterClickDebug));
+  assert.equal(clusterClickDebug.leafCount,3,"Cluster query must return all three event records: "+JSON.stringify(clusterClickDebug));
   await page.locator(".cluster-inspector").waitFor({state:"visible",timeout:10000});
   assert.equal(await page.locator(".cluster-inspector").count(),1,"One cluster click must create exactly one inspector popup.");
   assert.equal(await page.locator(".cluster-record").count(),3,"Event cluster summary must list each individual event.");
