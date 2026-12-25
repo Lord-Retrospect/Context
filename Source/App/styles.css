@@ -407,3 +407,8 @@
 .sync-now-progress-meta strong{font-variant-numeric:tabular-nums}
 .sync-now-progress progress{display:block;width:100%;height:9px;grid-column:1/-1;accent-color:var(--green)}
 .sync-now-progress-detail{grid-column:1/-1;color:var(--muted);font-size:9px;line-height:1.4;overflow-wrap:anywhere}
+
+/* Context 0.7.0: independent, single-choice map configuration groups. */
+.map-control-selects-070{grid-template-columns:repeat(2,minmax(0,1fr));}
+.map-control-selects-070 label{min-width:0;}
+@media(max-width:760px){.map-control-selects-070{grid-template-columns:1fr;}}
