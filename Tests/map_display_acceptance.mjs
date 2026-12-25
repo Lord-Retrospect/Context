@@ -41,11 +41,16 @@ try {
     }
   });
 
+  const availableGibsDate = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+  const unavailableGibsDate = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const gibsRequests = [];
+  const onePixelPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7k0AAAAASUVORK5CYII=", "base64");
   await page.addInitScript(() => {
     localStorage.setItem("context.layerEnabled", JSON.stringify({
       earthquake: true, naturalEvents: false, conflicts: false, weatherAlerts: false,
       aircraft: false, satellites: false, stations: false
     }));
+    localStorage.setItem("context.satelliteImagery", "false");
   });
   await page.route("https://cdn.jsdelivr.net/npm/satellite.js@7.2.0/**", route => route.abort());
   await page.route("**/api/**", async route => {
@@ -57,6 +62,16 @@ try {
       items: [{ id: "map-acceptance-earthquake", kind: "earthquake", title: "Map acceptance earthquake", lat: 5.2, lon: 18.2, magnitude: 4.6, time: new Date().toISOString() }]
     };
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  });
+  await page.route("https://gibs.earthdata.nasa.gov/**", async route => {
+    const url = new URL(route.request().url());
+    const day = url.pathname.split("/")[6];
+    gibsRequests.push({ day, url: url.href });
+    if (day === availableGibsDate) {
+      await route.fulfill({ status: 200, contentType: "image/png", body: onePixelPng });
+    } else {
+      await route.fulfill({ status: 404, contentType: "text/plain", body: "No imagery for this date fixture." });
+    }
   });
   await page.route("https://tiles.openfreemap.org/styles/**", async route => {
     styleRequests++;
@@ -115,6 +130,27 @@ try {
     return !!record?.value?.bytes?.byteLength;
   });
   assert.equal(cached, true, "Base style bytes must be persisted in IndexedDB.");
+
+  await page.locator("#toggle-satellite-imagery").click();
+  await page.waitForFunction(date => window.__contextMapDebug?.().gibsDate === date, availableGibsDate, { timeout: 20_000 });
+  assert.ok(gibsRequests.some(item => item.day === unavailableGibsDate), "NASA date resolver must detect the unavailable most-recent date.");
+  assert.ok(gibsRequests.some(item => item.day === availableGibsDate), "NASA date resolver must select the next available imagery date.");
+  const gibsTileCached = await page.evaluate(async date => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("context-local-cache-v1", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const key = `maptile:https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${date}/GoogleMapsCompatible_Level9/2/1/2.jpg`;
+    const record = await new Promise((resolve, reject) => {
+      const request = db.transaction("datasets").objectStore("datasets").get(key);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return !!record?.value?.bytes?.byteLength;
+  }, availableGibsDate);
+  assert.equal(gibsTileCached, true, "The selected NASA imagery tile must be persisted in IndexedDB.");
   const beforeReload = styleRequests;
   await page.reload({ waitUntil: "domcontentloaded", timeout: 60_000 });
   await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
@@ -132,6 +168,8 @@ try {
     mapDataLayerRecords: await page.locator("#mapped-count").innerText(),
     baseStyleCacheWritten: cached,
     baseStyleReusedOnReload: true,
+    nasaAvailableDate: availableGibsDate,
+    nasaTileCached: gibsTileCached,
     satelliteCdnFailureIsolated: true,
     pageErrors,
     failedRequests
