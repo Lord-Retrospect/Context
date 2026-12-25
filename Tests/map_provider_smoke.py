@@ -119,28 +119,32 @@ if base_style:
         break
 
 today = datetime.now(timezone.utc).date()
-nasa_templates = [
-    "https://gibs-a.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/{date}/GoogleMapsCompatible_Level9/2/1/2.jpg",
-    "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/{date}/GoogleMapsCompatible_Level9/2/1/2.jpg",
-    "https://gibs-a.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/{date}/GoogleMapsCompatible_Level9/2/1/2.jpg",
-    "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/{date}/GoogleMapsCompatible_Level9/2/1/2.jpg",
+nasa_wms_hosts = [
+    "https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi",
+    "https://gibs-a.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi",
 ]
 def check_nasa_overlay():
     errors = []
-    for template in nasa_templates:
+    params = {
+        "SERVICE": "WMS", "VERSION": "1.1.1", "REQUEST": "GetMap",
+        "LAYERS": "VIIRS_SNPP_CorrectedReflectance_TrueColor", "STYLES": "",
+        "SRS": "EPSG:3857", "WIDTH": "256", "HEIGHT": "256",
+        "FORMAT": "image/jpeg", "BBOX": "0,0,10018754,10018754",
+    }
+    for host in nasa_wms_hosts:
         for offset in range(1, 8):
             day = (today - timedelta(days=offset)).isoformat()
-            url = template.format(date=day)
+            url = host + "?" + urllib.parse.urlencode({**params, "TIME": day})
             try:
                 status, mime, _, data = fetch(url, "image/jpeg,*/*;q=0.8")
                 if status == 200 and mime.lower().startswith("image/") and data:
-                    return status, mime, f"{len(data)} bytes; working endpoint {url}; imagery date {day} ({offset} days behind UTC date)"
+                    return status, mime, f"{len(data)} bytes; working WMS endpoint {host}; imagery date {day} ({offset} days behind UTC date)"
                 errors.append(f"{url}: HTTP {status} {mime}")
             except Exception as exc:
                 errors.append(f"{url}: {exc}")
-    raise RuntimeError("No recent NASA GIBS imagery tile found across tested hosts/path variants and the last seven days: " + "; ".join(errors[-12:]))
+    raise RuntimeError("No recent NASA GIBS WMS imagery tile found across tested hosts and the last seven days: " + "; ".join(errors[-10:]))
 
-record("overlay:NASA GIBS", nasa_templates[0], check_nasa_overlay)
+record("overlay:NASA GIBS", nasa_wms_hosts[0], check_nasa_overlay)
 overlay_urls = {
     "Terrain RGB": "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/2/2/1.png",
     "GEBCO WMS": "https://wms.gebco.net/mapserv?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=gebco_latest_3&STYLES=&FORMAT=image/jpeg&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX=0,-10018754,10018754,0",
