@@ -65,6 +65,8 @@ class Context070MapControlAndLayerTests(unittest.TestCase):
         self.assertIn("state.aircraftMoveRefreshTimer=setTimeout", self.js)
         self.assertIn("loadAircraft({silent:true,auto:true,reason:'map area changed'})", self.js)
         self.assertIn("state.aircraftNextRefreshAt=Date.now()", self.js)
+        self.assertIn("Date.now()>=(state.aircraftNextRefreshAt||0)", self.js)
+        self.assertIn("setInterval(()=>{if(state.layerEnabled.aircraft", self.js)
 
     def test_persistent_cache_identity_is_preserved(self):
         self.assertIn("context-local-cache-v1", self.js)
