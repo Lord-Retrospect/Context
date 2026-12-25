@@ -16,6 +16,7 @@ class Context064MapDisplayTests(unittest.TestCase):
         self.assertIn("<title>Context 0.6.4 — OSINT</title>", self.html)
         self.assertIn("CONTEXT 0.6.4", self.html)
         self.assertIn("ContextLocal/0.6.4", self.server)
+        self.assertIn('"version": "0.6.4"', self.server)
         self.assertIn("title Context 0.6.4 OSINT", (APP / "START.bat").read_text(encoding="utf-8"))
 
     def test_maplibre_runtime_is_local_not_a_cdn_import(self):
