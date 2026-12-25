@@ -28,6 +28,7 @@ The distinct OpenFreeMap styles used by this build are Dark, Standard (Liberty),
 - Terrain shading uses a hillshade layer only; it does not call `setTerrain()` or alter camera orientation.
 - Depth/Elevation uses GEBCO.
 - The selector is exclusive. Selecting one overlay removes the previous overlay's map layer/source before adding the new one, including while raster tiles from the previous overlay are still loading. Overlay updates use the current style definition rather than waiting for every source tile to finish. Existing cached raster tiles remain intact.
+- Map layer installation now distinguishes a loaded style definition from completion of every tile request. Event, aircraft, orbital and overlay layers can be installed/reinstalled while vector or raster tiles are still loading; they no longer wait for the entire map resource set to become idle.
 - Legacy saved overlay booleans are migrated to one selection in priority order: Satellite Imagery, Terrain Shading, GEBCO, then None. This is a one-time preference migration only; it does not clear cache records.
 
 ## Event clusters and individual records
