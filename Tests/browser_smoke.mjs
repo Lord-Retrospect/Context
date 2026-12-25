@@ -129,7 +129,7 @@ try {
     const path = url.pathname;
     apiRequests.push({ path, query: url.search });
     let body = { status: "live", count: 0, items: [], sources: [], metrics: [] };
-    if (path === "/api/health") body = { status: "ok", version: "0.6.3" };
+    if (path === "/api/health") body = { status: "ok", version: "0.6.4" };
     else if (path === "/api/countries") body = {
       status: "live", count: 1,
       items: [
