@@ -164,7 +164,7 @@ try {
   await page.locator("#map-orientation").selectOption("globe");
   for (const style of ["liberty","bright","positron","fiord","dark"]) {
     await page.locator("#map-style").selectOption(style);
-    await page.waitForFunction(styleName=>window.__contextMapDebug?.().style===styleName&&window.__contextMap.isStyleLoaded(),style);
+    await page.waitForFunction(styleName=>window.__contextMapDebug?.().style===styleName&&window.__contextMapDebug?.().styleDefinitionReady,style);
     assert.equal(await page.evaluate(()=>window.__contextMapDebug().viewMode),"globe","Basemap changes must retain Globe Projection.");
     assert.equal(await page.evaluate(()=>window.__contextMapDebug().overlay),"bathymetry","Basemap changes must retain the selected overlay.");
     assert.equal(await page.evaluate(()=>!!window.__contextMap.getLayer("context-gebco-layer")),true,"GEBCO overlay must be reinstalled after a style change.");
