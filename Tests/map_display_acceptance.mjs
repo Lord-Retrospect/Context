@@ -152,6 +152,7 @@ try {
   });
   assert.equal(gibsTileCached, true, "The selected NASA imagery tile must be persisted in IndexedDB.");
   const beforeReload = styleRequests;
+  const availableGibsRequestsBeforeReload = gibsRequests.filter(item => item.day === availableGibsDate).length;
   await page.reload({ waitUntil: "domcontentloaded", timeout: 60_000 });
   await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
@@ -159,8 +160,14 @@ try {
     Number((document.querySelector("#mapped-count")?.textContent || "0").replace(/,/g, "")) > 0 &&
     (window.__contextMapDebug?.().feedCounts?.earthquake || 0) > 0,
     null, { timeout: 20_000 });
+  const satelliteToggle = page.locator("#toggle-satellite-imagery");
+  if (!(await satelliteToggle.evaluate(element => element.classList.contains("active")))) {
+    await satelliteToggle.click();
+  }
   await page.waitForFunction(date => window.__contextMapDebug?.().gibsDate === date, availableGibsDate, { timeout: 20_000 });
   assert.equal(styleRequests, beforeReload, "Second load must reuse the cached style without another style fetch.");
+  assert.equal(gibsRequests.filter(item => item.day === availableGibsDate).length, availableGibsRequestsBeforeReload,
+    "The previously cached NASA probe tile must be reused after reload without a new provider request.");
   assert.ok(!pageErrors.some(x => /Uncaught ReferenceError|Cannot read properties of undefined/.test(x)),
     "Map startup must not produce an uncaught application error.");
 
