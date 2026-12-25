@@ -12,12 +12,12 @@ class Context064MapDisplayTests(unittest.TestCase):
         cls.server = (APP / "server.py").read_text(encoding="utf-8")
 
     def test_all_application_identity_surfaces_are_064(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.6.5")
-        self.assertIn("<title>Context 0.6.5 — OSINT</title>", self.html)
-        self.assertIn("CONTEXT 0.6.5", self.html)
-        self.assertIn("ContextLocal/0.6.5", self.server)
-        self.assertIn('"version": "0.6.5"', self.server)
-        self.assertIn("title Context 0.6.5 OSINT", (APP / "START.bat").read_text(encoding="utf-8"))
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.7.0")
+        self.assertIn("<title>Context 0.7.0 — OSINT</title>", self.html)
+        self.assertIn("CONTEXT 0.7.0", self.html)
+        self.assertIn("ContextLocal/0.7.0", self.server)
+        self.assertIn('"version": "0.7.0"', self.server)
+        self.assertIn("title Context 0.7.0 OSINT", (APP / "START.bat").read_text(encoding="utf-8"))
 
     def test_maplibre_runtime_is_local_not_a_cdn_import(self):
         self.assertIn("import * as maplibregl from './vendor/maplibre-gl.mjs';", self.js)
@@ -25,8 +25,9 @@ class Context064MapDisplayTests(unittest.TestCase):
         self.assertIn('href="vendor/maplibre-gl.css"', self.html)
 
     def test_satellite_dependency_failure_isolated_from_map_boot(self):
-        self.assertIn("const satellitejsReady = import('https://cdn.jsdelivr.net/npm/satellite.js@7.2.0/+esm')", self.js)
+        self.assertIn("const satellitejsReady = import('./vendor/satellite-js.js')", self.js)
         self.assertIn("Satellite propagation module unavailable; map startup will continue.", self.js)
+        self.assertIn("window.__contextSatelliteModuleLoaded = true", self.js)
         self.assertIn("await satellitejsReady", self.js)
 
     def test_local_module_mime_type_is_explicit(self):
