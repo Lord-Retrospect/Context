@@ -46,7 +46,7 @@ jobs:
           Copy-Item node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs Source/App/vendor/maplibre-gl-worker.mjs
           Copy-Item node_modules/maplibre-gl/dist/maplibre-gl.css Source/App/vendor/maplibre-gl.css
           Copy-Item node_modules/maplibre-gl/LICENSE.txt Source/App/vendor/LICENSE.txt
-          npx esbuild node_modules/satellite.js/dist/index.js --bundle --format=esm --platform=browser --outfile=Source/App/vendor/satellite-js.js --loader:.wasm=file
+          npx esbuild node_modules/satellite.js/dist/index.js --bundle --format=esm --platform=browser --outfile=Source/App/vendor/satellite-js.js --loader:.wasm=dataurl --external:node:*
           Copy-Item node_modules/satellite.js/LICENSE.md Source/App/vendor/satellite-js-LICENSE.md
           if (-not (Test-Path Source/App/vendor/maplibre-gl-worker.mjs)) { throw "MapLibre worker bundle missing." }
           if (-not (Test-Path Source/App/vendor/satellite-js.js)) { throw "Local Satellite.js bundle missing." }
@@ -82,7 +82,7 @@ jobs:
           cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs Source/App/vendor/maplibre-gl-worker.mjs
           cp node_modules/maplibre-gl/dist/maplibre-gl.css Source/App/vendor/maplibre-gl.css
           cp node_modules/maplibre-gl/LICENSE.txt Source/App/vendor/LICENSE.txt
-          npx esbuild node_modules/satellite.js/dist/index.js --bundle --format=esm --platform=browser --outfile=Source/App/vendor/satellite-js.js --loader:.wasm=file
+          npx esbuild node_modules/satellite.js/dist/index.js --bundle --format=esm --platform=browser --outfile=Source/App/vendor/satellite-js.js --loader:.wasm=dataurl --external:node:*
           cp node_modules/satellite.js/LICENSE.md Source/App/vendor/satellite-js-LICENSE.md
           test -s Source/App/vendor/maplibre-gl.mjs
           test -s Source/App/vendor/maplibre-gl-worker.mjs
