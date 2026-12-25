@@ -661,6 +661,32 @@ try {
   assert.equal(mapStyleNetworkRequests, initialStyleRequestCount,
     "A second load must reuse the cached base style without another style network request.");
 
+  // A failed optional satellite CDN must not prevent the base map from starting.
+  const isolatedPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const isolatedErrors = [];
+  isolatedPage.on("pageerror", error => isolatedErrors.push(error.message));
+  await isolatedPage.route("https://cdn.jsdelivr.net/npm/satellite.js@7.2.0/**", route => route.abort());
+  await isolatedPage.route("**/api/**", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ status: "ok", count: 0, items: [], sources: [], metrics: [], data: {} }),
+  }));
+  await isolatedPage.route("https://tiles.openfreemap.org/styles/**", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({
+      version: 8, name: "CDN isolation fixture", sources: {},
+      layers: [{ id: "background", type: "background", paint: { "background-color": "#10140f" } }],
+    }),
+  }));
+  await isolatedPage.goto(base, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await isolatedPage.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
+  await isolatedPage.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
+  assert.ok(await isolatedPage.evaluate(() => !!window.__contextSatelliteModuleError),
+    "The blocked optional satellite CDN should be recorded without aborting the app.");
+  assert.equal(await isolatedPage.evaluate(() => !!window.__contextMap), true,
+    "The base map must initialise when the satellite CDN is blocked.");
+  assert.equal(isolatedErrors.length, 0, "Optional satellite CDN failure must not become an uncaught page error.");
+  await isolatedPage.close();
+
   console.log(JSON.stringify({
     status: "passed",
     mapCanvas: true,
