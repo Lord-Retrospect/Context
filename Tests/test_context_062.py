@@ -11,32 +11,38 @@ class Context063SituationMapTests(unittest.TestCase):
         cls.html = (APP / "index.html").read_text(encoding="utf-8")
 
     def test_all_version_surfaces_are_065(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.6.5")
-        self.assertIn("<title>Context 0.6.5 — OSINT</title>", self.html)
-        self.assertIn("CONTEXT 0.6.5", self.html)
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.7.0")
+        self.assertIn("<title>Context 0.7.0 — OSINT</title>", self.html)
+        self.assertIn("CONTEXT 0.7.0", self.html)
 
     def test_3d_uses_valid_base_style(self):
-        self.assertIn("'3d':'https://tiles.openfreemap.org/styles/liberty'", self.js)
+        self.assertNotIn("'3d':'https://tiles.openfreemap.org/styles/liberty'", self.js)
+        self.assertIn("function applyMapViewMode(mode", self.js)
+        self.assertIn("state.map.viewMode==='buildings'", self.js)
+        self.assertIn("m.setProjection({type:state.map.globe?'globe':'mercator'})", self.js)
         self.assertNotIn("https://tiles.openfreemap.org/styles/3d", self.js)
 
     def test_style_changes_are_serialised(self):
         self.assertIn("let mapStyleTransition=Promise.resolve()", self.js)
         self.assertIn("mapStyleTransition=mapStyleTransition.catch", self.js)
-        self.assertIn("m.setStyle(definition,{diff:false})", self.js)
+        self.assertIn("m.setStyle(MAP_STYLES[style],{diff:false})", self.js)
 
     def test_dem_sources_are_separate(self):
-        self.assertIn("context-dem-hillshade", self.js)
-        self.assertIn("context-dem-terrain", self.js)
-        self.assertIn("source:'context-dem-hillshade'", self.js)
-        self.assertIn("source:'context-dem-terrain'", self.js)
+        start = self.js.index("function addRasterOverlays(){")
+        end = self.js.index("function applyMapLanguage()", start)
+        overlay = self.js[start:end]
+        self.assertIn("context-dem-hillshade", overlay)
+        self.assertIn("source:'context-dem-hillshade'", overlay)
+        self.assertIn("type:'hillshade'", overlay)
+        self.assertIn("m.setTerrain(null)", overlay)
+        self.assertNotIn("m.setTerrain({", overlay)
 
-    def test_event_cluster_popup_is_aggregate_only(self):
-        start = self.js.index("if(layerId==='context-event-clusters')")
-        end = self.js.index("const records = items.slice", start)
-        branch = self.js[start:end]
-        self.assertIn("events in cluster", branch)
-        self.assertIn("return;", branch)
-        self.assertNotIn("cluster-record", branch)
+    def test_event_cluster_popup_has_summary_and_selectable_records(self):
+        self.assertIn("events in cluster", self.js)
+        self.assertIn("cluster-record-list", self.js)
+        self.assertIn("data-cluster-index", self.js)
+        self.assertIn("result.then(processLeaves)", self.js)
+        self.assertIn("openEventReport(item)", self.js)
 
     def test_group_and_child_visibility_are_separate(self):
         self.assertIn("data-subwidget-group", self.js)
