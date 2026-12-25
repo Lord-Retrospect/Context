@@ -51,6 +51,8 @@ class Context064MapDisplayTests(unittest.TestCase):
         self.assertIn("prefetchMapStyleCatalog", self.js)
         self.assertIn("prefetchRasterOverlayTiles", self.js)
         self.assertIn("async function resolveGibsAvailableDate()", self.js)
+        self.assertIn("wms/epsg3857/best/wms.cgi", self.js)
+        self.assertNotIn("wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor", self.js)
         self.assertIn("for(let offset=1;offset<=7;offset++)", self.js)
         self.assertIn("nasaDate:day", self.js)
         self.assertNotIn("new Date(Date.now()-86400000).toISOString().slice(0,10)", self.js)
