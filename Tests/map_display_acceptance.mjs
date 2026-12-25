@@ -118,6 +118,7 @@ try {
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.earthquake || 0) === 3, null, { timeout: 20_000 });
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.aircraft || 0) === 1, null, { timeout: 20_000 });
   await page.waitForFunction(() => !!window.__contextSatelliteModuleLoaded, null, { timeout: 10_000 });
+  await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.satellite || 0) > 0, null, {timeout:15000});
   // Three overlapping events form a cluster at world zoom; inspect and select a record.
   await page.waitForFunction(() => { const map=window.__contextMap; const p=map.project([18.201,5.201]); return map.queryRenderedFeatures(p,{layers:["context-event-clusters"]}).some(f=>f.properties.point_count===3); }, null, {timeout:10000});
   const clusterPoint = await page.evaluate(() => { const map=window.__contextMap; const p=map.project([18.201,5.201]); const f=map.queryRenderedFeatures(p,{layers:["context-event-clusters"]})[0]; const countLabel=map.queryRenderedFeatures(p,{layers:["context-event-cluster-count"]})[0]; return f?{x:p.x,y:p.y,count:f.properties.point_count,countLabel:!!countLabel}:null; });
