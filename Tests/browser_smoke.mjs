@@ -166,7 +166,9 @@ try {
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
 
+  let mapStyleNetworkRequests = 0;
   await page.route("https://tiles.openfreemap.org/styles/**", async route => {
+    mapStyleNetworkRequests++;
     // Hold the style response pending to prove map creation does not depend on it.
     await delay(1800);
     await route.fulfill({
@@ -244,6 +246,25 @@ try {
     throw error;
   }
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
+  assert.ok(scriptResponses.some(x => /\\/vendor\\/maplibre-gl\\.mjs/.test(x.url) && x.status === 200),
+    "MapLibre must load from the packaged local vendor runtime.");
+  assert.ok(!scriptResponses.some(x => /unpkg\\.com\\/maplibre-gl/.test(x.url)),
+    "MapLibre must not require a runtime CDN request.");
+  await page.waitForFunction(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("context-local-cache-v1", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const record = await new Promise((resolve, reject) => {
+      const request = db.transaction("datasets").objectStore("datasets").get("maptile:https://tiles.openfreemap.org/styles/dark");
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return !!record?.value?.bytes?.byteLength;
+  }, null, { timeout: 20_000 });
+  assert.ok(mapStyleNetworkRequests >= 1, "Initial map style should be fetched and cached once.");
   await page.waitForTimeout(450);
   await page.waitForFunction(() => document.querySelectorAll("#aircraft-list .data-row").length > 0, null, { timeout: 10_000 });
   await page.waitForFunction(() => document.querySelectorAll("#stream-earthquakes .event-record").length > 0, null, { timeout: 10_000 });
@@ -632,6 +653,13 @@ try {
   assert.ok(!pageErrors.some(message => message.includes("infraMoveTimer")), "Map camera movement raised the old infraMoveTimer error.");
   assert.ok(!pageErrors.some(message => /Uncaught ReferenceError/.test(message)), "Browser raised an uncaught ReferenceError.");
   assert.ok(!consoleWarnings.some(message => message.includes('circle-11')), "MapLibre should resolve circle-11 before emitting a missing-image warning.");
+
+  const initialStyleRequestCount = mapStyleNetworkRequests;
+  await page.reload({ waitUntil: "domcontentloaded", timeout: 60_000 });
+  await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
+  await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
+  assert.equal(mapStyleNetworkRequests, initialStyleRequestCount,
+    "A second load must reuse the cached base style without another style network request.");
 
   console.log(JSON.stringify({
     status: "passed",
