@@ -137,6 +137,10 @@ jobs:
           if live_report.is_file():
               (validation / "live-provider-checks.json").write_bytes(live_report.read_bytes())
 
+          tests = stage / "Tests"
+          tests.mkdir(parents=True, exist_ok=True)
+          (tests / "map_display_acceptance.mjs").write_bytes((root / "Tests" / "map_display_acceptance.mjs").read_bytes())
+
           docs = stage / "Docs" / "Development"
           docs.mkdir(parents=True, exist_ok=True)
           for name in ("CONTEXT_0.6.4_ACCEPTANCE_REGISTER.md", "CONTEXT_0.6.4_BUILD_SPEC.md", "CONTEXT_0.6.3_ACCEPTANCE_REGISTER.md", "CONTEXT_0.5.1_SYNC_DESIGN.md"):
