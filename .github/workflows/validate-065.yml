@@ -1,0 +1,243 @@
+name: Context 0.6.5 map display corrective validation
+
+on:
+  push:
+    branches:
+      - context-0.6.5-dev
+    paths:
+      - 'Source/App/**'
+      - 'Docs/**'
+      - 'Tests/**'
+      - '.github/workflows/validate-065.yml'
+  pull_request:
+    branches:
+      - context-0.6.5-dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: context-065-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  edge-browser:
+    name: Windows Microsoft Edge map acceptance
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: context-0.6.5-dev
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned browser and map dependencies
+        run: npm install --no-save --package-lock=false maplibre-gl@6.23.0 satellite.js@7.2.0 playwright@1.56.0
+      - name: Stage local MapLibre runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force Source/App/vendor | Out-Null
+          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl.mjs Source/App/vendor/maplibre-gl.mjs
+          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs Source/App/vendor/maplibre-gl-worker.mjs
+          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl.css Source/App/vendor/maplibre-gl.css
+          Copy-Item node_modules/maplibre-gl/LICENSE.txt Source/App/vendor/LICENSE.txt
+          if (-not (Test-Path Source/App/vendor/maplibre-gl-worker.mjs)) { throw "MapLibre worker bundle missing." }
+      - name: Browser syntax
+        run: |
+          node --check Source/App/app.js
+          node --check Tests/browser_smoke.mjs
+          node --check Tests/map_display_acceptance.mjs
+      - name: Run Microsoft Edge browser acceptance
+        timeout-minutes: 8
+        run: node Tests/map_display_acceptance.mjs
+        env:
+          CONTEXT_BROWSER_CHANNEL: msedge
+
+  validate-and-package-candidate:
+    needs: edge-browser
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: context-0.6.5-dev
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned runtime and browser dependencies
+        run: npm install --no-save --package-lock=false maplibre-gl@6.23.0 satellite.js@7.2.0 playwright@1.56.0
+      - name: Stage local MapLibre runtime
+        run: |
+          mkdir -p Source/App/vendor
+          cp node_modules/maplibre-gl/dist/maplibre-gl.mjs Source/App/vendor/maplibre-gl.mjs
+          cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs Source/App/vendor/maplibre-gl-worker.mjs
+          cp node_modules/maplibre-gl/dist/maplibre-gl.css Source/App/vendor/maplibre-gl.css
+          cp node_modules/maplibre-gl/LICENSE.txt Source/App/vendor/LICENSE.txt
+          test -s Source/App/vendor/maplibre-gl.mjs
+          test -s Source/App/vendor/maplibre-gl-worker.mjs
+          test -s Source/App/vendor/maplibre-gl.css
+          test -s Source/App/vendor/LICENSE.txt
+      - name: JavaScript and Python syntax
+        run: |
+          node --check Source/App/app.js
+          node --check Tests/browser_smoke.mjs
+          node --check Tests/map_display_acceptance.mjs
+          python -m py_compile Source/App/server.py Tests/test_context_051.py Tests/test_context_062.py Tests/test_context_065.py Tests/live_provider_smoke.py Tests/map_provider_smoke.py
+      - name: Verify 0.6.5 application identity and vendored runtime
+        run: python -c 'from pathlib import Path; p=Path("Source/App"); h=(p/"index.html").read_text(encoding="utf-8"); s=(p/"server.py").read_text(encoding="utf-8"); b=(p/"START.bat").read_text(encoding="utf-8"); assert (p/"VERSION.txt").read_text(encoding="utf-8").strip()=="0.6.5"; assert "<title>Context 0.6.5 — OSINT</title>" in h; assert "CONTEXT 0.6.5" in h; assert "ContextLocal/0.6.5" in s; assert "title Context 0.6.5 OSINT" in b; assert all((p/"vendor"/n).is_file() for n in ("maplibre-gl.mjs","maplibre-gl-worker.mjs","maplibre-gl.css","LICENSE.txt"))'
+      - name: Satellite OMM and SGP4 propagation
+        run: node Tests/test_satellite_omm.mjs
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Chromium browser acceptance
+        run: node Tests/browser_smoke.mjs
+      - name: Focused Chromium map display and cache acceptance
+        run: node Tests/map_display_acceptance.mjs
+      - name: Python acceptance and regression tests
+        run: python -m unittest discover -s Tests -v
+      - name: Live public-provider smoke checks
+        continue-on-error: true
+        run: python Tests/live_provider_smoke.py
+      - name: Live map style and overlay provider smoke checks
+        continue-on-error: true
+        run: python Tests/map_provider_smoke.py
+      - name: Build and verify 0.6.5 validation candidate
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          import hashlib
+          import json
+
+          root = Path.cwd()
+          app = root / "Source" / "App"
+          dist = root / "dist"
+          stage = dist / "Context_0.6.5"
+          stage.mkdir(parents=True, exist_ok=True)
+          for path in app.rglob("*"):
+              if not path.is_file():
+                  continue
+              rel = path.relative_to(app)
+              if "data" in rel.parts or "__pycache__" in rel.parts or path.suffix in {".pyc", ".db", ".sqlite", ".sqlite3"}:
+                  continue
+              target = stage / rel
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_bytes(path.read_bytes())
+
+          validation = stage / "Validation"
+          validation.mkdir(parents=True, exist_ok=True)
+          live_report = dist / "live-provider-checks.json"
+          if live_report.is_file():
+              (validation / "live-provider-checks.json").write_bytes(live_report.read_bytes())
+
+          tests = stage / "Tests"
+          tests.mkdir(parents=True, exist_ok=True)
+          (tests / "map_display_acceptance.mjs").write_bytes((root / "Tests" / "map_display_acceptance.mjs").read_bytes())
+          (tests / "map_provider_smoke.py").write_bytes((root / "Tests" / "map_provider_smoke.py").read_bytes())
+          map_report = dist / "map-provider-checks.json"
+          if map_report.is_file():
+              validation_dir = stage / "Validation"
+              validation_dir.mkdir(parents=True, exist_ok=True)
+              (validation_dir / "map-provider-checks.json").write_bytes(map_report.read_bytes())
+
+          docs = stage / "Docs" / "Development"
+          docs.mkdir(parents=True, exist_ok=True)
+          for name in ("CONTEXT_0.6.5_ACCEPTANCE_REGISTER.md", "CONTEXT_0.6.5_BUILD_SPEC.md", "CONTEXT_0.6.3_ACCEPTANCE_REGISTER.md", "CONTEXT_0.5.1_SYNC_DESIGN.md"):
+              source = root / "Docs" / "Development" / name
+              if source.is_file():
+                  (docs / name).write_bytes(source.read_bytes())
+
+          provider_report = dist / "map-provider-checks.json"
+          provider_summary = "Live map-provider smoke report was not produced."
+          if provider_report.is_file():
+              provider_data = json.loads(provider_report.read_text(encoding="utf-8"))
+              provider_summary = f"Live map-provider smoke checks: {provider_data.get('passed', 0)} passed, {provider_data.get('failed', 0)} failed. See Validation/map-provider-checks.json; checks are representative endpoint requests, not a full regional tile-grid test."
+
+          build_report = """# Context 0.6.5 — Build report
+
+          Status: automated validation candidate; user acceptance pending.
+
+          ## Map-display correction
+
+          - MapLibre GL JS 6.23.0, its self-contained worker bundle, matching CSS and licence are packaged locally. The app no longer imports the MapLibre runtime from a public CDN.
+          - Satellite.js is loaded asynchronously and failure is isolated from base-map startup.
+          - The local server serves .mjs modules with a JavaScript MIME type.
+          - Map resource cache reuse checks provider version and expiry; empty and HTML error payloads are rejected.
+          - Base-style cache write and reuse were verified across a browser reload.
+          - NASA GIBS imagery date selection probes up to seven recent UTC dates and uses the first available tile for display and cache preparation.
+          - An earthquake fixture reached the map and produced a visible map-record count.
+          - Sync Now does not report 100% when map preparation is skipped; it displays the completed feed-stage fraction and the map failure.
+          
+          ## Automated validation
+
+          - Microsoft Edge map-display acceptance passed.
+          - Chromium full browser regression and focused map-display acceptance passed.
+          - Python acceptance/regression suite passed.
+          - Satellite OMM/SGP4 propagation passed.
+          - Local MapLibre module and worker loading passed.
+          - ZIP integrity and required-file checks passed.
+          
+          ## Live provider checks
+
+          """ + provider_summary + """
+
+          Live provider results are not a guarantee of availability from the user's network or machine. The user must verify the live map styles, tiles and overlays after installation.
+
+          ## Preservation
+
+          The package does not include the user's data directory or SQLite database. The existing IndexedDB database context-local-cache-v1 / datasets, browser origin http://127.0.0.1:8787, Edge profile, unrelated map caches and user preferences are to be retained. No full-world sync or infrastructure acquisition is performed.
+
+          This is a validation candidate, not a final release. main remains unchanged pending user acceptance.
+          """
+          (stage / "BUILD_REPORT.md").write_text(build_report, encoding="utf-8")
+
+          required = [
+              stage / "README.md", stage / "VERSION.txt", stage / "BUILD_REPORT.md", stage / "Tests" / "map_display_acceptance.mjs", stage / "Tests" / "map_provider_smoke.py",
+              stage / "DATA_SOURCES.md", stage / "vendor" / "maplibre-gl.mjs",
+              stage / "vendor" / "maplibre-gl-worker.mjs", stage / "vendor" / "maplibre-gl.css", stage / "vendor" / "LICENSE.txt",
+              docs / "CONTEXT_0.6.5_ACCEPTANCE_REGISTER.md",
+              docs / "CONTEXT_0.6.5_BUILD_SPEC.md",
+          ]
+          missing = [str(p.relative_to(dist)) for p in required if not p.is_file()]
+          if missing:
+              raise SystemExit("Candidate missing required files: " + ", ".join(missing))
+          if (stage / "data").exists():
+              raise SystemExit("User data directory must not be packaged.")
+
+          archive = dist / "Context_0.6.5-validation-candidate.zip"
+          with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=9) as zf:
+              for path in sorted(stage.rglob("*")):
+                  if path.is_file():
+                      zf.write(path, Path("Context_0.6.5") / path.relative_to(stage))
+          with ZipFile(archive) as zf:
+              bad = zf.testzip()
+              if bad:
+                  raise SystemExit("ZIP integrity failed: " + bad)
+              names = set(zf.namelist())
+              for p in required:
+                  rel = (Path("Context_0.6.5") / p.relative_to(stage)).as_posix()
+                  if rel not in names:
+                      raise SystemExit("ZIP missing " + rel)
+              if any("/data/" in name or name.endswith((".pyc",".sqlite3")) for name in names):
+                  raise SystemExit("Archive contains local user data or runtime debris.")
+
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          (dist / "Context_0.6.5-validation-candidate.sha256").write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
+          print(f"Candidate archive: {archive.stat().st_size} bytes")
+          print(f"SHA-256: {digest}")
+          print("ZIP integrity and required-file checks passed.")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Context-0.6.5-validation-candidate
+          path: |
+            dist/Context_0.6.5-validation-candidate.zip
+            dist/Context_0.6.5-validation-candidate.sha256
+          if-no-files-found: error
