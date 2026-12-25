@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Context 0.6.4 — local-first OSINT dashboard.
+"""Context 0.6.5 — local-first OSINT dashboard.
 
 Only Python's standard library is required. The server binds to loopback only.
 Public data sources are proxied with caching and explicit attribution metadata.
