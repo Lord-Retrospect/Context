@@ -680,6 +680,7 @@ try {
   await isolatedPage.goto(base, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await isolatedPage.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
   await isolatedPage.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
+  await isolatedPage.waitForFunction(() => !!window.__contextSatelliteModuleError, null, { timeout: 10_000 });
   assert.ok(await isolatedPage.evaluate(() => !!window.__contextSatelliteModuleError),
     "The blocked optional satellite CDN should be recorded without aborting the app.");
   assert.equal(await isolatedPage.evaluate(() => !!window.__contextMap), true,
