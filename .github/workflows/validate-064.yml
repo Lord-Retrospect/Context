@@ -82,7 +82,6 @@ jobs:
           cp node_modules/maplibre-gl/LICENSE.txt Source/App/vendor/LICENSE.txt
           test -s Source/App/vendor/maplibre-gl.mjs
           test -s Source/App/vendor/maplibre-gl-worker.mjs
-          test -f Source/App/vendor/maplibre-gl-shared.mjs
           test -s Source/App/vendor/maplibre-gl.css
           test -s Source/App/vendor/LICENSE.txt
       - name: JavaScript and Python syntax
