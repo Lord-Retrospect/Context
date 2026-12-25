@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "Source" / "App"
 
 class Context070MapControlAndLayerTests(unittest.TestCase):
+    # Regression coverage for the first 0.7.x iteration.
     @classmethod
     def setUpClass(cls):
         cls.js = (APP / "app.js").read_text(encoding="utf-8")
