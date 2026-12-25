@@ -328,25 +328,21 @@ function ensureMapFeatureLayers(){const m=state.map.instance;if(!mapStyleReady(m
     const records=items.slice(0,25).map((item,index)=>'<button type="button" class="cluster-record" data-cluster-index="'+index+'"><span>'+escapeHTML(eventTitle(item)||item.title||item.name||item.kind)+'</span><small>'+escapeHTML(item.kind==='earthquake'?'Earthquake':item.kind==='conflict-event'?'Conflict':item.kind==='weather-alert'?'Weather alert':item.category||'Natural event')+'</small></button>').join('');
     const html='<div class="cluster-inspector"><b>'+count+' events in cluster</b><div class="cluster-breakdown">'+breakdown+'</div><p>'+escapeHTML(geo)+'</p><p>Magnitude range: '+escapeHTML(range(magnitudes))+'</p><p>Numeric severity range: '+escapeHTML(range(severities))+'</p><p>Time range: '+escapeHTML(time)+'</p><div class="cluster-record-list">'+(records||'<small>Individual event records are unavailable.</small>')+'</div>'+(items.length<count?'<small>Summary based on '+items.length+' of '+count+' cluster records.</small>':'')+'</div>';
     const popup=new maplibregl.Popup({closeButton:true,maxWidth:'360px'}).setLngLat(feature.geometry.coordinates).setHTML(html);
-    popup.on('open',()=>popup.getElement().querySelectorAll('[data-cluster-index]').forEach(button=>button.addEventListener('click',()=>{const item=items[Number(button.dataset.clusterIndex)];if(!item)return;popup.remove();openEventReport(item);})));popup.addTo(m);return;
+    popup.addTo(m);popup.getElement().querySelectorAll('[data-cluster-index]').forEach(button=>button.addEventListener('click',()=>{const item=items[Number(button.dataset.clusterIndex)];if(!item)return;popup.remove();openEventReport(item);}));return;
    }
    const records = items.slice(0, 30).map((item, index) => `<button type="button" class="cluster-record" data-cluster-index="${index}"><span>${escapeHTML(eventTitle(item) || item.name || item.callsign || item.kind)}</span><small>${escapeHTML(item.kind === 'aircraft' ? (item.callsign || item.registration || 'Aircraft') : item.kind)}</small></button>`).join('');
    const popup = new maplibregl.Popup({ closeButton: true, maxWidth: '340px' })
     .setLngLat(feature.geometry.coordinates)
     .setHTML(`<div class="cluster-inspector"><b>${count} records in cluster</b><div class="cluster-breakdown">${breakdown}</div><div class="cluster-record-list">${records || '<small>No individual records available.</small>'}</div><small>Showing up to 30 of ${count} records.</small></div>`);
-   popup.on('open', () => {
-    popup.getElement().querySelectorAll('[data-cluster-index]').forEach(button => {
-     button.addEventListener('click', () => {
-      const item = items[Number(button.dataset.clusterIndex)];
-      if (item) {
-       popup.remove();
-       if (['conflict-event','earthquake','natural-event','weather-alert'].includes(item.kind)) openEventReport(item);
-       else showItem(item);
-      }
-     });
-    });
-   });
    popup.addTo(m);
+   popup.getElement().querySelectorAll('[data-cluster-index]').forEach(button => button.addEventListener('click', () => {
+    const item = items[Number(button.dataset.clusterIndex)];
+    if (item) {
+     popup.remove();
+     if (['conflict-event','earthquake','natural-event','weather-alert'].includes(item.kind)) openEventReport(item);
+     else showItem(item);
+    }
+   }));
   };
   const onLeavesError = error => { if(window.__contextClusterClickDebug)window.__contextClusterClickDebug.error=String(error); };
   try {
