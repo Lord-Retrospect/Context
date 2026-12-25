@@ -161,7 +161,8 @@ try {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    const store = db.transaction("datasets", "readwrite").objectStore("datasets");
+    const tx = db.transaction("datasets", "readwrite");
+    const store = tx.objectStore("datasets");
     const request = store.get("maptile:https://tiles.openfreemap.org/styles/dark");
     const record = await new Promise((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
@@ -174,10 +175,9 @@ try {
     record.value.byteLength = record.value.bytes.byteLength;
     store.put(record);
     await new Promise((resolve, reject) => {
-      const tx = store.transaction;
-      const done = db.transaction("datasets", "readwrite");
-      done.oncomplete = resolve;
-      done.onerror = () => reject(done.error);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error("Cache-poison fixture transaction aborted."));
     });
     db.close();
   });
