@@ -78,7 +78,7 @@ try {
     const day = url.searchParams.get("TIME");
     gibsRequests.push({ day, url: url.href });
     if (day === availableGibsDate) {
-      await route.fulfill({ status: 200, contentType: "image/png", body: onePixelPng });
+      await route.fulfill({ status: 200, contentType: "image/png", headers: { "cache-control": "public, max-age=86400" }, body: onePixelPng });
     } else {
       await route.fulfill({ status: 404, contentType: "text/plain", body: "No imagery for this date fixture." });
     }
