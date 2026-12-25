@@ -63,6 +63,7 @@ class Context063SituationMapTests(unittest.TestCase):
         self.assertIn("'Style','Source','Tile','Glyphs','SpriteImage','SpriteJSON'", self.js)
         self.assertIn("maptile:'+url", self.js)
         self.assertIn("Unexpected map resource content type", self.js)
+        self.assertIn("OpenFreeMap style JSON could not be normalised", self.js)
 
     def test_sync_progress_and_skips_are_explicit(self):
         self.assertIn('id="sync-now-progress-bar"', self.html)

@@ -975,7 +975,7 @@ async function runCoreManualSync(){
   await run('Cache status',()=>updateCacheStatus());
   if(status)status.textContent=results.join(' · ')+(mapReady?' · Prepared only the current viewport and adjacent zooms.':' · Map resources were NOT synchronised because the base map was not ready.')+' Infrastructure remains excluded.';
   updateCoreSyncProgress('Synchronisation',1,1,mapReady?'Finished. Review downloaded, reused and failed counts.':'Finished with map preparation skipped. See the base map error.');
-  const failed=results.some(item=>/failed|skipped/.test(item));
+  const failed=!mapReady||results.some(item=>/failed/.test(item));
   notify(failed?'Core data refresh finished with map preparation warnings. Review the detailed status.':'Core data and map-resource synchronisation finished. Review the detailed status.');
  }catch(error){if(status)status.textContent='Synchronisation failed: '+(error?.message||String(error));updateCoreSyncProgress('Synchronisation failed',1,1,error?.message||String(error));notify('Synchronisation failed. Review the detailed status.');}
  finally{coreSyncProgressState=null;if(button)button.disabled=false;}
