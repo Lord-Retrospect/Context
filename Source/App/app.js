@@ -61,7 +61,8 @@ function installPersistentMapTileCache(){
    if(!response.ok)throw new Error(`Tile request failed: HTTP ${response.status}`);
    const mime=response.headers.get('content-type')||'';
    const lowerMime=mime.toLowerCase(),isImage=lowerMime.startsWith('image/jpeg')||lowerMime.startsWith('image/png')||lowerMime.startsWith('image/webp')||lowerMime.startsWith('image/avif'),isVector=provider==='openfreemap'&&(lowerMime.includes('x-protobuf')||lowerMime.includes('vnd.mapbox-vector-tile')||lowerMime.includes('application/octet-stream')||lowerMime.includes('application/json'));if(!isImage&&!isVector)throw new Error(`Unexpected map resource content type: ${mime||'unknown'}`);
-   const bytes=await response.arrayBuffer();
+   let bytes=await response.arrayBuffer();
+   if(provider==='openfreemap'&&remote.includes('/styles/')&&lowerMime.includes('application/json')){try{const definition=JSON.parse(new TextDecoder().decode(bytes));for(const layer of definition.layers||[]){const fonts=layer.layout?.['text-font'];if(Array.isArray(fonts))layer.layout['text-font']=[fonts.some(font=>/bold/i.test(String(font))?'Noto Sans Bold':'Noto Sans Regular')];}bytes=new TextEncoder().encode(JSON.stringify(definition));}catch(error){throw new Error('OpenFreeMap style JSON could not be normalised: '+(error?.message||String(error)));}}
    if(!bytes.byteLength||bytes.byteLength>8*1024*1024)throw new Error('Tile response was empty or exceeded the 8 MB cache limit.');
    const cacheControl=response.headers.get('cache-control')||'';
    const expiresHeader=Date.parse(response.headers.get('expires')||'');
