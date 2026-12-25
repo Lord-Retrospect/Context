@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import json
 import sys
 import urllib.error
@@ -9,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "dist" / "map-provider-checks.json"
-UA = "ContextLocal/0.6.4 (map provider compatibility smoke test)"
+USER_AGENT = "ContextLocal/0.6.4 (map provider compatibility smoke test)"
 STYLES = {
     "dark": "https://tiles.openfreemap.org/styles/dark",
     "standard": "https://tiles.openfreemap.org/styles/liberty",
@@ -20,97 +21,126 @@ STYLES = {
     "topographical-base": "https://tiles.openfreemap.org/styles/bright",
 }
 checks = []
+style_docs = {}
 
 def fetch(url: str, accept: str = "application/json,*/*;q=0.8", timeout: int = 18):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": accept})
-    with urllib.request.urlopen(req, timeout=timeout) as response:
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
         data = response.read(12_000_001)
         if len(data) > 12_000_000:
             raise RuntimeError("response exceeded 12 MB smoke-test cap")
         return response.status, response.headers.get("Content-Type", ""), response.headers, data
 
-def record(name: str, url: str, fn):
+def record(name: str, url: str, check):
     try:
-        status, mime, detail = fn()
-        checks.append({"name": name, "url": url, "status": "passed", "http_status": status, "content_type": mime, "detail": detail})
+        status, mime, detail = check()
+        checks.append({
+            "name": name, "url": url, "status": "passed",
+            "http_status": status, "content_type": mime, "detail": detail,
+        })
     except Exception as exc:
         checks.append({"name": name, "url": url, "status": "failed", "error": str(exc)})
 
-style_docs = {}
-for name, url in STYLES.items():
-    def check_style(url=url, name=name):
-        status, mime, headers, data = fetch(url)
+for style_name, style_url in STYLES.items():
+    def check_style(name=style_name, url=style_url):
+        status, mime, _, data = fetch(url)
         if status != 200 or "json" not in mime.lower():
-            raise RuntimeError(f"expected HTTP 200 JSON; got {status} {mime}")
-        doc = json.loads(data)
-        if doc.get("version") != 8 or not doc.get("layers") or not doc.get("sources"):
-            raise RuntimeError("style JSON missing version 8, layers or sources")
-        style_docs[name] = doc
-        return status, mime, f"{len(doc['layers'])} layers; {len(doc['sources'])} sources"
-    record(f"style:{name}", url, check_style)
+            raise RuntimeError(f"expected HTTP 200 JSON; received {status} {mime}")
+        definition = json.loads(data)
+        if definition.get("version") != 8 or not definition.get("layers") or not definition.get("sources"):
+            raise RuntimeError("style document is missing version 8, layers or sources")
+        style_docs[name] = definition
+        return status, mime, f"{len(definition['layers'])} layers; {len(definition['sources'])} sources"
+    record(f"style:{style_name}", style_url, check_style)
 
-base = style_docs.get("dark") or next(iter(style_docs.values()), None)
-if base:
-    sprite = base.get("sprite")
+base_style = style_docs.get("dark") or next(iter(style_docs.values()), None)
+if base_style:
+    sprite = base_style.get("sprite")
     if sprite:
-        for suffix, accept in ((".json", "application/json"), (".png", "image/png")):
+        for suffix, expected in ((".json", "json"), (".png", "png")):
             url = sprite + suffix
-            record(f"sprite{suffix}", url, lambda url=url, accept=accept: (
-                (lambda status, mime, headers, data: (status, mime, f"{len(data)} bytes"))(*fetch(url, accept))
-                if (lambda result: result[0] == 200 and (("json" in result[1].lower()) if suffix == ".json" else result[1].lower().startswith("image/png")))(fetch(url, accept))
-                else (_ for _ in ()).throw(RuntimeError("unexpected sprite response"))
-            ))
-    glyph_template = base.get("glyphs")
-    fonts = []
-    for layer in base.get("layers", []):
-        fonts.extend(layer.get("layout", {}).get("text-font", []) if isinstance(layer.get("layout", {}).get("text-font", []), list) else [])
-    font = next((str(x) for x in fonts if x), "Noto Sans Regular")
-    font = "Noto Sans Bold" if "bold" in font.lower() else "Noto Sans Regular"
+            def check_sprite(resource_url=url, expected_type=expected):
+                status, mime, _, data = fetch(resource_url, "application/json,image/png,*/*;q=0.8")
+                valid = "json" in mime.lower() if expected_type == "json" else mime.lower().startswith("image/png")
+                if status != 200 or not valid or not data:
+                    raise RuntimeError(f"unexpected sprite response: HTTP {status}, {mime}")
+                if expected_type == "json":
+                    json.loads(data)
+                return status, mime, f"{len(data)} bytes"
+            record(f"sprite{suffix}", url, check_sprite)
+
+    glyph_template = base_style.get("glyphs")
+    font_names = []
+    for layer in base_style.get("layers", []):
+        layout = layer.get("layout") or {}
+        fonts = layout.get("text-font")
+        if isinstance(fonts, list):
+            font_names.extend(str(font) for font in fonts)
+    original_font = next((font for font in font_names if font), "Open Sans Regular")
+    # Match the font-stack substitution performed by the app before MapLibre requests glyphs.
+    app_font = "Noto Sans Bold" if "bold" in original_font.lower() else "Noto Sans Regular"
     if glyph_template:
-        glyph_url = glyph_template.replace("{fontstack}", urllib.parse.quote(font, safe="")).replace("{range}", "0-255")
+        glyph_url = glyph_template.replace("{fontstack}", urllib.parse.quote(app_font, safe="")).replace("{range}", "0-255")
         def check_glyph():
-            status, mime, headers, data = fetch(glyph_url, "application/x-protobuf,*/*;q=0.8")
+            status, mime, _, data = fetch(glyph_url, "application/x-protobuf,*/*;q=0.8")
             if status != 200 or not data or "html" in mime.lower():
-                raise RuntimeError(f"expected glyph PBF; got {status} {mime}")
-            return status, mime, f"{len(data)} bytes for {font}"
+                raise RuntimeError(f"expected glyph PBF; received HTTP {status}, {mime}")
+            return status, mime, f"{len(data)} bytes for {app_font}"
         record("glyphs:0-255", glyph_url, check_glyph)
-    for source_name, source in base.get("sources", {}).items():
+
+    for source_name, source in base_style.get("sources", {}).items():
         if source.get("type") != "vector":
             continue
         tilejson_url = source.get("url")
         if tilejson_url:
             def check_tilejson(url=tilejson_url):
-                status, mime, headers, data = fetch(url)
-                payload = json.loads(data)
-                if not payload.get("tiles"):
+                status, mime, _, data = fetch(url)
+                tilejson = json.loads(data)
+                templates = tilejson.get("tiles") or []
+                if not templates:
                     raise RuntimeError("vector TileJSON has no tile templates")
-                return status, mime, f"{len(payload['tiles'])} tile templates"
-            record(f"tilejson:{source_name}", tilejson_url, check_tilejson)
+                template = templates[0]
+                tile_url = (template.replace("{z}", "2").replace("{x}", "2")
+                            .replace("{y}", "1").replace("{-y}", "2"))
+                tile_status, tile_mime, _, tile_data = fetch(tile_url, "application/x-protobuf,*/*;q=0.8")
+                if tile_status != 200 or not tile_data or "html" in tile_mime.lower():
+                    raise RuntimeError(f"sample vector tile failed: HTTP {tile_status}, {tile_mime}")
+                return tile_status, tile_mime, f"TileJSON HTTP {status}; sample tile {len(tile_data)} bytes"
+            record(f"vector-tile:{source_name}", tilejson_url, check_tilejson)
+        elif source.get("tiles"):
+            template = source["tiles"][0]
+            tile_url = template.replace("{z}", "2").replace("{x}", "2").replace("{y}", "1").replace("{-y}", "2")
+            def check_tile(url=tile_url):
+                status, mime, _, data = fetch(url, "application/x-protobuf,*/*;q=0.8")
+                if status != 200 or not data or "html" in mime.lower():
+                    raise RuntimeError(f"sample vector tile failed: HTTP {status}, {mime}")
+                return status, mime, f"{len(data)} bytes"
+            record(f"vector-tile:{source_name}", tile_url, check_tile)
         break
 
 yesterday = (datetime.now(timezone.utc) - timedelta(days=1)).date().isoformat()
-overlays = {
+overlay_urls = {
     "NASA GIBS": f"https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/{yesterday}/GoogleMapsCompatible_Level9/2/1/2.jpg",
     "Terrain RGB": "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/2/2/1.png",
     "GEBCO WMS": "https://wms.gebco.net/mapserv?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=gebco_latest_3&STYLES=&FORMAT=image/jpeg&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX=0,-10018754,10018754,0",
 }
-for name, url in overlays.items():
-    def check_image(url=url):
-        status, mime, headers, data = fetch(url, "image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8")
+for name, url in overlay_urls.items():
+    def check_overlay(resource_url=url):
+        status, mime, _, data = fetch(resource_url, "image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8")
         if status != 200 or not mime.lower().startswith("image/") or not data:
-            raise RuntimeError(f"expected image response; got {status} {mime}")
+            raise RuntimeError(f"expected image response; received HTTP {status}, {mime}")
         return status, mime, f"{len(data)} bytes"
-    record(f"overlay:{name}", url, check_image)
+    record(f"overlay:{name}", url, check_overlay)
 
-result = {
+report = {
     "generated_at": datetime.now(timezone.utc).isoformat(),
-    "scope": "One public endpoint smoke request per style/overlay; not a full tile-grid or geographic availability test.",
-    "passed": sum(x["status"] == "passed" for x in checks),
-    "failed": sum(x["status"] == "failed" for x in checks),
+    "scope": "One request per configured style and representative sprite, glyph, vector-tile and raster-overlay resource. This is not a complete regional tile-availability test.",
+    "passed": sum(item["status"] == "passed" for item in checks),
+    "failed": sum(item["status"] == "failed" for item in checks),
     "checks": checks,
 }
 OUT.parent.mkdir(parents=True, exist_ok=True)
-OUT.write_text(json.dumps(result, indent=2), encoding="utf-8")
-print(json.dumps(result, indent=2))
-if result["failed"]:
+OUT.write_text(json.dumps(report, indent=2), encoding="utf-8")
+print(json.dumps(report, indent=2))
+if report["failed"]:
     sys.exit(1)
