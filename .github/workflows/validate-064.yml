@@ -118,6 +118,7 @@ jobs:
           from pathlib import Path
           from zipfile import ZipFile, ZIP_DEFLATED
           import hashlib
+          import json
 
           root = Path.cwd()
           app = root / "Source" / "App"
