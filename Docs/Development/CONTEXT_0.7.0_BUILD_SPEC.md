@@ -36,6 +36,7 @@ The distinct OpenFreeMap styles used by this build are Dark, Standard (Liberty),
 - Individual event dots and icons remain visible at close zoom, including in dense areas; symbol placement no longer suppresses all colliding event icons.
 - Both the cluster circle and its count label accept clicks.
 - Cluster popup provides category breakdown, geographic range, magnitude/severity/time summaries and a selectable list of individual records. Selecting a record opens its event detail/report dialog.
+- Cluster hit-testing is handled once at map level for both the circle and count label. Leaf retrieval supports MapLibre's Promise-returning `getClusterLeaves()` API, with a callback fallback for older builds. The prior callback-only path did not complete under the pinned MapLibre acceptance run, which left the click without a popup.
 - Popup listeners are attached before popup insertion so the initial `open` event cannot be missed.
 
 ## Aircraft
