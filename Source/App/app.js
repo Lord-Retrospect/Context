@@ -943,7 +943,22 @@ async function prefetchOpenFreeMapArea(statusNode){
  }
  return result;
 }
-async function cacheMapDependency(url){const key='maptile:'+url,cached=await cacheGet(key);if(cached?.value?.bytes&&cached.value.expiresAt>Date.now())return{reused:true,bytes:0,cached:true};const provider=mapTileProvider(url);if(!provider)return{skipped:true,bytes:0,cached:false};const response=await fetchMapResource(url,{mode:'cors',credentials:'omit'},12000);if(!response.ok){const error=new Error('HTTP '+response.status);error.status=response.status;error.retryAfter=response.headers.get('retry-after');throw error;}const bytes=await response.arrayBuffer(),mime=response.headers.get('content-type')||'';if(!bytes.byteLength||bytes.byteLength>8*1024*1024)throw new Error('resource size invalid');const policy=MAP_TILE_CACHE_POLICY[provider],cc=response.headers.get('cache-control')||'',maxAge=cc.match(/(?:^|,)\s*max-age=(\d+)/i),expiresHeader=Date.parse(response.headers.get('expires')||''),expiresAt=Math.min(Date.now()+policy.ttl,maxAge?Date.now()+Number(maxAge[1])*1000:Infinity,Number.isFinite(expiresHeader)?expiresHeader:Infinity),cacheable=!/\bno-store\b|\bno-cache\b/i.test(cc)&&expiresAt>Date.now();if(cacheable)await cachePut(key,{bytes,mime,provider,providerLabel:policy.label,version:policy.version,storedAt:Date.now(),expiresAt,byteLength:bytes.byteLength,sourceUrl:url,cacheControl:cc});return{downloaded:true,cached:cacheable,bytes:bytes.byteLength};}
+async function cacheMapDependency(url){
+ const key='maptile:'+url,provider=mapTileProvider(url);
+ if(!provider)return{skipped:true,bytes:0,cached:false};
+ const policy=MAP_TILE_CACHE_POLICY[provider],cached=await cacheGet(key),now=Date.now();
+ if(cached?.value?.bytes&&cached.value.version===policy.version&&cached.value.expiresAt>now)return{reused:true,bytes:0,cached:true};
+ const response=await fetchMapResource(url,{mode:'cors',credentials:'omit'},12000);
+ if(!response.ok){const error=new Error('HTTP '+response.status);error.status=response.status;error.retryAfter=response.headers.get('retry-after');throw error;}
+ const bytes=await response.arrayBuffer(),mime=response.headers.get('content-type')||'',lower=mime.toLowerCase();
+ if(!bytes.byteLength||bytes.byteLength>8*1024*1024)throw new Error('resource size invalid');
+ if(lower.includes('text/html')||lower.includes('application/xhtml'))throw new Error('provider returned HTML instead of a map resource');
+ if(url.endsWith('.json')&&!lower.includes('json'))throw new Error('expected JSON resource; received '+(mime||'unknown content type'));
+ if(url.endsWith('.png')&&!lower.startsWith('image/png'))throw new Error('expected PNG resource; received '+(mime||'unknown content type'));
+ const cc=response.headers.get('cache-control')||'',maxAge=cc.match(/(?:^|,)\\s*max-age=(\\d+)/i),expiresHeader=Date.parse(response.headers.get('expires')||''),expiresAt=Math.min(now+policy.ttl,maxAge?now+Number(maxAge[1])*1000:Infinity,Number.isFinite(expiresHeader)?expiresHeader:Infinity),cacheable=!/\\bno-store\\b|\\bno-cache\\b/i.test(cc)&&expiresAt>now;
+ if(cacheable)await cachePut(key,{bytes,mime,provider,providerLabel:policy.label,version:policy.version,storedAt:now,expiresAt,byteLength:bytes.byteLength,sourceUrl:url,cacheControl:cc});
+ return{downloaded:true,cached:cacheable,bytes:bytes.byteLength};
+}
 let coreSyncProgressState=null;
 function updateCoreSyncProgress(label,current,total,detail=''){
  const wrap=$('sync-now-progress'),bar=$('sync-now-progress-bar'),stage=$('sync-now-progress-stage'),percentNode=$('sync-now-progress-percent'),detailNode=$('sync-now-progress-detail');
