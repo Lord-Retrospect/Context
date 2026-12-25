@@ -398,4 +398,12 @@
 .aircraft-class-filters{display:flex;flex-wrap:wrap;align-items:center;gap:7px 12px;padding:7px 0 3px 23px;color:var(--muted);font-size:9px}.aircraft-class-filters>b{width:100%;font-size:8px;letter-spacing:.08em;color:var(--gold)}.aircraft-class-filters label{display:flex;align-items:center;gap:4px;white-space:nowrap}.aircraft-class-filters input{accent-color:var(--green)}
 
 /* 0.6.2: clear hierarchy for group and individual dashboard visibility controls. */
-.dashboard-subvisibility-group{border-top:1px solid var(--line);padding-top:8px;margin-top:8px;display:grid;gap:5px}.dashboard-subvisibility-group>label{font-weight:700;color:var(--gold2)}.dashboard-subvisibility-child{padding-left:18px;color:var(--muted);font-weight:400}
+.dashboard-subvisibility-group{grid-column:1/-1;border-top:1px solid var(--line);padding-top:8px;margin-top:4px;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:7px 16px;min-width:0}.dashboard-subvisibility-group>label:first-child{font-weight:700;color:var(--gold2);margin-right:6px;white-space:nowrap}.dashboard-subvisibility-group .dashboard-subvisibility-child{padding-left:0;color:var(--muted);font-weight:400;white-space:nowrap}
+
+/* 0.6.3: visible-window controls stay compact and horizontal; Sync Now exposes real stage progress. */
+.sync-now-progress{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin-top:10px;padding:10px 11px;border:1px solid var(--line);border-radius:6px;background:#0b100b}
+.sync-now-progress[hidden]{display:none!important}
+.sync-now-progress-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--gold2);font-size:9px;grid-column:1/-1}
+.sync-now-progress-meta strong{font-variant-numeric:tabular-nums}
+.sync-now-progress progress{display:block;width:100%;height:9px;grid-column:1/-1;accent-color:var(--green)}
+.sync-now-progress-detail{grid-column:1/-1;color:var(--muted);font-size:9px;line-height:1.4;overflow-wrap:anywhere}
