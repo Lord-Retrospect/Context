@@ -34,7 +34,7 @@ async function loadCachedMapStyle(style){
  }
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  try{
-  const response=await fetch(url,{mode:'cors',credentials:'omit',signal:controller.signal});
+  const response=await fetchMapResource(url,{mode:'cors',credentials:'omit',signal:controller.signal},12000);
   if(!response.ok)throw new Error('Map style request failed: HTTP '+response.status);
   const definition=await response.json();for(const layer of definition.layers||[]){const fonts=layer.layout?.['text-font'];if(Array.isArray(fonts))layer.layout['text-font']=[fonts.some(font=>/bold/i.test(String(font))?'Noto Sans Bold':'Noto Sans Regular')];}const cacheControl=response.headers.get('cache-control')||'',expiresHeader=Date.parse(response.headers.get('expires')||'');
   let expiresAt=now+MAP_STYLE_CACHE_TTL;const maxAge=cacheControl.match(/max-age=(\d+)/i);
@@ -48,6 +48,8 @@ async function loadCachedMapStyle(style){
   throw error;
  }finally{clearTimeout(timer);}
 }
+async function fetchMapResource(url,options={},timeoutMs=12000){const controller=new AbortController(),external=options.signal,onAbort=()=>controller.abort();if(external){if(external.aborted)controller.abort();else external.addEventListener('abort',onAbort,{once:true});}const timer=setTimeout(()=>controller.abort(),timeoutMs);try{return await fetch(url,{...options,signal:controller.signal});}finally{clearTimeout(timer);external?.removeEventListener('abort',onAbort);}}
+function decodeMapProtocolData(bytes,mime,requestType){const type=String(requestType||'').toLowerCase();if(type==='json'||(!type&&String(mime||'').toLowerCase().includes('application/json')))return JSON.parse(new TextDecoder().decode(bytes));if(type==='string')return new TextDecoder().decode(bytes);return bytes;}
 function installPersistentMapTileCache(){
  if(!maplibregl?.addProtocol||window.__contextTileProtocolInstalled)return;
  maplibregl.addProtocol('ctxcache',async(params,abortController)=>{
@@ -55,9 +57,9 @@ function installPersistentMapTileCache(){
   const provider=mapTileProvider(remote);
   if(!provider)throw new Error('Unregistered map tile provider.');
   const policy=MAP_TILE_CACHE_POLICY[provider],key=`maptile:${remote}`,cached=await cacheGet(key),now=Date.now();
-  if(cached?.value?.bytes&&cached.value.version===policy.version&&cached.value.expiresAt>now)return{data:String(cached.value.mime||'').toLowerCase().includes('application/json')?new TextDecoder().decode(cached.value.bytes):cached.value.bytes};
+  if(cached?.value?.bytes&&cached.value.version===policy.version&&cached.value.expiresAt>now)return{data:decodeMapProtocolData(cached.value.bytes,cached.value.mime,params.type)};
   try{
-   const response=await fetch(remote,{signal:abortController?.signal,mode:'cors',credentials:'omit'});
+   const response=await fetchMapResource(remote,{signal:abortController?.signal,mode:'cors',credentials:'omit'},15000);
    if(!response.ok)throw new Error(`Tile request failed: HTTP ${response.status}`);
    const mime=response.headers.get('content-type')||'';
    const lowerMime=mime.toLowerCase(),isImage=lowerMime.startsWith('image/jpeg')||lowerMime.startsWith('image/png')||lowerMime.startsWith('image/webp')||lowerMime.startsWith('image/avif'),isVector=provider==='openfreemap'&&(lowerMime.includes('x-protobuf')||lowerMime.includes('vnd.mapbox-vector-tile')||lowerMime.includes('application/octet-stream')||lowerMime.includes('application/json'));if(!isImage&&!isVector)throw new Error(`Unexpected map resource content type: ${mime||'unknown'}`);
@@ -74,7 +76,7 @@ function installPersistentMapTileCache(){
     const value={bytes,mime,provider,providerLabel:policy.label,version:policy.version,storedAt:now,expiresAt,byteLength:bytes.byteLength,sourceUrl:remote,cacheControl};
     await cachePut(key,value);
    }
-   return{data:mime.toLowerCase().includes('application/json')?new TextDecoder().decode(bytes):bytes};
+   return{data:decodeMapProtocolData(bytes,mime,params.type)};
   }catch(error){throw error;}
  });
  window.__contextTileProtocolInstalled=true;
@@ -872,7 +874,7 @@ async function prefetchOpenFreeMapArea(statusNode){
    if(cached?.value?.bytes&&String(cached.value.mime||'').toLowerCase().includes('application/json')){try{tileJson=JSON.parse(new TextDecoder().decode(cached.value.bytes));}catch{}}
    if(!tileJson||cached?.value?.expiresAt<=Date.now()){
     try{
-     const response=await fetch(source.url,{mode:'cors',credentials:'omit'});
+     const response=await fetchMapResource(source.url,{mode:'cors',credentials:'omit'},12000);
      if(!response.ok)throw new Error('TileJSON HTTP '+response.status);
      const mime=response.headers.get('content-type')||'';if(!mime.toLowerCase().includes('application/json'))throw new Error('Unexpected TileJSON content type: '+mime);
      const bytes=await response.arrayBuffer();if(!bytes.byteLength||bytes.byteLength>8*1024*1024)throw new Error('TileJSON response size invalid.');
@@ -907,7 +909,7 @@ async function prefetchOpenFreeMapArea(statusNode){
   if(cached?.value?.bytes&&cached.value.version===policy.version&&cached.value.expiresAt>Date.now()){result.reused++;continue;}
   const remaining=limit-result.bytes;if(remaining<=0){result.limitReached=true;break;}
   try{
-   const response=await fetch(url,{mode:'cors',credentials:'omit'});
+   const response=await fetchMapResource(url,{mode:'cors',credentials:'omit'},12000);
    if(response.status===429){result.failed++;result.rateLimited=true;break;}
    if(!response.ok)throw new Error('HTTP '+response.status);
    const mime=response.headers.get('content-type')||'',lowerMime=mime.toLowerCase();
@@ -931,7 +933,7 @@ async function prefetchOpenFreeMapArea(statusNode){
  }
  return result;
 }
-async function cacheMapDependency(url){const key='maptile:'+url,cached=await cacheGet(key);if(cached?.value?.bytes&&cached.value.expiresAt>Date.now())return{reused:true,bytes:0,cached:true};const provider=mapTileProvider(url);if(!provider)return{skipped:true,bytes:0,cached:false};const response=await fetch(url,{mode:'cors',credentials:'omit'});if(!response.ok){const error=new Error('HTTP '+response.status);error.status=response.status;error.retryAfter=response.headers.get('retry-after');throw error;}const bytes=await response.arrayBuffer(),mime=response.headers.get('content-type')||'';if(!bytes.byteLength||bytes.byteLength>8*1024*1024)throw new Error('resource size invalid');const policy=MAP_TILE_CACHE_POLICY[provider],cc=response.headers.get('cache-control')||'',maxAge=cc.match(/(?:^|,)\s*max-age=(\d+)/i),expiresHeader=Date.parse(response.headers.get('expires')||''),expiresAt=Math.min(Date.now()+policy.ttl,maxAge?Date.now()+Number(maxAge[1])*1000:Infinity,Number.isFinite(expiresHeader)?expiresHeader:Infinity),cacheable=!/\bno-store\b|\bno-cache\b/i.test(cc)&&expiresAt>Date.now();if(cacheable)await cachePut(key,{bytes,mime,provider,providerLabel:policy.label,version:policy.version,storedAt:Date.now(),expiresAt,byteLength:bytes.byteLength,sourceUrl:url,cacheControl:cc});return{downloaded:true,cached:cacheable,bytes:bytes.byteLength};}
+async function cacheMapDependency(url){const key='maptile:'+url,cached=await cacheGet(key);if(cached?.value?.bytes&&cached.value.expiresAt>Date.now())return{reused:true,bytes:0,cached:true};const provider=mapTileProvider(url);if(!provider)return{skipped:true,bytes:0,cached:false};const response=await fetchMapResource(url,{mode:'cors',credentials:'omit'},12000);if(!response.ok){const error=new Error('HTTP '+response.status);error.status=response.status;error.retryAfter=response.headers.get('retry-after');throw error;}const bytes=await response.arrayBuffer(),mime=response.headers.get('content-type')||'';if(!bytes.byteLength||bytes.byteLength>8*1024*1024)throw new Error('resource size invalid');const policy=MAP_TILE_CACHE_POLICY[provider],cc=response.headers.get('cache-control')||'',maxAge=cc.match(/(?:^|,)\s*max-age=(\d+)/i),expiresHeader=Date.parse(response.headers.get('expires')||''),expiresAt=Math.min(Date.now()+policy.ttl,maxAge?Date.now()+Number(maxAge[1])*1000:Infinity,Number.isFinite(expiresHeader)?expiresHeader:Infinity),cacheable=!/\bno-store\b|\bno-cache\b/i.test(cc)&&expiresAt>Date.now();if(cacheable)await cachePut(key,{bytes,mime,provider,providerLabel:policy.label,version:policy.version,storedAt:Date.now(),expiresAt,byteLength:bytes.byteLength,sourceUrl:url,cacheControl:cc});return{downloaded:true,cached:cacheable,bytes:bytes.byteLength};}
 let coreSyncProgressState=null;
 function updateCoreSyncProgress(label,current,total,detail=''){
  const wrap=$('sync-now-progress'),bar=$('sync-now-progress-bar'),stage=$('sync-now-progress-stage'),percentNode=$('sync-now-progress-percent'),detailNode=$('sync-now-progress-detail');
