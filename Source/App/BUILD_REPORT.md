@@ -1,4 +1,4 @@
-# Context 0.6.4 — Build report
+# Context 0.6.5 — Build report
 
 Status: development candidate; automated and live-provider validation pending.
 
@@ -18,7 +18,7 @@ This corrective build prioritises reliable Situation Map startup, base-map rende
 
 ## Validation status
 
-Not yet validated. This report will be updated from the actual 0.6.4 workflow results. The candidate will not be packaged as installable until Edge and Chromium browser tests, regression tests, map cache tests, provider checks and ZIP integrity checks complete.
+Not yet validated. This report will be updated from the actual 0.6.5 workflow results. The candidate will not be packaged as installable until Edge and Chromium browser tests, regression tests, map cache tests, provider checks and ZIP integrity checks complete.
 
 ## Acceptance boundary
 
