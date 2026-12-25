@@ -17,11 +17,11 @@ try {
     try {
       const response = await fetch(`${base}/api/health`);
       if (response.ok) health = await response.json();
-      if (health?.version === "0.6.4") break;
+      if (health?.version === "0.6.5") break;
     } catch {}
     await delay(250);
   }
-  assert.equal(health?.version, "0.6.4", "Local server must report version 0.6.4.");
+  assert.equal(health?.version, "0.6.5", "Local server must report version 0.6.5.");
 
   const channel = process.env.CONTEXT_BROWSER_CHANNEL;
   browser = await chromium.launch(channel
@@ -56,7 +56,7 @@ try {
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
     let body = { status: "live", count: 0, items: [], sources: [], metrics: [], data: {} };
-    if (path === "/api/health") body = { status: "ok", version: "0.6.4" };
+    if (path === "/api/health") body = { status: "ok", version: "0.6.5" };
     else if (path === "/api/earthquakes") body = {
       status: "live", count: 1,
       items: [{ id: "map-acceptance-earthquake", kind: "earthquake", title: "Map acceptance earthquake", lat: 5.2, lon: 18.2, magnitude: 4.6, time: new Date().toISOString() }]
@@ -80,7 +80,7 @@ try {
       contentType: "application/json",
       body: JSON.stringify({
         version: 8,
-        name: "Context 0.6.4 map acceptance style",
+        name: "Context 0.6.5 map acceptance style",
         sources: {
           fixture: {
             type: "geojson",
@@ -92,7 +92,8 @@ try {
         },
         layers: [
           { id: "background", type: "background", paint: { "background-color": "#10140f" } },
-          { id: "fixture-point", type: "circle", source: "fixture", paint: { "circle-radius": 4, "circle-color": "#ffffff" } }
+          { id: "fixture-point", type: "circle", source: "fixture", paint: { "circle-radius": 4, "circle-color": "#ffffff" } },
+          { id: "fixture-label", type: "symbol", source: "fixture", layout: { "text-field": "Fixture", "text-font": ["Open Sans Regular", "Open Sans Bold"] } }
         ]
       })
     });
@@ -152,6 +153,35 @@ try {
   });
   assert.equal(gibsTileCached, true, "The selected NASA imagery tile must be persisted in IndexedDB.");
   const beforeReload = styleRequests;
+  // Simulate a 0.6.4 poisoned persistent style-cache entry. 0.6.5 must
+  // repair it in memory and rewrite only this style record, without clearing IndexedDB.
+  await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("context-local-cache-v1", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const store = db.transaction("datasets", "readwrite").objectStore("datasets");
+    const request = store.get("maptile:https://tiles.openfreemap.org/styles/dark");
+    const record = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const definition = JSON.parse(new TextDecoder().decode(record.value.bytes));
+    const label = definition.layers.find(layer => layer.id === "fixture-label");
+    label.layout["text-font"] = [true];
+    record.value.bytes = new TextEncoder().encode(JSON.stringify(definition));
+    record.value.byteLength = record.value.bytes.byteLength;
+    store.put(record);
+    await new Promise((resolve, reject) => {
+      const tx = store.transaction;
+      const done = db.transaction("datasets", "readwrite");
+      done.oncomplete = resolve;
+      done.onerror = () => reject(done.error);
+    });
+    db.close();
+  });
+
   const availableGibsRequestsBeforeReload = gibsRequests.filter(item => item.day === availableGibsDate).length;
   await page.reload({ waitUntil: "domcontentloaded", timeout: 60_000 });
   await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
@@ -160,6 +190,23 @@ try {
     Number((document.querySelector("#mapped-count")?.textContent || "0").replace(/,/g, "")) > 0 &&
     (window.__contextMapDebug?.().feedCounts?.earthquake || 0) > 0,
     null, { timeout: 20_000 });
+  const repairedFonts = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("context-local-cache-v1", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const record = await new Promise((resolve, reject) => {
+      const request = db.transaction("datasets").objectStore("datasets").get("maptile:https://tiles.openfreemap.org/styles/dark");
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    const style = JSON.parse(new TextDecoder().decode(record.value.bytes));
+    return style.layers.filter(layer => layer.layout?.["text-font"]).every(layer =>
+      Array.isArray(layer.layout["text-font"]) && layer.layout["text-font"].every(font => typeof font === "string"));
+  });
+  assert.equal(repairedFonts, true, "A poisoned cached boolean text-font must be repaired to strings before MapLibre reads it.");
   const satelliteToggle = page.locator("#toggle-satellite-imagery");
   if (!(await satelliteToggle.evaluate(element => element.classList.contains("active")))) {
     await satelliteToggle.click();
