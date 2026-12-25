@@ -153,7 +153,7 @@ try {
   });
   assert.equal(gibsTileCached, true, "The selected NASA imagery tile must be persisted in IndexedDB.");
   const beforeReload = styleRequests;
-  // Simulate a 0.6.4 poisoned persistent style-cache entry. 0.6.5 must
+  // Simulate a 0.6.5 poisoned persistent style-cache entry. 0.6.5 must
   // repair it in memory and rewrite only this style record, without clearing IndexedDB.
   await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
