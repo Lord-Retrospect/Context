@@ -44,6 +44,7 @@ try {
   const availableGibsDate = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
   const unavailableGibsDate = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const gibsRequests = [];
+  let aircraftFetches = 0;
   const onePixelPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7k0AAAAASUVORK5CYII=", "base64");
   await page.addInitScript(() => {
     localStorage.setItem("context.layerEnabled", JSON.stringify({
@@ -64,7 +65,7 @@ try {
         { id: "map-acceptance-earthquake-3", kind: "earthquake", title: "Map acceptance earthquake three", lat: 5.202, lon: 18.202, magnitude: 5.1, time: new Date().toISOString() }
       ]
     };
-    else if (path === "/api/aircraft") body = { status: "live", count: 1, source: "fixture", items: [{ id: "map-acceptance-aircraft", kind: "aircraft", callsign: "CTX070", lat: 5.25, lon: 18.25, track: 90, altitude_ft: 12000 }] };
+    else if (path === "/api/aircraft") { aircraftFetches++; body = { status: "live", count: 1, source: "fixture", items: [{ id: "map-acceptance-aircraft", kind: "aircraft", callsign: "CTX070", lat: aircraftFetches===1?5.25:5.35, lon: 18.25, track: 90, altitude_ft: 12000 }] }; }
     else if (path === "/api/satellites") {
       const group = new URL(route.request().url()).searchParams.get("group") || "stations";
       const omm = { OBJECT_NAME: group === "stations" ? "ISS (ZARYA)" : "TEST VISUAL SATELLITE", OBJECT_ID: "1998-067A", EPOCH: new Date().toISOString(), MEAN_MOTION: 15.00555103, ECCENTRICITY: 0.000583, INCLINATION: 51.6432, RA_OF_ASC_NODE: 351.4697, ARG_OF_PERICENTER: 130.5364, MEAN_ANOMALY: 329.6482, EPHEMERIS_TYPE: 0, CLASSIFICATION_TYPE: "U", NORAD_CAT_ID: group === "stations" ? 25544 : 43210, ELEMENT_SET_NO: 900, REV_AT_EPOCH: 29935, BSTAR: 0.0001027, MEAN_MOTION_DOT: 0.000016717, MEAN_MOTION_DDOT: 0 };
@@ -133,6 +134,12 @@ try {
   await page.waitForTimeout(500);
   const individualEvents=await page.evaluate(()=>window.__contextMap.queryRenderedFeatures(undefined,{layers:["context-event-dots","context-event-symbol"]}).length);
   assert.ok(individualEvents>=3,"Individual event markers must be visible beyond the event cluster zoom threshold.");
+  // A meaningful map-area change should trigger a fresh aircraft query without waiting for the 30-second timer.
+  await page.evaluate(()=>window.__contextMap.easeTo({center:[20,5],zoom:2,duration:0}));
+  await page.waitForFunction(()=>window.__contextMapDebug?.().aircraftLastQuery?.lon>19,null,{timeout:10000});
+  assert.ok(aircraftFetches>=2,"Moving the map to a new aircraft query area must issue a second ADS-B request.");
+  assert.equal(await page.evaluate(()=>window.__contextMapDebug().aircraftLastQuery.radius),250,"Aircraft query radius must remain unchanged during automatic area refresh.");
+
   assert.deepEqual(await page.locator("#map-style option").evaluateAll(o=>o.map(x=>x.value)),["dark","liberty","bright","positron","fiord"]);
   await page.locator("#map-orientation").selectOption("buildings");
   await page.waitForFunction(()=>window.__contextMapDebug?.().viewMode==="buildings"&&window.__contextMap.getPitch()>=45);
