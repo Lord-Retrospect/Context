@@ -83,7 +83,11 @@ async function waitForServer() {
   for (let i = 0; i < 80; i++) {
     try {
       const response = await fetch(`${base}/api/health`);
-      if (response.ok) return;
+      if (response.ok) {
+        const health = await response.json();
+        if (health.version === "0.6.4") return;
+        throw new Error(`Local server version mismatch: expected 0.6.4, received ${health.version || "unknown"}.`);
+      }
     } catch {}
     await delay(250);
   }
