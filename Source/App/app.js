@@ -308,8 +308,7 @@ function ensureMapFeatureLayers(){const m=state.map.instance;if(!m||!m.isStyleLo
   const source = m.getSource(sourceId);
   const clusterId = feature.properties.cluster_id;
   const count = Number(feature.properties.point_count) || 0;
-  source.getClusterLeaves(clusterId, Math.min(count, 1000), 0, (error, leaves) => {
-   if (error) { if(window.__contextClusterClickDebug)window.__contextClusterClickDebug.error=String(error); return; }
+  const processLeaves = leaves => {
    if(window.__contextClusterClickDebug)window.__contextClusterClickDebug.leafCount=leaves.length;
    const items = leaves.map(x => state.mapItemsByKey.get(x.properties.key)).filter(Boolean);
    const counts = {};
@@ -347,7 +346,13 @@ function ensureMapFeatureLayers(){const m=state.map.instance;if(!m||!m.isStyleLo
     });
    });
    popup.addTo(m);
-  });
+  };
+  const onLeavesError = error => { if(window.__contextClusterClickDebug)window.__contextClusterClickDebug.error=String(error); };
+  try {
+   const result=source.getClusterLeaves(clusterId,Math.min(count,1000),0);
+   if(result&&typeof result.then==='function')result.then(processLeaves).catch(onLeavesError);
+   else source.getClusterLeaves(clusterId,Math.min(count,1000),0,(error,leaves)=>error?onLeavesError(error):processLeaves(leaves||[]));
+  } catch(error) { onLeavesError(error); }
  };
  m.on('click',e=>{const debug=window.__contextClusterClickDebug;if(debug)debug.clicks++;const layers=['context-event-clusters','context-event-cluster-count','context-asset-clusters','context-asset-cluster-count'].filter(id=>m.getLayer(id));const hits=m.queryRenderedFeatures(e.point,{layers});if(debug)debug.hits=hits.length;const feature=hits.find(f=>f?.properties&&f.properties.cluster_id!==undefined);if(!feature)return;const eventCluster=String(feature.layer?.id||'').startsWith('context-event-');if(debug)debug.layer=feature.layer?.id;inspectCluster(eventCluster?'context-event-points':'context-asset-points',eventCluster?'context-event-clusters':'context-asset-clusters',{point:e.point,features:[feature]});});
  for(const layer of ['context-event-dots','context-asset-dots','context-event-symbol','context-asset-symbol']){m.on('click',layer,e=>{const f=m.queryRenderedFeatures(e.point,{layers:[layer]})[0];if(!f)return;const item=state.mapItemsByKey.get(f.properties.key);if(!item)return;if(['conflict-event','earthquake','natural-event','weather-alert'].includes(item.kind))openEventReport(item);else showItem(item);});m.on('mouseenter',layer,()=>{m.getCanvas().style.cursor='pointer';});m.on('mouseleave',layer,()=>{m.getCanvas().style.cursor=state.map.mode==='radius'?'crosshair':'grab';});}
