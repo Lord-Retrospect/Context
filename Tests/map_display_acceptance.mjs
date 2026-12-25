@@ -1,0 +1,144 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+import { chromium } from "playwright";
+
+const port = 8789;
+const base = `http://127.0.0.1:${port}`;
+const server = spawn("python", ["Source/App/server.py"], {
+  cwd: process.cwd(),
+  env: { ...process.env, CONTEXT_HOST: "127.0.0.1", CONTEXT_PORT: String(port) },
+  stdio: "ignore",
+});
+let browser;
+try {
+  let health = null;
+  for (let i = 0; i < 80; i++) {
+    try {
+      const response = await fetch(`${base}/api/health`);
+      if (response.ok) health = await response.json();
+      if (health?.version === "0.6.4") break;
+    } catch {}
+    await delay(250);
+  }
+  assert.equal(health?.version, "0.6.4", "Local server must report version 0.6.4.");
+
+  const channel = process.env.CONTEXT_BROWSER_CHANNEL;
+  browser = await chromium.launch(channel
+    ? { headless: true, channel, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }
+    : { headless: true, args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  page.setDefaultTimeout(15_000);
+  const pageErrors = [];
+  const failedRequests = [];
+  const runtimeResponses = [];
+  let styleRequests = 0;
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
+  page.on("response", response => {
+    if (response.url().includes("/vendor/maplibre-gl") || response.url().endsWith(".mjs")) {
+      runtimeResponses.push({ url: response.url(), status: response.status() });
+    }
+  });
+
+  await page.addInitScript(() => {
+    localStorage.setItem("context.layerEnabled", JSON.stringify({
+      earthquake: true, naturalEvents: false, conflicts: false, weatherAlerts: false,
+      aircraft: false, satellites: false, stations: false
+    }));
+  });
+  await page.route("https://cdn.jsdelivr.net/npm/satellite.js@7.2.0/**", route => route.abort());
+  await page.route("**/api/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    let body = { status: "live", count: 0, items: [], sources: [], metrics: [], data: {} };
+    if (path === "/api/health") body = { status: "ok", version: "0.6.4" };
+    else if (path === "/api/earthquakes") body = {
+      status: "live", count: 1,
+      items: [{ id: "map-acceptance-earthquake", kind: "earthquake", title: "Map acceptance earthquake", lat: 5.2, lon: 18.2, magnitude: 4.6, time: new Date().toISOString() }]
+    };
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  });
+  await page.route("https://tiles.openfreemap.org/styles/**", async route => {
+    styleRequests++;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        version: 8,
+        name: "Context 0.6.4 map acceptance style",
+        sources: {
+          fixture: {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [{
+              type: "Feature", geometry: { type: "Point", coordinates: [18.2, 5.2] },
+              properties: { title: "Fixture" }
+            }] }
+          }
+        },
+        layers: [
+          { id: "background", type: "background", paint: { "background-color": "#10140f" } },
+          { id: "fixture-point", type: "circle", source: "fixture", paint: { "circle-radius": 4, "circle-color": "#ffffff" } }
+        ]
+      })
+    });
+  });
+
+  await page.goto(base, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  assert.equal(await page.evaluate(() => !!window.__contextMap), true, "MapLibre instance must be created.");
+  await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
+  await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
+  await page.waitForFunction(() => Number((document.querySelector("#mapped-count")?.textContent || "0").replace(/,/g, "")) > 0, null, { timeout: 20_000 });
+
+  assert.ok(runtimeResponses.some(x => x.url.includes("/vendor/maplibre-gl.mjs") && x.status === 200),
+    "MapLibre main module must load locally.");
+  assert.ok(runtimeResponses.some(x => x.url.includes("/vendor/maplibre-gl-worker.mjs") && x.status === 200),
+    "MapLibre worker must load locally.");
+  assert.ok(!runtimeResponses.some(x => x.url.includes("unpkg.com/maplibre-gl")),
+    "No MapLibre runtime CDN request is permitted.");
+  await page.waitForFunction(() => !!window.__contextSatelliteModuleError, null, { timeout: 10_000 });
+  assert.ok(await page.evaluate(() => !!window.__contextSatelliteModuleError),
+    "A blocked optional satellite dependency must be reported without aborting the map.");
+  assert.ok(styleRequests >= 1, "The initial base style must be requested.");
+  const cached = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("context-local-cache-v1", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const record = await new Promise((resolve, reject) => {
+      const request = db.transaction("datasets").objectStore("datasets").get("maptile:https://tiles.openfreemap.org/styles/dark");
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return !!record?.value?.bytes?.byteLength;
+  });
+  assert.equal(cached, true, "Base style bytes must be persisted in IndexedDB.");
+  const beforeReload = styleRequests;
+  await page.reload({ waitUntil: "domcontentloaded", timeout: 60_000 });
+  await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
+  await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
+  assert.equal(styleRequests, beforeReload, "Second load must reuse the cached style without another style fetch.");
+  assert.ok(!pageErrors.some(x => /Uncaught ReferenceError|Cannot read properties of undefined/.test(x)),
+    "Map startup must not produce an uncaught application error.");
+
+  console.log(JSON.stringify({
+    status: "passed",
+    serverVersion: health.version,
+    localMapLibre: true,
+    localWorker: true,
+    mapCanvas: true,
+    mapDataLayerRecords: await page.locator("#mapped-count").innerText(),
+    baseStyleCacheWritten: cached,
+    baseStyleReusedOnReload: true,
+    satelliteCdnFailureIsolated: true,
+    pageErrors,
+    failedRequests
+  }, null, 2));
+} finally {
+  if (browser) await Promise.race([browser.close(), delay(5000)]);
+  if (server.exitCode === null) {
+    server.kill("SIGTERM");
+    await Promise.race([new Promise(resolve => server.once("exit", resolve)), delay(2000)]);
+  }
+}
