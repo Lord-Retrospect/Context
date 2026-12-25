@@ -39,7 +39,8 @@ class MapStyleCacheCorrectionTests(unittest.TestCase):
     def test_existing_cache_namespace_and_origin_are_preserved(self):
         self.assertIn("context-local-cache-v1", self.js)
         self.assertIn("CACHE_STORE='datasets'", self.js)
-        self.assertIn("http://127.0.0.1:8787", self.html + self.server)
+        self.assertIn('HOST = os.environ.get("CONTEXT_HOST", "127.0.0.1")', self.server)
+        self.assertIn('PORT = int(os.environ.get("CONTEXT_PORT", "8787"))', self.server)
         self.assertNotIn("indexedDB.deleteDatabase", self.js)
 
 if __name__ == "__main__":
