@@ -14,6 +14,8 @@ Status: implementation in progress; no build is accepted until automated gates p
 - [ ] Sprite JSON and PNG dependencies cached.
 - [ ] Required glyph ranges cached without invalid font substitutions.
 - [ ] Vector tiles cached and reused.
+- [ ] NASA GIBS imagery date resolver skips unavailable dates and selects the latest tested available date.
+- [ ] Selected NASA GIBS tile is cached and reused by the satellite imagery layer.
 - [ ] NASA GIBS satellite imagery cached where provider policy allows.
 - [ ] GEBCO bathymetry/elevation tiles cached where provider policy allows.
 - [ ] Terrain shading tiles cached where provider policy allows.
