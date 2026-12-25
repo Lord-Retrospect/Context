@@ -118,6 +118,7 @@ try {
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.aircraft || 0) === 1, null, { timeout: 20_000 });
   await page.waitForFunction(() => !!window.__contextSatelliteModuleLoaded, null, { timeout: 10_000 });
   // Three overlapping events form a cluster at world zoom; inspect and select a record.
+  await page.waitForFunction(() => { const map=window.__contextMap; const p=map.project([18.201,5.201]); return map.queryRenderedFeatures(p,{layers:["context-event-clusters"]}).some(f=>f.properties.point_count===3); }, null, {timeout:10000});
   const clusterPoint = await page.evaluate(() => { const map=window.__contextMap; const p=map.project([18.201,5.201]); const f=map.queryRenderedFeatures(p,{layers:["context-event-clusters"]})[0]; return f?{x:p.x,y:p.y,count:f.properties.point_count}:null; });
   assert.ok(clusterPoint && clusterPoint.count===3, "The three overlapping events must form a selectable cluster at world zoom.");
   const canvasBox=await page.locator("#maplibre-map canvas").first().boundingBox();
@@ -129,7 +130,7 @@ try {
   await page.locator("#close-conflict-report").click();
   await page.evaluate(()=>window.__contextMap.easeTo({center:[18.201,5.201],zoom:8,duration:0}));
   await page.waitForTimeout(500);
-  const individualEvents=await page.evaluate(()=>window.__contextMap.queryRenderedFeatures({layers:["context-event-dots","context-event-symbol"]}).length);
+  const individualEvents=await page.evaluate(()=>window.__contextMap.queryRenderedFeatures(undefined,{layers:["context-event-dots","context-event-symbol"]}).length);
   assert.ok(individualEvents>=3,"Individual event markers must be visible beyond the event cluster zoom threshold.");
   assert.deepEqual(await page.locator("#map-style option").evaluateAll(o=>o.map(x=>x.value)),["dark","liberty","bright","positron","fiord"]);
   await page.locator("#map-orientation").selectOption("buildings");
