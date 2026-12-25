@@ -144,6 +144,8 @@ jobs:
           tests.mkdir(parents=True, exist_ok=True)
           (tests / "map_display_acceptance.mjs").write_bytes((root / "Tests" / "map_display_acceptance.mjs").read_bytes())
           (tests / "map_provider_smoke.py").write_bytes((root / "Tests" / "map_provider_smoke.py").read_bytes())
+          (tests / "test_context_070.py").write_bytes((root / "Tests" / "test_context_070.py").read_bytes())
+          (tests / "test_satellite_omm.mjs").write_bytes((root / "Tests" / "test_satellite_omm.mjs").read_bytes())
           map_report = dist / "map-provider-checks.json"
           if map_report.is_file():
               validation_dir = stage / "Validation"
@@ -204,9 +206,9 @@ jobs:
           (stage / "BUILD_REPORT.md").write_text(build_report, encoding="utf-8")
 
           required = [
-              stage / "README.md", stage / "VERSION.txt", stage / "BUILD_REPORT.md", stage / "Tests" / "map_display_acceptance.mjs", stage / "Tests" / "map_provider_smoke.py", stage / "Tests" / "test_context_070.py", stage / "Tests" / "test_context_070.py",
+              stage / "README.md", stage / "VERSION.txt", stage / "BUILD_REPORT.md", stage / "Tests" / "map_display_acceptance.mjs", stage / "Tests" / "map_provider_smoke.py", stage / "Tests" / "test_context_070.py", stage / "Tests" / "test_satellite_omm.mjs",
               stage / "DATA_SOURCES.md", stage / "vendor" / "maplibre-gl.mjs",
-              stage / "vendor" / "maplibre-gl-worker.mjs", stage / "vendor" / "maplibre-gl.css", stage / "vendor" / "LICENSE.txt", stage / "vendor" / "satellite-js.js", stage / "vendor" / "satellite-js-LICENSE.md", stage / "vendor" / "satellite-js.js", stage / "vendor" / "satellite-js-LICENSE.md",
+              stage / "vendor" / "maplibre-gl-worker.mjs", stage / "vendor" / "maplibre-gl.css", stage / "vendor" / "LICENSE.txt", stage / "vendor" / "satellite-js.js", stage / "vendor" / "satellite-js-LICENSE.md",
               docs / "CONTEXT_0.7.0_ACCEPTANCE_REGISTER.md",
               docs / "CONTEXT_0.7.0_BUILD_SPEC.md",
           ]
