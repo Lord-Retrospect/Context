@@ -1,47 +1,24 @@
-# Context 0.6.2 — Build report
+# Context 0.6.3 — Build report
 
-Status: **Automated validation passed; candidate for user testing.**
+Implementation candidate. Automated validation is pending. Do not install until the 0.6.3 workflow completes and uploads the candidate archive.
 
-## Build identity
-- Version: **0.6.2**.
-- Working branch: `context-0.6.2-dev`.
-- Candidate source commit: `74998f220bd14bc830f0658441d79c9036832eb8`.
-- Base: `context-0.6.1-dev` at `7c055c9225453d246d043e4b40c656037b276732`.
-- Browser tab: `Context 0.6.2 — OSINT`.
-- Sidebar label: `CONTEXT 0.6.2`.
-- Local server user-agent/version metadata and `START.bat` window title identify 0.6.2.
-- `main` remains unchanged at `50d3e2cc4c34691d92fc90d216ce58025b609e6d`.
+## Version identity
+- Version: 0.6.3.
+- Branch: \`context-0.6.3-dev\`.
+- Base: \`context-0.6.2-dev\` at \`88c6758fca2f46b8106aa1edc5a27f6b23f89d1c\`.
+- \`main\` remains unchanged.
 
-## Automated verification
-The final validation run completed successfully:
-- JavaScript syntax: passed.
-- Python syntax: passed.
-- 0.6.2 application identity gate: passed.
-- Satellite OMM/SGP4 propagation test: passed.
-- Microsoft Edge browser dashboard/map acceptance: passed.
-- Chromium browser dashboard/map acceptance: passed.
-- Runtime group visibility tests: passed in both browsers, including mixed-state group hide/show and preservation of individual child preferences.
-- Runtime style transition tests: passed in both browsers, including rapid 3D/Bright/Dark changes and preservation of map centre, zoom and bearing.
-- Python regression suite: **37 tests passed**.
-- ZIP required-file and integrity checks: passed.
-- Candidate artifact upload: passed.
+## Corrective changes
+- MapLibre is constructed immediately with the selected OpenFreeMap style URL; initial map creation no longer waits on a separate style fetch.
+- OpenFreeMap Style requests now use the persistent \`ctxcache\` protocol alongside source, tile, glyph and sprite requests.
+- Style-catalog inspection has a bounded 12-second fetch timeout.
+- Style switching sends the provider URL through MapLibre's request pipeline.
+- WebGL 2 support and constructor failures are surfaced explicitly; map resource errors are retained in debug diagnostics.
+- Sync Now now exposes a real progress bar and stage reporting. It waits for base map readiness and explicitly reports map preparation as skipped when the base map is unavailable.
+- Visible Dashboard Windows group controls now flow horizontally and wrap.
 
-## Candidate package
-- Archive name: `Context_0.6.2-validation-candidate.zip`.
-- The build workflow verifies required files, ZIP integrity and SHA-256 before uploading the validation candidate.
-
-## Live-provider smoke results
-- 10 checks passed.
-- 4 World Bank indicator checks were reported as archived by their provider.
-- The archived indicators are existing data-source status findings outside the Situation Map scope. No changes were made to the feature-complete non-map pages.
-
-## Scope and limitations
-- This is a **validation candidate**, not a release. Do not merge to `main` until user testing and acceptance.
-- Situation Map changes are implemented and automated browser tests pass.
-- Automated browser tests use deterministic fixtures. They do not establish that every live OpenFreeMap style/font/sprite endpoint, NASA GIBS, GEBCO or terrain tile is currently available in the user's environment.
-- The new event-cluster aggregate summary, Sync Now's full resource preparation, live aircraft refresh/backoff and real provider cache reuse still require confirmation in the installed app.
-- The CI environment cannot inspect the user's existing Edge profile or IndexedDB. No user cache was cleared or migrated by this build. The existing origin `http://127.0.0.1:8787`, profile and geographic cache must be retained during installation/testing.
-- Infrastructure acquisition and controls remain deferred.
-
-## Handoff
-Install the candidate alongside the existing local app using the established local workflow, retaining the same browser profile and origin. Test the outstanding map/provider/cache behaviours and report any console errors or visual regressions before accepting 0.6.2.
+## Data preservation
+- No IndexedDB database or object store replacement.
+- No cache clearing.
+- Keep \`context-local-cache-v1\` / \`datasets\`, existing Edge profile and origin \`http://127.0.0.1:8787\`.
+- Infrastructure remains deferred.

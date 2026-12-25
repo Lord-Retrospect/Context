@@ -4,16 +4,16 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "Source" / "App"
 
-class Context062SituationMapTests(unittest.TestCase):
+class Context063SituationMapTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.js = (APP / "app.js").read_text(encoding="utf-8")
         cls.html = (APP / "index.html").read_text(encoding="utf-8")
 
-    def test_all_version_surfaces_are_062(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.6.2")
-        self.assertIn("<title>Context 0.6.2 — OSINT</title>", self.html)
-        self.assertIn("CONTEXT 0.6.2", self.html)
+    def test_all_version_surfaces_are_063(self):
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.6.3")
+        self.assertIn("<title>Context 0.6.3 — OSINT</title>", self.html)
+        self.assertIn("CONTEXT 0.6.3", self.html)
 
     def test_3d_uses_valid_base_style(self):
         self.assertIn("'3d':'https://tiles.openfreemap.org/styles/liberty'", self.js)
@@ -51,6 +51,29 @@ class Context062SituationMapTests(unittest.TestCase):
         self.assertIn("loadAircraft({silent:true,auto:true})", self.js)
         self.assertIn("aircraftNextRefreshAt", self.js)
         self.assertIn("aircraftRefreshFailures", self.js)
+
+
+    def test_map_instance_is_not_blocked_by_style_network(self):
+        init = self.js[self.js.index("function initMap()"):self.js.index("function mapSize()", self.js.index("function initMap()"))]
+        self.assertNotIn("await loadCachedMapStyle", init)
+        self.assertIn("new maplibregl.Map", init)
+        self.assertIn("MapLibre initialisation failed", init)
+
+    def test_style_json_uses_persistent_map_protocol(self):
+        self.assertIn("'Style','Source','Tile','Glyphs','SpriteImage','SpriteJSON'", self.js)
+        self.assertIn("maptile:'+url", self.js)
+        self.assertIn("Unexpected map resource content type", self.js)
+
+    def test_sync_progress_and_skips_are_explicit(self):
+        self.assertIn('id="sync-now-progress-bar"', self.html)
+        self.assertIn("updateCoreSyncProgress", self.js)
+        self.assertIn("Map resources were NOT synchronised", self.js)
+        self.assertIn("MapLibre did not create a map instance", self.js)
+
+    def test_visible_window_groups_are_horizontal(self):
+        css = (APP / "styles.css").read_text(encoding="utf-8")
+        self.assertIn(".dashboard-subvisibility-group{grid-column:1/-1", css)
+        self.assertIn("flex-direction:row;flex-wrap:wrap", css)
 
     def test_sync_prepares_styles_and_overlays_with_bounds(self):
         self.assertIn("prefetchMapStyleCatalog", self.js)

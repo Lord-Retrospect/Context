@@ -129,7 +129,7 @@ try {
     const path = url.pathname;
     apiRequests.push({ path, query: url.search });
     let body = { status: "live", count: 0, items: [], sources: [], metrics: [] };
-    if (path === "/api/health") body = { status: "ok", version: "0.5.1" };
+    if (path === "/api/health") body = { status: "ok", version: "0.6.3" };
     else if (path === "/api/countries") body = {
       status: "live", count: 1,
       items: [
@@ -167,8 +167,8 @@ try {
   });
 
   await page.route("https://tiles.openfreemap.org/styles/**", async route => {
-    // Let the mocked feeds resolve before MapLibre emits its first style-load event.
-    await delay(350);
+    // Hold the style response pending to prove map creation does not depend on it.
+    await delay(1800);
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -235,6 +235,8 @@ try {
   });
   await page.addInitScript(() => { window.__contextWindowErrors = []; window.addEventListener("error", event => window.__contextWindowErrors.push({ message: event.message, filename: event.filename, lineno: event.lineno, colno: event.colno, stack: event.error?.stack || null })); });
   await page.goto(base, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  assert.equal(await page.evaluate(() => !!window.__contextMap), true, "MapLibre must be instantiated before the delayed style response returns.");
+  assert.equal(await page.locator("#sync-now-progress-bar").count(), 1, "Sync Now must expose a real progress element.");
   try {
     await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
   } catch (error) {
@@ -459,6 +461,9 @@ try {
 
   // Group controls must preserve child choices while allowing a mixed group to be hidden and restored.
   await page.locator("#manage-dashboard-widgets").click();
+  const groupLayout = await page.locator("#dashboard-widget-manager .dashboard-subvisibility-group").first().evaluate(el => ({display:getComputedStyle(el).display,flexDirection:getComputedStyle(el).flexDirection}));
+  assert.equal(groupLayout.display, "flex", "Visibility groups must lay out horizontally.");
+  assert.equal(groupLayout.flexDirection, "row", "Visibility group controls must flow left-to-right.");
   const operationalGroup = page.locator('#dashboard-widget-manager [data-subwidget-group="operational-tools"]');
   const pointWeatherToggle = page.locator('#dashboard-widget-manager [data-subwidget-visible="point-weather"]');
   await pointWeatherToggle.uncheck();

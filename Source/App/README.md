@@ -43,4 +43,4 @@ This package is a 0.6 user-test candidate. Consult BUILD_REPORT.md and the inclu
 - Do not run a full geographic synchronisation merely to install the update.
 
 
-Application version: 0.6.2. The browser tab title and sidebar version label both display 0.6.2.
+Application version: 0.6.3. The browser tab title and sidebar version label both display 0.6.3.
