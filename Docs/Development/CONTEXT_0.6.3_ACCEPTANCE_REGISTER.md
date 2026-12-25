@@ -1,28 +1,33 @@
 # Context 0.6.3 — Acceptance register
 
-Status: implementation candidate; automated checks pending.
+Status: automated validation passed; live provider and local-cache acceptance remains with the user.
 
-## Automated acceptance
-- [ ] Version identity is 0.6.3 in VERSION.txt, browser tab, sidebar, server user-agent and startup window title.
-- [ ] MapLibre instance is created before delayed style response resolves.
-- [ ] Initial Style JSON and dependent OpenFreeMap resources pass through persistent cache protocol.
-- [ ] Style switching works while retaining centre, zoom and bearing.
-- [ ] Unsupported WebGL 2 and MapLibre constructor failures are reported explicitly.
-- [ ] Map resource errors are retained in bounded diagnostics.
-- [ ] Sync Now has a visible progress bar, stage, percentage and detailed results.
-- [ ] Map preparation waits for readiness and reports skipped resources honestly.
-- [ ] Visible Dashboard Windows groups and child controls flow horizontally and wrap.
-- [ ] Group visibility retains individual child settings.
-- [ ] Edge and Chromium browser acceptance pass.
-- [ ] Python regression suite passes.
-- [ ] Candidate ZIP includes required files and passes integrity checks.
+## Verified by automated tests
+- [x] Version identity is 0.6.3 in VERSION.txt, browser tab, sidebar, server user-agent and startup window title.
+- [x] MapLibre instance is created before the deliberately delayed style response resolves.
+- [x] OpenFreeMap Style/Source/Tile/Glyphs/Sprite resource types use the persistent cache protocol; JSON response decoding follows MapLibre request type.
+- [x] Style switching retains centre, zoom and bearing.
+- [x] Sync Now includes a progress element, stage/percentage reporting and explicit map-not-ready skip reporting.
+- [x] Visible Dashboard Windows groups and child controls flow horizontally and wrap.
+- [x] Group visibility retains individual child settings.
+- [x] Microsoft Edge browser acceptance passed.
+- [x] Chromium browser acceptance passed.
+- [x] Python regression suite: 41 passed.
+- [x] Satellite OMM/SGP4 propagation passed.
+- [x] Candidate archive required-file and ZIP integrity checks passed.
 
-## Manual acceptance still required
-- [ ] User's Edge creates a working WebGL 2 context.
-- [ ] All OpenFreeMap styles load with fonts, sprites and vector tiles.
-- [ ] Satellite imagery, GEBCO and terrain overlays render and cache.
-- [ ] Sync Now reports real downloaded/reused/failed counts on the user's current map area.
-- [ ] Existing IndexedDB geographic and raster cache remains intact.
-- [ ] Event clusters, event detail links and aircraft refresh remain functional.
+## Implemented; further confirmation required
+- [ ] Unsupported WebGL 2 and MapLibre constructor failure paths need testing on the user's Edge installation.
+- [ ] Map resource error diagnostics need review against the user's actual provider failures.
+- [ ] End-to-end Sync Now progress and downloaded/reused/failed counts need confirmation on the user's map area.
+- [ ] Actual OpenFreeMap styles, fonts, sprites and vector tiles load in the user's environment.
+- [ ] Satellite imagery, GEBCO bathymetry and terrain shading render and cache.
+- [ ] 3D buildings and topographical style render correctly with live sources.
+
+## User acceptance
+- [ ] Existing IndexedDB geographic and raster caches remain intact after installation.
+- [ ] Event clusters, individual event details and related reporting links remain functional.
+- [ ] Aircraft updates automatically and reports current data freshness.
+- [ ] User accepts 0.6.3 for release.
 
 No merge to main or release approval is implied.
