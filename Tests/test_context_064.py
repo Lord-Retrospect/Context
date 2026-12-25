@@ -55,7 +55,7 @@ class Context064MapDisplayTests(unittest.TestCase):
     def test_map_resource_protocol_caches_style_dependencies(self):
         self.assertIn("['Style','Source','Tile','Glyphs','SpriteImage','SpriteJSON']", self.js)
         self.assertIn("maplibregl.addProtocol('ctxcache'", self.js)
-        self.assertIn("maptile:"+ "'+remote", self.js)
+        self.assertIn("maptile:${remote}", self.js)
 
 if __name__ == "__main__":
     unittest.main()
