@@ -52,7 +52,7 @@ async function loadCachedMapStyle(style){
  if(styleRecord?.value?.style){
   try{
    const definition=normalizeMapStyleDefinition(styleRecord.value.style);
-   if(!cached||legacy)await cachePut(key,{...styleRecord.value,style:definition,version:'openfreemap-style-v2',storedAt:now});
+   if(!cached||legacy||JSON.stringify(definition)!==JSON.stringify(styleRecord.value.style)||styleRecord.value.version!=='openfreemap-style-v2')await cachePut(key,{...styleRecord.value,style:definition,version:'openfreemap-style-v2',storedAt:now});
    if(styleRecord.value.expiresAt>now)return definition;
   }catch(error){console.warn('Discarding malformed cached map style and refetching',style,error);}
  }
