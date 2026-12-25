@@ -246,13 +246,13 @@ try {
     throw error;
   }
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
-  assert.ok(scriptResponses.some(x => /\\/vendor\\/maplibre-gl\\.mjs/.test(x.url) && x.status === 200),
+  assert.ok(scriptResponses.some(x => x.url.includes("/vendor/maplibre-gl.mjs") && x.status === 200),
     "MapLibre must load from the packaged local vendor runtime.");
-  assert.ok(scriptResponses.some(x => /\\/vendor\\/maplibre-gl-worker\\.mjs/.test(x.url) && x.status === 200),
+  assert.ok(scriptResponses.some(x => x.url.includes("/vendor/maplibre-gl-worker.mjs") && x.status === 200),
     "MapLibre's worker must load from the local vendor runtime.");
-  assert.ok(scriptResponses.some(x => /\\/vendor\\/maplibre-gl-shared\\.mjs/.test(x.url) && x.status === 200),
+  assert.ok(scriptResponses.some(x => x.url.includes("/vendor/maplibre-gl-shared.mjs") && x.status === 200),
     "MapLibre's shared worker module must load locally.");
-  assert.ok(!scriptResponses.some(x => /unpkg\\.com\\/maplibre-gl/.test(x.url)),
+  assert.ok(!scriptResponses.some(x => x.url.includes("unpkg.com/maplibre-gl")),
     "MapLibre must not require a runtime CDN request.");
   await page.waitForFunction(async () => {
     const db = await new Promise((resolve, reject) => {
