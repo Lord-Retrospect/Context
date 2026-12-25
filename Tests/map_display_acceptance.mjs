@@ -65,7 +65,7 @@ try {
   });
   await page.route("https://gibs.earthdata.nasa.gov/**", async route => {
     const url = new URL(route.request().url());
-    const day = url.pathname.split("/")[6];
+    const day = url.searchParams.get("TIME");
     gibsRequests.push({ day, url: url.href });
     if (day === availableGibsDate) {
       await route.fulfill({ status: 200, contentType: "image/png", body: onePixelPng });
@@ -135,21 +135,21 @@ try {
   await page.waitForFunction(date => window.__contextMapDebug?.().gibsDate === date, availableGibsDate, { timeout: 20_000 });
   assert.ok(gibsRequests.some(item => item.day === unavailableGibsDate), "NASA date resolver must detect the unavailable most-recent date.");
   assert.ok(gibsRequests.some(item => item.day === availableGibsDate), "NASA date resolver must select the next available imagery date.");
-  const gibsTileCached = await page.evaluate(async date => {
+  const gibsTileCached = await page.evaluate(async () => {
+    const url = window.__contextMapDebug?.().gibsProbeUrl;
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open("context-local-cache-v1", 1);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    const key = `maptile:https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${date}/GoogleMapsCompatible_Level9/2/1/2.jpg`;
     const record = await new Promise((resolve, reject) => {
-      const request = db.transaction("datasets").objectStore("datasets").get(key);
+      const request = db.transaction("datasets").objectStore("datasets").get("maptile:" + url);
       request.onsuccess = () => resolve(request.result || null);
       request.onerror = () => reject(request.error);
     });
     db.close();
     return !!record?.value?.bytes?.byteLength;
-  }, availableGibsDate);
+  });
   assert.equal(gibsTileCached, true, "The selected NASA imagery tile must be persisted in IndexedDB.");
   const beforeReload = styleRequests;
   await page.reload({ waitUntil: "domcontentloaded", timeout: 60_000 });
