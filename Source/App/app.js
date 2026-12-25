@@ -1,4 +1,5 @@
 import * as maplibregl from './vendor/maplibre-gl.mjs';
+maplibregl.setWorkerUrl(new URL('./vendor/maplibre-gl-worker.mjs', import.meta.url).toString());
 'use strict';
 
 // Satellite propagation is isolated from application startup. A failure to reach
