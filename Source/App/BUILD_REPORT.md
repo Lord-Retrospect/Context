@@ -7,7 +7,7 @@ Status: approved 0.7.0 development candidate. Automated validation and user acce
 - Separate map style, orientation and overlay selectors. Styles and orientations are single-choice; overlays are also single-choice to avoid unverified layer composition.
 - Remove the former Topographical Bright-style alias; terrain shading is a standalone hillshade overlay.
 - Decouple 3D Buildings from the basemap style and Globe Projection from the basemap selector. Preserve view mode across style changes and restore camera pitch when leaving 3D Buildings.
-- Make event cluster circles and count labels clickable. Add category/geographic/magnitude/severity/time summaries and selectable event records. Show individual event dots/icons at closer zoom and allow overlapping symbols to remain visible.
+- Make event cluster circles and count labels clickable. The cluster handler uses one map-level hit-test and Promise-based `getClusterLeaves()` retrieval (with a callback fallback); the old callback-only path did not complete in the pinned MapLibre browser acceptance run. Add category/geographic/magnitude/severity/time summaries and selectable event records. Show individual event dots/icons at closer zoom and allow overlapping symbols to remain visible.
 - Trigger a debounced aircraft query after a meaningful map-area change while retaining the existing periodic refresh/backoff model.
 - Replace the runtime satellite.js CDN import with a locally bundled Satellite.js 7.2.0 module in the build artifact.
 - Preserve the existing browser origin, Edge profile, IndexedDB namespace and cached geographic/raster records. No full cache reset or full-world sync is introduced.
