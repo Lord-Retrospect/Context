@@ -36,26 +36,43 @@ function mapResourceTransform(url,resourceType){
  if(url.startsWith('https://tiles.openfreemap.org/')&&['Style','Source','Tile','Glyphs','SpriteImage','SpriteJSON'].includes(resourceType))return{url:'ctxcache://tile/'+url};
  return{url};
 }
+function normalizeMapStyleDefinition(definition){
+ if(!definition||typeof definition!=='object'||!Array.isArray(definition.layers))throw new Error('Map style definition has no valid layers array.');
+ for(const layer of definition.layers){
+  const layout=layer?.layout;
+  if(!layout||!Object.prototype.hasOwnProperty.call(layout,'text-font'))continue;
+  const fonts=layout['text-font'];
+  const fontList=Array.isArray(fonts)?fonts:(typeof fonts==='string'?[fonts]:[]);
+  layout['text-font']=[fontList.some(font=>/bold/i.test(String(font)))?'Noto Sans Bold':'Noto Sans Regular'];
+ }
+ return definition;
+}
 async function loadCachedMapStyle(style){
- const url=MAP_STYLES[style]||MAP_STYLES.dark,key='mapstyle:'+style+':'+url+':v3',cached=await cacheGet(key),now=Date.now();
- if(cached?.value?.style&&cached.value.expiresAt>now)return cached.value.style;
+ const url=MAP_STYLES[style]||MAP_STYLES.dark,key='mapstyle:'+style+':'+url+':v4',legacyKey='mapstyle:'+style+':'+url+':v3',cached=await cacheGet(key),legacy=cached?null:await cacheGet(legacyKey),styleRecord=cached||legacy,now=Date.now();
+ if(styleRecord?.value?.style){
+  try{
+   const definition=normalizeMapStyleDefinition(styleRecord.value.style);
+   if(!cached||legacy)await cachePut(key,{...styleRecord.value,style:definition,version:'openfreemap-style-v2',storedAt:now});
+   if(styleRecord.value.expiresAt>now)return definition;
+  }catch(error){console.warn('Discarding malformed cached map style and refetching',style,error);}
+ }
  const protocolCached=await cacheGet('maptile:'+url);
  if(protocolCached?.value?.bytes&&protocolCached.value.version===MAP_TILE_CACHE_POLICY.openfreemap.version&&protocolCached.value.expiresAt>now&&String(protocolCached.value.mime||'').toLowerCase().includes('application/json')){
-  try{const definition=JSON.parse(new TextDecoder().decode(protocolCached.value.bytes));for(const layer of definition.layers||[]){const fonts=layer.layout?.['text-font'];if(Array.isArray(fonts))layer.layout['text-font']=[fonts.some(font=>/bold/i.test(String(font))?'Noto Sans Bold':'Noto Sans Regular')];}await cachePut(key,{style:definition,sourceUrl:url,version:'openfreemap-style-v1',storedAt:now,expiresAt:protocolCached.value.expiresAt,cacheControl:protocolCached.value.cacheControl||''});return definition;}catch(error){console.warn('Cached map style JSON could not be decoded',style,error);}
+  try{const definition=normalizeMapStyleDefinition(JSON.parse(new TextDecoder().decode(protocolCached.value.bytes)));await cachePut(key,{style:definition,sourceUrl:url,version:'openfreemap-style-v2',storedAt:now,expiresAt:protocolCached.value.expiresAt,cacheControl:protocolCached.value.cacheControl||''});return definition;}catch(error){console.warn('Cached map style JSON could not be decoded',style,error);}
  }
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  try{
   const response=await fetchMapResource(url,{mode:'cors',credentials:'omit',signal:controller.signal},12000);
   if(!response.ok)throw new Error('Map style request failed: HTTP '+response.status);
-  const definition=await response.json();for(const layer of definition.layers||[]){const fonts=layer.layout?.['text-font'];if(Array.isArray(fonts))layer.layout['text-font']=[fonts.some(font=>/bold/i.test(String(font))?'Noto Sans Bold':'Noto Sans Regular')];}const cacheControl=response.headers.get('cache-control')||'',expiresHeader=Date.parse(response.headers.get('expires')||'');
+  const definition=normalizeMapStyleDefinition(await response.json()),cacheControl=response.headers.get('cache-control')||'',expiresHeader=Date.parse(response.headers.get('expires')||'');
   let expiresAt=now+MAP_STYLE_CACHE_TTL;const maxAge=cacheControl.match(/max-age=(\d+)/i);
   if(maxAge)expiresAt=Math.min(expiresAt,now+Number(maxAge[1])*1000);
   if(Number.isFinite(expiresHeader))expiresAt=Math.min(expiresAt,expiresHeader);
   const lower=cacheControl.toLowerCase();
-  if(!lower.includes('no-store')&&!lower.includes('no-cache')&&expiresAt>now)await cachePut(key,{style:definition,sourceUrl:url,version:'openfreemap-style-v1',storedAt:now,expiresAt,cacheControl});
+  if(!lower.includes('no-store')&&!lower.includes('no-cache')&&expiresAt>now)await cachePut(key,{style:definition,sourceUrl:url,version:'openfreemap-style-v2',storedAt:now,expiresAt,cacheControl});
   return definition;
  }catch(error){
-  if(cached?.value?.style){console.warn('Using stale cached map style after refresh failure',style,error);return cached.value.style;}
+  if(styleRecord?.value?.style&&styleRecord.value.expiresAt>0){try{return normalizeMapStyleDefinition(styleRecord.value.style);}catch{}}
   throw error;
  }finally{clearTimeout(timer);}
 }
@@ -68,14 +85,22 @@ function installPersistentMapTileCache(){
   const provider=mapTileProvider(remote);
   if(!provider)throw new Error('Unregistered map tile provider.');
   const policy=MAP_TILE_CACHE_POLICY[provider],key=`maptile:${remote}`,cached=await cacheGet(key),now=Date.now();
-  if(cached?.value?.bytes&&cached.value.version===policy.version&&cached.value.expiresAt>now)return{data:decodeMapProtocolData(cached.value.bytes,cached.value.mime,params.type)};
+  if(cached?.value?.bytes&&cached.value.version===policy.version&&cached.value.expiresAt>now){
+   let cachedBytes=cached.value.bytes;
+   if(provider==='openfreemap'&&remote.includes('/styles/')&&String(cached.value.mime||'').toLowerCase().includes('application/json')){
+    const definition=normalizeMapStyleDefinition(JSON.parse(new TextDecoder().decode(cachedBytes)));
+    cachedBytes=new TextEncoder().encode(JSON.stringify(definition));
+    if(new TextDecoder().decode(cachedBytes)!==new TextDecoder().decode(cached.value.bytes))await cachePut(key,{...cached.value,bytes:cachedBytes,byteLength:cachedBytes.byteLength,normalizationVersion:2});
+   }
+   return{data:decodeMapProtocolData(cachedBytes,cached.value.mime,params.type)};
+  }
   try{
    const response=await fetchMapResource(remote,{signal:abortController?.signal,mode:'cors',credentials:'omit'},15000);
    if(!response.ok)throw new Error(`Tile request failed: HTTP ${response.status}`);
    const mime=response.headers.get('content-type')||'';
    const lowerMime=mime.toLowerCase(),isImage=lowerMime.startsWith('image/jpeg')||lowerMime.startsWith('image/png')||lowerMime.startsWith('image/webp')||lowerMime.startsWith('image/avif'),isVector=provider==='openfreemap'&&(lowerMime.includes('x-protobuf')||lowerMime.includes('vnd.mapbox-vector-tile')||lowerMime.includes('application/octet-stream')||lowerMime.includes('application/json'));if(!isImage&&!isVector)throw new Error(`Unexpected map resource content type: ${mime||'unknown'}`);
    let bytes=await response.arrayBuffer();
-   if(provider==='openfreemap'&&remote.includes('/styles/')&&lowerMime.includes('application/json')){try{const definition=JSON.parse(new TextDecoder().decode(bytes));for(const layer of definition.layers||[]){const fonts=layer.layout?.['text-font'];if(Array.isArray(fonts))layer.layout['text-font']=[fonts.some(font=>/bold/i.test(String(font))?'Noto Sans Bold':'Noto Sans Regular')];}bytes=new TextEncoder().encode(JSON.stringify(definition));}catch(error){throw new Error('OpenFreeMap style JSON could not be normalised: '+(error?.message||String(error)));}}
+   if(provider==='openfreemap'&&remote.includes('/styles/')&&lowerMime.includes('application/json')){try{const definition=normalizeMapStyleDefinition(JSON.parse(new TextDecoder().decode(bytes)));bytes=new TextEncoder().encode(JSON.stringify(definition));}catch(error){throw new Error('OpenFreeMap style JSON could not be normalised: '+(error?.message||String(error)));}}
    if(!bytes.byteLength||bytes.byteLength>8*1024*1024)throw new Error('Tile response was empty or exceeded the 8 MB cache limit.');
    const cacheControl=response.headers.get('cache-control')||'';
    const expiresHeader=Date.parse(response.headers.get('expires')||'');
