@@ -43,4 +43,4 @@ This package is a 0.6.4 validation candidate. Consult BUILD_REPORT.md and the in
 - Do not run a full geographic synchronisation merely to install the update.
 
 
-Application version: 0.6.4. The browser tab title and sidebar version label both display 0.6.3.
+Application version: 0.6.4. The browser tab title and sidebar version label both display 0.6.4.
