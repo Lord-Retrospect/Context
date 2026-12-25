@@ -88,6 +88,7 @@ try {
   await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
   await page.waitForFunction(() => Number((document.querySelector("#mapped-count")?.textContent || "0").replace(/,/g, "")) > 0, null, { timeout: 20_000 });
+  await page.waitForFunction(() => (window.__contextMapDebug?.().eventSourceData || 0) > 0, null, { timeout: 20_000 });
 
   assert.ok(runtimeResponses.some(x => x.url.includes("/vendor/maplibre-gl.mjs") && x.status === 200),
     "MapLibre main module must load locally.");
