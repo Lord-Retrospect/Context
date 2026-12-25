@@ -1,25 +1,32 @@
-# Context 0.6.5 — Build report
+# Context 0.7.0 — validation candidate build report
 
-Status: development candidate; automated and live-provider validation pending.
+Status: approved 0.7.0 development candidate. Automated validation and user acceptance are pending until the build workflow completes and the user tests the package.
 
-## Scope
+## Implemented scope
 
-This corrective build prioritises reliable Situation Map startup, base-map rendering and persistent caching of map styles and geographic resources. It does not add infrastructure acquisition or change the feature scope of other pages.
+- Separate map style, orientation and overlay selectors. Styles and orientations are single-choice; overlays are also single-choice to avoid unverified layer composition.
+- Remove the former Topographical Bright-style alias; terrain shading is a standalone hillshade overlay.
+- Decouple 3D Buildings from the basemap style and Globe Projection from the basemap selector. Preserve view mode across style changes and restore camera pitch when leaving 3D Buildings.
+- Make event cluster circles and count labels clickable. Add category/geographic/magnitude/severity/time summaries and selectable event records. Show individual event dots/icons at closer zoom and allow overlapping symbols to remain visible.
+- Trigger a debounced aircraft query after a meaningful map-area change while retaining the existing periodic refresh/backoff model.
+- Replace the runtime satellite.js CDN import with a locally bundled Satellite.js 7.2.0 module in the build artifact.
+- Preserve the existing browser origin, Edge profile, IndexedDB namespace and cached geographic/raster records. No full cache reset or full-world sync is introduced.
 
-## Corrective work
+## Developer-console evidence addressed
 
-- MapLibre GL JS is served from a version-pinned local vendor bundle rather than a runtime CDN import. The matching module worker and CSS are packaged alongside it.
-- Satellite propagation is loaded independently and asynchronously. Failure to load that optional dependency must not abort application startup or prevent the base map and unrelated pages from loading.
-- The local server explicitly serves .mjs files with a JavaScript MIME type.
-- Style, source, vector tile, glyph and sprite resources continue through the persistent IndexedDB cache protocol.
-- Cache reuse requires a matching provider/cache version and unexpired entry. Map dependencies reject empty and HTML error payloads before caching.
-- Map initialization and style errors remain visible in diagnostics; Sync Now must report map preparation as failed/skipped when the base style is not ready.
-- The existing IndexedDB database context-local-cache-v1, object store datasets, browser origin http://127.0.0.1:8787, user data directory and SQLite database are preserved.
+- The OpenFreeMap `Open Sans Bold,Arial Unicode MS Bold` glyph 404s were caused by custom cluster label font stacks. Cluster labels now use numeric text and Noto Sans Regular.
+- Some Noto Sans glyph requests returned `ERR_CONNECTION_CLOSED`; these are network transport failures and require verification on the user's network.
+- The `/api/aircraft` `ERR_CONNECTION_REFUSED` message indicates that the local API was not accepting connections at `127.0.0.1:8787` when the request occurred. This is not evidence of an ADS-B provider outage. Keep the local server window running while using the application.
+- The OpenFreeMap interstate-shield null-filter warning is recorded as a provider-style warning; it is distinct from the application runtime errors.
 
-## Validation status
+## Validation results
 
-Not yet validated. This report will be updated from the actual 0.6.5 workflow results. The candidate will not be packaged as installable until Edge and Chromium browser tests, regression tests, map cache tests, provider checks and ZIP integrity checks complete.
+To be completed by CI after the Edge, Chromium, Python, satellite propagation and package-integrity gates pass. Live public-provider checks are reported separately and do not guarantee availability from the user's network.
 
-## Acceptance boundary
+## Preservation and release status
 
-A browser canvas alone is insufficient. Acceptance requires a rendered base style, successful style resource requests, cache writes and cache reuse on a subsequent load, and successful map data-layer rendering over the loaded basemap. Live-provider availability on the user's machine remains a separate user acceptance check.
+- Browser origin: `http://127.0.0.1:8787`.
+- IndexedDB: `context-local-cache-v1` / `datasets`.
+- Existing SQLite database, `data` directory, user preferences and unrelated cached geographic/raster tiles are retained.
+- No infrastructure acquisition, no full-world sync, and no `main` update.
+- Candidate only; user acceptance remains pending.
