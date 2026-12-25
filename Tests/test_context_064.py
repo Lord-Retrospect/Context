@@ -50,6 +50,10 @@ class Context064MapDisplayTests(unittest.TestCase):
     def test_style_and_overlay_cache_preparation_remain_enabled(self):
         self.assertIn("prefetchMapStyleCatalog", self.js)
         self.assertIn("prefetchRasterOverlayTiles", self.js)
+        self.assertIn("async function resolveGibsAvailableDate()", self.js)
+        self.assertIn("for(let offset=1;offset<=7;offset++)", self.js)
+        self.assertIn("nasaDate:day", self.js)
+        self.assertNotIn("new Date(Date.now()-86400000).toISOString().slice(0,10)", self.js)
         self.assertIn("prefetchOpenFreeMapArea", self.js)
         self.assertIn("Map resources were NOT synchronised", self.js)
         self.assertIn("coreSyncProgressState.stageIndex=mapReady?9:5", self.js)
