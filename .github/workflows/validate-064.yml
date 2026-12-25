@@ -157,6 +157,49 @@ jobs:
               if source.is_file():
                   (docs / name).write_bytes(source.read_bytes())
 
+          provider_report = dist / "map-provider-checks.json"
+          provider_summary = "Live map-provider smoke report was not produced."
+          if provider_report.is_file():
+              provider_data = json.loads(provider_report.read_text(encoding="utf-8"))
+              provider_summary = f"Live map-provider smoke checks: {provider_data.get('passed', 0)} passed, {provider_data.get('failed', 0)} failed. See Validation/map-provider-checks.json; checks are representative endpoint requests, not a full regional tile-grid test."
+
+          build_report = """# Context 0.6.4 — Build report
+
+          Status: automated validation candidate; user acceptance pending.
+
+          ## Map-display correction
+
+          - MapLibre GL JS 6.23.0, its worker bundle, shared module, matching CSS and licence are packaged locally. The app no longer imports the MapLibre runtime from a public CDN.
+          - Satellite.js is loaded asynchronously and failure is isolated from base-map startup.
+          - The local server serves .mjs modules with a JavaScript MIME type.
+          - Map resource cache reuse checks provider version and expiry; empty and HTML error payloads are rejected.
+          - Base-style cache write and reuse were verified across a browser reload.
+          - An earthquake fixture reached the map and produced a visible map-record count.
+          - Sync Now does not report 100% when map preparation is skipped; it displays the completed feed-stage fraction and the map failure.
+          
+          ## Automated validation
+
+          - Microsoft Edge map-display acceptance passed.
+          - Chromium full browser regression and focused map-display acceptance passed.
+          - Python acceptance/regression suite passed.
+          - Satellite OMM/SGP4 propagation passed.
+          - Local MapLibre module and worker loading passed.
+          - ZIP integrity and required-file checks passed.
+          
+          ## Live provider checks
+
+          """ + provider_summary + """
+
+          Live provider results are not a guarantee of availability from the user's network or machine. The user must verify the live map styles, tiles and overlays after installation.
+
+          ## Preservation
+
+          The package does not include the user's data directory or SQLite database. The existing IndexedDB database context-local-cache-v1 / datasets, browser origin http://127.0.0.1:8787, Edge profile, unrelated map caches and user preferences are to be retained. No full-world sync or infrastructure acquisition is performed.
+
+          This is a validation candidate, not a final release. main remains unchanged pending user acceptance.
+          """
+          (stage / "BUILD_REPORT.md").write_text(build_report, encoding="utf-8")
+
           required = [
               stage / "README.md", stage / "VERSION.txt", stage / "BUILD_REPORT.md", stage / "Tests" / "map_display_acceptance.mjs", stage / "Tests" / "map_provider_smoke.py",
               stage / "DATA_SOURCES.md", stage / "vendor" / "maplibre-gl.mjs",
