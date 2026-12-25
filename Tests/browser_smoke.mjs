@@ -85,8 +85,8 @@ async function waitForServer() {
       const response = await fetch(`${base}/api/health`);
       if (response.ok) {
         const health = await response.json();
-        if (health.version === "0.6.4") return;
-        throw new Error(`Local server version mismatch: expected 0.6.4, received ${health.version || "unknown"}.`);
+        if (health.version === "0.6.5") return;
+        throw new Error(`Local server version mismatch: expected 0.6.5, received ${health.version || "unknown"}.`);
       }
     } catch {}
     await delay(250);
@@ -133,7 +133,7 @@ try {
     const path = url.pathname;
     apiRequests.push({ path, query: url.search });
     let body = { status: "live", count: 0, items: [], sources: [], metrics: [] };
-    if (path === "/api/health") body = { status: "ok", version: "0.6.4" };
+    if (path === "/api/health") body = { status: "ok", version: "0.6.5" };
     else if (path === "/api/countries") body = {
       status: "live", count: 1,
       items: [
