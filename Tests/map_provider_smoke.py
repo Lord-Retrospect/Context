@@ -118,9 +118,24 @@ if base_style:
             record(f"vector-tile:{source_name}", tile_url, check_tile)
         break
 
-yesterday = (datetime.now(timezone.utc) - timedelta(days=1)).date().isoformat()
+today = datetime.now(timezone.utc).date()
+nasa_probe_url = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/{date}/GoogleMapsCompatible_Level9/2/1/2.jpg"
+def check_nasa_overlay():
+    errors = []
+    for offset in range(1, 8):
+        day = (today - timedelta(days=offset)).isoformat()
+        url = nasa_probe_url.format(date=day)
+        try:
+            status, mime, _, data = fetch(url, "image/jpeg,*/*;q=0.8")
+            if status == 200 and mime.lower().startswith("image/") and data:
+                return status, mime, f"{len(data)} bytes; latest tested available imagery date {day} ({offset} days behind UTC date)"
+            errors.append(f"{day}: HTTP {status} {mime}")
+        except Exception as exc:
+            errors.append(f"{day}: {exc}")
+    raise RuntimeError("No recent NASA GIBS imagery tile found in the last seven days: " + "; ".join(errors))
+
+record("overlay:NASA GIBS", nasa_probe_url, check_nasa_overlay)
 overlay_urls = {
-    "NASA GIBS": f"https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/{yesterday}/GoogleMapsCompatible_Level9/2/1/2.jpg",
     "Terrain RGB": "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/2/2/1.png",
     "GEBCO WMS": "https://wms.gebco.net/mapserv?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=gebco_latest_3&STYLES=&FORMAT=image/jpeg&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX=0,-10018754,10018754,0",
 }
