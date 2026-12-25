@@ -419,8 +419,8 @@ async function resolveGibsAvailableDate(){
  try{return await gibsAvailableDatePromise;}catch(error){gibsAvailableDatePromise=null;state.map.satelliteOverlayError=error?.message||String(error);throw error;}
 }
 function addRasterOverlays(){
- const m=state.map.instance;if(!m||!m.isStyleLoaded())return;
- const layers=m.getStyle().layers||[],anchor=layers.find(x=>x.type==='symbol')?.id||layers.find(x=>x.id==='context-circle-fill'||x.id.startsWith('infra-'))?.id;
+ const m=state.map.instance,style=m?.getStyle?.();if(!m||!style?.layers?.length)return;
+ const layers=style.layers||[],anchor=layers.find(x=>x.type==='symbol')?.id||layers.find(x=>x.id==='context-circle-fill'||x.id.startsWith('infra-'))?.id;
  const remove=(layer,source)=>{if(m.getLayer(layer))m.removeLayer(layer);if(m.getSource(source))m.removeSource(source);};
  if(!state.map.satellite)remove('context-nasa-satellite-layer','context-nasa-satellite');
  if(!state.map.bathymetry)remove('context-gebco-layer','context-gebco');
@@ -479,7 +479,7 @@ function setMapOverlay(overlay){
  if(!['none','satellite','terrain','bathymetry'].includes(overlay))overlay='none';
  state.map.satellite=overlay==='satellite';state.map.terrain=overlay==='terrain';state.map.bathymetry=overlay==='bathymetry';
  LOCAL.setItem('context.mapOverlay',overlay);LOCAL.setItem('context.satelliteImagery',JSON.stringify(state.map.satellite));LOCAL.setItem('context.terrain',JSON.stringify(state.map.terrain));LOCAL.setItem('context.bathymetry',JSON.stringify(state.map.bathymetry));
- const select=$('map-overlay');if(select)select.value=overlay;if(state.map.instance?.isStyleLoaded())addRasterOverlays();
+ const select=$('map-overlay');if(select)select.value=overlay;const map=state.map.instance;if(map?.getStyle?.()?.layers?.length)addRasterOverlays();
  notify(overlay==='none'?'Map overlays disabled.':overlay==='satellite'?'Satellite imagery overlay enabled.':overlay==='terrain'?'Terrain shading overlay enabled.':'GEBCO depth/elevation overlay enabled.');
 }
 const INFRA_GLYPHS={airports:'✈',seaports:'⚓','power-plants':'⚡','power-lines':'⌁',substations:'▦',renewables:'☼',pipelines:'◆','oil-facilities':'▤','fuel-stations':'⛽','submarine-cables':'≋','cable-landings':'⚓','fibre-networks':'⌁','internet-exchanges':'⇄','data-centres':'▣','telecom-sites':'⌖'};
