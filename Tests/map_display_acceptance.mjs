@@ -17,11 +17,11 @@ try {
     try {
       const response = await fetch(`${base}/api/health`);
       if (response.ok) health = await response.json();
-      if (health?.version === "0.6.5") break;
+      if (health?.version === "0.7.0") break;
     } catch {}
     await delay(250);
   }
-  assert.equal(health?.version, "0.6.5", "Local server must report version 0.6.5.");
+  assert.equal(health?.version, "0.7.0", "Local server must report version 0.7.0.");
 
   const channel = process.env.CONTEXT_BROWSER_CHANNEL;
   browser = await chromium.launch(channel
@@ -48,19 +48,28 @@ try {
   await page.addInitScript(() => {
     localStorage.setItem("context.layerEnabled", JSON.stringify({
       earthquake: true, naturalEvents: false, conflicts: false, weatherAlerts: false,
-      aircraft: false, satellites: false, stations: false
+      aircraft: true, satellite: true, stations: true
     }));
     localStorage.setItem("context.satelliteImagery", "false");
   });
-  await page.route("https://cdn.jsdelivr.net/npm/satellite.js@7.2.0/**", route => route.abort());
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
     let body = { status: "live", count: 0, items: [], sources: [], metrics: [], data: {} };
-    if (path === "/api/health") body = { status: "ok", version: "0.6.5" };
+    if (path === "/api/health") body = { status: "ok", version: "0.7.0" };
     else if (path === "/api/earthquakes") body = {
-      status: "live", count: 1,
-      items: [{ id: "map-acceptance-earthquake", kind: "earthquake", title: "Map acceptance earthquake", lat: 5.2, lon: 18.2, magnitude: 4.6, time: new Date().toISOString() }]
+      status: "live", count: 3,
+      items: [
+        { id: "map-acceptance-earthquake-1", kind: "earthquake", title: "Map acceptance earthquake one", lat: 5.2, lon: 18.2, magnitude: 4.6, time: new Date().toISOString() },
+        { id: "map-acceptance-earthquake-2", kind: "earthquake", title: "Map acceptance earthquake two", lat: 5.201, lon: 18.201, magnitude: 3.8, time: new Date().toISOString() },
+        { id: "map-acceptance-earthquake-3", kind: "earthquake", title: "Map acceptance earthquake three", lat: 5.202, lon: 18.202, magnitude: 5.1, time: new Date().toISOString() }
+      ]
     };
+    else if (path === "/api/aircraft") body = { status: "live", count: 1, source: "fixture", items: [{ id: "map-acceptance-aircraft", kind: "aircraft", callsign: "CTX070", lat: 5.25, lon: 18.25, track: 90, altitude_ft: 12000 }] };
+    else if (path === "/api/satellites") {
+      const group = new URL(route.request().url()).searchParams.get("group") || "stations";
+      const omm = { OBJECT_NAME: group === "stations" ? "ISS (ZARYA)" : "TEST VISUAL SATELLITE", OBJECT_ID: "1998-067A", EPOCH: new Date().toISOString(), MEAN_MOTION: 15.00555103, ECCENTRICITY: 0.000583, INCLINATION: 51.6432, RA_OF_ASC_NODE: 351.4697, ARG_OF_PERICENTER: 130.5364, MEAN_ANOMALY: 329.6482, EPHEMERIS_TYPE: 0, CLASSIFICATION_TYPE: "U", NORAD_CAT_ID: group === "stations" ? 25544 : 43210, ELEMENT_SET_NO: 900, REV_AT_EPOCH: 29935, BSTAR: 0.0001027, MEAN_MOTION_DOT: 0.000016717, MEAN_MOTION_DDOT: 0 };
+      body = { status: "live", count: 1, group, items: [omm], source_bytes: 1800, cache: "fixture" };
+    }
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
   await page.route("https://gibs.earthdata.nasa.gov/**", async route => {
@@ -80,7 +89,7 @@ try {
       contentType: "application/json",
       body: JSON.stringify({
         version: 8,
-        name: "Context 0.6.5 map acceptance style",
+        name: "Context 0.7.0 map acceptance style",
         sources: {
           fixture: {
             type: "geojson",
@@ -105,6 +114,46 @@ try {
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
   await page.waitForFunction(() => Number((document.querySelector("#mapped-count")?.textContent || "0").replace(/,/g, "")) > 0, null, { timeout: 20_000 });
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.earthquake || 0) > 0, null, { timeout: 20_000 });
+  await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.earthquake || 0) === 3, null, { timeout: 20_000 });
+  await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.aircraft || 0) === 1, null, { timeout: 20_000 });
+  await page.waitForFunction(() => !!window.__contextSatelliteModuleLoaded, null, { timeout: 10_000 });
+  // Three overlapping events form a cluster at world zoom; inspect and select a record.
+  const clusterPoint = await page.evaluate(() => { const map=window.__contextMap; const p=map.project([18.201,5.201]); const f=map.queryRenderedFeatures(p,{layers:["context-event-clusters"]})[0]; return f?{x:p.x,y:p.y,count:f.properties.point_count}:null; });
+  assert.ok(clusterPoint && clusterPoint.count===3, "The three overlapping events must form a selectable cluster at world zoom.");
+  const canvasBox=await page.locator("#maplibre-map canvas").first().boundingBox();
+  await page.mouse.click(canvasBox.x+clusterPoint.x,canvasBox.y+clusterPoint.y);
+  await page.locator(".cluster-inspector").waitFor({state:"visible",timeout:10000});
+  assert.equal(await page.locator(".cluster-record").count(),3,"Event cluster summary must list each individual event.");
+  await page.locator(".cluster-record").first().click();
+  await page.locator("#conflict-report-dialog[open]").waitFor({state:"visible",timeout:10000});
+  await page.locator("#close-conflict-report").click();
+  await page.evaluate(()=>window.__contextMap.easeTo({center:[18.201,5.201],zoom:8,duration:0}));
+  await page.waitForTimeout(500);
+  const individualEvents=await page.evaluate(()=>window.__contextMap.queryRenderedFeatures({layers:["context-event-dots","context-event-symbol"]}).length);
+  assert.ok(individualEvents>=3,"Individual event markers must be visible beyond the event cluster zoom threshold.");
+  assert.deepEqual(await page.locator("#map-style option").evaluateAll(o=>o.map(x=>x.value)),["dark","liberty","bright","positron","fiord"]);
+  await page.locator("#map-orientation").selectOption("buildings");
+  await page.waitForFunction(()=>window.__contextMapDebug?.().viewMode==="buildings"&&window.__contextMap.getPitch()>=45);
+  await page.locator("#map-orientation").selectOption("default");
+  await page.waitForFunction(()=>window.__contextMapDebug?.().viewMode==="default"&&window.__contextMap.getPitch()<1);
+  await page.locator("#map-orientation").selectOption("globe");
+  assert.equal(await page.evaluate(()=>window.__contextMapDebug().viewMode),"globe");
+  await page.locator("#map-orientation").selectOption("default");
+  await page.locator("#map-overlay").selectOption("terrain");
+  assert.equal(await page.evaluate(()=>window.__contextMapDebug().overlay),"terrain");
+  assert.equal(await page.evaluate(()=>!!window.__contextMap.getLayer("context-hillshade")),true);
+  assert.equal(await page.evaluate(()=>window.__contextMap.getTerrain?.()||null),null,"Terrain shading must not also activate 3D terrain geometry.");
+  await page.locator("#map-overlay").selectOption("bathymetry");
+  assert.equal(await page.evaluate(()=>window.__contextMapDebug().overlay),"bathymetry");
+  assert.equal(await page.evaluate(()=>!!window.__contextMap.getLayer("context-hillshade")),false);
+  assert.equal(await page.evaluate(()=>!!window.__contextMap.getLayer("context-gebco-layer")),true);
+  await page.locator("#map-overlay").selectOption("none");
+  assert.equal(await page.evaluate(()=>window.__contextMapDebug().overlay),"none");
+  await page.locator("#map-style").selectOption("fiord");
+  await page.waitForFunction(()=>window.__contextMapDebug?.().style==="fiord"&&window.__contextMap.isStyleLoaded());
+  await page.locator("#map-style").selectOption("dark");
+  await page.waitForFunction(()=>window.__contextMapDebug?.().style==="dark"&&window.__contextMap.isStyleLoaded());
+
 
   assert.ok(runtimeResponses.some(x => x.url.includes("/vendor/maplibre-gl.mjs") && x.status === 200),
     "MapLibre main module must load locally.");
@@ -112,9 +161,11 @@ try {
     "MapLibre worker must load locally.");
   assert.ok(!runtimeResponses.some(x => x.url.includes("unpkg.com/maplibre-gl")),
     "No MapLibre runtime CDN request is permitted.");
-  await page.waitForFunction(() => !!window.__contextSatelliteModuleError, null, { timeout: 10_000 });
-  assert.ok(await page.evaluate(() => !!window.__contextSatelliteModuleError),
-    "A blocked optional satellite dependency must be reported without aborting the map.");
+  await page.waitForFunction(() => !!window.__contextSatelliteModuleLoaded, null, { timeout: 10_000 });
+  assert.ok(await page.evaluate(() => !!window.__contextSatelliteModuleLoaded),
+    "Satellite.js must load from the packaged local vendor module.");
+  assert.ok(!runtimeResponses.some(x => x.url.includes("cdn.jsdelivr.net/npm/satellite.js")),
+    "Satellite propagation must not depend on a runtime CDN request.");
   assert.ok(styleRequests >= 1, "The initial base style must be requested.");
   const cached = await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
@@ -132,7 +183,7 @@ try {
   });
   assert.equal(cached, true, "Base style bytes must be persisted in IndexedDB.");
 
-  await page.locator("#toggle-satellite-imagery").click();
+  await page.locator("#map-overlay").selectOption("satellite");
   await page.waitForFunction(date => window.__contextMapDebug?.().gibsDate === date, availableGibsDate, { timeout: 20_000 });
   assert.ok(gibsRequests.some(item => item.day === unavailableGibsDate), "NASA date resolver must detect the unavailable most-recent date.");
   assert.ok(gibsRequests.some(item => item.day === availableGibsDate), "NASA date resolver must select the next available imagery date.");
@@ -153,7 +204,7 @@ try {
   });
   assert.equal(gibsTileCached, true, "The selected NASA imagery tile must be persisted in IndexedDB.");
   const beforeReload = styleRequests;
-  // Simulate a 0.6.4 poisoned persistent style-cache entry. 0.6.5 must
+  // Simulate a 0.6.4 poisoned persistent style-cache entry. 0.7.0 must
   // repair it in memory and rewrite only this style record, without clearing IndexedDB.
   await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
@@ -207,10 +258,7 @@ try {
       Array.isArray(layer.layout["text-font"]) && layer.layout["text-font"].every(font => typeof font === "string"));
   });
   assert.equal(repairedFonts, true, "A poisoned cached boolean text-font must be repaired to strings before MapLibre reads it.");
-  const satelliteToggle = page.locator("#toggle-satellite-imagery");
-  if (!(await satelliteToggle.evaluate(element => element.classList.contains("active")))) {
-    await satelliteToggle.click();
-  }
+  assert.equal(await page.locator("#map-overlay").inputValue(), "satellite", "The selected overlay must persist after reload.");
   await page.waitForFunction(date => window.__contextMapDebug?.().gibsDate === date, availableGibsDate, { timeout: 20_000 });
   assert.equal(styleRequests, beforeReload, "Second load must reuse the cached style without another style fetch.");
   assert.equal(gibsRequests.filter(item => item.day === availableGibsDate).length, availableGibsRequestsBeforeReload,
@@ -229,7 +277,7 @@ try {
     baseStyleReusedOnReload: true,
     nasaAvailableDate: availableGibsDate,
     nasaTileCached: gibsTileCached,
-    satelliteCdnFailureIsolated: true,
+    satelliteJsLocalBundle: true,
     pageErrors,
     failedRequests
   }, null, 2));
