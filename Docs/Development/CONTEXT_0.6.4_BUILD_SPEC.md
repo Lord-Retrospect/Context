@@ -15,6 +15,7 @@ The 0.6.3 app.js statically imported MapLibre GL JS and satellite.js from public
 - Validate cache entries against provider cache version and expiry before reuse.
 - Reject empty or HTML error payloads and unexpected JSON/PNG content before caching dependencies.
 - Verify style definitions, sprite JSON/PNG, glyph resources, vector tiles, satellite imagery, GEBCO and terrain tiles.
+- Resolve the latest available NASA GIBS imagery date by probing a bounded seven-day window; use the same date for overlay display and cache preparation, and report an explicit overlay failure if no date is available.
 - Verify cache write and second-load cache reuse using an isolated browser profile/IndexedDB fixture.
 - Require rendered base-map pixels/canvas and successful fixture data-layer rendering, not only MapLibre object construction.
 - Make Sync Now report a failed/blocked map preparation as failure; do not imply that a completed feed refresh means map resources loaded.
