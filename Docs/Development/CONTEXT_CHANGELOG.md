@@ -103,3 +103,12 @@ Preserve all accepted existing functionality.
 - Keeps infrastructure acquisition disabled while preserving its implementation for later incremental reintroduction.
 - Retains the persistent map visibility footer and core map/weather/orbital functions.
 - Build and validation remain in progress; no user-test candidate is declared ready until automated and archive checks pass.
+
+## 0.6.5 — Map-style cache correction (validation candidate)
+
+- Corrects the font-stack normalisation defect that wrote booleans into MapLibre `text-font` arrays.
+- Normalises fresh style JSON, cached protocol style JSON and dedicated cached style definitions.
+- Repairs poisoned legacy style records on read without clearing the geographic or raster cache.
+- Adds a browser regression that injects the 0.6.4 malformed cache value and verifies repair after reload.
+- Preserves the local origin, IndexedDB database/store, unrelated cache records and deferred infrastructure boundary.
+- Candidate remains subject to automated validation and user acceptance.
