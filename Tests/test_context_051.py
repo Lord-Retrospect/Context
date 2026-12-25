@@ -73,14 +73,14 @@ class Context060AcceptanceTests(unittest.TestCase):
 
     def test_version_identity_and_local_maplibre_stylesheet(self):
         self.assertEqual(self.version, "0.6.4")
-        self.assertIn("<title>Context 0.6.3 — OSINT</title>", self.html)
-        self.assertIn("CONTEXT 0.6.3", self.html)
+        self.assertIn("<title>Context 0.6.4 — OSINT</title>", self.html)
+        self.assertIn("CONTEXT 0.6.4", self.html)
         self.assertIn("0.6.4", self.readme)
         server_source = (APP / "server.py").read_text(encoding="utf-8")
         startup = (APP / "START.bat").read_text(encoding="utf-8")
-        self.assertIn("ContextLocal/0.6.3", server_source)
+        self.assertIn("ContextLocal/0.6.4", server_source)
         self.assertIn('version": "0.6.4"', server_source)
-        self.assertIn("Context 0.6.3", startup)
+        self.assertIn("Context 0.6.4", startup)
         self.assertTrue((APP / "maplibre-gl.css").is_file())
         self.assertTrue((APP / "MAPLIBRE-LICENSE.txt").is_file())
         self.assertRegex(self.html, r'href=["\'][^"\']*maplibre-gl\.css["\']')
