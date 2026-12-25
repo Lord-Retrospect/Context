@@ -119,11 +119,12 @@ try {
   await page.waitForFunction(() => !!window.__contextSatelliteModuleLoaded, null, { timeout: 10_000 });
   // Three overlapping events form a cluster at world zoom; inspect and select a record.
   await page.waitForFunction(() => { const map=window.__contextMap; const p=map.project([18.201,5.201]); return map.queryRenderedFeatures(p,{layers:["context-event-clusters"]}).some(f=>f.properties.point_count===3); }, null, {timeout:10000});
-  const clusterPoint = await page.evaluate(() => { const map=window.__contextMap; const p=map.project([18.201,5.201]); const f=map.queryRenderedFeatures(p,{layers:["context-event-clusters"]})[0]; return f?{x:p.x,y:p.y,count:f.properties.point_count}:null; });
-  assert.ok(clusterPoint && clusterPoint.count===3, "The three overlapping events must form a selectable cluster at world zoom.");
+  const clusterPoint = await page.evaluate(() => { const map=window.__contextMap; const p=map.project([18.201,5.201]); const f=map.queryRenderedFeatures(p,{layers:["context-event-clusters"]})[0]; const countLabel=map.queryRenderedFeatures(p,{layers:["context-event-cluster-count"]})[0]; return f?{x:p.x,y:p.y,count:f.properties.point_count,countLabel:!!countLabel}:null; });
+  assert.ok(clusterPoint && clusterPoint.count===3 && clusterPoint.countLabel, "The three overlapping events must form a selectable cluster with a rendered count label at world zoom.");
   const canvasBox=await page.locator("#maplibre-map canvas").first().boundingBox();
   await page.mouse.click(canvasBox.x+clusterPoint.x,canvasBox.y+clusterPoint.y);
   await page.locator(".cluster-inspector").waitFor({state:"visible",timeout:10000});
+  assert.equal(await page.locator(".cluster-inspector").count(),1,"One cluster click must create exactly one inspector popup.");
   assert.equal(await page.locator(".cluster-record").count(),3,"Event cluster summary must list each individual event.");
   await page.locator(".cluster-record").first().click();
   await page.locator("#conflict-report-dialog[open]").waitFor({state:"visible",timeout:10000});
@@ -148,12 +149,17 @@ try {
   assert.equal(await page.evaluate(()=>window.__contextMapDebug().overlay),"bathymetry");
   assert.equal(await page.evaluate(()=>!!window.__contextMap.getLayer("context-hillshade")),false);
   assert.equal(await page.evaluate(()=>!!window.__contextMap.getLayer("context-gebco-layer")),true);
+  await page.locator("#map-orientation").selectOption("globe");
+  for (const style of ["liberty","bright","positron","fiord","dark"]) {
+    await page.locator("#map-style").selectOption(style);
+    await page.waitForFunction(styleName=>window.__contextMapDebug?.().style===styleName&&window.__contextMap.isStyleLoaded(),style);
+    assert.equal(await page.evaluate(()=>window.__contextMapDebug().viewMode),"globe","Basemap changes must retain Globe Projection.");
+    assert.equal(await page.evaluate(()=>window.__contextMapDebug().overlay),"bathymetry","Basemap changes must retain the selected overlay.");
+    assert.equal(await page.evaluate(()=>!!window.__contextMap.getLayer("context-gebco-layer")),true,"GEBCO overlay must be reinstalled after a style change.");
+  }
   await page.locator("#map-overlay").selectOption("none");
   assert.equal(await page.evaluate(()=>window.__contextMapDebug().overlay),"none");
-  await page.locator("#map-style").selectOption("fiord");
-  await page.waitForFunction(()=>window.__contextMapDebug?.().style==="fiord"&&window.__contextMap.isStyleLoaded());
-  await page.locator("#map-style").selectOption("dark");
-  await page.waitForFunction(()=>window.__contextMapDebug?.().style==="dark"&&window.__contextMap.isStyleLoaded());
+  await page.locator("#map-orientation").selectOption("default");
 
 
   assert.ok(runtimeResponses.some(x => x.url.includes("/vendor/maplibre-gl.mjs") && x.status === 200),
