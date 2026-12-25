@@ -143,7 +143,7 @@ const state = {
   layerColors:{...defaultLayerColors,...safeParse('context.layerColors',{})},
   layerOpacity:safeParse('context.layerOpacity',{}), infrastructure:{}, infraBounds:{}, infraTileCache:{}, mapItemsByKey:new Map(), mapRenderSeq:0,
   sourceList:[],countries:[],countryMetrics:{},worldMetrics:{},
-  map:{lat:5,lon:18,zoom:2,mode:'pan',instance:null,markers:[],loaded:false,markerRenderRetryScheduled:false,style:'dark',styleRequestSeq:0,pre3dPitch:null,threeDBuildingsStatus:'not loaded',language:'en',satellite:safeParse('context.satelliteImagery',false),gibsDate:null,satelliteOverlayError:null,terrain:safeParse('context.terrain',false),bathymetry:safeParse('context.bathymetry',false),globe:false,drawStart:null,previewCircle:null},
+  map:{lat:5,lon:18,zoom:2,mode:'pan',instance:null,markers:[],loaded:false,markerRenderRetryScheduled:false,style:'dark',styleRequestSeq:0,pre3dPitch:null,threeDBuildingsStatus:'not loaded',language:'en',satellite:safeParse('context.satelliteImagery',false),gibsDate:null,gibsProbeUrl:null,satelliteOverlayError:null,terrain:safeParse('context.terrain',false),bathymetry:safeParse('context.bathymetry',false),globe:false,drawStart:null,previewCircle:null},
   circles:safeParse('context.circles',[]),lastMapPoint:{lat:5,lon:18},
   activeEventTab:'conflict-event',eventTabs:safeParse('context.eventTabs',[{key:'conflict-event',visible:true},{key:'earthquake',visible:true},{key:'weather-alert',visible:true},{key:'natural-event',visible:true},{key:'aircraft',visible:true},{key:'satellite',visible:true}]),
   loaded:{core:false,conflicts:false,satellites:false,satelliteVisual:false,aircraft:false,countries:false,bitcoin:false,crypto:false,fx:false,commodities:false}, pinnedAssets:safeParse('context.pinnedAssets',[]), pinnedAssetData:safeParse('context.pinnedAssetData',{}), onlyPinned:safeParse('context.onlyPinned',false), aircraftFilters:safeParse('context.aircraftFilters',{commercial:true,private:true,military:true,unknown:true}), aircraftRefreshInFlight:false, orbitalTypes:safeParse('context.orbitalTypes',{stations:true,satellites:true}), stationFinderOpen:false, trackedAssetKey:LOCAL.getItem('context.trackedAssetKey')||null
@@ -355,11 +355,11 @@ async function resolveGibsAvailableDate(){
  if(state.map.gibsDate)return state.map.gibsDate;
  if(gibsAvailableDatePromise)return gibsAvailableDatePromise;
  gibsAvailableDatePromise=(async()=>{
-  const base='https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/';
-  const suffix='/GoogleMapsCompatible_Level9/2/1/2.jpg';
+  const base='https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=VIIRS_SNPP_CorrectedReflectance_TrueColor&STYLES=&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg&BBOX=0,0,10018754,10018754&TIME=';
   const failures=[];
   for(let offset=1;offset<=7;offset++){
-   const day=new Date(Date.now()-offset*86400000).toISOString().slice(0,10),url=base+day+suffix;
+   const day=new Date(Date.now()-offset*86400000).toISOString().slice(0,10),url=base+day;
+   state.map.gibsProbeUrl=url;
    try{
     const result=await cacheMapDependency(url);
     if(result.downloaded||result.reused){state.map.gibsDate=day;state.map.satelliteOverlayError=null;return day;}
@@ -374,7 +374,7 @@ function addRasterOverlays(){
  const layers=m.getStyle().layers||[];const anchor=layers.find(x=>x.type==='symbol')?.id||layers.find(x=>x.id==='context-circle-fill'||x.id.startsWith('infra-'))?.id;
  const addNasaSource=day=>{
   if(!state.map.satellite||m!==state.map.instance||!m.isStyleLoaded()||m.getSource('context-nasa-satellite'))return;
-  m.addSource('context-nasa-satellite',{type:'raster',tiles:[`ctxcache://tile/https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${day}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`],tileSize:256,maxzoom:9,attribution:'NASA GIBS'});
+  m.addSource('context-nasa-satellite',{type:'raster',tiles:[`ctxcache://tile/https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=VIIRS_SNPP_CorrectedReflectance_TrueColor&STYLES=&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg&BBOX={bbox-epsg-3857}&TIME=${day}`],tileSize:256,maxzoom:9,attribution:'NASA GIBS'});
   m.addLayer({id:'context-nasa-satellite-layer',type:'raster',source:'context-nasa-satellite',paint:{'raster-opacity':0.88}},anchor);
  };
  if(state.map.satellite&&!m.getSource('context-nasa-satellite')){
@@ -886,7 +886,7 @@ function scheduleInfrastructureSync(){
  infrastructureSyncTimer=setTimeout(async()=>{try{await runInfrastructurePrefetch();}catch(error){console.warn('Scheduled geographic cache check failed',error);}scheduleInfrastructureSync();},24*60*60*1000);
 }
 function initMap(){installPersistentMapTileCache();if(!window.WebGLRenderingContext||(typeof maplibregl.supported==='function'&&!maplibregl.supported())){$('map-loading').classList.remove('hidden');$('map-loading').textContent='Map rendering is unavailable: this browser could not create a supported WebGL 2 context. Check Edge graphics acceleration and GPU availability.';return;}const style=LOCAL.getItem('context.mapStyle')||'dark';state.map.style=style;state.map.language=LOCAL.getItem('context.mapLanguage')||'en';if(!LOCAL.getItem('context.mapLanguage'))LOCAL.setItem('context.mapLanguage','en');$('map-style').value=style;$('map-language').value=state.map.language;$('toggle-bathymetry').classList.toggle('active',state.map.bathymetry);$('toggle-satellite-imagery').classList.toggle('active',state.map.satellite);$('toggle-terrain').classList.toggle('active',state.map.terrain);const styleDefinition=MAP_STYLES[style]||MAP_STYLES.dark;let map;try{map=new maplibregl.Map({container:'maplibre-map',style:styleDefinition,center:[18,5],zoom:2,pitch:style==='3d'?55:0,attributionControl:false,renderWorldCopies:true,maxPitch:70,transformRequest:mapResourceTransform});}catch(error){$('map-loading').classList.remove('hidden');$('map-loading').textContent='Map initialisation failed: '+(error?.message||String(error));console.error('MapLibre initialisation failed',error);return;}state.map.instance=map;window.__contextMapErrors=[];
- window.__contextMap=map;window.__contextMapDebug=()=>({loaded:state.map.loaded,styleLoaded:map.isStyleLoaded(),style:state.map.style,layerEnabled:{...state.layerEnabled},feedCounts:Object.fromEntries(Object.entries(state.feeds).map(([k,v])=>[k,v.length])),mapRenderSeq:state.mapRenderSeq,renderDebug:window.__contextRenderDebug||null,resourceErrors:(window.__contextMapErrors||[]).slice(-10),mapItems:state.mapItemsByKey.size,eventSource:!!map.getSource('context-event-points'),assetSource:!!map.getSource('context-asset-points'),eventSourceData:map.getSource('context-event-points')?._data?.features?.length??null,assetSourceData:map.getSource('context-asset-points')?._data?.features?.length??null,gibsDate:state.map.gibsDate,satelliteOverlayError:state.map.satelliteOverlayError,render:()=>{try{renderMap();return 'renderMap returned';}catch(error){return error?.stack||String(error);}}});
+ window.__contextMap=map;window.__contextMapDebug=()=>({loaded:state.map.loaded,styleLoaded:map.isStyleLoaded(),style:state.map.style,layerEnabled:{...state.layerEnabled},feedCounts:Object.fromEntries(Object.entries(state.feeds).map(([k,v])=>[k,v.length])),mapRenderSeq:state.mapRenderSeq,renderDebug:window.__contextRenderDebug||null,resourceErrors:(window.__contextMapErrors||[]).slice(-10),mapItems:state.mapItemsByKey.size,eventSource:!!map.getSource('context-event-points'),assetSource:!!map.getSource('context-asset-points'),eventSourceData:map.getSource('context-event-points')?._data?.features?.length??null,assetSourceData:map.getSource('context-asset-points')?._data?.features?.length??null,gibsDate:state.map.gibsDate,gibsProbeUrl:state.map.gibsProbeUrl,satelliteOverlayError:state.map.satelliteOverlayError,render:()=>{try{renderMap();return 'renderMap returned';}catch(error){return error?.stack||String(error);}}});
  map.setMissingStyleImageResolver(id=>{
   if(id!=='circle-11'||map.hasImage('circle-11'))return;
   const size=22,data=new Uint8Array(size*size*4),centre=(size-1)/2,radius=9.5;
@@ -1006,7 +1006,7 @@ async function prefetchRasterOverlayTiles(status){
   for(const [west,east] of segments){
    const x0=Math.max(0,Math.min(n-1,tx(west,z))),x1=Math.max(0,Math.min(n-1,tx(east,z)));
    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
-    if(day&&z<=9)urls.add(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${day}/GoogleMapsCompatible_Level9/${z}/${y}/${x}.jpg`);
+    if(day&&z<=9)urls.add(`https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=VIIRS_SNPP_CorrectedReflectance_TrueColor&STYLES=&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg&BBOX=${minx},${miny},${maxx},${maxy}&TIME=${day}`);
     if(z<=15)urls.add(`https://elevation-tiles-prod.s3.amazonaws.com/terrarium/${z}/${x}/${y}.png`);
     const span=2*world/n,minx=-world+x*span,maxx=minx+span,maxy=world-y*span,miny=maxy-span;
     urls.add(`https://wms.gebco.net/mapserv?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=gebco_latest_3&STYLES=&FORMAT=image/jpeg&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX=${minx},${miny},${maxx},${maxy}`);
