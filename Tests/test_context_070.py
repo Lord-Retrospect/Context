@@ -51,6 +51,9 @@ class Context070MapControlAndLayerTests(unittest.TestCase):
         self.assertIn("context-event-cluster-count", self.js)
         self.assertIn("context-asset-cluster-count", self.js)
         self.assertIn("data-cluster-index", self.js)
+        self.assertIn("const processLeaves = leaves =>", self.js)
+        self.assertIn("result.then(processLeaves)", self.js)
+        self.assertGreaterEqual(self.js.count("'icon-allow-overlap':true,'icon-ignore-placement':true"), 2)
 
     def test_satellite_propagation_is_locally_bundled(self):
         self.assertIn("import('./vendor/satellite-js.js')", self.js)
