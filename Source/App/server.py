@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Context 0.6.3 — local-first OSINT dashboard.
+"""Context 0.6.4 — local-first OSINT dashboard.
 
 Only Python's standard library is required. The server binds to loopback only.
 Public data sources are proxied with caching and explicit attribution metadata.
@@ -10,6 +10,7 @@ import csv
 import io
 import json
 import mimetypes
+mimetypes.add_type("text/javascript", ".mjs")
 import os
 import random
 import re
@@ -43,7 +44,7 @@ OWID_CO2_SOURCE_URL = "https://ourworldindata.org/grapher/co2"
 OWID_CO2_LOCK = threading.Lock()
 HOST = os.environ.get("CONTEXT_HOST", "127.0.0.1")
 PORT = int(os.environ.get("CONTEXT_PORT", "8787"))
-USER_AGENT = "ContextLocal/0.6.3 (personal research dashboard; local installation)"
+USER_AGENT = "ContextLocal/0.6.4 (personal research dashboard; local installation)"
 CACHE: dict[str, dict[str, Any]] = {}
 CACHE_LOCK = threading.RLock()
 DB_PATH = DATA_DIR / "context.sqlite3"
