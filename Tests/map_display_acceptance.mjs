@@ -168,6 +168,10 @@ try {
     assert.equal(await page.evaluate(()=>window.__contextMapDebug().viewMode),"globe","Basemap changes must retain Globe Projection.");
     assert.equal(await page.evaluate(()=>window.__contextMapDebug().overlay),"bathymetry","Basemap changes must retain the selected overlay.");
     assert.equal(await page.evaluate(()=>!!window.__contextMap.getLayer("context-gebco-layer")),true,"GEBCO overlay must be reinstalled after a style change.");
+    const liveCounts=await page.evaluate(()=>window.__contextMapDebug().feedCounts);
+    assert.equal(liveCounts.earthquake,3,"Earthquake feed must remain populated across basemap changes.");
+    assert.equal(liveCounts.aircraft,1,"Aircraft feed must remain populated across basemap changes.");
+    assert.ok(liveCounts.satellite>0,"Orbital feed must remain populated across basemap changes.");
   }
   await page.locator("#map-overlay").selectOption("none");
   assert.equal(await page.evaluate(()=>window.__contextMapDebug().overlay),"none");
