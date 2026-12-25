@@ -74,7 +74,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install pinned runtime and browser dependencies
-        run: npm install --no-save --package-lock=false maplibre-gl@6.23.0 satellite.js@7.2.0 playwright@1.56.0
+        run: npm install --no-save --package-lock=false maplibre-gl@6.23.0 satellite.js@7.2.0 esbuild@0.25.0 playwright@1.56.0
       - name: Stage local MapLibre runtime
         run: |
           mkdir -p Source/App/vendor
@@ -93,9 +93,8 @@ jobs:
       - name: JavaScript and Python syntax
         run: |
           node --check Source/App/app.js
-          node --check Tests/browser_smoke.mjs
-          node --check Tests/map_display_acceptance.mjs
-          python -m py_compile Source/App/server.py Tests/test_context_051.py Tests/test_context_062.py Tests/test_context_065.py Tests/live_provider_smoke.py Tests/map_provider_smoke.py
+                    node --check Tests/map_display_acceptance.mjs
+          python -m py_compile Source/App/server.py Tests/test_context_051.py Tests/test_context_062.py Tests/test_context_064.py Tests/test_context_065.py Tests/test_context_070.py Tests/live_provider_smoke.py Tests/map_provider_smoke.py
       - name: Verify 0.7.0 application identity and vendored runtime
         run: python -c 'from pathlib import Path; p=Path("Source/App"); h=(p/"index.html").read_text(encoding="utf-8"); s=(p/"server.py").read_text(encoding="utf-8"); b=(p/"START.bat").read_text(encoding="utf-8"); assert (p/"VERSION.txt").read_text(encoding="utf-8").strip()=="0.7.0"; assert "<title>Context 0.7.0 — OSINT</title>" in h; assert "CONTEXT 0.7.0" in h; assert "ContextLocal/0.7.0" in s; assert "title Context 0.7.0 OSINT" in b; assert all((p/"vendor"/n).is_file() for n in ("maplibre-gl.mjs","maplibre-gl-worker.mjs","maplibre-gl.css","LICENSE.txt","satellite-js.js","satellite-js-LICENSE.md")); assert "cdn.jsdelivr.net/npm/satellite.js" not in (p/"app.js").read_text(encoding="utf-8")'
       - name: Satellite OMM and SGP4 propagation
@@ -205,9 +204,9 @@ jobs:
           (stage / "BUILD_REPORT.md").write_text(build_report, encoding="utf-8")
 
           required = [
-              stage / "README.md", stage / "VERSION.txt", stage / "BUILD_REPORT.md", stage / "Tests" / "map_display_acceptance.mjs", stage / "Tests" / "map_provider_smoke.py", stage / "Tests" / "test_context_070.py",
+              stage / "README.md", stage / "VERSION.txt", stage / "BUILD_REPORT.md", stage / "Tests" / "map_display_acceptance.mjs", stage / "Tests" / "map_provider_smoke.py", stage / "Tests" / "test_context_070.py", stage / "Tests" / "test_context_070.py",
               stage / "DATA_SOURCES.md", stage / "vendor" / "maplibre-gl.mjs",
-              stage / "vendor" / "maplibre-gl-worker.mjs", stage / "vendor" / "maplibre-gl.css", stage / "vendor" / "LICENSE.txt", stage / "vendor" / "satellite-js.js", stage / "vendor" / "satellite-js-LICENSE.md",
+              stage / "vendor" / "maplibre-gl-worker.mjs", stage / "vendor" / "maplibre-gl.css", stage / "vendor" / "LICENSE.txt", stage / "vendor" / "satellite-js.js", stage / "vendor" / "satellite-js-LICENSE.md", stage / "vendor" / "satellite-js.js", stage / "vendor" / "satellite-js-LICENSE.md",
               docs / "CONTEXT_0.7.0_ACCEPTANCE_REGISTER.md",
               docs / "CONTEXT_0.7.0_BUILD_SPEC.md",
           ]
