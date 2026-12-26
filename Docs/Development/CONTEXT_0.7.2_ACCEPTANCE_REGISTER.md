@@ -1,6 +1,6 @@
 # Context 0.7.2 — Acceptance register
 
-Status: approved scope; implementation and automated validation in progress.
+Status: implementation complete; automated acceptance passed; awaiting user testing and release approval.
 
 | ID | Requirement | Verification |
 |---|---|---|
@@ -25,7 +25,18 @@ Status: approved scope; implementation and automated validation in progress.
 | 072-19 | NASA imagery cache is reused | IndexedDB cache test |
 | 072-20 | Existing map, overlay and orbital behaviour regresses cleanly | Browser suite |
 | 072-21 | Local data and caches remain untouched | Source regression and package inspection |
-| 072-22 | ZIP and SHA-256 validate | GitHub Actions packaging |
+| 072-22 | ZIP and SHA-256 validate | Passed — GitHub Actions packaging |
+
+## Automated result
+- Microsoft Edge and Chromium browser acceptance: passed.
+- Python regression suite: 75 passed.
+- Satellite.js OMM/SGP4: passed.
+- Live provider checks: 14 passed, 0 failed.
+- NASA GIBS WMTS default-date VIIRS tile: valid JPEG response confirmed; Blue Marble fallback retained.
+- ZIP integrity and required-file checks: passed.
+- SHA-256: `2bf176a30cd108361d483d7a4a2710c89caaec7ae84f0c246016043112c7801f`.
+
+User acceptance remains pending.
 
 ## Known boundaries
 - ADS-B receiver coverage is not complete worldwide coverage.

@@ -1,6 +1,6 @@
 # Context 0.7.2 — Approved build specification
 
-Status: approved by the user; implementation and automated validation in progress.
+Status: approved by the user; implementation complete; automated validation passed; user acceptance pending.
 
 ## Starting point and release controls
 - Repository: Lord-Retrospect/Context.
@@ -47,11 +47,12 @@ Status: approved by the user; implementation and automated validation in progres
 - Preserve existing cache records and NASA attribution.
 - Satellite imagery remains a basemap; terrain shading and GEBCO remain separate overlays.
 
-## Verification
-- Automated source and Python regression tests.
-- Microsoft Edge and Chromium browser acceptance.
-- Category-specific cluster rendering and click-through tests.
-- Aircraft viewport sampling, deduplication and retained-position tests.
-- NASA WMTS tile availability and IndexedDB cache reuse tests.
-- ZIP integrity, required-file checks and SHA-256 generation.
-- Live provider checks are best-effort and must be distinguished from local application validation.
+## Verification — passed
+- Microsoft Edge and Chromium browser acceptance passed.
+- 75 Python acceptance/regression tests passed.
+- Category-specific cluster rendering, click-through, dashboard geometry and aircraft zoom-retention tests passed.
+- Satellite.js OMM/SGP4 propagation passed.
+- 14 public-provider smoke checks passed, 0 failed.
+- NASA GIBS WMTS default-date VIIRS tile returned a valid JPEG during live verification; Blue Marble is retained as secondary fallback.
+- ZIP integrity, required-file checks and SHA-256 generation passed.
+- Live provider checks remain best-effort snapshots, not guarantees of availability from the user's network.

@@ -1,6 +1,6 @@
 # Context 0.7.2 — Build report
 
-Status: implementation in progress; automated validation and user acceptance pending.
+Status: implementation complete; automated validation passed; user acceptance pending.
 
 ## Approved changes
 
@@ -39,10 +39,15 @@ Status: implementation in progress; automated validation and user acceptance pen
 - No destructive cache migration, full-world sync or infrastructure acquisition is introduced.
 - Local data and SQLite files remain excluded from the release archive.
 
-## Validation
-- Python regression tests cover version identity, dashboard layout, cluster source separation and styling, aircraft viewport sampling and retention, WMTS configuration and cache preservation.
-- Microsoft Edge and Chromium acceptance cover dashboard geometry, orientation labels, category separation, cluster click-through, aircraft query coverage and retention, map style changes, overlays and NASA tile caching.
-- Satellite.js OMM/SGP4, live provider smoke checks, ZIP integrity, required-file inventory and SHA-256 verification run through GitHub Actions.
+## Validation — passed
+- Microsoft Edge map/layer browser acceptance: passed.
+- Chromium map/layer browser acceptance: passed.
+- Python acceptance and regression suite: 75 tests passed.
+- Satellite.js OMM/SGP4 propagation: passed.
+- Live public-provider smoke checks: 14 passed, 0 failed.
+- NASA GIBS WMTS: date-specific VIIRS tiles were unavailable during the check; the WMTS default-date VIIRS tile returned a valid JPEG (10,229 bytes) and passed. Blue Marble remains a secondary fallback.
+- ZIP integrity and required-file inventory: passed.
+- SHA-256: `2bf176a30cd108361d483d7a4a2710c89caaec7ae84f0c246016043112c7801f`.
 
 ## Known limitations
 - ADS-B provider coverage is community-receiver coverage, not guaranteed worldwide coverage. The viewport sampling plan uses a bounded number of requests and does not claim complete global aircraft coverage.
