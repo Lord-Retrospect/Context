@@ -42,6 +42,7 @@ class Context087AcceptanceTests(unittest.TestCase):
         self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=false", self.js)
         self.assertLess(self.js.index("const INFRA_KEYS="), self.js.index("for(const key of INFRA_KEYS)"))
         self.assertNotIn("...Object.fromEntries([...INFRA_KEYS]", self.js[:self.js.index("const INFRA_KEYS=")])
+        self.assertIn("state.layerEnabled[key]=savedLayerEnabled[key]??false", self.js)
 
     def test_local_file_import_is_not_runtime_third_party_api(self):
         loader = self.js[self.js.index("async function loadImportedInfrastructure"):self.js.index("async function restoreInfrastructureCache")]

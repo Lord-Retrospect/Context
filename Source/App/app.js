@@ -216,7 +216,7 @@ state.layerEnabled={
  ...Object.fromEntries(TERRESTRIAL_LAYERS.map(x=>[x.key,savedLayerEnabled[x.key]??(x.key==='earthquakes'?(savedLayerEnabled.earthquake??legacyTerrestrialDefault):legacyTerrestrialDefault)])),
  aircraft:savedLayerEnabled.aircraft??true,
  satellite:savedLayerEnabled.satellite??true,
- ...Object.fromEntries([...INFRA_KEYS].map(key=>[key,savedLayerEnabled[key]??false]))
+
 };
 if(LOCAL.getItem('context.layerColorsLockedVersion')!=='080'){state.layerColors={...defaultLayerColors};LOCAL.setItem('context.layerColors',JSON.stringify(state.layerColors));LOCAL.setItem('context.layerColorsLockedVersion','080');}
 // 0.7.0 stores map view mode and a single overlay independently from basemap style.
@@ -286,7 +286,7 @@ const INFRA_LABELS=Object.fromEntries([
  ['energy-pipelines','Pipelines'],['energy-refineries','Refineries'],['energy-substations','Substations'],['energy-lng-terminals','LNG Terminals'],['energy-storage-facilities','Storage Facilities'],
  ['comms-data-centres','Data Centers'],['comms-telecom-towers','Telecom Towers'],['comms-submarine-cables','Submarine Cables'],['comms-cable-landing-stations','Cable Landing Stations'],['comms-internet-exchanges','Internet Exchange Points']
 ]);
-for(const key of INFRA_KEYS){if(state.layerEnabled[key]===undefined)state.layerEnabled[key]=false;}
+for(const key of INFRA_KEYS){if(state.layerEnabled[key]===undefined)state.layerEnabled[key]=savedLayerEnabled[key]??false;}
 const LAYER_LABELS={...INFRA_LABELS,...Object.fromEntries(LAYER_GROUPS.flatMap(g=>g.items))};
 const MAP_ATTR='© OpenStreetMap contributors · OpenFreeMap · NASA GIBS · GEBCO 2026';
 function persistMapSettings(){LOCAL.setItem('context.layerEnabled',JSON.stringify(state.layerEnabled));LOCAL.setItem('context.layerColors',JSON.stringify(state.layerColors));LOCAL.setItem('context.layerOpacity',JSON.stringify(state.layerOpacity));LOCAL.setItem('context.circles',JSON.stringify(state.circles));}
@@ -1982,7 +1982,7 @@ async function importInfrastructureDataset(){
  const status=$('infra-import-status'),button=$('infra-import-submit'),file=$('infra-import-file')?.files?.[0],layer=$('infra-import-layer')?.value,source=$('infra-import-source')?.value.trim(),licence=$('infra-import-licence')?.value.trim(),datasetDate=$('infra-import-date')?.value.trim();
  if(!file){if(status)status.textContent='Select a GeoJSON or CSV file first.';return;}
  if(!source||!licence){if(status)status.textContent='Enter the dataset source and licence before importing.';return;}
- if(file.size>8_000_000){if(status)status.textContent='The selected file exceeds the 20 MB browser import limit.';return;}
+ if(file.size>8_000_000){if(status)status.textContent='The selected file exceeds the 8 MB browser import limit.';return;}
  button.disabled=true;button.textContent='IMPORTING…';
  try{
   const text=await file.text();let geojson;

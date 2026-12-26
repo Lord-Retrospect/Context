@@ -1951,6 +1951,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(geojson, dict) or geojson.get("type") != "FeatureCollection" or not isinstance(geojson.get("features"), list):
                     self.send_json({"status": "error", "error": "A valid GeoJSON FeatureCollection is required."}, 400); return
                 features = geojson["features"]
+                if not features:
+                    self.send_json({"status": "error", "error": "The imported dataset contains no features."}, 400); return
                 if len(features) > 100_000:
                     self.send_json({"status": "error", "error": "The dataset exceeds the 100,000-feature import limit."}, 413); return
                 allowed_geometry = {"Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon"}
@@ -1990,12 +1992,14 @@ class Handler(BaseHTTPRequestHandler):
                 if target.is_file():
                     try:
                         previous_geojson = json.loads(target.read_text(encoding="utf-8"))
-                        if previous_geojson.get("type") != "FeatureCollection" or not isinstance(previous_geojson.get("features"), list):
+                        if not isinstance(previous_geojson, dict) or previous_geojson.get("type") != "FeatureCollection" or not isinstance(previous_geojson.get("features"), list):
                             raise ValueError("Existing local dataset is not a valid FeatureCollection.")
                         existing_features = previous_geojson["features"]
                         if metadata_path.is_file():
                             previous_metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-                    except (OSError, ValueError, TypeError) as exc:
+                            if not isinstance(previous_metadata, dict):
+                                raise ValueError("Existing metadata is not a JSON object.")
+                    except (OSError, ValueError, TypeError, AttributeError) as exc:
                         self.send_json({"status": "error", "error": "Existing local dataset could not be read safely; it was not overwritten."}, 409); return
                 def feature_key(feature):
                     props = feature.get("properties") or {}

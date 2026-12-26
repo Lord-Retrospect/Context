@@ -30,7 +30,7 @@ The build does not bundle third-party infrastructure data. The user imports publ
 
 ## Validation status
 
-The first 0.8.7 CI attempt (run 52009367298) passed JavaScript syntax and clustering checks but failed one new Python assertion because the test expected the wrong literal for the package data-exclusion condition. The assertion was corrected. The second attempt (run 52009611476) passed syntax/focused checks and all eight Python tests, but Edge browser startup exposed a temporal-dead-zone error: the new INFRA_KEYS constant was referenced while constructing state before its declaration. The initialization order has been corrected by applying default layer values after the constant is defined. A subsequent run must verify browser acceptance and package validation.
+The first 0.8.7 CI attempt (run 52009367298) passed JavaScript syntax and clustering checks but failed one new Python assertion because the test expected the wrong literal for the package data-exclusion condition. The assertion was corrected. The second attempt (run 52009611476) passed syntax/focused checks and all eight Python tests, but Edge browser startup exposed an early INFRA_KEYS reference in the initial state object. The third attempt (run 52009801281) passed JavaScript syntax and clustering checks but the strengthened static test found a second early reference in the saved-layer-preferences mapping. Both early references have now been removed; defaults are applied after INFRA_KEYS is declared while preserving saved layer preferences. The next run must verify focused tests, Edge/Chromium acceptance and package validation.
 - Repository baseline and branch creation: verified.
 - Automated 0.8.7 tests: pending.
 - Edge/Chromium browser tests: pending.
