@@ -15,7 +15,7 @@ check("event layer controls map to approved icon atlas", "layer-approved-icon" i
 check("aircraft classes show approved category icons", "['commercial','Commercial',0]" in APP and "['private','Private / general',1]" in APP and "['military','Military',2]" in APP and "['unknown','Unknown',3]" in APP)
 check("orbital subtypes show approved icons", "data-orbital-type=\"stations\"" in APP and "data-orbital-type=\"satellites\"" in APP)
 check("icon sprite uses exact project asset", "background-image:url('/assets/context-map-icons.png')" in CSS)
-check("NASA availability uses WMTS DescribeDomains", "DescribeDomains" in APP and "GoogleMapsCompatible_Level9/all/" in APP)
+check("NASA availability uses WMTS DescribeDomains", "DescribeDomains" in APP and "${matrix}/all/${start}--${today}.xml" in APP)
 check("NASA date selection probes current viewport tile", "m?.getCenter?.()" in APP and "state.map.gibsAvailableDates" in APP)
 check("NASA 404 tiles fall back to Blue Marble at matching tile bounds", "provider==='nasa'&&response.status===404" in APP and "BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8" in APP and "fallbackFor:remote" in APP)
 check("NASA fallback diagnostics are retained", "window.__contextGibsTileFallbacks" in APP)
