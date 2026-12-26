@@ -17,11 +17,11 @@ try {
     try {
       const response = await fetch(`${base}/api/health`);
       if (response.ok) health = await response.json();
-      if (health?.version === "0.8.5") break;
+      if (health?.version === "0.8.6") break;
     } catch {}
     await delay(250);
   }
-  assert.equal(health?.version, "0.8.5", "Local server must report 0.8.5.");
+  assert.equal(health?.version, "0.8.6", "Local server must report 0.8.6.");
 
   browser = await chromium.launch(process.env.CONTEXT_BROWSER_CHANNEL
     ? { headless: true, channel: process.env.CONTEXT_BROWSER_CHANNEL, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }
@@ -55,7 +55,7 @@ try {
     const url = new URL(route.request().url());
     const path = url.pathname;
     let body = { status: "live", count: 0, items: [], sources: [], metrics: [], data: {} };
-    if (path === "/api/health") body = { status: "ok", version: "0.8.5" };
+    if (path === "/api/health") body = { status: "ok", version: "0.8.6" };
     else if (path === "/api/natural-events") body = { status: "live", count: naturalItems.length, items: naturalItems, source: "NASA EONET" };
     else if (path === "/api/weather-alerts") body = { status: "live", count: 1, items: [floodAlert], source: "Test alert providers" };
     else if (path === "/api/earthquakes") body = { status: "live", count: 0, items: [] };
@@ -73,7 +73,7 @@ try {
   await page.route("https://tiles.openfreemap.org/styles/**", route => route.fulfill({
     status: 200, contentType: "application/json",
     body: JSON.stringify({
-      version: 8, name: "Context 0.8.5 layer acceptance style", sources: {},
+      version: 8, name: "Context 0.8.6 layer acceptance style", sources: {},
       layers: [{ id: "background", type: "background", paint: { "background-color": "#10140f" } }]
     })
   }));
