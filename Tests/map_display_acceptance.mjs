@@ -150,11 +150,12 @@ try {
   await page.mouse.move(dragGrip.x+dragGrip.width/2,dragGrip.y+dragGrip.height/2);await page.mouse.down();await page.mouse.move(controlsTarget.x+controlsTarget.width/2,controlsTarget.y+controlsTarget.height*.8,{steps:8});await page.mouse.up();
   const draggedOrder=await page.evaluate(()=>JSON.parse(localStorage.getItem("context.dashboardLayout")).order);
   assert.ok(draggedOrder.indexOf("map")>draggedOrder.indexOf("map-controls"),"Global Activity must remain repositionable by dragging its header handle.");
-  await page.locator("#reset-dashboard-layout").click();await page.evaluate(()=>window.scrollTo(0,0));
+  await page.locator("#reset-dashboard-layout").click();await page.evaluate(()=>{const el=document.querySelector('[data-widget-id="map"]');window.scrollTo(0,el.getBoundingClientRect().top+window.scrollY);});
   await page.waitForFunction(()=>document.querySelector('[data-widget-id="map"]')?.style.getPropertyValue("--widget-span")==="10");
   const resizeGrip=await page.locator('[data-widget-id="map"] .widget-resize-handle').boundingBox();
   await page.mouse.move(resizeGrip.x+resizeGrip.width/2,resizeGrip.y+resizeGrip.height/2);await page.mouse.down();await page.mouse.move(resizeGrip.x+resizeGrip.width/2+90,resizeGrip.y+resizeGrip.height/2+10,{steps:8});await page.mouse.up();
   const resized=await page.evaluate(()=>({mapSpan:document.querySelector('[data-widget-id="map"]').style.getPropertyValue("--widget-span"),controlsSpan:document.querySelector('[data-widget-id="map-controls"]').style.getPropertyValue("--widget-span"),height:parseFloat(document.querySelector('[data-widget-id="map"]').style.getPropertyValue("--widget-height"))}));
+  console.log("Dashboard resize result",JSON.stringify({resized,resizeGrip}));
   assert.equal(resized.mapSpan,"11","Map width resize must remain available above the 80% minimum.");assert.equal(resized.controlsSpan,"1","Controls width must adjust when the map is resized.");assert.ok(resized.height>dashboardGeometry.map.height,"Map height resize must remain available.");
   await page.locator("#reset-dashboard-layout").click();await page.evaluate(()=>window.scrollTo(0,0));
   assert.equal(await page.locator("#radius-address").count(),1,"Radius UI must contain one address input.");
