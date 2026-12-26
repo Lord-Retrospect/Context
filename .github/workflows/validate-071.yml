@@ -182,9 +182,16 @@ jobs:
 
           - Satellite imagery is a basemap; orientation and overlay controls remain separate.
           - Terrain shading and GEBCO overlays; terrain shading remains hillshade-only.
-          - Approved icon-only individual markers; category-aware approved icon-in-circle clusters with numeric counts and selectable records.
-          - Viewport-derived ADS-B query areas, automatic refresh on map movement and zoom, and Data-page status/results; last successful positions remain visible through provider errors.
-          - Aircraft and orbital catalogue status/results are on the Data page.\n          - Local Satellite.js bundle for orbital calculations.\n          - Approved map icon sprite atlas is bundled locally.\n          - Map style changes are debounced and record transition timing and browser long tasks.
+          - Approved artwork is used for icon-only individual markers, category-aware icon-in-circle clusters with numeric counts, and the on-map legend.
+          - Cluster records remain selectable; event and asset record clicks are isolated from map-click handling.
+          - Viewport-derived ADS-B query areas and automatic refresh on map movement and zoom.
+          - Data page reports aircraft and orbital catalogues, provider status, and map markers plotted versus positions returned.
+          - Last successful aircraft positions remain available during provider failures.
+          - Aircraft and orbital catalogue results are on the Data page.
+          - Map style changes are debounced and record transition timing and browser long tasks.
+          - Map feature rendering and raster-overlay restoration do not wait for every map tile to become idle.
+          - Map controls are narrower; the existing responsive dashboard window grid remains horizontal.
+          - 3D Buildings is removed from the selector; Globe Projection remains available.
 
           ## Live provider checks
 
@@ -192,16 +199,19 @@ jobs:
 
           ## Preservation
 
-          The package excludes the local data directory and SQLite database. Preserve IndexedDB context-local-cache-v1 / datasets, browser origin http://127.0.0.1:8787, the Edge profile, existing geographic/raster cache and user preferences. No full-world sync or infrastructure acquisition is performed. main remains unchanged pending user acceptance.
+          - The package excludes the local data directory and SQLite database; neither is deleted from the user's installation.
+          - The existing IndexedDB context-local-cache-v1 / datasets store, browser origin http://127.0.0.1:8787, Edge profile, geographic and raster caches, and user preferences are retained.
+          - Deferred infrastructure cache records are preserved; only infrastructure display and acquisition are disabled in the core MVP.
+          - No cache-clearing migration, full-world sync, or infrastructure acquisition is performed.
+          - main remains unchanged pending user acceptance.
+
+          ## Known limitations
+
+          - Road-shield filter warnings were not rewritten without verified style-expression semantics. They remain an explicit live-provider inspection item.
+          - Live provider results are not a guarantee of availability from the user's network or machine. The user must verify live map styles, tiles and overlays after installation.
+
+          This is a validation candidate, not a final release.
           """ + provider_summary + """
-
-          Live provider results are not a guarantee of availability from the user's network or machine. The user must verify the live map styles, tiles and overlays after installation.
-
-          ## Preservation
-
-          The package does not include the user's data directory or SQLite database. The existing IndexedDB database context-local-cache-v1 / datasets, browser origin http://127.0.0.1:8787, Edge profile, unrelated map caches and user preferences are to be retained. No full-world sync or infrastructure acquisition is performed.
-
-          This is a validation candidate, not a final release. main remains unchanged pending user acceptance.
           """
           (stage / "BUILD_REPORT.md").write_text(build_report, encoding="utf-8")
 
