@@ -84,12 +84,12 @@ class Context086AcceptanceTests(unittest.TestCase):
         rows = self.js[self.js.index("const SATELLITE_TYPE_ROWS="):self.js.index("const MILITARY_AIRCRAFT_ROWS=")]
         labels = re.findall(r"\['(navigation|communications|military|other|science|weather)','([^']+)'\]", rows)
         self.assertEqual([x[0] for x in labels], ["navigation","communications","military","other","science","weather"])
-        self.assertIn("satellite-navigation:'#a78bfa'", self.js)
-        self.assertIn("satellite-communications:'#4da3e8'", self.js)
-        self.assertIn("satellite-military:'#d96a6a'", self.js)
-        self.assertIn("satellite-other:'#bfc8d5'", self.js)
-        self.assertIn("satellite-science:'#e5b45b'", self.js)
-        self.assertIn("satellite-weather:'#58bd83'", self.js)
+        self.assertIn("'satellite-navigation':'#a78bfa'", self.js)
+        self.assertIn("'satellite-communications':'#4da3e8'", self.js)
+        self.assertIn("'satellite-military':'#d96a6a'", self.js)
+        self.assertIn("'satellite-other':'#bfc8d5'", self.js)
+        self.assertIn("'satellite-science':'#e5b45b'", self.js)
+        self.assertIn("'satellite-weather':'#58bd83'", self.js)
         self.assertIn('"id":"space-station"', self.js)
         self.assertIn('"id":"spacecraft"', self.js)
 
