@@ -1480,7 +1480,7 @@ function orbitalItemsFromResponse(d,group){
  return items;
 }
 function mergeOrbitalItems(items){
- const priority={stations:100,military:90,gnss:85,navigation:85,weather:80,resource:78,sar:77,sarsat:76,argos:75,planet:74,spire:73,science:70,geodetic:68,education:67,scientific:70,cubesat:65,communications:60,geo:60,starlink:60,oneweb:60,kuiper:60,qianfan:60,hulianwang:60,'iridium-next':60,orbcomm:60,globalstar:60,intelsat:60,ses:60,eutelsat:60,telesat:60,'other-comm':60,experimental:60,visual:10};
+ const priority={stations:100,military:90,gnss:85,navigation:85,weather:80,resource:78,sar:77,sarsat:76,argos:75,planet:74,spire:73,science:70,geodetic:68,education:67,scientific:70,cubesat:65,communications:60,geo:60,starlink:60,oneweb:60,kuiper:60,qianfan:60,hulianwang:60,'iridium-next':60,orbcomm:60,globalstar:60,intelsat:60,ses:60,eutelsat:60,telesat:60,'other-comm':60,experimental:60,tdrss:60,visual:10};
  const merged=new Map((state.feeds.satellite||[]).map(x=>[String(x.id),x]));
  for(const item of items){const key=String(item.id),previous=merged.get(key);if(!previous||(priority[item.group]||0)>=(priority[previous.group]||0))merged.set(key,item);}
  state.feeds.satellite=[...merged.values()];
