@@ -110,7 +110,7 @@ jobs:
               if p.is_file() and 'data' not in p.relative_to(app).parts and '__pycache__' not in p.parts and p.suffix not in {'.pyc','.db','.sqlite','.sqlite3'}:
                   q=stage/p.relative_to(app);q.parent.mkdir(parents=True,exist_ok=True);q.write_bytes(p.read_bytes())
           docs=stage/'Docs'/'Development';docs.mkdir(parents=True,exist_ok=True)
-          for name in ('CONTEXT_0.8.6_BUILD_SPEC.md','CONTEXT_0.8.6_ACCEPTANCE_REGISTER.md','CONTEXT_0.8.6_BUILD_REPORT.md'):
+          for name in ('CONTEXT_0.8.6_BUILD_SPEC.md','CONTEXT_0.8.6_ACCEPTANCE_REGISTER.md','CONTEXT_0.8.6_BUILD_REPORT.md','CONTEXT_0.8.6_ICON_REGISTER.md','CONTEXT_0.8.6_INFRASTRUCTURE_ROADMAP.md'):
               (docs/name).write_bytes((root/'Docs'/'Development'/name).read_bytes())
           tests=stage/'Tests';tests.mkdir(parents=True,exist_ok=True)
           for name in ('test_context_086.py','context_086_clustering.mjs','dashboard_086_acceptance.mjs','map_display_acceptance.mjs','layer_controls_acceptance.mjs','terrestrial_event_classification.mjs','test_satellite_omm.mjs'):
