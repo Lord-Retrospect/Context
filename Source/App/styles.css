@@ -465,3 +465,6 @@
 .dashboard-widget[data-widget-id="map-controls"]{height:var(--widget-height,100%);max-height:100%;min-height:0;overflow:hidden;display:flex;flex-direction:column;align-self:stretch}
 .dashboard-widget[data-widget-id="map-controls"] .map-control-body{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overflow-x:hidden}
 .map-legend-approved-icon{background-repeat:no-repeat}
+
+@media(max-width:1100px){.dashboard-widget[data-widget-id="map-controls"]{grid-column:span 8!important}}
+@media(max-width:760px){.dashboard-widget[data-widget-id="map-controls"]{grid-column:span 4!important}}
