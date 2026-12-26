@@ -23,7 +23,7 @@ Do not manually clear site data and do not run a full-world synchronisation duri
 The Situation Map layer menu is organised as:
 
 1. **Conflict Records** — standalone selectable layer.
-2. **Terrestrial Events** — parent checkbox with 14 event-type layers: Snow, Floods, Drought, Manmade, Tsunamis, Volcanoes, Wildfires, Landslides, Earthquakes, Water Color, Dust and Haze, Severe Storms, Sea and Lake Ice, and Temperature Extremes.
+2. **Terrestrial Events** — parent checkbox with 14 event-type layers: Snow, Floods, Drought, Manmade, Tsunamis, Volcanoes, Wildfires, Landslides, Earthquakes, Water Colour anomalies, Dust and Haze, Severe Storms, Sea and Lake Ice, and Temperature Extremes.
 3. **Aerospace** — Aircraft and Tracked Orbital Objects, with their respective nested classifications.
 
 Parent checkboxes select or deselect their descendants. Partial selection is shown with an indeterminate checkbox. The old separate Select All / Deselect All buttons are not used.
