@@ -16,5 +16,13 @@ Status: implementation committed; automated validation pending. User acceptance 
 ## Preservation
 No cache clearing, IndexedDB deletion, SQLite deletion, pin reset or user-data deletion is introduced. The existing map icon atlas and orbital marker rendering remain. The portable package excludes local data.
 
-## Validation
-Automated JavaScript, Python, event-classification, browser, provider-smoke and archive-integrity results are pending the 0.8.5 validation workflow. User acceptance remains pending.
+## Validation results
+
+- GitHub Actions run #35: **passed** — https://github.com/Lord-Retrospect/Context/actions/runs/51974769470
+- JavaScript syntax and focused terrestrial-event/layer-control checks: passed.
+- Python regression suite: **105 tests passed**.
+- Browser acceptance: **Microsoft Edge passed; Chromium passed**, including map display/cache, event-layer hierarchy and radius-circle address entry.
+- Radius-circle address field: exactly one address input, placeholder `Paste address`; browser test confirmed one geocoding request for the entered address. Coordinate export remains a separately labelled longitude/latitude function.
+- Live-provider smoke checks: **38 passed, 4 archived indicators** (World Bank CO2-per-capita and commercial-energy-consumption indicators for WLD and UGA). These are unavailable/archived source indicators, not application-test failures. Other checked provider endpoints passed.
+- Candidate archive: ZIP integrity passed; SHA-256 generated and verified during packaging. The package excludes local user data.
+- User acceptance: **pending** — the user must test this candidate.
