@@ -1,8 +1,22 @@
 # Context --- Current State and Source Baseline
 
-**As of:** 23 December 2026\
-**Current release:** 0.4.5\
-**Next release:** 0.5 (authorised scope; not yet built)
+**As of:** 26 December 2026\
+**Current development candidate:** 0.8.1\
+**Accepted base candidate:** 0.8.0 (user testing pending)\\
+**Next milestone:** 0.8.1 user testing, then the full application acceptance audit before the 1.0 MVP branch
+
+## Current development snapshot — 26 December 2026
+
+- Repository: `Lord-Retrospect/Context`.
+- Active branch: `context-0.8.1-dev`.
+- Candidate commit: `a153a4eb106c26c38fb61750b14ac75dd6311162`.
+- GitHub Actions run: [51932856406](https://github.com/Lord-Retrospect/Context/actions/runs/51932856406).
+- Validation candidate: `Context_0.8.1-validation-candidate.zip`; SHA-256 `e947eebabacc6aac45ea4e7bd0fa41acb266a65f6f9bb4fc234d6910ad1de170`.
+- Microsoft Edge, Chromium, JavaScript/Python syntax, Python regression, satellite OMM/SGP4 and package-integrity checks passed.
+- Live map-provider smoke checks: 15 passed, 0 failed. NASA DescribeDomains returned seven available VIIRS dates in the queried 60-day window, latest 2026-11-02; a representative zoom-one VIIRS tile for that date returned HTTP 200.
+- NASA HTTP 404s for 2026-12-19 through 2026-12-25 were explained by those dates not being advertised in the provider's temporal domain at test time. The app now selects provider-advertised dates and attempts Blue Marble fallback for individual missing tiles.
+- The exact approved icon atlas remains the source of map-control icons.
+- User acceptance remains pending. Do not merge to `main`, create `1.0`, clear caches, or enable deferred infrastructure acquisition.
 
 ## Source baseline
 
