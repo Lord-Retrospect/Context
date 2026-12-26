@@ -497,8 +497,9 @@ async function applyMapStyle(style){
   const transitionStarted=performance.now(),fromStyle=state.map.style,warm=window.__contextStylePerformance.visited.has(style);window.__contextStylePerformance.visited.add(style);
   const baseStyle=style==='satellite'?'dark':style;const previousBase=state.map.style==='satellite'?'dark':state.map.style;
   const camera={center:m.getCenter().toArray(),zoom:m.getZoom(),bearing:m.getBearing(),pitch:m.getPitch()};
-  state.map.style=style;state.map.satellite=style==='satellite';state.map.styleDefinitionReady=false;LOCAL.setItem('context.mapStyle',style);LOCAL.setItem('context.satelliteImagery',JSON.stringify(state.map.satellite));$('map-style').value=style;
-  if(baseStyle===previousBase){if(mapStyleReady(m))addRasterOverlays();window.__contextStylePerformance.samples.push({from:fromStyle,to:style,durationMs:performance.now()-transitionStarted,warm,baseStyleUnchanged:true});return;}
+  state.map.style=style;state.map.satellite=style==='satellite';LOCAL.setItem('context.mapStyle',style);LOCAL.setItem('context.satelliteImagery',JSON.stringify(state.map.satellite));$('map-style').value=style;
+  if(baseStyle===previousBase){addRasterOverlays();window.__contextStylePerformance.samples.push({from:fromStyle,to:style,durationMs:performance.now()-transitionStarted,warm,baseStyleUnchanged:true});return;}
+  state.map.styleDefinitionReady=false;
   $('map-loading').classList.remove('hidden');$('map-loading').textContent='Loading '+style+' map…';
   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Map style load timed out after 30 seconds.')),30000);m.once('style.load',()=>{clearTimeout(timer);resolve();});try{m.setStyle(MAP_STYLES[baseStyle],{diff:true});}catch(error){clearTimeout(timer);reject(error);}});
   if(seq!==state.map.styleRequestSeq)return;state.map.loaded=true;window.__contextStylePerformance.samples.push({from:fromStyle,to:style,durationMs:performance.now()-transitionStarted,warm,baseStyleUnchanged:false});
