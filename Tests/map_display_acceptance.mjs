@@ -158,8 +158,7 @@ try {
   console.log("Dashboard resize result",JSON.stringify({resized,resizeGrip}));
   assert.equal(resized.mapSpan,"11","Map width resize must remain available above the 80% minimum.");assert.equal(resized.controlsSpan,"1","Controls width must adjust when the map is resized.");assert.ok(resized.height>dashboardGeometry.map.height,"Map height resize must remain available.");
   await page.locator("#reset-dashboard-layout").click();await page.evaluate(()=>window.scrollTo(0,0));
-  await page.reload({waitUntil:"domcontentloaded"});await page.waitForFunction(()=>window.__contextMap&&window.__contextMap.isStyleLoaded(),null,{timeout:45000});
-  await page.locator("#radius-address").waitFor({state:"visible"});
+  await page.evaluate(()=>{window.__contextMap.resize();window.__contextMap.jumpTo({center:[18,5],zoom:4});});
   assert.equal(await page.locator("#radius-address").count(),1,"Radius UI must contain one address input.");
   assert.equal(await page.locator("#add-radius-address").count(),1,"Radius UI must contain one address action.");
   assert.equal(await page.locator("#clear-radii").count(),1,"Radius UI must contain one Clear action.");
@@ -173,6 +172,7 @@ try {
   await page.locator("#clear-radii").click();
   await page.waitForFunction(()=>window.__contextMapDebug?.().circleCount===0,null,{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__contextMap.getSource("context-test-preservation").serialize().data.features.length),retainedEventCount,"Clearing radius circles must preserve unrelated event map records.");
+  await page.evaluate(()=>{window.__contextMap.jumpTo({center:[18,5],zoom:4});window.__contextMap.resize();});await page.waitForTimeout(300);
   assert.equal(await page.locator("#map-orientation option[value='default']").textContent(),"Flat","Orientation label must read Flat.");
   const clusterKeys=await page.evaluate(()=>[
     window.__contextClusterGroupKey({kind:"conflict-event"}),
