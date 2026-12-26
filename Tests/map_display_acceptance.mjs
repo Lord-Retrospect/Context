@@ -142,7 +142,7 @@ try {
   assert.equal(await page.locator("#map-orientation option[value='default']").textContent(),"Flat","Orientation label must read Flat.");
   const clusterKeys=await page.evaluate(()=>[
     window.__contextClusterGroupKey({kind:"conflict-event"}),
-    window.__contextClusterGroupKey({kind:"weather-alert"}),
+    window.__contextClusterGroupKey({kind:"weather-alert",title:"Severe Storm Warning"}),
     window.__contextClusterGroupKey({kind:"natural-event",category:"Wildfire"}),
     window.__contextClusterGroupKey({kind:"natural-event",category:"Volcano"}),
     window.__contextClusterGroupKey({kind:"natural-event",category:"Flood"}),
