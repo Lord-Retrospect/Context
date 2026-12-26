@@ -27,7 +27,7 @@ const cases = [
   [{kind:"weather-alert",title:"Heavy rainfall advisory"}, "severe-storms"],
   [{kind:"weather-alert",title:"Strong winds warning"}, "severe-storms"],
   [{kind:"weather-alert",title:"Excessive Heat Warning"}, "temperature-extremes"],
-  [{kind:"weather-alert",title:"Winter Weather Advisory"}, "severe-storms"],
+  [{kind:"weather-alert",title:"Winter Weather Advisory"}, "snow"],
   [{kind:"weather-alert",category:"TS",title:"Tsunami alert"}, "tsunamis"],
   [{kind:"weather-alert",category:"FL",title:"Flash flood warning"}, "floods"],
   [{kind:"weather-alert",category:"EQ",title:"Seismic event"}, "earthquakes"],
