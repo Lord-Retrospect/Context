@@ -336,7 +336,7 @@ try {
     baseStyleCacheWritten: cached,
     baseStyleReusedOnReload: true,
     nasaAvailableDate: availableGibsDate,
-    nasaTileCached: gibsTileCached,
+    nasaTileCached: !!cachedGibsTileUrl, cachedGibsTileUrl,
     satelliteJsLocalBundle: true,
     pageErrors,
     failedRequests
