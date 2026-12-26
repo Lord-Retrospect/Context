@@ -53,7 +53,7 @@ class Context083OrbitalAndDefaultsTests(unittest.TestCase):
         self.assertIn("if(kind==='satellite'&&!state.orbitalTypes[classifyOrbitalObject(item)])continue", self.js)
 
     def test_specialist_catalogues_and_deduplication(self):
-        for group in ("visual", "geo", "starlink", "oneweb", "kuiper", "qianfan", "hulianwang", "iridium-next", "gnss", "weather", "earth-resources", "sar", "science", "military", "cubesat"):
+        for group in ("visual", "geo", "starlink", "oneweb", "kuiper", "qianfan", "hulianwang", "iridium-next", "gnss", "weather", "resource", "sar", "sarsat", "argos", "planet", "spire", "tdrss", "geodetic", "education", "science", "military", "cubesat"):
             self.assertIn("'" + group + "'", self.js)
             self.assertIn('"' + group + '"', self.server)
         self.assertIn("const priority={stations:100", self.js)
