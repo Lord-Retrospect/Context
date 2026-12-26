@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "dist" / "map-provider-checks.json"
-USER_AGENT = "ContextLocal/0.7.2 (map provider compatibility smoke test)"
+USER_AGENT = "ContextLocal/0.8.0 (map provider compatibility smoke test)"
 STYLES = {
     "dark": "https://tiles.openfreemap.org/styles/dark",
     "standard": "https://tiles.openfreemap.org/styles/liberty",

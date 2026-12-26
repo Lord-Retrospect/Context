@@ -47,9 +47,8 @@
 .layer-setting-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .layer-setting-name{display:flex;align-items:center;gap:8px;color:#d7d9cf;font-size:10px;cursor:pointer;min-width:0}
 .layer-setting-name input{accent-color:var(--green);width:14px;height:14px}
-.layer-color,.layer-subcolor input[type=color]{width:26px;height:22px;padding:1px;border:1px solid var(--line2);border-radius:4px;background:#10140e;cursor:pointer}
+
 .layer-opacity{width:100%;height:13px;accent-color:var(--green);margin:5px 0 0}
-.layer-subcolors{display:flex;gap:8px;flex-wrap:wrap;padding:6px 0 2px 23px}
 .layer-subcolor{display:flex;gap:4px;align-items:center;color:var(--muted);font-size:9px}
 .station-finder-box{display:grid;gap:7px;padding:10px 0;border-top:1px solid var(--line)}
 .map-controls-footer{display:grid;gap:6px}
@@ -414,7 +413,7 @@
 @media(max-width:760px){.map-control-selects-070{grid-template-columns:1fr;}}
 
 /* Context 0.7.1: compact map controls and separated data feeds. */
-.map-control-body{max-width:230px;width:min(100%,230px)}
+.map-control-body{max-width:none;width:100%}
 .map-controls-panel{width:100%;max-width:none;min-width:0;box-sizing:border-box}
 .data-feed-panel{padding:14px;margin:0 0 14px}
 .data-feed-panel .panel-head{align-items:flex-start}
@@ -426,3 +425,8 @@
 .map-legend-entry{display:inline-flex;align-items:center;gap:6px}
 .map-legend-approved-icons{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto}
 .map-legend-approved-icon{display:inline-block;width:18px;height:18px;flex:0 0 18px;background-image:url('/assets/context-map-icons.png');background-size:90px 54px;background-repeat:no-repeat;border-radius:0!important}
+
+/* Context 0.8.0: map controls fill their allocated column; layer colours follow approved icon artwork. */
+.map-controls-panel .map-control-body{width:100%;max-width:none;box-sizing:border-box}
+.map-controls-panel{width:100%;max-width:none;min-width:0;box-sizing:border-box}
+.layer-color,.layer-subcolor input[type=color],.layer-subcolors{display:none!important}

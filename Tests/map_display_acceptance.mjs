@@ -17,11 +17,11 @@ try {
     try {
       const response = await fetch(`${base}/api/health`);
       if (response.ok) health = await response.json();
-      if (health?.version === "0.7.2") break;
+      if (health?.version === "0.8.0") break;
     } catch {}
     await delay(250);
   }
-  assert.equal(health?.version, "0.7.2", "Local server must report version 0.7.2.");
+  assert.equal(health?.version, "0.8.0", "Local server must report version 0.8.0.");
 
   const channel = process.env.CONTEXT_BROWSER_CHANNEL;
   browser = await chromium.launch(channel
@@ -59,7 +59,7 @@ try {
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
     let body = { status: "live", count: 0, items: [], sources: [], metrics: [], data: {} };
-    if (path === "/api/health") body = { status: "ok", version: "0.7.2" };
+    if (path === "/api/health") body = { status: "ok", version: "0.8.0" };
     else if (path === "/api/earthquakes") body = {
       status: "live", count: 3,
       items: [
@@ -93,7 +93,7 @@ try {
       contentType: "application/json",
       body: JSON.stringify({
         version: 8,
-        name: "Context 0.7.2 map acceptance style",
+        name: "Context 0.8.0 map acceptance style",
         sources: {
           fixture: {
             type: "geojson",
