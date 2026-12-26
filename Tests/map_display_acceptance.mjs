@@ -17,11 +17,11 @@ try {
     try {
       const response = await fetch(`${base}/api/health`);
       if (response.ok) health = await response.json();
-      if (health?.version === "0.8.3") break;
+      if (health?.version === "0.8.4") break;
     } catch {}
     await delay(250);
   }
-  assert.equal(health?.version, "0.8.3", "Local server must report version 0.8.3.");
+  assert.equal(health?.version, "0.8.4", "Local server must report version 0.8.4.");
 
   const channel = process.env.CONTEXT_BROWSER_CHANNEL;
   browser = await chromium.launch(channel
@@ -59,7 +59,7 @@ try {
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
     let body = { status: "live", count: 0, items: [], sources: [], metrics: [], data: {} };
-    if (path === "/api/health") body = { status: "ok", version: "0.8.3" };
+    if (path === "/api/health") body = { status: "ok", version: "0.8.4" };
     else if (path === "/api/earthquakes") body = {
       status: "live", count: 3,
       items: [
@@ -106,7 +106,7 @@ try {
       contentType: "application/json",
       body: JSON.stringify({
         version: 8,
-        name: "Context 0.8.3 map acceptance style",
+        name: "Context 0.8.4 map acceptance style",
         sources: {
           fixture: {
             type: "geojson",
@@ -161,7 +161,7 @@ try {
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.aircraft || 0) === 1, null, { timeout: 20_000 });
   assert.equal(await page.evaluate(()=>window.__contextMapDebug().aircraftPositions[0]?.lat),5.25,"Initial aircraft fixture position must render.");
   await page.waitForFunction(()=>document.querySelector("#aircraft-map-render-status")?.textContent.includes("1 plotted / 1 returned"),null,{timeout:10000});
-  // 0.8.3 Non-Terrestrial Assets Finder: incremental registration-prefix filtering.
+  // 0.8.4 Non-Terrestrial Assets Finder: incremental registration-prefix filtering.
   await page.locator("#open-non-terrestrial-finder").click();
   await page.locator('[data-asset-finder-mode="aircraft"]').click();
   const registrationSearch=page.locator("#aircraft-registration-search");
