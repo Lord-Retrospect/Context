@@ -1,6 +1,6 @@
 # Context 0.7.1 — approved corrective build specification
 
-Status: implementation in progress on `context-0.7.1-dev`. The 0.7.0 branch and `main` are preserved.
+Status: implementation complete on `context-0.7.1-dev`; automated validation passed. Road-shield style inspection remains open. The 0.7.0 branch and `main` are preserved.
 
 ## Scope source
 This specification implements the user's attached 0.7.1 evaluation and the approved icon reference. It is a corrective release, not a redesign.

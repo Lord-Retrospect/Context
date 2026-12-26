@@ -1,6 +1,6 @@
 # Context 0.7.1 — build report
 
-Status: development candidate; automated validation and user acceptance pending.
+Status: automated validation passed; user acceptance pending.
 
 ## Implemented
 - Aircraft queries derive a bounded radius from the visible viewport and refresh automatically after map movement and zoom.
@@ -21,4 +21,4 @@ Status: development candidate; automated validation and user acceptance pending.
 - main remains unchanged; this is not a final release.
 
 ## Verification
-Automated syntax, Microsoft Edge and Chromium browser acceptance, Python regression tests, Satellite.js orbital tests, provider smoke checks, ZIP integrity and SHA-256 verification run through GitHub Actions. Road-shield filter warnings were not rewritten without verified style-expression semantics and remain a live-provider inspection item. Live NASA imagery, GEBCO, terrain and aircraft coverage still require verification on the user's network.
+Automated syntax, Microsoft Edge and Chromium browser acceptance, Python regression tests, Satellite.js orbital tests, live provider smoke checks (14 passed, 0 failed), ZIP integrity and SHA-256 verification passed in GitHub Actions. Road-shield filter warnings were not rewritten without verified style-expression semantics and remain a live-provider inspection item. Live NASA imagery, GEBCO, terrain and aircraft coverage still require verification on the user's network.

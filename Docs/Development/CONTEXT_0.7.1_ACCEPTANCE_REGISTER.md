@@ -1,6 +1,6 @@
 # Context 0.7.1 — acceptance register
 
-Status: implementation in progress; user acceptance pending.
+Status: implementation complete; Edge and Chromium acceptance, Python regression, orbital and provider checks passed; user acceptance pending.
 
 | ID | Requirement | Validation |
 |---|---|---|
@@ -11,7 +11,7 @@ Status: implementation in progress; user acceptance pending.
 | 071-05 | Aircraft query area derives from viewport; no manual radius/load controls. | UI and request-bound tests |
 | 071-06 | Aircraft refreshes on layer activation, meaningful map movement and periodic cadence. | Browser/API fixture |
 | 071-07 | Last successful aircraft positions survive transient API/provider errors. | Failure-injection fixture |
-| 071-08 | Local API, provider failure, empty coverage and rendering failure are distinguishable. | Diagnostics fixture |
+| 071-08 | Local API, provider failure, empty coverage and rendering failure are distinguishable; the Data page reports plotted versus returned aircraft counts. | Diagnostics fixture |
 | 071-09 | Aircraft results/status and orbital catalogue/status appear on Data page. | UI assertions |
 | 071-10 | Aircraft class visibility remains in map layer controls. | UI assertions |
 | 071-11 | Basemap list/order includes Satellite Imagery; satellite is a basemap, not overlay. | UI and map-source assertions |
@@ -20,10 +20,10 @@ Status: implementation in progress; user acceptance pending.
 | 071-14 | 3D Buildings removed from UI; Default and Globe retained. | UI and camera tests |
 | 071-15 | Style transitions preserve independent layers and reuse eligible cache. | Browser transition and IndexedDB tests |
 | 071-16 | Missing changeMapLanguage handler is implemented and language selector works. | Browser interaction test |
-| 071-17 | Road-shield expressions corrected only where semantics are established. | Expression regression tests and warning log |
+| 071-17 | Road-shield expressions corrected only where semantics are established. | Open: live style-expression review; no speculative rewrite made |
 | 071-18 | Map controls width reduced and expanded dashboard windows arranged horizontally. | Responsive browser layout |
 | 071-19 | Station navigation scrolls map into view before/while flying to target. | Browser navigation test |
-| 071-20 | Existing geographic/raster caches and local user data are preserved. | Static/source checks and user upgrade procedure |
+| 071-20 | Existing geographic/raster caches and local user data are preserved. | Cache-preservation regression test and source checks; local upgrade verification remains with user |
 | 071-21 | Other pages and existing functionality regressions pass. | Full Python and browser suites |
 | 071-22 | Candidate ZIP, required files and SHA-256 verified. | CI package gate |
 

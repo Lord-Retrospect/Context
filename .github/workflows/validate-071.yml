@@ -167,7 +167,7 @@ jobs:
 
           build_report = """# Context 0.7.1 — Build report
 
-          Status: automated validation candidate; user acceptance pending.
+          Status: automated validation passed; user acceptance pending.
 
           ## Automated validation
 
