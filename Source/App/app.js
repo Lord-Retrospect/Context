@@ -344,12 +344,12 @@ function terrestrialEventLayer(item){
  if(has(/\b(volcano(?:es|s)?|volcanic|ash plume|ashfall|lahar)\b/))return'volcanoes';
  if(has(/\b(landslides?|mudslides?|rockslides?|avalanches?|debris flows?)\b/))return'landslides';
  if(has(/\b(sea and lake ice|sea ice|lake ice|icebergs?|ice floes?)\b/))return'sea-lake-ice';
- if(has(/\b(snow|blizzard|winter storm|snow squall|ice storm|freezing rain)\b/))return'snow';
+ if(has(/\b(snow|blizzard|winter storm|winter weather|snow squall|ice storm|freezing rain)\b/))return'snow';
  if(has(/\b(temperature extremes|heat wave|heatwave|heat advisory|heat warning|excessive heat|extreme heat|cold wave|cold weather|cold warning|extreme cold|wind chill|frost|freeze warning|temperature)\b/))return'temperature-extremes';
  if(has(/\b(water color|water colour|red tide|algal bloom|phytoplankton|water discoloration)\b/))return'water-color';
  if(has(/\b(dust and haze|dust storm|sandstorm|haze|dust)\b/))return'dust-haze';
  if(has(/\b(manmade|industrial accident|chemical spill|hazmat|oil spill|radiation|radiological|nuclear incident|industrial explosion|pollution event)\b/))return'manmade';
- if(has(/\b(severe storms?|tropical cyclone|cyclone|hurricane|typhoon|tornado|thunderstorm|hail|lightning|gale|wind warning|strong winds?|high winds?|wind gusts?|windstorm|heavy rain(?:fall)?|extreme rainfall|rainstorm|rain warning|winter weather|monsoon|tropical disturbance|storm warning|hazardous seas|high surf|marine warning|squall|waterspout|severe weather)\b/))return'severe-storms';
+ if(has(/\b(severe storms?|tropical cyclone|cyclone|hurricane|typhoon|tornado|thunderstorm|hail|lightning|gale|wind warning|strong winds?|high winds?|wind gusts?|windstorm|heavy rain(?:fall)?|extreme rainfall|rainstorm|rain warning|monsoon|tropical disturbance|storm warning|hazardous seas|high surf|marine warning|squall|waterspout|severe weather)\b/))return'severe-storms';
  return null;
 }
 function terrestrialIconKind(item){
