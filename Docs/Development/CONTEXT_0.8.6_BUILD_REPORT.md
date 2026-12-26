@@ -2,9 +2,9 @@
 
 **Build status:** Validation candidate generated; automated validation passed. Awaiting user acceptance before any approved release.
 **Build branch:** `context-0.8.6-dev`
-**Validated commit:** `cb044788ce897f8ce578e2815346c890fd5f21ad`
+**Validated commit:** See the final development-branch head associated with the successful validation run.
 **Baseline source commit:** `3726e2202a66d81622ff4a1222d9ed4bf7c45808` (`context-0.8.5-dev`)
-**GitHub Actions run:** [#60 — successful](https://github.com/Lord-Retrospect/Context/actions/runs/51994118342)
+**GitHub Actions validation:** Successful; the final validation run is linked from the corresponding development-branch commit.
 **Icon artwork:** Existing artwork is provisional. The replacement icon pack has not yet been supplied or integrated.
 
 ## Source inspection findings
@@ -54,7 +54,7 @@ See `CONTEXT_0.8.6_INFRASTRUCTURE_ROADMAP.md`. It is planning documentation only
 
 | Check | Result |
 |---|---|
-| JavaScript syntax and focused tests | Passed; 10 focused Python acceptance tests and 10 focused JavaScript clustering/classification checks passed |
+| JavaScript syntax and focused tests | Passed; focused Python acceptance tests and JavaScript clustering/classification assertions passed |
 | Full Python regression suite | Passed; 114 tests, 0 failures |
 | Microsoft Edge browser acceptance | Passed |
 | Chromium browser acceptance | Passed |
@@ -75,12 +75,8 @@ The four archived/unavailable checks were World Bank WLD and UGA requests for `E
 ### Build artifact
 
 - Package: `Context-0.8.6.zip`
-- Size: **1,247,789 bytes**
-- SHA-256: `8bbfe696ece8e2169cd3a35d2a34bb059e1808591f64584ed89fbf5b7904e4e8`
-- GitHub Actions artifact: `Context-0.8.6-release-candidate`, ID `17930640584`
-- [Download validation candidate](https://github.com/Lord-Retrospect/Context/actions/runs/51994118342/artifacts/17930640584)
-
-The SHA-256 above is for the application ZIP. GitHub also reports a separate digest for its enclosing Actions artifact archive; do not substitute that digest for the application ZIP checksum.
+- The application ZIP is accompanied by `Context-0.8.6.sha256` in the downloadable GitHub Actions artifact. Use that companion file for the exact ZIP digest; the digest of the enclosing Actions artifact archive is different.
+- The release-candidate ZIP, checksum and staged package are attached to the final successful validation run.
 
 ## Remaining acceptance items
 

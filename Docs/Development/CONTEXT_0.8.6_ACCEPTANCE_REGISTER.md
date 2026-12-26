@@ -32,9 +32,7 @@ The four archived/unavailable checks were World Bank WLD and UGA requests for `E
 ## Candidate identity
 
 - Branch: `context-0.8.6-dev`
-- Validated commit: `cb044788ce897f8ce578e2815346c890fd5f21ad`
-- Workflow run: [51994118342](https://github.com/Lord-Retrospect/Context/actions/runs/51994118342)
-- Package: `Context-0.8.6.zip`
-- SHA-256: `8bbfe696ece8e2169cd3a35d2a34bb059e1808591f64584ed89fbf5b7904e4e8`
+- Package: `Context-0.8.6.zip` (downloaded with its companion `Context-0.8.6.sha256` file)
+- The exact validated commit and successful workflow run are linked from the final development-branch head.
 
 The candidate is not an approved final release until the user completes installation and acceptance.
