@@ -50,7 +50,7 @@ See `CONTEXT_0.8.6_INFRASTRUCTURE_ROADMAP.md`. It is planning documentation only
 
 ## Validation results
 
-**GitHub Actions run #51994118342 — overall success, commit `cb044788ce897f8ce578e2815346c890fd5f21ad`.**
+**GitHub Actions run associated with the final candidate commit — overall success.**
 
 | Check | Result |
 |---|---|
