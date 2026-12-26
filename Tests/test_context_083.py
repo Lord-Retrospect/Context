@@ -57,6 +57,8 @@ class Context083OrbitalAndDefaultsTests(unittest.TestCase):
             self.assertIn("'" + group + "'", self.js)
             self.assertIn('"' + group + '"', self.server)
         self.assertIn("const priority={stations:100", self.js)
+        self.assertIn("starlink:60", self.js)
+        self.assertIn("other-comm:60", self.js)
         self.assertIn("merged.set(key,item)", self.js)
 
     def test_station_spacecraft_and_satellite_clusters_are_distinct(self):
@@ -81,7 +83,7 @@ class Context083OrbitalAndDefaultsTests(unittest.TestCase):
         self.assertIn("monofilament vaporization", self.js)
         self.assertIn("nasa.gov/centers-and-facilities/ames/nasas-two-in-one-satellite-propulsion-demo-begins-in-space-test/", self.js)
 
-    def test_station_complex_relationships_and_non-destructive_cache(self):
+    def test_station_complex_relationships_and_non_destructive_cache(self):
         self.assertIn("const stationComplex", self.js)
         self.assertIn("Related station catalogue records", self.js)
         self.assertIn("context-local-cache-v1", self.js)
