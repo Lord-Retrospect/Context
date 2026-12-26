@@ -436,3 +436,21 @@
 .map-controls-panel .map-control-body{width:100%;max-width:none;box-sizing:border-box}
 .map-controls-panel{width:100%;max-width:none;min-width:0;box-sizing:border-box}
 .layer-color,.layer-subcolor input[type=color],.layer-subcolors{display:none!important}
+
+/* Context 0.8.2 — Non-Terrestrial Assets Finder and immersive map */
+.asset-finder-tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+.asset-finder-tabs .btn.active{border-color:var(--gold2);color:var(--gold2);background:#201d10}
+#aircraft-search-panel{display:grid;gap:7px;position:relative}
+#aircraft-registration-search{width:100%;min-width:0;background:#11170f;border:1px solid var(--line2);color:var(--text);padding:10px;border-radius:5px;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.aircraft-finder-results{display:grid;gap:3px;max-height:260px;overflow:auto;padding:4px;background:#080d08;border:1px solid var(--line2);border-radius:6px}
+.aircraft-finder-option{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;padding:8px 9px;border:1px solid transparent;border-radius:4px;background:#11180f;color:var(--text);cursor:pointer}
+.aircraft-finder-option:hover,.aircraft-finder-option:focus-visible{border-color:var(--gold2);outline:none;background:#1a2115}
+.aircraft-finder-option span{font-weight:800;letter-spacing:.06em}.aircraft-finder-option small{color:var(--muted);font-size:9px;text-align:right}
+.aircraft-finder-empty{padding:10px;color:var(--muted);font-size:10px}
+#global-activity-panel:fullscreen{width:100vw;height:100vh;max-width:none;max-height:100vh;margin:0;padding:12px;border:0;border-radius:0;display:flex;flex-direction:column;overflow:hidden;background:var(--panel,#0b100a)}
+#global-activity-panel:fullscreen .map-panel-head{flex:0 0 auto}
+#global-activity-panel:fullscreen .map-stage-large{flex:1 1 auto;height:auto;min-height:0;max-height:none}
+#global-activity-panel:fullscreen .map-underbar{flex:0 0 auto}
+#global-activity-panel:fullscreen .map-attribution{z-index:5}
+#global-activity-panel:fullscreen::backdrop{background:#050805}
+@media(max-width:700px){.asset-finder-tabs .btn{flex:1;font-size:8px}.aircraft-finder-option{align-items:flex-start;flex-direction:column}.aircraft-finder-option small{text-align:left}}
