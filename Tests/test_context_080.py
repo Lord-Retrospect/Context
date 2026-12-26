@@ -8,7 +8,7 @@ def check(name, condition):
     if not condition: raise AssertionError(name)
     print("PASS:",name)
 check("server reports Context 0.8.0", '"version": "0.8.3"' in SERVER)
-check("selected aircraft and orbital objects expose pin actions", "'PIN '+assetLabel" in APP and "'UNPIN '+assetLabel" in APP)
+check("selected aircraft and orbital objects expose pin actions", "?'UNPIN ':'PIN ')+assetLabel" in APP)
 check("pinning remains separate from tracking", "'TRACK '+assetLabel" in APP and "toggleTracking(item)" in APP)
 check("selected asset detail is protected from reverse-geocode overwrite", "place&&!state.map.selectedAssetKey" in APP)
 check("pin/unpin refreshes pinned management controls", "renderMap();renderLayerControls();notify(isPinned(item)" in APP)
