@@ -153,7 +153,7 @@ try {
   await page.locator("#reset-dashboard-layout").click();await page.evaluate(()=>window.scrollTo(0,0));
   await page.waitForFunction(()=>document.querySelector('[data-widget-id="map"]')?.style.getPropertyValue("--widget-span")==="10");
   const resizeGrip=await page.locator('[data-widget-id="map"] .widget-resize-handle').boundingBox();
-  await page.mouse.move(resizeGrip.x+resizeGrip.width/2,resizeGrip.y+resizeGrip.height/2);await page.mouse.down();await page.mouse.move(resizeGrip.x+resizeGrip.width/2+90,resizeGrip.y+resizeGrip.height/2+90,{steps:8});await page.mouse.up();
+  await page.mouse.move(resizeGrip.x+resizeGrip.width/2,resizeGrip.y+resizeGrip.height/2);await page.mouse.down();await page.mouse.move(resizeGrip.x+resizeGrip.width/2+90,resizeGrip.y+resizeGrip.height/2+10,{steps:8});await page.mouse.up();
   const resized=await page.evaluate(()=>({mapSpan:document.querySelector('[data-widget-id="map"]').style.getPropertyValue("--widget-span"),controlsSpan:document.querySelector('[data-widget-id="map-controls"]').style.getPropertyValue("--widget-span"),height:parseFloat(document.querySelector('[data-widget-id="map"]').style.getPropertyValue("--widget-height"))}));
   assert.equal(resized.mapSpan,"11","Map width resize must remain available above the 80% minimum.");assert.equal(resized.controlsSpan,"1","Controls width must adjust when the map is resized.");assert.ok(resized.height>dashboardGeometry.map.height,"Map height resize must remain available.");
   await page.locator("#reset-dashboard-layout").click();await page.evaluate(()=>window.scrollTo(0,0));
@@ -197,8 +197,9 @@ try {
   assert.equal(viewportPlan.length,9,"Global aircraft view must sample a 3x3 set of bounded viewport areas.");
   assert.ok(viewportPlan.every(point=>point.radius===250),"Every ADS-B query area must remain within the 250 NM provider limit.");
   await page.setViewportSize({width:390,height:844});await page.waitForTimeout(300);
-  const mobileMap=await page.locator('[data-widget-id="map"]').boundingBox(),mobileWorkspace=await page.locator("#dashboard-workspace").boundingBox();
+  const mobileMap=await page.locator('[data-widget-id="map"]').boundingBox(),mobileControls=await page.locator('[data-widget-id="map-controls"]').boundingBox(),mobileWorkspace=await page.locator("#dashboard-workspace").boundingBox();
   assert.ok(mobileMap.width>=mobileWorkspace.width*.95,"Global Activity map must remain full-width on mobile.");
+  assert.ok(mobileControls.width>=mobileWorkspace.width*.95,"Map controls must move to a full-width row on mobile.");
   await page.setViewportSize({width:1440,height:960});await page.waitForTimeout(200);
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.earthquake || 0) > 0, null, { timeout: 20_000 });
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.earthquake || 0) === 3, null, { timeout: 20_000 });
