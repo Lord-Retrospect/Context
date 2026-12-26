@@ -1075,7 +1075,7 @@ async function prefetchRasterOverlayTiles(status){
   for(const [west,east] of segments){
    const x0=Math.max(0,Math.min(n-1,tx(west,z))),x1=Math.max(0,Math.min(n-1,tx(east,z)));
    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
-    if(day&&z<=9)urls.add(`https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=VIIRS_SNPP_CorrectedReflectance_TrueColor&STYLES=&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg&BBOX=${minx},${miny},${maxx},${maxy}&TIME=${day}`);
+    if(day&&z<=9)urls.add(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${day}/GoogleMapsCompatible_Level9/${z}/${y}/${x}.jpg`);
     if(z<=15)urls.add(`https://elevation-tiles-prod.s3.amazonaws.com/terrarium/${z}/${x}/${y}.png`);
     const span=2*world/n,minx=-world+x*span,maxx=minx+span,maxy=world-y*span,miny=maxy-span;
     urls.add(`https://wms.gebco.net/mapserv?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=gebco_latest_3&STYLES=&FORMAT=image/jpeg&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX=${minx},${miny},${maxx},${maxy}`);

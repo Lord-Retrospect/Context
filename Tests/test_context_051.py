@@ -122,7 +122,7 @@ class Context060AcceptanceTests(unittest.TestCase):
         self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=false", self.js)
         self.assertIn("async function preserveDeferredInfrastructureCache()", self.js)
         self.assertNotIn("store.delete(key)", self.js)
-        self.assertIn("context.0.7.2.infrastructure-cache-preserved", self.js)
+        self.assertIn("context.0.7.1.infrastructure-cache-preserved", self.js)
         self.assertIn("let infraMoveTimer=null", self.js)
         self.assertIn("map.setMissingStyleImageResolver(id=>", self.js)
         self.assertIn("id!=='circle-11'", self.js)
