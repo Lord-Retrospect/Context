@@ -167,6 +167,15 @@ try {
     window.__contextClusterGroupKey({kind:"satellite",name:"TEST SATELLITE"})
   ]);
   assert.deepEqual(clusterKeys,["conflict","weather","wildfire","volcano","flood","aircraft-commercial","aircraft-military","space-station","satellite-other"],"Different event and asset categories must map to independent cluster sources.");
+  const militaryKinds=["aircraftMilitaryCargo","aircraftMilitaryBomber","aircraftMilitaryFighter","aircraftMilitaryDrone","aircraftMilitaryOther"];
+  const militaryMarkers=await page.evaluate(async kinds=>{const out=[];for(const kind of kinds){const id=window.__contextIconTest.approvedIconId(kind),registered=await window.__contextIconTest.ensureMapIcon(kind,"#ef625d");out.push({kind,id,registered,hasImage:window.__contextMap.hasImage(id),cluster:window.__contextClusterGroupKey({kind:"aircraft",military_flag:true,aircraft_type:({aircraftMilitaryCargo:"C17",aircraftMilitaryBomber:"B52",aircraftMilitaryFighter:"F16",aircraftMilitaryDrone:"MQ9",aircraftMilitaryOther:"E3"})[kind]})});}return out;},militaryKinds);
+  assert.equal(new Set(militaryMarkers.map(x=>x.id)).size,5,"Each military subtype must have a unique marker ID.");
+  assert.ok(militaryMarkers.every(x=>x.registered===x.id&&x.hasImage&&x.cluster==="aircraft-military"),"Military subtype markers must register individually and share the general military cluster group.");
+  assert.ok(await page.evaluate(()=>window.__contextMap.hasImage("ctx-approved-military")),"Military clusters must retain the general military icon.");
+  const eventClusters=await page.evaluate(()=>["Snow","Floods","Drought","Manmade","Tsunamis","Volcanoes","Wildfires","Landslides","Earthquakes","Water Colour anomalies","Dust and Haze","Severe Storms","Sea and Lake Ice","Temperature Extremes"].map(category=>[category,window.__contextClusterGroupKey({kind:"natural-event",category})]));
+  assert.equal(new Set(eventClusters.map(x=>x[1])).size,14,"All fourteen event categories must use separate cluster sources.");
+  const satelliteClusters=await page.evaluate(()=>["navigation","communications","military","other","science","weather"].map(group=>window.__contextClusterGroupKey({kind:"satellite",group,name:"TEST "+group.toUpperCase()})));
+  assert.deepEqual(satelliteClusters,["satellite-navigation","satellite-communications","satellite-military","satellite-other","satellite-science","satellite-weather"],"Satellite subtype cluster identities must remain distinct.");
   const viewportPlan=await page.evaluate(()=>window.__contextAircraftViewportPlan(window.__contextMap.getBounds(),{lat:5,lon:18},2));
   assert.equal(viewportPlan.length,9,"Global aircraft view must sample a 3x3 set of bounded viewport areas.");
   assert.ok(viewportPlan.every(point=>point.radius===250),"Every ADS-B query area must remain within the 250 NM provider limit.");
