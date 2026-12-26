@@ -1,0 +1,142 @@
+name: Context 0.8.7 validation
+on:
+  push:
+    branches: [context-0.8.7-dev]
+    paths: ['Source/App/**','Docs/**','Tests/**','.github/workflows/validate-087.yml']
+  pull_request:
+    branches: [context-0.8.7-dev]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: context-087-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  edge-browser:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false maplibre-gl@6.23.0 satellite.js@7.2.0 esbuild@0.25.0 playwright@1.56.0
+      - name: Stage local runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force Source/App/vendor | Out-Null
+          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl.mjs Source/App/vendor/maplibre-gl.mjs
+          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs Source/App/vendor/maplibre-gl-worker.mjs
+          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl.css Source/App/vendor/maplibre-gl.css
+          Copy-Item node_modules/maplibre-gl/LICENSE.txt Source/App/vendor/LICENSE.txt
+          npx esbuild node_modules/satellite.js/dist/index.js --bundle --format=esm --platform=browser --outfile=Source/App/vendor/satellite-js.js --loader:.wasm=dataurl --external:node:*
+      - name: Syntax and focused checks
+        run: |
+          node --check Source/App/app.js
+          node --check Tests/terrestrial_event_classification.mjs
+          node --check Tests/context_086_clustering.mjs
+          node Tests/context_086_clustering.mjs
+          node --check Tests/layer_controls_acceptance.mjs
+          python Tests/test_context_086.py
+          python Tests/test_context_087.py
+      - name: Edge browser acceptance
+        run: |
+          node Tests/map_display_acceptance.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node Tests/layer_controls_acceptance.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        env:
+          CONTEXT_BROWSER_CHANNEL: msedge
+  validate-package:
+    needs: edge-browser
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false maplibre-gl@6.23.0 satellite.js@7.2.0 esbuild@0.25.0 playwright@1.56.0
+      - name: Stage local runtime
+        run: |
+          mkdir -p Source/App/vendor
+          cp node_modules/maplibre-gl/dist/maplibre-gl.mjs Source/App/vendor/maplibre-gl.mjs
+          cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs Source/App/vendor/maplibre-gl-worker.mjs
+          cp node_modules/maplibre-gl/dist/maplibre-gl.css Source/App/vendor/maplibre-gl.css
+          cp node_modules/maplibre-gl/LICENSE.txt Source/App/vendor/LICENSE.txt
+          npx esbuild node_modules/satellite.js/dist/index.js --bundle --format=esm --platform=browser --outfile=Source/App/vendor/satellite-js.js --loader:.wasm=dataurl --external:node:*
+          cp node_modules/satellite.js/LICENSE.md Source/App/vendor/satellite-js-LICENSE.md
+      - name: Syntax, regression and propagation tests
+        run: |
+          node --check Source/App/app.js
+          python -m py_compile Source/App/server.py
+          python Tests/test_context_086.py
+          node Tests/terrestrial_event_classification.mjs
+          python Tests/test_context_083.py
+          python Tests/test_context_082.py
+          python Tests/test_context_081.py
+          python Tests/test_context_080.py
+          node Tests/test_satellite_omm.mjs
+      - name: Chromium map acceptance
+        run: |
+          npx playwright install --with-deps chromium
+          node Tests/map_display_acceptance.mjs
+          node Tests/layer_controls_acceptance.mjs
+      - name: Python regression suite
+        run: python -m unittest discover -s Tests -v
+      - name: Live public-provider smoke checks
+        continue-on-error: true
+        run: python Tests/live_provider_smoke.py
+      - name: Package candidate
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          import hashlib
+          root=Path.cwd(); app=root/'Source'/'App'; dist=root/'dist'; stage=dist/'Context_0.8.7'
+          stage.mkdir(parents=True,exist_ok=True)
+          for p in app.rglob('*'):
+              if p.is_file() and 'data' not in p.relative_to(app).parts and '__pycache__' not in p.parts and p.suffix not in {'.pyc','.db','.sqlite','.sqlite3'}:
+                  q=stage/p.relative_to(app);q.parent.mkdir(parents=True,exist_ok=True);q.write_bytes(p.read_bytes())
+          docs=stage/'Docs'/'Development';docs.mkdir(parents=True,exist_ok=True)
+          for name in ('CONTEXT_0.8.7_BUILD_SPEC.md','CONTEXT_0.8.7_ACCEPTANCE_REGISTER.md','CONTEXT_0.8.7_BUILD_REPORT.md','CONTEXT_0.8.7_DATA_SOURCE_ASSESSMENT.md','CONTEXT_0.8.6_ICON_REGISTER.md'):
+              (docs/name).write_bytes((root/'Docs'/'Development'/name).read_bytes())
+          tests=stage/'Tests';tests.mkdir(parents=True,exist_ok=True)
+          for name in ('test_context_086.py','test_context_087.py','context_086_clustering.mjs','map_display_acceptance.mjs','layer_controls_acceptance.mjs','terrestrial_event_classification.mjs','test_satellite_omm.mjs'):
+              (tests/name).write_bytes((root/'Tests'/name).read_bytes())
+          live_report=dist/'live-provider-checks.json'
+          if live_report.is_file():
+              validation=stage/'Validation';validation.mkdir(parents=True,exist_ok=True);(validation/'live-provider-checks.json').write_bytes(live_report.read_bytes())
+          required=['index.html','app.js','server.py','VERSION.txt','START.bat','assets/context-map-icons.png','vendor/maplibre-gl.mjs','vendor/maplibre-gl-worker.mjs','vendor/satellite-js.js','README.md','BUILD_REPORT.md']
+          missing=[x for x in required if not (stage/x).is_file()]
+          if missing: raise SystemExit('Missing package files: '+', '.join(missing))
+          if (stage/'data').exists(): raise SystemExit('Local data directory must not be packaged.')
+          archive=dist/'Context-0.8.7.zip'
+          with ZipFile(archive,'w',ZIP_DEFLATED,compresslevel=9) as z:
+              for p in sorted(stage.rglob('*')):
+                  if p.is_file(): z.write(p,Path('Context_0.8.7')/p.relative_to(stage))
+          with ZipFile(archive) as z:
+              if z.testzip(): raise SystemExit('ZIP integrity check failed')
+              names=z.namelist()
+              if any('/data/' in x or x.endswith(('.db','.sqlite','.sqlite3','.pyc')) for x in names): raise SystemExit('Archive contains user data/runtime debris')
+          digest=hashlib.sha256(archive.read_bytes()).hexdigest()
+          (dist/'Context-0.8.7.sha256').write_text(f'{digest}  {archive.name}\\n',encoding='utf-8')
+          print('Archive bytes:',archive.stat().st_size);print('SHA-256:',digest)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Context-0.8.7-release-candidate
+          path: |
+            dist/Context-0.8.7.zip
+            dist/Context-0.8.7.sha256
+            dist/Context_0.8.7/**
+          if-no-files-found: error

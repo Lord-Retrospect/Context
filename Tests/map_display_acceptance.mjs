@@ -17,11 +17,11 @@ try {
     try {
       const response = await fetch(`${base}/api/health`);
       if (response.ok) health = await response.json();
-      if (health?.version === "0.8.6") break;
+      if (health?.version === "0.8.7") break;
     } catch {}
     await delay(250);
   }
-  assert.equal(health?.version, "0.8.6", "Local server must report version 0.8.6.");
+  assert.equal(health?.version, "0.8.7", "Local server must report version 0.8.7.");
 
   const channel = process.env.CONTEXT_BROWSER_CHANNEL;
   browser = await chromium.launch(channel
@@ -57,11 +57,12 @@ try {
       aircraft: true, satellite: true, stations: true
     }));
     localStorage.setItem("context.satelliteImagery", "false");
+    localStorage.setItem("context.trackedAssetKey", "fixture:tracked-target");
   });
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
     let body = { status: "live", count: 0, items: [], sources: [], metrics: [], data: {} };
-    if (path === "/api/health") body = { status: "ok", version: "0.8.6" };
+    if (path === "/api/health") body = { status: "ok", version: "0.8.7" };
     else if (path === "/api/earthquakes") body = {
       status: "live", count: 3,
       items: [
@@ -109,7 +110,7 @@ try {
       contentType: "application/json",
       body: JSON.stringify({
         version: 8,
-        name: "Context 0.8.6 map acceptance style",
+        name: "Context 0.8.7 map acceptance style",
         sources: {
           fixture: {
             type: "geojson",
@@ -134,6 +135,28 @@ try {
   await page.waitForFunction(() => !!window.__contextMap, null, { timeout: 15_000 }).catch(async error => { const diagnostics = await page.evaluate(() => ({ title: document.title, readyState: document.readyState, pageText: document.body.innerText.slice(0, 1200), mapInstance: !!window.__contextMap })); console.error("Map startup diagnostics", JSON.stringify({ diagnostics, pageErrors, consoleErrors, failedRequests: failedRequests.slice(-15) })); throw error; });
   await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
+  const navigation = await page.locator(".nav-item .nav-text").allTextContents();
+  assert.deepEqual(navigation, ["Situation Map", "Domain Query", "Commodities", "Currency", "Statistics", "Events", "News", "Data"], "Workspace order must include Events between Statistics and News.");
+  assert.equal(await page.locator(".nav-item kbd").count(), 0, "Workspace page numbering must be removed.");
+  assert.equal(await page.locator("#map-language").inputValue(), "en", "English must be the default map-label language.");
+  await page.waitForFunction(() => document.querySelector("#events-report-panels")?.children.length === 3, null, { timeout: 10_000 });
+  const pageStructure = await page.evaluate(() => ({
+    eventPanels: [...document.querySelectorAll("#events-report-panels > .event-panel")].map(x => x.dataset.panelId),
+    conflictInMap: !!document.querySelector("#view-overview #stream-conflicts"),
+    eventReportsInMap: ["stream-earthquakes","stream-natural","stream-weather"].filter(id => document.querySelector("#view-overview #" + id)).length,
+    summaryInteractiveDescendants: [...document.querySelectorAll("summary")].filter(summary => summary.querySelector("a,button,input,select,textarea,[tabindex]")).length,
+    trackingVisible: !document.querySelector("#stop-active-tracking")?.hidden,
+    importPanel: !!document.querySelector("#infra-import-submit")
+  }));
+  assert.deepEqual(pageStructure.eventPanels.sort(), ["earthquakesPanel","natural-events","weather-alerts"].sort(), "Events workspace must contain the three terrestrial report panels.");
+  assert.equal(pageStructure.conflictInMap, true, "Conflict reports must remain in Situation Map.");
+  assert.equal(pageStructure.eventReportsInMap, 0, "Terrestrial reports must not remain in Situation Map.");
+  assert.equal(pageStructure.summaryInteractiveDescendants, 0, "Disclosure summaries must not contain interactive descendants.");
+  assert.equal(pageStructure.trackingVisible, true, "Persisted tracking state must have a visible stop control.");
+  assert.equal(pageStructure.importPanel, true, "Offline infrastructure import panel must be present.");
+  await page.locator("#reset-map").click();
+  await page.waitForFunction(() => localStorage.getItem("context.trackedAssetKey") === null, null, { timeout: 5_000 });
+
   try { await page.waitForFunction(() => Number((document.querySelector("#mapped-count")?.textContent || "0").replace(/,/g, "")) > 0, null, { timeout: 20_000 }); }
   catch (error) { const diagnostics = await page.evaluate(() => ({ mapped: document.querySelector("#mapped-count")?.textContent, iconPresent: window.__contextMap?.hasImage("ctx-approved-commercial"), render: window.__contextRenderDebug, iconRegistration: window.__contextIconDiagnostics, imagePresence:["commercial","private","military","unknown","satellite","space-station","conflict","earthquake","wildfire","volcano","flood","natural-event","weather","mixed-events","mixed-assets"].map(x=>[x,window.__contextMap?.hasImage("ctx-approved-"+x)]), feeds: window.__contextMapDebug?.().feedCounts, layers: window.__contextMap?.getStyle?.().layers?.map(x=>x.id).filter(x=>x.includes("context-")) })); console.error("Map render diagnostics", JSON.stringify(diagnostics)); console.error("Browser errors", JSON.stringify({pageErrors,consoleErrors,failedRequests:failedRequests.slice(-15)})); throw error; }
   const dashboardGeometry=await page.evaluate(()=>{const map=document.querySelector('[data-widget-id="map"]').getBoundingClientRect(),controls=document.querySelector('[data-widget-id="map-controls"]').getBoundingClientRect(),workspace=document.querySelector('#dashboard-workspace').getBoundingClientRect();return{map:{left:map.left,right:map.right,width:map.width,height:map.height},controls:{left:controls.left,right:controls.right,width:controls.width,height:controls.height},workspace:{right:workspace.right}};});
@@ -213,7 +236,7 @@ try {
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.aircraft || 0) === 1, null, { timeout: 20_000 });
   assert.equal(await page.evaluate(()=>window.__contextMapDebug().aircraftPositions[0]?.lat),5.25,"Initial aircraft fixture position must render.");
   await page.waitForFunction(()=>document.querySelector("#aircraft-map-render-status")?.textContent.includes("1 plotted / 1 returned"),null,{timeout:10000});
-  // 0.8.6 Non-Terrestrial Assets Finder: incremental registration-prefix filtering.
+  // 0.8.7 Non-Terrestrial Assets Finder: incremental registration-prefix filtering.
   await page.locator("#open-non-terrestrial-finder").click();
   await page.locator('[data-asset-finder-mode="aircraft"]').click();
   const registrationSearch=page.locator("#aircraft-registration-search");

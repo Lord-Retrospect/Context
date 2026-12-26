@@ -17,11 +17,11 @@ try {
     try {
       const response = await fetch(`${base}/api/health`);
       if (response.ok) health = await response.json();
-      if (health?.version === "0.8.6") break;
+      if (health?.version === "0.8.7") break;
     } catch {}
     await delay(250);
   }
-  assert.equal(health?.version, "0.8.6", "Local server must report 0.8.6.");
+  assert.equal(health?.version, "0.8.7", "Local server must report 0.8.7.");
 
   browser = await chromium.launch(process.env.CONTEXT_BROWSER_CHANNEL
     ? { headless: true, channel: process.env.CONTEXT_BROWSER_CHANNEL, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }
@@ -55,7 +55,7 @@ try {
     const url = new URL(route.request().url());
     const path = url.pathname;
     let body = { status: "live", count: 0, items: [], sources: [], metrics: [], data: {} };
-    if (path === "/api/health") body = { status: "ok", version: "0.8.6" };
+    if (path === "/api/health") body = { status: "ok", version: "0.8.7" };
     else if (path === "/api/natural-events") body = { status: "live", count: naturalItems.length, items: naturalItems, source: "NASA EONET" };
     else if (path === "/api/weather-alerts") body = { status: "live", count: 1, items: [floodAlert], source: "Test alert providers" };
     else if (path === "/api/earthquakes") body = { status: "live", count: 0, items: [] };
@@ -73,7 +73,7 @@ try {
   await page.route("https://tiles.openfreemap.org/styles/**", route => route.fulfill({
     status: 200, contentType: "application/json",
     body: JSON.stringify({
-      version: 8, name: "Context 0.8.6 layer acceptance style", sources: {},
+      version: 8, name: "Context 0.8.7 layer acceptance style", sources: {},
       layers: [{ id: "background", type: "background", paint: { "background-color": "#10140f" } }]
     })
   }));
@@ -91,7 +91,7 @@ try {
   await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45000 });
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45000 });
   await page.waitForFunction(() => !!window.__contextMap, null, { timeout: 15000 });
-  await page.waitForFunction(() => document.querySelectorAll("#map-layer-groups .layer-group").length === 3, null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelectorAll("#map-layer-groups > .layer-group").length === 6, null, { timeout: 15000 });
 
   const radiusAddress = page.locator("#radius-address");
   assert.equal(await radiusAddress.count(), 1, "Exactly one radius address input must exist.");
@@ -105,9 +105,9 @@ try {
   assert.equal(await page.locator("#radius-address").inputValue(), "Kampala, Uganda");
 
   const groupNames = await page.locator("#map-layer-groups > .layer-group").evaluateAll(nodes =>
-    nodes.map(node => node.querySelector(".layer-setting-label")?.textContent.trim())
+    nodes.map(node => node.querySelector("summary")?.textContent.trim() || node.querySelector(".layer-setting-label")?.textContent.trim())
   );
-  assert.deepEqual(groupNames, ["Conflict Records", "Terrestrial Events", "Aerospace"]);
+  assert.deepEqual(groupNames, ["Conflict Records", "Terrestrial Events", "Aerospace", "Ports", "Energy Infrastructure", "Comms Infrastructure"]);
   assert.equal(await page.locator("#map-layer-groups button").count(), 0, "Separate Select All / Deselect All buttons must not exist.");
   const controlScroll = await page.locator("#map-control-popover").evaluate(el => ({ overflowY: getComputedStyle(el).overflowY, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }));
   assert.equal(controlScroll.overflowY, "auto", "The expanded layer hierarchy should scroll inside the controls panel.");

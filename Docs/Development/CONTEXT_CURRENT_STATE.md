@@ -1,9 +1,9 @@
 # Context --- Current State and Source Baseline
 
 **As of:** 26 December 2026\
-**Current development candidate:** 0.8.1\
-**Accepted base candidate:** 0.8.0 (user testing pending)\
-**Next milestone:** 0.8.1 user testing, then the full application acceptance audit before the 1.0 MVP branch
+**Current development candidate:** 0.8.7 (development in progress)\
+**Latest validated baseline:** 0.8.6 (validation candidate; user acceptance pending)\
+**Next milestone:** 0.8.7 development validation and user acceptance
 
 ## Current development snapshot — 26 December 2026
 
@@ -17,6 +17,15 @@
 - NASA HTTP 404s for 2026-12-19 through 2026-12-25 were explained by those dates not being advertised in the provider's temporal domain at test time. The app now selects provider-advertised dates and attempts Blue Marble fallback for individual missing tiles.
 - The exact approved icon atlas remains the source of map-control icons.
 - User acceptance remains pending. Do not merge to `main`, create `1.0`, clear caches, or enable deferred infrastructure acquisition.
+
+## Current development snapshot — 27 December 2026
+
+- Repository: `Lord-Retrospect/Context`.
+- Active branch: `context-0.8.7-dev`.
+- Baseline commit: `63fbf1677ae8f1bfadb7146d4c5ec07b3974771a` from `context-0.8.6-dev`.
+- Latest baseline CI run: `51995278907`; Edge and Chromium acceptance, 114 Python tests and package validation passed.
+- 0.8.7 implementation is underway. No user acceptance or approved release is claimed.
+- `main` remains at `50d3e2cc4c34691d92fc90d216ce58025b609e6d`; no merge or deployment is authorised.
 
 ## Source baseline
 

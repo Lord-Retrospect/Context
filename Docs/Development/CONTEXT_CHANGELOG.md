@@ -125,3 +125,16 @@ Preserve all accepted existing functionality.
 - Makes projection pitch adjustment immediate rather than adding a separate 350ms animation.
 - Retains 0.8.0 behaviour, caches and deferred infrastructure acquisition.
 - Automated and browser validation pending; user acceptance pending.
+
+
+## 0.8.7 — development candidate
+
+- Added the Events workspace between Statistics and News; earthquake, natural-event and weather-alert report panels move out of Situation Map. Conflict reports and map event markers/layers remain on Situation Map.
+- Added Ports, Energy Infrastructure and Comms Infrastructure layer taxonomy using the user-approved order.
+- Added local GeoJSON/CSV infrastructure import and provenance metadata. New infrastructure layers use local files only; legacy third-party acquisition remains disabled. Imports are stored under the local data directory and excluded from distributable packages.
+- Added visible active tracking status and a stop-tracking action; Reset View clears the active tracking target.
+- Made English the default map-label language and scheduled label application after map style readiness.
+- Removed workspace numbering and updated navigation glyphs.
+- Moved parent layer checkboxes outside disclosure summaries to correct the interactive-descendant accessibility defect.
+- Tightened map/panel headers and responsive layouts.
+- Automated validation, live-provider checks, package integrity and user acceptance remain pending.

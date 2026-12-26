@@ -9,10 +9,11 @@ Context is a locally operated OSINT (Open-Source Intelligence) and situational-a
 - Commodities: Commodity-market information and visualisations.
 - Currency: Foreign-exchange information, market data and visualisations.
 - Statistics: Country-level and global indicators presented through charts and summaries.
+- Events: Earthquake, natural-event and weather-alert reporting.
 - News: Aggregated news for monitoring and situational awareness.
-- Data: Access to collected datasets and local-cache diagnostics.
+- Data: Access to collected datasets, local-cache diagnostics and offline infrastructure imports.
 
-Infrastructure layers are intentionally excluded from the 0.6 user interface. They are retained for later incremental reintroduction after the core map features have been accepted.
+Ports, Energy Infrastructure and Comms Infrastructure layers are available through locally imported public datasets. The 0.8.7 infrastructure import path does not call third-party runtime APIs; downloaded files remain local and are not bundled with the application.
 
 ## Operating principles
 

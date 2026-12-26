@@ -1,4 +1,4 @@
-# Context 0.6 — data-source register
+# Context 0.8.7 — data-source register
 
 | Source | Use | Access and conditions |
 |---|---|---|
@@ -22,8 +22,8 @@
 | Blockstream Esplora | Recent confirmed Bitcoin blocks and block details | Public endpoints; no key; fair-use limits and source attribution. |
 | Frankfurter v2 | FX and precious-metal reference rates | Public, no key; retain attribution and per-observation date. |
 | EIA bulk downloads | Daily energy commodity data | No API key; only explicitly daily, monetary price series whose EIA metadata do not identify third-party copyright are included. |
-| Overpass public instances | Distinctive mapped infrastructure assets | Public shared endpoints; OSM attribution and ODbL obligations; spatially bounded/cached queries; TLS verification remains enabled. |
-| PeeringDB / RIPE RIS Live | Network facilities and BGP information | Public data/API; guest request limits and attribution apply. |
+| Overpass public instances | Legacy infrastructure retrieval retained in code for compatibility | Disabled for the 0.8.7 infrastructure layers. No new infrastructure-layer requests are sent to Overpass. |
+| PeeringDB / RIPE RIS Live | Existing network/BGP enrichment features | Public services and APIs; these are not used to populate the new 0.8.7 Comms Infrastructure layers. |
 | IANA RDAP bootstrap / authoritative registry RDAP | Domain registration | Public domain registration data; query appropriate authoritative registry. |
 | IPWho | Approximate IP/network geolocation | Public free-use limits; an IP location is not confirmed physical location. |
 
@@ -73,3 +73,30 @@ Infrastructure data remains keyed by category and geographic tile. A synchronisa
 - **CelesTrak:** Station and visual groups use GP OMM CSV downloads converted into numeric OMM JSON objects for satellite.js `json2satrec` and SGP4 propagation. Each group is stored separately under the local `data/celestrak-cache` directory with a 2-hour-5-minute revalidation interval. The visual catalogue is requested only when the orbital-object layer is enabled. This is a local cache policy; provider policy and availability remain controlling.
 - **MapLibre:** The MapLibre GL JS 6.23.0 stylesheet and required SVG controls are hosted locally. The upstream licence is included in `MAPLIBRE-LICENSE.txt`. The JavaScript module remains version-pinned to the external MapLibre distribution.
 - **Frankfurter:** Currency catalogue responses are validated for ISO currency codes and measured by response bytes. Provider errors include status and a bounded response excerpt; a built-in currency list remains available if the catalogue is unavailable. Exchange/reference-rate requests remain read-only.
+
+
+## 0.8.7 infrastructure layers — offline file import
+
+The 0.8.7 Ports, Energy Infrastructure and Comms Infrastructure layers are populated only from files imported locally by the user. The new import path does not call third-party infrastructure APIs, does not require API keys, and does not use paid data subscriptions. Existing unrelated Context APIs and feeds are unchanged.
+
+| Source | Intended layers | Download/access | Conditions |
+|---|---|---|---|
+| Global Energy Monitor | Wind, Solar, Hydro, Bioenergy, Geothermal, Oil, Gas, Coal, Nuclear, Pipelines, LNG Terminals | Public CSV/XLSX tracker downloads: https://globalenergymonitor.org/download-data | Generally CC BY 4.0; inspect each tracker and underlying dataset. Some solar data carries CC BY-NC terms. |
+| Geofabrik / OpenStreetMap | Airports, seaports, land border crossings, refineries, substations, storage facilities, data centres, telecom towers, submarine cables, cable landing stations, internet exchange points | Free regional OSM extracts: https://download.geofabrik.de/ | ODbL 1.0; attribution and share-alike obligations. Coverage varies by region and feature type. |
+| OurAirports | Airports and airfields | Public CSV downloads: https://ourairports.com/data/ | Public-domain data; credit appreciated. |
+
+Import accepts GeoJSON FeatureCollection/Feature and CSV with recognised latitude/longitude columns or WKT Point/LineString geometry. Source and licence are mandatory import metadata; dataset date is optional. Invalid coordinates, unsupported geometries and oversized uploads are rejected. Point-only CSV data is not rendered as a pipeline or submarine-cable route. The import system records the feature count and geometry types but does not certify source accuracy, completeness or licensing.
+
+Imported datasets are stored under `Source/App/data/infrastructure-imports`. This directory is local user data and is excluded from distributable ZIP files. Copy the installation's data directory during upgrades to preserve imported datasets. No imported dataset is bundled with the application, and an empty layer remains empty until data is imported.
+
+## 0.8.7 coverage and classification caveats
+
+- Airport and airfield records may include different classes of aerodrome; airstrips are included only when explicitly classified by the source.
+- Seaport records must not treat every pier as a seaport or major harbour.
+- Border-control facilities must be checked to avoid classifying airport immigration controls as land border crossings.
+- Energy extraction facilities and generation plants are distinct asset types.
+- Storage resource is displayed only where the source explicitly records it.
+- Pipeline and submarine cable geometry must be a line geometry. Cable routes must be identified as submarine rather than terrestrial fibre.
+- Data Center, Telecom Tower and Internet Exchange Point coverage in OSM is incomplete and country-dependent.
+- Marine energy currently has no complete global public tracker identified; imported records may be sparse.
+- The import UI is a local file-ingestion mechanism, not a data downloader. Users must retrieve the file from the source and verify its licence before importing.

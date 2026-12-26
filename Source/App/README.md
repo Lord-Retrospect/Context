@@ -1,8 +1,8 @@
-# Context 0.8.6 — OSINT
+# Context 0.8.7 — OSINT
 
 ## Windows launch
 1. Stop any running Context server before upgrading.
-2. Extract the complete Context_0.8.6 folder to a new directory.
+2. Extract the complete Context_0.8.7 folder to a new directory.
 3. Copy your existing installation's data directory into the new folder. Do not overwrite your existing SQLite database or other user data with package contents.
 4. Run START.bat.
 5. Keep the terminal open while using Context.
@@ -10,45 +10,26 @@
 
 The application continues to use http://127.0.0.1:8787. Keep the same Edge browser profile and origin.
 
-## Historical 0.6.0 cache migration
+## 0.8.7 workspaces
+Navigation order: Situation Map, Domain Query, Commodities, Currency, Statistics, Events, News, Data. Workspace numbering has been removed. Events contains earthquake, natural-event and weather-alert reports. Conflict reports, event markers and map layers remain in Situation Map.
 
-The 0.8.6 candidate preserves existing IndexedDB infrastructure vector records, geographic tiles, raster imagery, map styles and local synchronisation history. Infrastructure display and acquisition are deferred in the core MVP, but cached records are retained for future activation. No IndexedDB records are deleted during the 0.8.6 startup path.
+## Infrastructure layers and offline imports
+- **Ports:** Airports (airports and airfields), Seaports (seaports and major harbours), Land Border Crossings.
+- **Energy Infrastructure:** Renewable Energy (Wind, Solar, Hydro, Bioenergy, Geothermal, Marine Energy); Non-renewable Energy (Oil, Gas, Coal, Nuclear); Energy Transfer Infrastructure (Pipelines, Refineries, Substations, LNG Terminals, Storage Facilities).
+- **Comms Infrastructure:** Data Centers, Telecom Towers, Submarine Cables, Cable Landing Stations, Internet Exchange Points.
 
-It does not clear the browser cache, reset IndexedDB, delete map tiles, remove NASA GIBS satellite imagery, terrain tiles, GEBCO bathymetry/elevation, or delete core event, aircraft or satellite data. It does not clear localStorage as a whole, the SQLite database, the data directory, or saved widget/layout preferences.
+New infrastructure layers use locally imported public GeoJSON or CSV files. CSV imports require latitude/longitude columns or WKT Point/LineString geometry. Source name, licence and optional dataset date are recorded. Imports are stored under `data/infrastructure-imports`, excluded from distributable ZIP files and preserved during upgrades.
 
-Do not manually clear site data and do not run a full-world synchronisation during this upgrade. If the selective migration reports an error, retain the existing browser profile and contact the build maintainer with the browser console and local server log.
+The new infrastructure import path makes no third-party runtime infrastructure API requests. Existing unrelated Context connectors remain unchanged. Public downloads: [Global Energy Monitor](https://globalenergymonitor.org/download-data), [Geofabrik](https://download.geofabrik.de/) and [OurAirports](https://ourairports.com/data/). Check each dataset's licence and attribution before importing. Pipeline and submarine-cable routes require line geometry; point-only records are not converted into routes.
 
-## 0.8.6 map controls
+## Tracking and map language
+The active tracked aircraft or orbital object is shown in the map header with a stop-tracking control. Reset View clears the active tracking target. English is the default map-label language; a saved language selection is retained.
 
-The Situation Map layer menu is organised as:
+## Accessibility and responsive layout
+Layer-group summaries contain disclosure headings only. Parent checkboxes are separate controls outside `<summary>`. Panel headers use compact horizontal layouts where space permits; responsive layouts may wrap controls on narrow screens.
 
-1. **Conflict Records** — standalone selectable layer.
-2. **Terrestrial Events** — parent checkbox with 14 event-type layers: Snow, Floods, Drought, Manmade events, Tsunamis, Volcanoes, Wildfires, Landslides, Earthquakes, Water Colour anomalies, Dust and Haze, Severe Storms, Sea and Lake Ice, and Temperature Extremes.
-3. **Aerospace** — Aircraft and Tracked Orbital Objects, with their respective nested classifications.
+## Data preservation
+Existing SQLite data, browser profile, localStorage, IndexedDB, saved layouts, map preferences, geographic caches, NASA imagery, terrain, bathymetry/depth/elevation and legacy deferred infrastructure records must be preserved. Do not clear site data or reset the database during an upgrade. Imported infrastructure files are local user data and must be copied forward with the installation's `data` directory.
 
-Parent checkboxes select or deselect their descendants. Partial selection is shown with an indeterminate checkbox. The old separate Select All / Deselect All buttons are not used.
-
-Weather alerts are grouped by event type. The information panel identifies the issuing source. Icebergs are grouped under Sea and Lake Ice. The menu uses the existing approved icons where available and vector icons for the additional event categories.
-
-Aircraft classes include Commercial, Private, Military and Unknown. Military exposes Cargo / Transport, Bomber, Fighter, Drone and Other / Special Mission. Tracked Orbital Objects exposes Space Stations, Spacecraft and Satellites. Satellite subcategories are ordered: Navigation, Communications, Military / Defence, Other / Unclassified, Science / Technology, Weather / Earth Observation.
-
-## 0.6 core MVP scope
-
-The core MVP retains the Situation Map, map visibility controls, Space Station Finder, Point Weather, currency, commodities, statistics and other previously accepted application views. Infrastructure controls remain outside the core MVP interface; infrastructure acquisition remains disabled. Existing infrastructure implementation and cached records are retained for later incremental reintroduction after core MVP acceptance.
-
-## Validation status
-
-This is a 0.8.6 validation candidate. Edge, Chromium, 114 Python regression tests, focused JavaScript checks, provider smoke checks and ZIP integrity validation passed. See the included `Docs/Development/CONTEXT_0.8.6_BUILD_REPORT.md` and acceptance register for exact results, provider qualifications and remaining user acceptance.
-
-## Radius-circle controls
-
-The radius-circle controls contain one address-search input labelled `Paste address`. Multiple address circles can be added. One Clear action removes radius circles only. Coordinate and GeoJSON/KML export controls are not part of this interface.
-
-## Data and cache preservation
-
-- Preserve the existing data directory and SQLite database.
-- Preserve the browser origin and Edge profile.
-- Preserve unrelated geographic and raster caches.
-- Do not run a full geographic synchronisation merely to install the update.
-
-Application version: 0.8.6. The browser tab title and sidebar version label both display 0.8.6.
+## Validation
+See `Docs/Development/CONTEXT_0.8.7_BUILD_REPORT.md` for branch, commit, CI results, package checksum, limitations and user-acceptance status.

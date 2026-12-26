@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Context 0.8.6 — local-first OSINT dashboard.
+"""Context 0.8.7 — local-first OSINT dashboard.
 
 Only Python's standard library is required. The server binds to loopback only.
 Public data sources are proxied with caching and explicit attribution metadata.
@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import math
 import mimetypes
 mimetypes.add_type("text/javascript", ".mjs")
 import os
@@ -113,7 +114,9 @@ SOURCES = [
     {"name": "NASA GIBS", "category": "Satellite imagery", "access": "Public WMTS; no key", "coverage": "Global imagery products", "url": "https://nasa-gibs.github.io/gibs-api-docs/", "licence": "NASA ESDIS acknowledgement retained; product-specific temporal and resolution limits; Context uses a 24-hour local revalidation window."},
     {"name": "Terrain Tiles (Mapzen / AWS Open Data)", "category": "Terrain elevation", "access": "Public S3 tiles; no key", "coverage": "Global bare-earth terrain tiles", "url": "https://registry.opendata.aws/terrain-tiles/", "licence": "Mapzen dataset credits and underlying-source attribution required; Context uses a 30-day local revalidation window; see Tilezen attribution guidance."},
     {"name": "GEBCO 2026 WMS", "category": "Bathymetry and elevation", "access": "Public WMS; no key", "coverage": "Global ocean depth and land elevation visualisation", "url": "https://www.gebco.net/data-products/gebco-web-services/web-map-service", "licence": "GEBCO_2026 Grid is public domain; acknowledge GEBCO Bathymetric Compilation Group 2026 (2026), DOI 10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa. Context uses a 30-day local revalidation window. Not for navigation or safety at sea."},
-    {"name": "OpenStreetMap Overpass", "category": "Transport, energy and communications infrastructure", "access": "Public query service; no key", "coverage": "Mapped OSM features in zoomed map bounds", "url": "https://overpass-api.de/", "licence": "ODbL 1.0; attribution. Queries are bounded to visible map areas and cached."},
+    {"name": "OpenStreetMap / Geofabrik downloads", "category": "Ports, energy and communications infrastructure", "access": "Free downloadable regional extracts; no runtime API for 0.8.7 layers", "coverage": "Global; regional coverage and mapping completeness vary", "url": "https://download.geofabrik.de/", "licence": "ODbL 1.0; attribution and share-alike obligations apply."},
+    {"name": "Global Energy Monitor", "category": "Energy infrastructure", "access": "Free public CSV/XLSX downloads; no paid subscription", "coverage": "Global tracker coverage; inclusion thresholds and dataset-specific limitations apply", "url": "https://globalenergymonitor.org/download-data", "licence": "Generally CC BY 4.0; check each tracker and underlying dataset for exceptions before redistribution."},
+    {"name": "OurAirports", "category": "Airports and airfields", "access": "Free public CSV downloads; no key", "coverage": "Global airport and airfield records; community-maintained", "url": "https://ourairports.com/data/", "licence": "Public-domain data; source credit appreciated."},
     {"name": "PeeringDB", "category": "Internet network facilities", "access": "Public guest read API; no key", "coverage": "Facilities, networks and exchange presences", "url": "https://www.peeringdb.com/apidocs/", "licence": "Public guest data; query limits apply; source attribution displayed."},
 
 
@@ -1761,7 +1764,7 @@ init_db()
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ContextLocal/0.8.6"
+    server_version = "ContextLocal/0.8.7"
 
     def log_message(self, fmt: str, *args):
         print(f"[{utc_now()}] {self.address_string()} {fmt % args}")
@@ -1775,8 +1778,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def read_json(self):
-        length = min(int(self.headers.get("Content-Length", "0") or 0), 200_000)
+    def read_json(self, max_bytes: int = 200_000):
+        length = int(self.headers.get("Content-Length", "0") or 0)
+        if length < 0 or length > max_bytes:
+            raise ValueError("Request body exceeds the permitted size.")
         return json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
 
     def do_GET(self):
@@ -1785,9 +1790,40 @@ class Handler(BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
         try:
             if path == "/api/health":
-                self.send_json({"status": "ok", "app": "Context", "version": "0.8.6", "time": utc_now()}); return
+                self.send_json({"status": "ok", "app": "Context", "version": "0.8.7", "time": utc_now()}); return
             if path == "/api/sources":
                 self.send_json({"status": "ok", "count": len(SOURCES), "items": SOURCES}); return
+            if path == "/api/infrastructure-imports":
+                folder = ROOT / "data" / "infrastructure-imports"
+                items = []
+                if folder.is_dir():
+                    for metadata_path in sorted(folder.glob("*.meta.json")):
+                        try:
+                            item = json.loads(metadata_path.read_text(encoding="utf-8"))
+                            if (folder / (str(item.get("layer", "")) + ".geojson")).is_file():
+                                items.append(item)
+                        except (OSError, ValueError, TypeError):
+                            continue
+                self.send_json({"status": "ok", "count": len(items), "items": items}); return
+            if path == "/api/infrastructure-import":
+                layer = (qs.get("layer") or [""])[0]
+                allowed = {
+                    "ports-airports", "ports-seaports", "ports-border-crossings",
+                    "energy-wind", "energy-solar", "energy-hydro", "energy-bioenergy", "energy-geothermal", "energy-marine",
+                    "energy-oil", "energy-gas", "energy-coal", "energy-nuclear",
+                    "energy-pipelines", "energy-refineries", "energy-substations", "energy-lng-terminals", "energy-storage-facilities",
+                    "comms-data-centres", "comms-telecom-towers", "comms-submarine-cables", "comms-cable-landing-stations", "comms-internet-exchanges"
+                }
+                if layer not in allowed:
+                    self.send_json({"status": "error", "error": "Unknown infrastructure layer."}, 400); return
+                folder = ROOT / "data" / "infrastructure-imports"
+                data_path = folder / (layer + ".geojson")
+                metadata_path = folder / (layer + ".meta.json")
+                if not data_path.is_file() or not metadata_path.is_file():
+                    self.send_json({"status": "empty", "layer": layer, "geojson": {"type": "FeatureCollection", "features": []}}); return
+                geojson = json.loads(data_path.read_text(encoding="utf-8"))
+                metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+                self.send_json({"status": "ok", "layer": layer, "geojson": geojson, "metadata": metadata}); return
             if path == "/api/earthquakes":
                 self.send_json(cached("earthquakes", 300, load_earthquakes)); return
             if path == "/api/natural-events":
@@ -1899,6 +1935,60 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             path = urllib.parse.urlparse(self.path).path
+            if path == "/api/infrastructure-import":
+                payload = self.read_json(max_bytes=25_000_000)
+                layer = str(payload.get("layer", "")).strip()
+                allowed = {
+                    "ports-airports", "ports-seaports", "ports-border-crossings",
+                    "energy-wind", "energy-solar", "energy-hydro", "energy-bioenergy", "energy-geothermal", "energy-marine",
+                    "energy-oil", "energy-gas", "energy-coal", "energy-nuclear",
+                    "energy-pipelines", "energy-refineries", "energy-substations", "energy-lng-terminals", "energy-storage-facilities",
+                    "comms-data-centres", "comms-telecom-towers", "comms-submarine-cables", "comms-cable-landing-stations", "comms-internet-exchanges"
+                }
+                if layer not in allowed:
+                    self.send_json({"status": "error", "error": "Unknown infrastructure layer."}, 400); return
+                geojson = payload.get("geojson")
+                if not isinstance(geojson, dict) or geojson.get("type") != "FeatureCollection" or not isinstance(geojson.get("features"), list):
+                    self.send_json({"status": "error", "error": "A valid GeoJSON FeatureCollection is required."}, 400); return
+                features = geojson["features"]
+                if len(features) > 100_000:
+                    self.send_json({"status": "error", "error": "The dataset exceeds the 100,000-feature import limit."}, 413); return
+                allowed_geometry = {"Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon"}
+                geometry_counts = {}
+                def valid_coordinates(value):
+                    if not isinstance(value, list) or not value:
+                        return False
+                    if len(value) >= 2 and isinstance(value[0], (int, float)) and isinstance(value[1], (int, float)):
+                        lon, lat = float(value[0]), float(value[1])
+                        return math.isfinite(lon) and math.isfinite(lat) and -180 <= lon <= 180 and -90 <= lat <= 90
+                    return all(valid_coordinates(child) for child in value)
+                for feature in features:
+                    if not isinstance(feature, dict) or feature.get("type") != "Feature" or not isinstance(feature.get("geometry"), dict):
+                        self.send_json({"status": "error", "error": "Every dataset entry must be a GeoJSON Feature with geometry."}, 400); return
+                    geometry = feature["geometry"]
+                    geometry_type = geometry.get("type")
+                    if geometry_type not in allowed_geometry or not valid_coordinates(geometry.get("coordinates")):
+                        self.send_json({"status": "error", "error": "Unsupported geometry or invalid geographic coordinates."}, 400); return
+                    if layer in {"energy-pipelines", "comms-submarine-cables"} and geometry_type not in {"LineString", "MultiLineString"}:
+                        self.send_json({"status": "error", "error": "Pipeline and submarine-cable layers accept line geometry only."}, 400); return
+                    geometry_counts[geometry_type] = geometry_counts.get(geometry_type, 0) + 1
+                source = str(payload.get("source", "")).strip()[:300]
+                licence = str(payload.get("licence", "")).strip()[:300]
+                if not source or not licence:
+                    self.send_json({"status": "error", "error": "Source name and licence are required for provenance."}, 400); return
+                dataset_date = str(payload.get("dataset_date", "")).strip()[:80]
+                imported_at = utc_now()
+                folder = ROOT / "data" / "infrastructure-imports"
+                folder.mkdir(parents=True, exist_ok=True)
+                target = folder / (layer + ".geojson")
+                metadata_path = folder / (layer + ".meta.json")
+                encoded = json.dumps(geojson, ensure_ascii=False, separators=(",", ":"))
+                temp = target.with_suffix(".geojson.tmp")
+                temp.write_text(encoded, encoding="utf-8")
+                temp.replace(target)
+                metadata = {"layer": layer, "source": source, "licence": licence, "dataset_date": dataset_date, "imported_at": imported_at, "feature_count": len(features), "geometry_counts": geometry_counts, "bytes": target.stat().st_size, "format": "GeoJSON"}
+                metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+                self.send_json({"status": "ok", "item": metadata}, 201); return
             payload = self.read_json()
             if path == "/api/domain-queries":
                 domain = str(payload.get("domain", "")).strip().lower()[:253]
@@ -1922,7 +2012,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     print("=" * 58)
-    print(" CONTEXT 0.6 — LOCAL OSINT DASHBOARD")
+    print(" CONTEXT 0.8.7 — LOCAL OSINT DASHBOARD")
     print(f" Local address: http://{HOST}:{PORT}")
     print(" Stop with Ctrl+C. The server is bound to this computer only.")
     print("=" * 58)

@@ -1,13 +1,12 @@
-# Context 0.8.6 — application build notes
+# Context 0.8.7 — application build notes
 
-**Status:** Validation candidate built; automated CI validation passed. User acceptance remains pending.
+**Status:** Development build in progress; automated validation and package verification pending.
 
-See the packaged `Docs/Development/CONTEXT_0.8.6_BUILD_REPORT.md` for implementation findings, validation evidence, provider qualifications, icon mappings and remaining acceptance items.
+See `Docs/Development/CONTEXT_0.8.7_BUILD_REPORT.md` for the full specification, implementation evidence, tests, data-source limitations and handover.
 
-- Branch: `context-0.8.6-dev`
-- Package: `Context-0.8.6.zip`, accompanied by the `Context-0.8.6.sha256` checksum file in the GitHub Actions artifact.
-- See the final development-branch head for the exact successful workflow run and commit.
+- Branch: `context-0.8.7-dev`
+- Baseline: `context-0.8.6-dev` at `63fbf1677ae8f1bfadb7146d4c5ec07b3974771a`
+- Candidate package target: `Context-0.8.7.zip`
+- Main branch is unchanged. No merge, deployment or approved release has been performed.
 
-Edge, Chromium, 114 Python regression tests, focused JavaScript checks and package integrity checks passed. Provider smoke checks recorded 38 passed, 4 archived/unavailable and 0 failed. Existing icon artwork remains provisional; the replacement icon pack has not yet been integrated. Infrastructure acquisition remains disabled.
-
-This is not an approved final release. Do not overwrite an existing data directory or database during installation. Preserve the existing browser profile and cache; user acceptance is still required.
+The 0.8.7 candidate is not complete until CI passes, the package is verified and the user completes independent acceptance testing.

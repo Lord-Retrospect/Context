@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080a08">
-  <title>Context 0.8.6 — OSINT</title>
+  <title>Context 0.8.7 — OSINT</title>
   <link rel="icon" type="image/png" href="/assets/context-favicon.png">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
   <link rel="stylesheet" href="styles.css">
@@ -20,17 +20,18 @@
     <div class="side-rule"></div>
     <div class="side-label">WORKSPACE</div>
     <nav class="nav" aria-label="Main navigation">
-      <button class="nav-item active" data-view="overview"><span class="nav-glyph">⌖</span><span class="nav-text">Situation Map</span><kbd>01</kbd></button>
-      <button class="nav-item" data-view="research"><span class="nav-glyph">⌘</span><span class="nav-text">Domain Query</span><kbd>02</kbd></button>
-      <button class="nav-item" data-view="commodities"><span class="nav-glyph">◆</span><span class="nav-text">Commodities</span><kbd>03</kbd></button>
-      <button class="nav-item" data-view="finances"><span class="nav-glyph">◈</span><span class="nav-text">Currency</span><kbd>04</kbd></button>
-      <button class="nav-item" data-view="statistics"><span class="nav-glyph">▤</span><span class="nav-text">Statistics</span><kbd>05</kbd></button>
-      <button class="nav-item" data-view="news"><span class="nav-glyph">≋</span><span class="nav-text">News</span><kbd>06</kbd></button>
-      <button class="nav-item" data-view="sources"><span class="nav-glyph">◇</span><span class="nav-text">Data</span><kbd>07</kbd></button>
+      <button class="nav-item active" data-view="overview"><span class="nav-glyph" aria-hidden="true">⌖</span><span class="nav-text">Situation Map</span></button>
+      <button class="nav-item" data-view="research"><span class="nav-glyph" aria-hidden="true">▣</span><span class="nav-text">Domain Query</span></button>
+      <button class="nav-item" data-view="commodities"><span class="nav-glyph" aria-hidden="true">⚒</span><span class="nav-text">Commodities</span></button>
+      <button class="nav-item" data-view="finances"><span class="nav-glyph" aria-hidden="true">💰</span><span class="nav-text">Currency</span></button>
+      <button class="nav-item" data-view="statistics"><span class="nav-glyph" aria-hidden="true">▤</span><span class="nav-text">Statistics</span></button>
+      <button class="nav-item" data-view="events"><span class="nav-glyph" aria-hidden="true">▦</span><span class="nav-text">Events</span></button>
+      <button class="nav-item" data-view="news"><span class="nav-glyph" aria-hidden="true">📣</span><span class="nav-text">News</span></button>
+      <button class="nav-item" data-view="sources"><span class="nav-glyph" aria-hidden="true">💡</span><span class="nav-text">Data</span></button>
     </nav>
     <div class="sidebar-bottom">
       <div class="local-status"><i class="status-led"></i><div><b>LOCAL INSTANCE</b><span>No account · No subscription</span></div></div>
-      <div class="side-version">CONTEXT 0.8.6 <span>·</span> OSINT</div>
+      <div class="side-version">CONTEXT 0.8.7 <span>·</span> OSINT</div>
     </div>
   </aside>
 
@@ -58,7 +59,7 @@
         <article class="metric-chip" data-metric-id="alerts"><button class="metric-drag-handle" type="button" aria-label="Drag weather alerts counter" title="Drag to reorder">⠿</button><span>GLOBAL WEATHER ALERTS</span><b id="metric-alerts">—</b></article>
       </div>
       <section class="panel map-panel map-panel-full" id="global-activity-panel">
-        <div class="map-panel-head"><div><div class="panel-kicker">INTERACTIVE GEOGRAPHIC VIEW</div><h2>Global Activity</h2></div><div class="map-head-actions"><span class="projection-label" id="map-projection-label">WEB MERCATOR</span><button class="btn subtle small" id="map-fullscreen" type="button" title="Expand the Global Activity Map to full screen" aria-pressed="false">FULL SCREEN</button><button class="btn subtle small" id="zoom-in" title="Zoom in">+</button><button class="btn subtle small" id="zoom-out" title="Zoom out">−</button><button class="btn subtle small" id="locate-user" title="Use my location">MY LOCATION</button><button class="btn subtle small" id="reset-map">RESET VIEW</button></div></div>
+        <div class="map-panel-head"><div><div class="panel-kicker">INTERACTIVE GEOGRAPHIC VIEW</div><h2>Global Activity</h2></div><div class="map-head-actions"><span class="projection-label" id="map-projection-label">WEB MERCATOR</span><button class="btn subtle small" id="map-fullscreen" type="button" title="Expand the Global Activity Map to full screen" aria-pressed="false">FULL SCREEN</button><button class="btn subtle small" id="stop-active-tracking" type="button" hidden>STOP TRACKING</button><button class="btn subtle small" id="zoom-in" title="Zoom in">+</button><button class="btn subtle small" id="zoom-out" title="Zoom out">−</button><button class="btn subtle small" id="locate-user" title="Use my location">MY LOCATION</button><button class="btn subtle small" id="reset-map">RESET VIEW</button></div></div>
         <div class="map-stage map-stage-large" id="map-stage">
           <div id="maplibre-map" aria-label="Interactive global map"></div>
           <div class="map-loading" id="map-loading">Loading map styles…</div><section class="map-selection-panel" id="map-selection-panel" aria-live="polite" hidden><div class="panel-kicker">SELECTED OBJECT</div><div id="map-center-detail" class="map-center-detail">Select an aircraft or orbital object on the map or in a catalogue to inspect it and manage pins.</div></section>
@@ -88,7 +89,7 @@
           <div class="panel-head"><button class="panel-drag-handle" aria-label="Drag to move map controls" title="Drag to move">⠿</button><div><div class="panel-kicker">MAP CONFIGURATION</div><h2>Map controls</h2></div></div>
           <div id="map-control-popover" class="map-control-popover map-control-body">
             
-            <div class="map-control-selects map-control-selects-070"><label>MAP STYLE<select id="map-style"><option value="liberty">Standard</option><option value="dark">Dark</option><option value="positron">Light</option><option value="bright">Bright</option><option value="fiord">Field (Fiord)</option><option value="satellite">Satellite Imagery</option></select></label><label>MAP ORIENTATION<select id="map-orientation"><option value="default">Flat</option><option value="globe">Globe Projection</option></select></label><label>MAP OVERLAY<select id="map-overlay"><option value="terrain">Terrain shading</option><option value="none">No overlay</option><option value="bathymetry">Depth / Elevation (GEBCO)</option></select></label><label>LABEL LANGUAGE<select id="map-language"><option value="local">Native/local name</option><option value="en">English</option><option value="ar">Arabic</option><option value="fr">French</option><option value="es">Spanish</option><option value="de">German</option><option value="ru">Russian</option><option value="zh">Chinese</option><option value="ja">Japanese</option></select></label></div>
+            <div class="map-control-selects map-control-selects-070"><label>MAP STYLE<select id="map-style"><option value="liberty">Standard</option><option value="dark">Dark</option><option value="positron">Light</option><option value="bright">Bright</option><option value="fiord">Field (Fiord)</option><option value="satellite">Satellite Imagery</option></select></label><label>MAP ORIENTATION<select id="map-orientation"><option value="default">Flat</option><option value="globe">Globe Projection</option></select></label><label>MAP OVERLAY<select id="map-overlay"><option value="terrain">Terrain shading</option><option value="none">No overlay</option><option value="bathymetry">Depth / Elevation (GEBCO)</option></select></label><label>LABEL LANGUAGE<select id="map-language"><option value="en">English</option><option value="local">Native/local name</option><option value="ar">Arabic</option><option value="fr">French</option><option value="es">Spanish</option><option value="de">German</option><option value="ru">Russian</option><option value="zh">Chinese</option><option value="ja">Japanese</option></select></label></div>
             <div class="map-control-tools"><button class="tool-btn active" data-tool="pan" id="tool-pan">↖ Pan</button><button class="tool-btn" data-tool="radius" id="tool-radius">◎ Radius</button></div>
             <div class="radius-tools visible" id="radius-tools"><label>RADIUS <input id="radius-value" type="number" min="0.1" max="20000" step="0.1" value="25"><select id="radius-unit"><option value="km">km</option><option value="mi">mi</option><option value="m">m</option></select></label><div class="radius-input-row"><input id="radius-address" type="search" autocomplete="off" placeholder="Paste address" aria-label="Paste address for radius circle centre"><button class="btn subtle small" id="add-radius-address">ADD ADDRESS</button></div><button class="btn subtle small" id="clear-radii">CLEAR</button></div>
             <div class="layer-manager-head"><b>LAYERS</b><span id="enabled-layers">2 ACTIVE</span></div><div id="map-layer-groups" class="map-layer-groups"><div class="empty-state">Preparing layer controls…</div></div>
@@ -106,6 +107,13 @@
       <div class="indicator-grid" id="indicator-grid"><div class="panel empty-state large-empty">Load published indicators to display the latest available observations.</div></div>
       <div class="panel chart-panel"><div class="panel-head"><div><div class="panel-kicker">HISTORICAL SERIES</div><h2 id="chart-title">Indicator history</h2></div><select id="chart-indicator"><option value="SP.POP.TOTL">Population</option><option value="NY.GDP.MKTP.CD">GDP</option><option value="NY.GDP.MKTP.KD.ZG">GDP growth</option><option value="SP.DYN.LE00.IN">Life expectancy</option><option value="EN.ATM.CO2E.PC">CO₂ per capita</option><option value="EG.ELC.ACCS.ZS">Access to electricity</option><option value="AG.PRD.FOOD.XD">Food production index</option><option value="AG.YLD.CREL.KG">Cereal yield</option><option value="EG.USE.PCAP.KG.OE">Energy use per capita</option><option value="NV.AGR.TOTL.ZS">Agriculture value added</option><option value="GC.DOD.TOTL.GD.ZS">Government debt</option><option value="NE.EXP.GNFS.ZS">Exports</option></select></div><div id="indicator-chart" class="indicator-chart"><div class="empty-state">A historical series will appear after loading indicators.</div></div><div class="chart-foot" id="chart-foot">Values are published observations, not real-time measurements.</div></div>
       <div class="attribution-note">World Development Indicators by <a href="https://data.worldbank.org/" target="_blank" rel="noopener">World Bank</a>. Licensed under CC BY 4.0 with applicable World Bank terms.</div>
+    </section>
+
+    <!-- EVENTS -->
+    <section class="view" id="view-events">
+      <div class="page-head"><div><div class="eyebrow">GLOBAL EVENT MONITORING</div><h1>Events</h1><p>Earthquake reports, natural-event observations and official weather alerts from public sources.</p></div><div class="updated">REPORTS <strong>LIVE / CACHED</strong></div></div>
+      <div class="events-report-intro panel"><b>Event reports</b><p>Reports are source observations and alerts. They do not constitute predictions. Map markers and event layers remain available in Situation Map.</p><button class="btn subtle small" id="refresh-events-page" type="button">REFRESH EVENTS</button></div>
+      <div id="events-report-panels" class="events-report-panels"></div>
     </section>
 
     <!-- NEWS -->
@@ -150,6 +158,27 @@
     <section class="view" id="view-sources">
       <div class="page-head"><div><div class="eyebrow">DATA PROVENANCE</div><h1>Data</h1><p>Provider register, persistent cache diagnostics and connection conditions.</p></div><div class="updated">CONNECTORS <strong id="source-total">—</strong></div></div>
       <div class="source-summary"><div><b id="source-active">—</b><span>active sources</span></div><div><b>0</b><span>paid connectors</span></div><div><b>0</b><span>subscription dependencies</span></div></div>
+      <section class="panel infrastructure-import-panel" id="infrastructure-import-panel">
+        <div class="panel-head"><div><div class="panel-kicker">OFFLINE INFRASTRUCTURE DATA</div><h2>Import public datasets</h2><p>Use free downloadable GeoJSON or CSV files. CSV imports require latitude/longitude columns or a WKT geometry column. New infrastructure layers do not query third-party APIs.</p></div></div>
+        <div class="infra-import-controls">
+          <label>MAP LAYER<select id="infra-import-layer">
+            <optgroup label="Ports"><option value="ports-airports">Airports</option><option value="ports-seaports">Seaports</option><option value="ports-border-crossings">Land Border Crossings</option></optgroup>
+            <optgroup label="Renewable Energy"><option value="energy-wind">Wind</option><option value="energy-solar">Solar</option><option value="energy-hydro">Hydro</option><option value="energy-bioenergy">Bioenergy</option><option value="energy-geothermal">Geothermal</option><option value="energy-marine">Marine Energy</option></optgroup>
+            <optgroup label="Non-renewable Energy"><option value="energy-oil">Oil</option><option value="energy-gas">Gas</option><option value="energy-coal">Coal</option><option value="energy-nuclear">Nuclear</option></optgroup>
+            <optgroup label="Energy Transfer Infrastructure"><option value="energy-pipelines">Pipelines</option><option value="energy-refineries">Refineries</option><option value="energy-substations">Substations</option><option value="energy-lng-terminals">LNG Terminals</option><option value="energy-storage-facilities">Storage Facilities</option></optgroup>
+            <optgroup label="Comms Infrastructure"><option value="comms-data-centres">Data Centers</option><option value="comms-telecom-towers">Telecom Towers</option><option value="comms-submarine-cables">Submarine Cables</option><option value="comms-cable-landing-stations">Cable Landing Stations</option><option value="comms-internet-exchanges">Internet Exchange Points</option></optgroup>
+          </select></label>
+          <label>DATA FILE<input id="infra-import-file" type="file" accept=".geojson,.json,.csv,application/geo+json,application/json,text/csv"></label>
+          <label>DATA SOURCE<input id="infra-import-source" type="text" placeholder="e.g. Global Energy Monitor / Geofabrik"></label>
+          <label>LICENCE<input id="infra-import-licence" type="text" placeholder="e.g. CC BY 4.0 / ODbL 1.0"></label>
+          <label>DATASET DATE <input id="infra-import-date" type="text" placeholder="e.g. December 2026"></label>
+          <button class="btn gold" id="infra-import-submit" type="button">IMPORT DATASET</button>
+        </div>
+        <div id="infra-import-status" class="small-status" role="status" aria-live="polite">No dataset imported in this session.</div>
+        <div id="infra-import-summary" class="infra-import-summary" aria-live="polite">Checking local imported datasets…</div>
+        <div class="attribution-note">Download sources: <a href="https://globalenergymonitor.org/download-data" target="_blank" rel="noopener">Global Energy Monitor</a>, <a href="https://download.geofabrik.de/" target="_blank" rel="noopener">Geofabrik OpenStreetMap extracts</a> and <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports CSV data</a>. Check each dataset's current licence and attribution before importing.</div>
+      </section>
+
       <section class="panel data-feed-panel" id="aircraft-data-panel"><div class="panel-head"><div><div class="panel-kicker">LIVE ADS-B TRACKING</div><h2>Aircraft positions and provider status</h2><p>Viewport-aware queries refresh automatically while the aircraft layer is enabled. Coverage depends on available ADS-B receivers and provider availability.</p></div><button class="btn subtle small" id="refresh-aircraft-data" type="button">REFRESH AIRCRAFT</button></div><div id="aircraft-live-status" class="small-status" aria-live="polite">Aircraft positions have not been queried yet.</div><div id="aircraft-map-render-status" class="small-status" aria-live="polite">Map marker rendering has not been verified yet.</div><details class="map-data-results-panel" id="aircraft-results-panel" open><summary>Aircraft query results</summary><div id="aircraft-list" class="data-list"><div class="empty-state">Aircraft query results will appear here.</div></div></details></section>
       <section class="panel data-feed-panel" id="orbital-data-panel"><div class="panel-head"><div><div class="panel-kicker">ORBITAL OBJECT CATALOGUE</div><h2>Satellites and space stations</h2><p>Orbital elements and propagated positions from the configured public catalogues.</p></div><button class="btn subtle small" id="refresh-orbital-data" type="button">UPDATE CATALOGUE</button></div><div id="orbital-data-status" class="small-status">Orbital data has not been loaded.</div><details class="map-data-results-panel" id="satellite-results-panel" open><summary>Orbital object catalogue</summary><div id="satellite-list" class="data-list"><div class="empty-state">Orbital catalogue results will appear here.</div></div></details></section>
       <section class="panel cache-diagnostics-panel"><div class="panel-head"><div><div class="panel-kicker">PERSISTENT LOCAL STORAGE</div><h2>Geographic and map-overlay cache</h2><p>Measured from the existing browser-origin IndexedDB records and browser storage estimate. Cache survives map-view changes within this Edge profile and the same local origin.</p></div><button class="btn subtle small" id="refresh-cache-diagnostics" type="button">UPDATE DIAGNOSTICS</button></div><div class="cache-diagnostics-grid"><div><b id="cache-size-total">Measuring…</b><span>Total geographic cache payload</span></div><div><b id="cache-size-infra">—</b><span>Infrastructure storage</span></div><div><b id="cache-size-tiles">—</b><span>Cached tile counts</span></div><div><b id="cache-feature-categories">—</b><span>Stored features by category</span></div><div><b id="cache-storage-by-dataset">—</b><span>Storage by dataset / provider</span></div><div><b id="cache-size-overlays">—</b><span>Satellite / terrain / bathymetry tiles</span></div><div><b id="cache-origin-usage">—</b><span>Browser origin storage usage</span></div><div><b id="cache-last-sync-data">—</b><span>Last successful sync</span></div><div><b id="cache-last-attempt">—</b><span>Last attempted sync</span></div><div><b id="cache-failed-count">—</b><span>Failed / incomplete tiles</span></div></div><details class="cache-failed-details"><summary>Inspect failed / incomplete checks</summary><pre id="cache-failed-list-data">No failed or incomplete checks are recorded.</pre></details></section>
@@ -158,7 +187,7 @@
       <section class="panel infrastructure-diagnostics-panel"><div class="panel-head"><div><div class="panel-kicker">CONNECTION DIAGNOSTICS</div><h2>Infrastructure data connections</h2><p>Test the certificate-verified HTTPS connections used for mapped infrastructure. No map data is downloaded by this test.</p></div><button class="btn gold-outline" id="test-infrastructure-connections">TEST CONNECTIONS</button></div><div id="infrastructure-diagnostics-results" class="infrastructure-diagnostics-results"><div class="empty-state">Run a connection test to inspect the public Overpass endpoints.</div></div><div class="attribution-note">Certificate verification remains enabled. A successful TLS test confirms the HTTPS certificate chain, not that an endpoint has available map data.</div></section>
     </section>
 
-    <footer class="app-footer"><span>CONTEXT 0.8.6 <i>·</i> OSINT</span><span>NO PAID DATA SERVICES <i>·</i> LOCAL RESEARCH STORAGE <i>·</i> NO ACCOUNT</span></footer>
+    <footer class="app-footer"><span>CONTEXT 0.8.7 <i>·</i> OSINT</span><span>NO PAID DATA SERVICES <i>·</i> LOCAL RESEARCH STORAGE <i>·</i> NO ACCOUNT</span></footer>
   </main>
 </div>
 <dialog id="conflict-report-dialog" class="context-dialog"><div class="dialog-head"><div><div class="panel-kicker">EVENT CONTEXT</div><h2 id="conflict-report-title">Conflict event report</h2></div><button id="close-conflict-report" class="btn subtle small">CLOSE</button></div><div id="conflict-report-body" class="conflict-report-body"></div><div class="panel-head"><h3>Related reporting</h3><span id="conflict-news-status" class="small-status"></span></div><div id="conflict-related-news" class="conflict-related-news"><div class="empty-state">Related news loads when a report is opened.</div></div></dialog>
