@@ -58,7 +58,7 @@ class Context083OrbitalAndDefaultsTests(unittest.TestCase):
             self.assertIn('"' + group + '"', self.server)
         self.assertIn("const priority={stations:100", self.js)
         self.assertIn("starlink:60", self.js)
-        self.assertIn("other-comm:60", self.js)
+        self.assertIn("'other-comm':60", self.js)
         self.assertIn("merged.set(key,item)", self.js)
 
     def test_station_spacecraft_and_satellite_clusters_are_distinct(self):
