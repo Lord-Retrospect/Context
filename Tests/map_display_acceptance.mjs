@@ -150,7 +150,7 @@ try {
     window.__contextClusterGroupKey({kind:"satellite",name:"ISS (ZARYA)",group:"stations"}),
     window.__contextClusterGroupKey({kind:"satellite",name:"TEST SATELLITE"})
   ]);
-  assert.deepEqual(clusterKeys,["conflict","weather","wildfire","volcano","flood","aircraft-commercial","aircraft-military","space-station","satellite"],"Different event and asset categories must map to independent cluster sources.");
+  assert.deepEqual(clusterKeys,["conflict","weather","wildfire","volcano","flood","aircraft-commercial","aircraft-military","space-station","satellite-other"],"Different event and asset categories must map to independent cluster sources.");
   const viewportPlan=await page.evaluate(()=>window.__contextAircraftViewportPlan(window.__contextMap.getBounds(),{lat:5,lon:18},2));
   assert.equal(viewportPlan.length,9,"Global aircraft view must sample a 3x3 set of bounded viewport areas.");
   assert.ok(viewportPlan.every(point=>point.radius===250),"Every ADS-B query area must remain within the 250 NM provider limit.");
@@ -229,7 +229,7 @@ try {
   await page.waitForFunction(()=>!document.querySelector("#aircraft-live-status")?.textContent.includes("provider unavailable"),null,{timeout:10000});
   await page.locator('[data-view="overview"]').click();
 
-  assert.deepEqual(await page.locator("#map-style option").evaluateAll(o=>o.map(x=>x.value)),["dark","positron","bright","liberty","fiord","satellite"]);
+  assert.deepEqual(await page.locator("#map-style option").evaluateAll(o=>o.map(x=>x.value)),["liberty","dark","positron","bright","fiord","satellite"]);
   assert.deepEqual(await page.locator("#map-orientation option").evaluateAll(o=>o.map(x=>x.value)),["default","globe"]);
   await page.locator("#map-orientation").selectOption("default");
   await page.waitForFunction(()=>window.__contextMapDebug?.().viewMode==="default"&&window.__contextMap.getPitch()<1);
