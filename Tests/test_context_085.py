@@ -98,6 +98,7 @@ class Context085LayerControlsTests(unittest.TestCase):
         self.assertEqual(self.html.count('id="radius-address"'), 1)
         self.assertIn('id="radius-address" type="search"', self.html)
         self.assertIn('placeholder="Paste address"', self.html)
+        self.assertIn('placeholder="Coordinates to export (longitude, latitude)"', self.html)
         self.assertIn('id="add-radius-address"', self.html)
         self.assertIn("nominatim.openstreetmap.org/search", self.js)
 
