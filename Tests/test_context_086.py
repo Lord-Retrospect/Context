@@ -59,6 +59,9 @@ class Context086AcceptanceTests(unittest.TestCase):
 
     def test_icon_failures_are_diagnosable_and_fallback_remains(self):
         self.assertIn("function registerSvgMarkerIcon(id,kind,svg)", self.js)
+        self.assertIn("function normaliseTerrestrialSvg(svg)", self.js)
+        self.assertIn("translate(2 2) scale(.875)", self.js)
+        self.assertIn("orbital-canvas-registration", self.js)
         for stage in ("image-load-or-svg-decode", "image-decode", "maplibre-addImage", "map-style-not-ready"):
             self.assertIn(stage, self.js)
         self.assertIn("Individual map icon failed; using fallback marker", self.js)
