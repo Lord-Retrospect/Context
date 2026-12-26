@@ -8,7 +8,7 @@ class Context084Tests(unittest.TestCase):
  def test_identity(self):
   self.assertEqual((APP/"VERSION.txt").read_text(encoding="utf-8").strip(),"0.8.6");self.assertIn("<title>Context 0.8.6 — OSINT</title>",self.html);self.assertIn('"version": "0.8.6"',self.server);self.assertIn("ContextLocal/0.8.6",self.server)
  def test_image_dimensions_and_per_icon_fallback(self):
-  self.assertIn("registerSvgMarkerIcon(id,kind,TERRESTRIAL_ICON_SVGS[kind])",self.js);self.assertIn("m.addImage(id,canvas,{pixelRatio:1})",self.js);self.assertNotIn("if(!m.hasImage('ctx-approved-commercial')){",self.js);self.assertIn("Individual map icon failed; using fallback marker",self.js)
+  self.assertIn("registerSvgMarkerIcon(id,kind,normaliseTerrestrialSvg(TERRESTRIAL_ICON_SVGS[kind]))",self.js);self.assertIn("m.addImage(id,image,{pixelRatio:1})",self.js);self.assertNotIn("if(!m.hasImage('ctx-approved-commercial')){",self.js);self.assertIn("Map marker icon registration failed; using fallback marker",self.js)
  def test_capsule(self):
   self.assertIn("ctx.shadowBlur=4",self.js);self.assertIn("ctx.createLinearGradient(0,-7,0,7)",self.js);self.assertIn("ctx-orbital-spacecraft",self.js)
  def test_nested_parent_controls(self):
