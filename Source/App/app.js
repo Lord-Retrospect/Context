@@ -1710,6 +1710,7 @@ function buildAircraftViewportPlan(bounds,center,zoom){
 }
 window.__contextAircraftViewportPlan=(bounds,center,zoom)=>buildAircraftViewportPlan(bounds,center,zoom);
 window.__contextClusterGroupKey=(item)=>mapClusterGroupKey(item,markerKind(item));
+window.__contextIconTest={markerKind,approvedIconId,ensureMapIcon};
 async function loadAircraft(options={}) {
   if(state.aircraftRefreshInFlight){state.aircraftRefreshPending=true;return;}
   state.aircraftRefreshInFlight=true;
