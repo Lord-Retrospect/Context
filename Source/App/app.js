@@ -435,10 +435,10 @@ function normaliseTerrestrialSvg(svg){
  const end=svg.lastIndexOf('</svg>'),rootEnd=svg.indexOf('>');
  if(end<0||rootEnd<0||rootEnd>end)return svg;
  let root=svg.slice(0,rootEnd);
- if(!/\\bwidth\\s*=/.test(root))root+=' width="32"';
- if(!/\\bheight\\s*=/.test(root))root+=' height="32"';
- if(!/\\bviewBox\\s*=/.test(root))root+=' viewBox="0 0 32 32"';
- if(!/\\bpreserveAspectRatio\\s*=/.test(root))root+=' preserveAspectRatio="xMidYMid meet"';
+ if(!/\bwidth\s*=/.test(root))root+=' width="32"';
+ if(!/\bheight\s*=/.test(root))root+=' height="32"';
+ if(!/\bviewBox\s*=/.test(root))root+=' viewBox="0 0 32 32"';
+ if(!/\bpreserveAspectRatio\s*=/.test(root))root+=' preserveAspectRatio="xMidYMid meet"';
  return root+'><g transform="translate(2 2) scale(.875)">'+svg.slice(rootEnd+1,end)+'</g>'+svg.slice(end);
 }
 function ensureMapIcon(kind,color,heading=0){
