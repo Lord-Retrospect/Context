@@ -72,15 +72,15 @@ class Context060AcceptanceTests(unittest.TestCase):
         self.assertEqual(duplicates, [], f"Duplicate HTML IDs: {duplicates}")
 
     def test_version_identity_and_local_maplibre_stylesheet(self):
-        self.assertEqual(self.version, "0.8.5")
-        self.assertIn("<title>Context 0.8.5 — OSINT</title>", self.html)
-        self.assertIn("CONTEXT 0.8.5", self.html)
+        self.assertEqual(self.version, "0.8.6")
+        self.assertIn("<title>Context 0.8.6 — OSINT</title>", self.html)
+        self.assertIn("CONTEXT 0.8.6", self.html)
         self.assertIn("Context", self.readme)
         server_source = (APP / "server.py").read_text(encoding="utf-8")
         startup = (APP / "START.bat").read_text(encoding="utf-8")
-        self.assertIn("ContextLocal/0.8.5", server_source)
-        self.assertIn('version": "0.8.5"', server_source)
-        self.assertIn("Context 0.8.5", startup)
+        self.assertIn("ContextLocal/0.8.6", server_source)
+        self.assertIn('version": "0.8.6"', server_source)
+        self.assertIn("Context 0.8.6", startup)
         self.assertTrue((APP / "vendor" / "maplibre-gl.css").is_file())
         self.assertTrue((APP / "vendor" / "LICENSE.txt").is_file())
         self.assertRegex(self.html, r'href=["\'][^"\']*maplibre-gl\.css["\']')
@@ -546,7 +546,7 @@ class Context060AcceptanceTests(unittest.TestCase):
             with urlopen(f"http://127.0.0.1:{httpd.server_port}/api/health", timeout=5) as response:
                 payload = json.loads(response.read().decode("utf-8"))
             self.assertEqual(payload["status"], "ok")
-            self.assertEqual(payload["version"], "0.8.5")
+            self.assertEqual(payload["version"], "0.8.6")
         finally:
             httpd.shutdown()
             httpd.server_close()
