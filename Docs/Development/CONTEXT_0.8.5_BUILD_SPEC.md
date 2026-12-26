@@ -63,6 +63,12 @@ Terrestrial and satellite categories retain the approved shortest-to-longest ord
 - Do not clear IndexedDB, browser cache, SQLite, user data, pins or map preferences.
 - Preserve deferred infrastructure cache records and keep infrastructure acquisition disabled.
 
+## Radius-circle address entry
+- Provide exactly one address-geocoding input in the radius-circle controls.
+- Use the concise placeholder `Paste address`.
+- Keep coordinate export separate and label it explicitly as coordinates to export, not as another address field.
+- Verify that entering an address triggers one geocoding request and places the radius circle at the returned coordinates.
+
 ## Validation requirements
 - Python compilation and full Python regression suite.
 - JavaScript syntax and terrestrial-event classification tests.
