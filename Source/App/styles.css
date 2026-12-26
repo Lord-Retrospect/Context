@@ -421,3 +421,8 @@
 .data-feed-panel .small-status{margin:10px 0;color:var(--muted);font-size:10px;line-height:1.5}
 .data-feed-panel .map-data-results-panel{margin-top:8px}
 @media(max-width:760px){.map-control-body,.map-controls-panel{max-width:none;width:100%}.data-feed-panel .panel-head{flex-wrap:wrap}}
+
+/* Use the approved map-layer artwork in the on-map legend. */
+.map-legend-entry{display:inline-flex;align-items:center;gap:6px}
+.map-legend-approved-icons{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto}
+.map-legend-approved-icon{display:inline-block;width:18px;height:18px;flex:0 0 18px;background-image:url('/assets/context-map-icons.png');background-size:90px 54px;background-repeat:no-repeat;border-radius:0!important}

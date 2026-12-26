@@ -20,6 +20,8 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
     def test_approved_icon_artwork_and_icon_only_individual_markers(self):
         self.assertIn("image.src='/assets/context-map-icons.png'", self.js)
         self.assertIn("APPROVED_MAP_ICON_INDEX", self.js)
+        self.assertIn("map-legend-approved-icon", self.js)
+        self.assertIn("map-legend-approved-icon", (APP / "styles.css").read_text(encoding="utf-8"))
         for icon in ("commercial","private","military","unknown","satellite","space-station","conflict","earthquake","wildfire","volcano","flood","natural-event","weather"):
             self.assertIn("ctx-approved-" + icon, self.js)
         self.assertIn("'circle-radius':0,'circle-opacity':0,'circle-stroke-width':0", self.js)
