@@ -23,14 +23,14 @@ Do not manually clear site data and do not run a full-world synchronisation duri
 The Situation Map layer menu is organised as:
 
 1. **Conflict Records** — standalone selectable layer.
-2. **Terrestrial Events** — parent checkbox with 14 event-type layers: Snow, Floods, Drought, Manmade, Tsunamis, Volcanoes, Wildfires, Landslides, Earthquakes, Water Colour anomalies, Dust and Haze, Severe Storms, Sea and Lake Ice, and Temperature Extremes.
+2. **Terrestrial Events** — parent checkbox with 14 event-type layers: Snow, Floods, Drought, Manmade events, Tsunamis, Volcanoes, Wildfires, Landslides, Earthquakes, Water Colour anomalies, Dust and Haze, Severe Storms, Sea and Lake Ice, and Temperature Extremes.
 3. **Aerospace** — Aircraft and Tracked Orbital Objects, with their respective nested classifications.
 
 Parent checkboxes select or deselect their descendants. Partial selection is shown with an indeterminate checkbox. The old separate Select All / Deselect All buttons are not used.
 
-Weather alerts are grouped by event type. The information panel identifies the issuing source. Icebergs are grouped under Sea and Lake Ice. The menu uses the existing approved icons where available and new vector icons for the additional event categories.
+Weather alerts are grouped by event type. The information panel identifies the issuing source. Icebergs are grouped under Sea and Lake Ice. The menu uses the existing approved icons where available and vector icons for the additional event categories.
 
-Aircraft classes include Commercial, Private, Military and Unknown. Military exposes Cargo / Transport, Bomber, Fighter, Drone and Other / Special Mission. Tracked Orbital Objects exposes Space Stations, Spacecraft and Satellites; satellite subcategories are ordered from shortest label to longest label.
+Aircraft classes include Commercial, Private, Military and Unknown. Military exposes Cargo / Transport, Bomber, Fighter, Drone and Other / Special Mission. Tracked Orbital Objects exposes Space Stations, Spacecraft and Satellites. Satellite subcategories are ordered: Navigation, Communications, Military / Defence, Other / Unclassified, Science / Technology, Weather / Earth Observation.
 
 ## 0.6 core MVP scope
 
@@ -38,7 +38,7 @@ The core MVP retains the Situation Map, map visibility controls, Space Station F
 
 ## Validation status
 
-This package is a 0.8.6 validation candidate. Consult BUILD_REPORT.md and the included acceptance register for automated results, live-provider results, unverified areas and user acceptance still pending.
+This is a 0.8.6 validation candidate. Edge, Chromium, 114 Python regression tests, focused JavaScript checks, provider smoke checks and ZIP integrity validation passed. See the included `Docs/Development/CONTEXT_0.8.6_BUILD_REPORT.md` and acceptance register for exact results, provider qualifications and remaining user acceptance.
 
 ## Radius-circle controls
 
@@ -50,6 +50,5 @@ The radius-circle controls contain one address-search input labelled `Paste addr
 - Preserve the browser origin and Edge profile.
 - Preserve unrelated geographic and raster caches.
 - Do not run a full geographic synchronisation merely to install the update.
-
 
 Application version: 0.8.6. The browser tab title and sidebar version label both display 0.8.6.
