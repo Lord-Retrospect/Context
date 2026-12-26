@@ -295,7 +295,7 @@ function classifyOrbitalObject(item){
  if(/\b(CREW DRAGON|CARGO DRAGON|DRAGONFLY|DRAGON CRS|SOYUZ|PROGRESS|CYGNUS|STARLINER|SHENZHOU|TIANZHOU|HTV|KOUNOTORI|ATV|SPX \d+|SZ \d+ MODULE|SZ \d+ ORBITAL)\b/.test(n))return'spacecraft';
  if(/\b(GPS|NAVSTAR|GLONASS|GALILEO|BEIDOU|COMPASS|QZSS|IRNSS|NAVIGATION)\b/.test(n)||g==='navigation'||g==='gnss')return'navigation';
  if(/\b(GOES|NOAA|METOP|FENGYUN|HIMAWARI|METEOR|WEATHER|GPM|JPSS|SUOMI NPP|EARTH OBSERV|LANDSAT|SENTINEL|WORLDVIEW|PLEIADES|RADARSAT|SAR)\b/.test(n)||g==='weather'||g==='resource')return'weather';
- if(/\b(STARLINK|ONEWEB|KUIPER|IRIDIUM|GLOBALSTAR|INMARSAT|INTELSAT|SES |EUTELSAT|COMMUNICATION|COMSAT|QIANFAN)\b/.test(n)||g==='communications')return'communications';
+ if(/\b(STARLINK|ONEWEB|KUIPER|IRIDIUM|GLOBALSTAR|INMARSAT|INTELSAT|SES |EUTELSAT|COMMUNICATION|COMSAT|QIANFAN)\b/.test(n)||g==='communications'||['geo','starlink','oneweb','kuiper','qianfan','iridium-next','orbcomm','globalstar','intelsat','ses','eutelsat','telesat','other-comm'].includes(g))return'communications';
  if(/\b(DUPLEX|HUBBLE|JWST|WEBB|TESS|KEPLER|CHANDRA|XMM NEWTON|HAYABUSA|OSIRIS REX|SCIENCE|EXPERIMENT|CUBESAT|TECHNOLOGY|DEMO)\b/.test(n)||g==='scientific'||g==='cubesat')return'science';
  if(/\b(NROL|USA \d|MILITARY|CLASSIFIED|YAOGAN|SHIYAN)\b/.test(n)||g==='military')return'military';
  return'other';
@@ -1546,7 +1546,7 @@ async function loadSatellites(force=false){
  try{
   if(!state.loaded.satellites)await loadSpaceStations();
   const satModule=await satellitejsReady;if(!satModule)throw new Error('Satellite propagation module is unavailable; the base map remains available.');
-  const groups=['visual','communications','gnss','weather','resource','science','military','cubesat'];
+  const groups=['visual','geo','starlink','oneweb','kuiper','qianfan','iridium-next','orbcomm','globalstar','intelsat','ses','eutelsat','telesat','other-comm','gnss','weather','resource','science','military','cubesat'];
   const results=await Promise.allSettled(groups.map(async group=>{const d=await getJSON('/api/satellites?group='+encodeURIComponent(group));return{group,d,items:orbitalItemsFromResponse(d,group)};}));
   const successful=[],errors=[];
   for(let i=0;i<results.length;i++){const result=results[i];if(result.status==='fulfilled'){successful.push(result.value);mergeOrbitalItems(result.value.items);}else errors.push(groups[i]+': '+(result.reason?.message||String(result.reason)));}
