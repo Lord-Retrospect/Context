@@ -194,7 +194,9 @@ jobs:
           - Individual icon sizes increase with zoom using the supplied approved artwork.
           - Aircraft viewport acquisition samples 3x3, 2x2 or one bounded 250 NM query area according to zoom; fresh positions are deduplicated and merged with recent retained positions.
           - Aircraft provider failures retain prior positions; in-flight viewport changes queue a follow-up request. Data status distinguishes newly returned records from retained plotted markers.
-          - NASA GIBS satellite imagery uses date-specific VIIRS WMTS GoogleMapsCompatible_Level9 JPEG tiles, falling back to the WMTS default date or Blue Marble GoogleMapsCompatible_Level8 imagery when recent VIIRS tiles are unavailable. The current viewport centre tile is explicitly prefetched into the persistent cache; JPEG MIME validation and existing cache policy remain.
+          - NASA GIBS satellite imagery uses WMTS DescribeDomains to select provider-advertised VIIRS dates, probes the current map-centre tile, and falls back per missing VIIRS tile to matching Blue Marble GoogleMapsCompatible_Level8 imagery. Fallback URLs and statuses are recorded in bounded diagnostics; the existing persistent cache and attribution are retained.
+          - Exact approved icon-atlas indicators appear beside aircraft classifications, orbital-object types and event-layer labels.
+          - Repeated map renders are coalesced per animation frame, marker icon preparation is deduplicated by icon kind, unchanged pinned snapshots are not repeatedly serialised, and projection pitch changes are immediate.
           - Existing MapLibre style switching, terrain shading, GEBCO, orbital propagation, data-page catalogues and local runtime bundles remain.
           - Existing browser origin, IndexedDB, geographic/raster caches, local database, preferences and deferred infrastructure records are preserved.
 
