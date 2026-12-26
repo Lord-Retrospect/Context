@@ -99,6 +99,7 @@ try {
       await route.fulfill({ status: 404, contentType: "text/plain", body: "No imagery for this date/tile fixture." });
     }
   });
+  await page.route("https://nominatim.openstreetmap.org/**", async route => { const q=new URL(route.request().url()).searchParams.get("q")||""; const n=q.includes("second")?2:1; await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify([{lat:String(0+n),lon:String(30+n)}])}); });
   await page.route("https://tiles.openfreemap.org/styles/**", async route => {
     styleRequests++;
     await route.fulfill({
@@ -138,7 +139,21 @@ try {
   assert.ok(dashboardGeometry.controls.right>=dashboardGeometry.workspace.right-3,"Map Configuration must sit at the right edge of the dashboard.");
   assert.ok(Math.abs(dashboardGeometry.map.right-dashboardGeometry.controls.left)<18,"Map and controls must occupy adjacent columns without a blank gap.");
   assert.ok(dashboardGeometry.map.width>dashboardGeometry.controls.width*2,"The map must receive the majority of the available width.");
+  assert.ok(dashboardGeometry.map.width/(dashboardGeometry.workspace.right-dashboardGeometry.map.left)>=0.8,"Default Global Activity map must occupy at least 80% of the dashboard width.");
+  assert.ok(dashboardGeometry.map.height>=page.viewportSize().height*0.8,"Default Global Activity panel must occupy at least 80% of the viewport height.");
   assert.ok(Math.abs(dashboardGeometry.map.height-dashboardGeometry.controls.height)<24,"Map and controls must stretch to the same row height without leaving a blank region below the map.");
+  assert.equal(await page.locator("#radius-address").count(),1,"Radius UI must contain one address input.");
+  assert.equal(await page.locator("#add-radius-address").count(),1,"Radius UI must contain one address action.");
+  assert.equal(await page.locator("#clear-radii").count(),1,"Radius UI must contain one Clear action.");
+  for(const id of ["#export-coordinates","#clear-export-coordinates","#export-format","#export-selected"])assert.equal(await page.locator(id).count(),0,"Coordinate/GeoJSON/KML export controls must be absent from radius UI.");
+  await page.locator("#radius-address").fill("first address");await page.locator("#add-radius-address").click();
+  await page.locator("#radius-address").fill("second address");await page.locator("#add-radius-address").click();
+  await page.waitForFunction(()=>window.__contextMap?.getSource("context-circles")?._data?.features?.length===2,null,{timeout:10000});
+  const retainedEventCount=await page.evaluate(()=>window.__contextMap.getSource("context-event-cluster-earthquake")?._data?.features?.length||0);
+  assert.equal(retainedEventCount,3,"Fixture event records must be present before clearing radius circles.");
+  await page.locator("#clear-radii").click();
+  await page.waitForFunction(()=>window.__contextMap?.getSource("context-circles")?._data?.features?.length===0,null,{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__contextMap.getSource("context-event-cluster-earthquake")?._data?.features?.length||0),retainedEventCount,"Clearing radius circles must preserve unrelated event map records.");
   assert.equal(await page.locator("#map-orientation option[value='default']").textContent(),"Flat","Orientation label must read Flat.");
   const clusterKeys=await page.evaluate(()=>[
     window.__contextClusterGroupKey({kind:"conflict-event"}),
@@ -155,6 +170,10 @@ try {
   const viewportPlan=await page.evaluate(()=>window.__contextAircraftViewportPlan(window.__contextMap.getBounds(),{lat:5,lon:18},2));
   assert.equal(viewportPlan.length,9,"Global aircraft view must sample a 3x3 set of bounded viewport areas.");
   assert.ok(viewportPlan.every(point=>point.radius===250),"Every ADS-B query area must remain within the 250 NM provider limit.");
+  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(300);
+  const mobileMap=await page.locator('[data-widget-id="map"]').boundingBox(),mobileWorkspace=await page.locator("#dashboard-workspace").boundingBox();
+  assert.ok(mobileMap.width>=mobileWorkspace.width*.95,"Global Activity map must remain full-width on mobile.");
+  await page.setViewportSize({width:1440,height:960});await page.waitForTimeout(200);
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.earthquake || 0) > 0, null, { timeout: 20_000 });
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.earthquake || 0) === 3, null, { timeout: 20_000 });
   await page.waitForFunction(() => document.querySelectorAll("#map-legend .map-legend-approved-icon").length > 0, null, {timeout:10000});
