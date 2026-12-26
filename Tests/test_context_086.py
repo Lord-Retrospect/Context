@@ -56,6 +56,7 @@ class Context086AcceptanceTests(unittest.TestCase):
         self.assertIn('"icon":"ctx-approved-military"', self.js)
         self.assertIn("Cargo / Transport", self.js)
         self.assertIn("Other / Special Mission", self.js)
+        self.assertIn("return'aircraftMilitaryOther';", self.js)
 
     def test_icon_failures_are_diagnosable_and_fallback_remains(self):
         self.assertIn("function registerSvgMarkerIcon(id,kind,svg)", self.js)
