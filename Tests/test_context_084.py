@@ -6,13 +6,13 @@ class Context084Tests(unittest.TestCase):
  def setUpClass(cls):
   cls.js=(APP/"app.js").read_text(encoding="utf-8");cls.html=(APP/"index.html").read_text(encoding="utf-8");cls.server=(APP/"server.py").read_text(encoding="utf-8");cls.css=(APP/"styles.css").read_text(encoding="utf-8")
  def test_identity(self):
-  self.assertEqual((APP/"VERSION.txt").read_text(encoding="utf-8").strip(),"0.8.4");self.assertIn("<title>Context 0.8.4 — OSINT</title>",self.html);self.assertIn('"version": "0.8.4"',self.server);self.assertIn("ContextLocal/0.8.4",self.server)
+  self.assertEqual((APP/"VERSION.txt").read_text(encoding="utf-8").strip(),"0.8.5");self.assertIn("<title>Context 0.8.5 — OSINT</title>",self.html);self.assertIn('"version": "0.8.5"',self.server);self.assertIn("ContextLocal/0.8.5",self.server)
  def test_image_dimensions_and_per_icon_fallback(self):
   self.assertIn("m.addImage(id,{width:32,height:32,data:pixels.data}",self.js);self.assertIn("m.addImage(id,{width:size,height:size,data:pixels.data}",self.js);self.assertNotIn("if(!m.hasImage('ctx-approved-commercial')){",self.js);self.assertIn("Individual map icon failed; using fallback marker",self.js)
  def test_capsule(self):
   self.assertIn("ctx.shadowBlur=4",self.js);self.assertIn("ctx.createLinearGradient(0,-7,0,7)",self.js);self.assertIn("ctx-orbital-spacecraft",self.js)
- def test_orbital_bulk_controls(self):
-  self.assertGreaterEqual(self.js.count("group.items.some(([k])=>k==='satellite')"),2);self.assertIn("state.orbitalTypes[k]=true",self.js);self.assertIn("state.orbitalTypes[k]=false",self.js)
+ def test_nested_parent_controls(self):
+  self.assertIn("makeDetails('Terrestrial Events'",self.js);self.assertIn("makeDetails('Aerospace'",self.js);self.assertIn("state.orbitalTypes[k]=value",self.js);self.assertIn("data-layer-role",self.js);self.assertNotIn("SELECT ALL",self.js);self.assertNotIn("DESELECT ALL",self.js)
  def test_native_language_default(self):
   self.assertIn("LOCAL.getItem('context.mapLanguage')||'local'",self.js);self.assertNotIn("if(!LOCAL.getItem('context.mapLanguage'))LOCAL.setItem('context.mapLanguage','en')",self.js)
  def test_coordinate_copy(self):
