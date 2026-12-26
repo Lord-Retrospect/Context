@@ -79,7 +79,7 @@ try {
   const gibsFallbackRequests = [];
   await page.route("https://gibs.earthdata.nasa.gov/**", async route => {
     const url = new URL(route.request().url());
-    const day = url.pathname.match(/\\/default\\/(\\d{4}-\\d{2}-\\d{2})\\//)?.[1] || null;
+    const day = url.pathname.match(/\/default\/(\d{4}-\d{2}-\d{2})\//)?.[1] || null;
     gibsRequests.push({ day, url: url.href });
     if (url.pathname.includes("/1.0.0/") && url.pathname.endsWith(".xml")) {
       const xml = `<?xml version="1.0" encoding="UTF-8"?><DescribeDomainsResponse><DimensionDomain><Identifier>time</Identifier><Domain>${unavailableGibsDate}/${unavailableGibsDate}/P1D,${availableGibsDate}/${availableGibsDate}/P1D</Domain></DimensionDomain></DescribeDomainsResponse>`;
@@ -91,7 +91,7 @@ try {
       await route.fulfill({ status: 200, contentType: "image/jpeg", headers: { "cache-control": "public, max-age=86400" }, body: onePixelJpeg });
       return;
     }
-    const tile = url.pathname.match(/\\/(\\d+)\\/(\\d+)\\/(\\d+)\\.jpg$/);
+    const tile = url.pathname.match(/\/(\d+)\/(\d+)\/(\d+)\.jpg$/);
     const isUnavailableTile = day === availableGibsDate && tile && Number(tile[1]) >= 2 && Number(tile[2]) === 1 && Number(tile[3]) === 0;
     if (day === availableGibsDate && !isUnavailableTile) {
       await route.fulfill({ status: 200, contentType: "image/jpeg", headers: { "cache-control": "public, max-age=86400" }, body: onePixelJpeg });
