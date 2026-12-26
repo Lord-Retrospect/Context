@@ -1784,7 +1784,7 @@ class Handler(BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
         try:
             if path == "/api/health":
-                self.send_json({"status": "ok", "app": "Context", "version": "0.8.0", "time": utc_now()}); return
+                self.send_json({"status": "ok", "app": "Context", "version": "0.8.1", "time": utc_now()}); return
             if path == "/api/sources":
                 self.send_json({"status": "ok", "count": len(SOURCES), "items": SOURCES}); return
             if path == "/api/earthquakes":
