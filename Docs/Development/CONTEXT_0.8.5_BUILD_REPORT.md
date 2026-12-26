@@ -20,12 +20,14 @@ Status: implementation committed to `context-0.8.5-dev`; automated validation pe
 - Candidate packaging excludes the local data directory.
 
 ## Validation status
-- JavaScript syntax: pending CI.
-- Python compilation and regression suite: pending CI.
-- Event-classification unit tests: pending CI.
-- Edge and Chromium browser acceptance: pending CI.
-- Live-provider smoke checks: pending CI; provider availability will be reported separately.
-- Candidate ZIP integrity and SHA-256: pending CI.
-- User acceptance: pending user testing.
 
-Do not treat this candidate as a final release until the automated validation report is complete and the user has tested it.
+- GitHub Actions run #35: **passed** — https://github.com/Lord-Retrospect/Context/actions/runs/51974769470
+- JavaScript syntax and focused terrestrial-event/layer-control checks: passed.
+- Python regression suite: **105 tests passed**.
+- Browser acceptance: **Microsoft Edge passed; Chromium passed**, including map display/cache, event-layer hierarchy and radius-circle address entry.
+- Radius-circle address field: exactly one address input, placeholder `Paste address`; browser test confirmed one geocoding request for the entered address. Coordinate export remains a separately labelled longitude/latitude function.
+- Live-provider smoke checks: **38 passed, 4 archived indicators** (World Bank CO2-per-capita and commercial-energy-consumption indicators for WLD and UGA). These are unavailable/archived source indicators, not application-test failures. Other checked provider endpoints passed.
+- Candidate archive: ZIP integrity passed; SHA-256 generated and verified during packaging. The package excludes local user data.
+- User acceptance: **pending** — the user must test this candidate.
+
+Do not treat the candidate as user-accepted until the user has tested it.
