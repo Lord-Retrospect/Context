@@ -361,12 +361,12 @@ if(!m.getLayer('context-asset-cluster-count'))m.addLayer({id:'context-asset-clus
     .setLngLat(feature.geometry.coordinates)
     .setHTML(`<div class="cluster-inspector"><b>${count} records in cluster</b><div class="cluster-breakdown">${breakdown}</div><div class="cluster-record-list">${records || '<small>No individual records available.</small>'}</div><small>Showing up to 30 of ${count} records.</small></div>`);
    popup.addTo(m);
-   popup.getElement().querySelectorAll('[data-cluster-index]').forEach(button => button.addEventListener('click', () => {
+   popup.getElement().querySelectorAll('[data-cluster-index]').forEach(button => button.addEventListener('click', event => {
+    event.preventDefault();event.stopPropagation();
     const item = items[Number(button.dataset.clusterIndex)];
     if (item) {
      popup.remove();
-     if (['conflict-event','earthquake','natural-event','weather-alert'].includes(item.kind)) openEventReport(item);
-     else showItem(item);
+     requestAnimationFrame(()=>{if (['conflict-event','earthquake','natural-event','weather-alert'].includes(item.kind)) openEventReport(item);else showItem(item);});
     }
    }));
   };
