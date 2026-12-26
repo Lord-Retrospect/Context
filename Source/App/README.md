@@ -1,8 +1,8 @@
-# Context 0.8.5 — OSINT
+# Context 0.8.6 — OSINT
 
 ## Windows launch
 1. Stop any running Context server before upgrading.
-2. Extract the complete Context_0.8.5 folder to a new directory.
+2. Extract the complete Context_0.8.6 folder to a new directory.
 3. Copy your existing installation's data directory into the new folder. Do not overwrite your existing SQLite database or other user data with package contents.
 4. Run START.bat.
 5. Keep the terminal open while using Context.
@@ -12,13 +12,13 @@ The application continues to use http://127.0.0.1:8787. Keep the same Edge brows
 
 ## Historical 0.6.0 cache migration
 
-The 0.8.5 candidate preserves existing IndexedDB infrastructure vector records, geographic tiles, raster imagery, map styles and local synchronisation history. Infrastructure display and acquisition are deferred in the core MVP, but cached records are retained for future activation. No IndexedDB records are deleted during the 0.8.5 startup path.
+The 0.8.6 candidate preserves existing IndexedDB infrastructure vector records, geographic tiles, raster imagery, map styles and local synchronisation history. Infrastructure display and acquisition are deferred in the core MVP, but cached records are retained for future activation. No IndexedDB records are deleted during the 0.8.6 startup path.
 
 It does not clear the browser cache, reset IndexedDB, delete map tiles, remove NASA GIBS satellite imagery, terrain tiles, GEBCO bathymetry/elevation, or delete core event, aircraft or satellite data. It does not clear localStorage as a whole, the SQLite database, the data directory, or saved widget/layout preferences.
 
 Do not manually clear site data and do not run a full-world synchronisation during this upgrade. If the selective migration reports an error, retain the existing browser profile and contact the build maintainer with the browser console and local server log.
 
-## 0.8.5 map controls
+## 0.8.6 map controls
 
 The Situation Map layer menu is organised as:
 
@@ -38,11 +38,11 @@ The core MVP retains the Situation Map, map visibility controls, Space Station F
 
 ## Validation status
 
-This package is a 0.8.5 validation candidate. Consult BUILD_REPORT.md and the included acceptance register for automated results, live-provider results, unverified areas and user acceptance still pending.
+This package is a 0.8.6 validation candidate. Consult BUILD_REPORT.md and the included acceptance register for automated results, live-provider results, unverified areas and user acceptance still pending.
 
 ## Radius-circle controls
 
-The radius-circle controls contain one address-search input labelled `Paste address`. The separate coordinate-export field is explicitly labelled for longitude/latitude export and is not an address-search control.
+The radius-circle controls contain one address-search input labelled `Paste address`. Multiple address circles can be added. One Clear action removes radius circles only. Coordinate and GeoJSON/KML export controls are not part of this interface.
 
 ## Data and cache preservation
 
@@ -52,4 +52,4 @@ The radius-circle controls contain one address-search input labelled `Paste addr
 - Do not run a full geographic synchronisation merely to install the update.
 
 
-Application version: 0.8.5. The browser tab title and sidebar version label both display 0.8.5.
+Application version: 0.8.6. The browser tab title and sidebar version label both display 0.8.6.
