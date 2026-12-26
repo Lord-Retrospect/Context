@@ -225,8 +225,8 @@ def main() -> int:
     specialist_groups = (
         "visual", "geo", "starlink", "oneweb", "kuiper", "qianfan", "hulianwang",
         "iridium-next", "orbcomm", "globalstar", "intelsat", "ses", "eutelsat",
-        "telesat", "other-comm", "gnss", "weather", "earth-resources", "sar",
-        "science", "military", "cubesat",
+        "telesat", "other-comm", "gnss", "weather", "resource", "sar", "sarsat", "argos", "planet", "spire", "tdrss",
+        "geodetic", "education", "science", "military", "cubesat",
     )
     for group in specialist_groups:
         def check_celestrak_group(group=group):
