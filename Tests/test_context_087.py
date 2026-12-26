@@ -76,6 +76,7 @@ class Context087AcceptanceTests(unittest.TestCase):
     def test_english_is_the_default_and_applied_after_style_load(self):
         self.assertIn("language:'en'", self.js)
         self.assertIn("LOCAL.getItem('context.mapLanguage')||'en'", self.js)
+        self.assertNotIn("LOCAL.getItem('context.mapLanguage')||'local'", self.js)
         self.assertIn("map.once('idle',()=>{if(map===state.map.instance)applyMapLanguage();});", self.js)
         self.assertIn('<option value="en">English</option>', self.html)
 
