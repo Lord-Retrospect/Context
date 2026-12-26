@@ -12,6 +12,7 @@
 | Aircraft | Aircraft parent controls Commercial, Private, Military and Unknown; Military controls five subtypes. |
 | Orbital objects | Tracked Orbital Objects controls stations, spacecraft and Satellites; Satellites controls six ordered subtypes. |
 | Persistence | Layer, military subtype and orbital subtype selections persist. |
+| Radius address input | Exactly one `Paste address` input; address geocoding creates the circle. Coordinate-export input remains clearly distinguished. |
 | Cache/data preservation | No destructive browser, database, pin or cache reset. |
 | Regression | Existing 0.8.4 map, coordinate, cache, orbital and satellite functionality remains operational. |
 | Browser | Edge and Chromium browser acceptance passes. |
