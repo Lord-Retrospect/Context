@@ -238,7 +238,7 @@ jobs:
           archive = dist / "Context_0.8.3-validation-candidate.zip"
           with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=9) as zf:
               for path in sorted(stage.rglob("*")):
-                  if path.is_file():
+                  if path.is_file() and path.suffix.lower() not in {".zip", ".sha256"}:
                       zf.write(path, Path("Context_0.8.3") / path.relative_to(stage))
           with ZipFile(archive) as zf:
               bad = zf.testzip()
