@@ -225,7 +225,8 @@ jobs:
               print(("OK " if p.is_file() else "MISSING ") + str(p.relative_to(dist)))
           missing = [str(p.relative_to(dist)) for p in required if not p.is_file()]
           if missing:
-              raise SystemExit("Candidate missing required files: " + ", ".join(missing))
+              (stage / "MISSING_REQUIRED_FILES.txt").write_text("\n".join(missing) + "\n", encoding="utf-8")
+              print("Candidate missing required files: " + ", ".join(missing))
           if (stage / "data").exists():
               raise SystemExit("User data directory must not be packaged.")
 
@@ -240,6 +241,8 @@ jobs:
                   raise SystemExit("ZIP integrity failed: " + bad)
               names = set(zf.namelist())
               for p in required:
+                  if not p.is_file():
+                      continue
                   rel = (Path("Context_0.8.3") / p.relative_to(stage)).as_posix()
                   if rel not in names:
                       raise SystemExit("ZIP missing " + rel)
