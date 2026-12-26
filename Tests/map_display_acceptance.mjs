@@ -147,7 +147,7 @@ try {
   assert.ok(await page.evaluate(()=>window.__contextMapDebug().aircraftLastQuery.radius)>=25 && await page.evaluate(()=>window.__contextMapDebug().aircraftLastQuery.radius)<=250,"Viewport-derived aircraft query radius must remain within provider limits.");
   assert.equal(await page.evaluate(()=>window.__contextMapDebug().aircraftPositions[0]?.lat),5.35,"The refreshed aircraft position must replace the previous coordinates.");
 
-  assert.deepEqual(await page.locator("#map-style option").evaluateAll(o=>o.map(x=>x.value)),["dark","liberty","bright","positron","fiord","satellite"]);
+  assert.deepEqual(await page.locator("#map-style option").evaluateAll(o=>o.map(x=>x.value)),["dark","positron","bright","liberty","fiord","satellite"]);
   assert.deepEqual(await page.locator("#map-orientation option").evaluateAll(o=>o.map(x=>x.value)),["default","globe"]);
   await page.locator("#map-orientation").selectOption("default");
   await page.waitForFunction(()=>window.__contextMapDebug?.().viewMode==="default"&&window.__contextMap.getPitch()<1);
