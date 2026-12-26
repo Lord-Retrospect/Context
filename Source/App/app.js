@@ -405,10 +405,10 @@ function renderMapMarkers(){
  }
  state.mapItemsByKey=itemsByKey;
  const renderSeq=++state.mapRenderSeq,allFeatures=[...eventFeatures,...assetFeatures];
- window.__contextRenderDebug={renderSeq,eventFeatureCount:eventFeatures.length,assetFeatureCount:assetFeatures.length,feedCount:liveItems.length,stage:'prepared'};
+ window.__contextRenderDebug={renderSeq,eventFeatureCount:eventFeatures.length,assetFeatureCount:assetFeatures.length,feedCount:liveItems.length,iconKinds:allFeatures.map(f=>f.properties.iconKind),iconJobsCompleted:0,iconJobsTotal:allFeatures.length,stage:'prepared'};
  const applyFeatures=()=>{if(renderSeq!==state.mapRenderSeq||!state.map.instance||!mapStyleReady(state.map.instance))return;const ev=m.getSource('context-event-points'),as=m.getSource('context-asset-points');if(ev)ev.setData({type:'FeatureCollection',features:eventFeatures});if(as)as.setData({type:'FeatureCollection',features:assetFeatures});$('mapped-count').textContent=fmt(allFeatures.length);renderMapLegend();};
  window.__contextRenderDebug.stage='approved-icons-loading';
- const iconJobs=allFeatures.map(async feature=>{feature.properties.icon=await ensureMapIcon(feature.properties.iconKind,feature.properties.color,0);});
+ const iconJobs=allFeatures.map(async feature=>{feature.properties.icon=await ensureMapIcon(feature.properties.iconKind,feature.properties.color,0);window.__contextRenderDebug.iconJobsCompleted++;});
  Promise.all(iconJobs).then(()=>{if(renderSeq!==state.mapRenderSeq||!state.map.instance||!state.map.instance.isStyleLoaded())return;applyFeatures();window.__contextRenderDebug.stage='approved-icons-applied';}).catch(error=>{window.__contextRenderDebug.stage='icon-preparation-failed';window.__contextRenderDebug.error=error?.stack||String(error);console.warn('Map icon preparation failed',error);});
 }
 
