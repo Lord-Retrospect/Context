@@ -12,9 +12,9 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
         cls.server = (APP / "server.py").read_text(encoding="utf-8")
 
     def test_release_identity_and_approved_asset(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.5")
-        self.assertIn("<title>Context 0.8.5 — OSINT</title>", self.html)
-        self.assertIn('"version": "0.8.5"', self.server)
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.6")
+        self.assertIn("<title>Context 0.8.6 — OSINT</title>", self.html)
+        self.assertIn('"version": "0.8.6"', self.server)
         self.assertTrue((APP / "assets" / "context-map-icons.png").is_file())
 
     def test_approved_icon_artwork_and_icon_only_individual_markers(self):
@@ -92,8 +92,8 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
 
     def test_072_dashboard_defaults_to_full_width_map_and_right_controls(self):
         self.assertIn("return ['map','map-controls','sync','operational-tools','event-reports']", self.js)
-        self.assertIn("const defaultSpans={map:9,'map-controls':3", self.js)
-        self.assertIn("const span={map:9,'map-controls':3", self.js)
+        self.assertIn("const defaultSpans={map:10,'map-controls':2", self.js)
+        self.assertIn("const span={map:10,'map-controls':2", self.js)
         self.assertIn(".map-controls-panel{width:100%;max-width:none", (APP / "styles.css").read_text(encoding="utf-8"))
         self.assertIn("height:var(--widget-height,auto);min-height:480px", (APP / "styles.css").read_text(encoding="utf-8"))
         self.assertIn("counterpart.style.setProperty('--widget-height'", self.js)
