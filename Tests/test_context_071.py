@@ -104,7 +104,7 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
         self.assertNotIn(".delete(", preserve)
         self.assertNotIn("indexedDB", preserve)
         self.assertNotIn("LOCAL.removeItem", preserve)
-        self.assertIn("context.0.7.2.infrastructure-cache-preserved", preserve)
+        self.assertIn("context.0.7.1.infrastructure-cache-preserved", preserve)
 
     def test_cache_database_is_not_deleted_or_reset(self):
         self.assertIn("context-local-cache-v1", self.js)

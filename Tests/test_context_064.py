@@ -12,12 +12,12 @@ class Context064MapDisplayTests(unittest.TestCase):
         cls.server = (APP / "server.py").read_text(encoding="utf-8")
 
     def test_all_application_identity_surfaces_are_064(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.7.1")
-        self.assertIn("<title>Context 0.7.1 — OSINT</title>", self.html)
-        self.assertIn("CONTEXT 0.7.1", self.html)
-        self.assertIn("ContextLocal/0.7.1", self.server)
-        self.assertIn('"version": "0.7.1"', self.server)
-        self.assertIn("title Context 0.7.1 OSINT", (APP / "START.bat").read_text(encoding="utf-8"))
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.7.2")
+        self.assertIn("<title>Context 0.7.2 — OSINT</title>", self.html)
+        self.assertIn("CONTEXT 0.7.2", self.html)
+        self.assertIn("ContextLocal/0.7.2", self.server)
+        self.assertIn('"version": "0.7.2"', self.server)
+        self.assertIn("title Context 0.7.2 OSINT", (APP / "START.bat").read_text(encoding="utf-8"))
 
     def test_maplibre_runtime_is_local_not_a_cdn_import(self):
         self.assertIn("import * as maplibregl from './vendor/maplibre-gl.mjs';", self.js)
@@ -52,8 +52,8 @@ class Context064MapDisplayTests(unittest.TestCase):
         self.assertIn("prefetchMapStyleCatalog", self.js)
         self.assertIn("prefetchRasterOverlayTiles", self.js)
         self.assertIn("async function resolveGibsAvailableDate()", self.js)
-        self.assertIn("wms/epsg3857/best/wms.cgi", self.js)
-        self.assertNotIn("wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor", self.js)
+        self.assertIn("wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor", self.js)
+        self.assertNotIn("gibs.earthdata.nasa.gov/wms/", self.js)
         self.assertIn("for(let offset=1;offset<=7;offset++)", self.js)
         self.assertIn("nasaDate:day", self.js)
         self.assertNotIn("new Date(Date.now()-86400000).toISOString().slice(0,10)", self.js)

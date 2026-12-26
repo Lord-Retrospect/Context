@@ -13,9 +13,9 @@ class Context070MapControlAndLayerTests(unittest.TestCase):
         cls.server = (APP / "server.py").read_text(encoding="utf-8")
 
     def test_release_identity(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.7.1")
-        self.assertIn("<title>Context 0.7.1 — OSINT</title>", self.html)
-        self.assertIn('"version": "0.7.1"', self.server)
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.7.2")
+        self.assertIn("<title>Context 0.7.2 — OSINT</title>", self.html)
+        self.assertIn('"version": "0.7.2"', self.server)
 
     def test_style_orientation_and_overlay_are_separate_single_choice_controls(self):
         self.assertIn('id="map-style"', self.html)
@@ -45,11 +45,11 @@ class Context070MapControlAndLayerTests(unittest.TestCase):
         self.assertIn("state.map.style='bright'", self.js)
 
     def test_event_individual_markers_are_visible_and_clickable_after_cluster_zoom(self):
-        self.assertIn("clusterMaxZoom:6", self.js)
-        self.assertIn("'icon-size':['interpolate',['linear'],['zoom'],1,.34,3,.42,6,.60,10,.78,15,.95]", self.js)
+        self.assertIn("clusterMaxZoom:group.kind==='aircraft'||group.kind==='satellite'?7:6", self.js)
+        self.assertIn("'icon-size':['interpolate',['linear'],['zoom'],1,.50,3,.62,6,.76,10,.94,15,1.10]", self.js)
         self.assertIn("'icon-allow-overlap':true,'icon-ignore-placement':true", self.js)
-        self.assertIn("context-event-cluster-count", self.js)
-        self.assertIn("context-asset-cluster-count", self.js)
+        self.assertIn("group.source+'-count'", self.js)
+        self.assertIn("context-asset-cluster-commercial", self.js)
         self.assertIn("data-cluster-index", self.js)
         self.assertIn("const processLeaves = leaves =>", self.js)
         self.assertIn("result.then(processLeaves)", self.js)
@@ -61,7 +61,7 @@ class Context070MapControlAndLayerTests(unittest.TestCase):
         self.assertIn("window.__contextSatelliteModuleLoaded = true", self.js)
 
     def test_aircraft_refresh_is_area_aware_and_keeps_periodic_updates(self):
-        self.assertIn("state.aircraftLastQuery={lat,lon,radius}", self.js)
+        self.assertIn("state.aircraftLastQuery={lat,lon,radius,areas:plan.map(point=>point.key)}", self.js)
         self.assertIn("state.aircraftMoveRefreshTimer=setTimeout", self.js)
         self.assertIn("loadAircraft({silent:true,auto:true,reason:zoomChanged?'map zoom changed':'map area changed'})", self.js)
         self.assertIn("state.aircraftNextRefreshAt=Date.now()", self.js)
