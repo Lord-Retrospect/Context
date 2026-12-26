@@ -44,7 +44,7 @@ OWID_CO2_SOURCE_URL = "https://ourworldindata.org/grapher/co2"
 OWID_CO2_LOCK = threading.Lock()
 HOST = os.environ.get("CONTEXT_HOST", "127.0.0.1")
 PORT = int(os.environ.get("CONTEXT_PORT", "8787"))
-USER_AGENT = "ContextLocal/0.7.0 (personal research dashboard; local installation)"
+USER_AGENT = "ContextLocal/0.7.1 (personal research dashboard; local installation)"
 CACHE: dict[str, dict[str, Any]] = {}
 CACHE_LOCK = threading.RLock()
 DB_PATH = DATA_DIR / "context.sqlite3"
@@ -1760,7 +1760,7 @@ init_db()
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ContextLocal/0.7.0"
+    server_version = "ContextLocal/0.7.1"
 
     def log_message(self, fmt: str, *args):
         print(f"[{utc_now()}] {self.address_string()} {fmt % args}")

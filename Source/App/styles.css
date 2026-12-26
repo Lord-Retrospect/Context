@@ -412,3 +412,12 @@
 .map-control-selects-070{grid-template-columns:repeat(2,minmax(0,1fr));}
 .map-control-selects-070 label{min-width:0;}
 @media(max-width:760px){.map-control-selects-070{grid-template-columns:1fr;}}
+
+/* Context 0.7.1: compact map controls and separated data feeds. */
+.map-control-body{max-width:230px;width:min(100%,230px)}
+.map-controls-panel{max-width:250px}
+.data-feed-panel{padding:14px;margin:0 0 14px}
+.data-feed-panel .panel-head{align-items:flex-start}
+.data-feed-panel .small-status{margin:10px 0;color:var(--muted);font-size:10px;line-height:1.5}
+.data-feed-panel .map-data-results-panel{margin-top:8px}
+@media(max-width:760px){.map-control-body,.map-controls-panel{max-width:none;width:100%}.data-feed-panel .panel-head{flex-wrap:wrap}}
