@@ -44,7 +44,7 @@ Status: implementation complete; automated validation passed; user acceptance pe
 - Chromium map/layer browser acceptance: passed.
 - Python acceptance and regression suite: 75 tests passed.
 - Satellite.js OMM/SGP4 propagation: passed.
-- Live map-provider smoke checks: 13 passed, 1 failed. The GEBCO WMS request returned connection refused from the GitHub runner; this does not establish that GEBCO is unavailable from the user's network.
+- Live map-provider smoke checks: 14 passed, 0 failed on the final validation run. An earlier GEBCO WMS connection refusal did not reproduce on the final retry.
 - NASA GIBS WMTS: date-specific VIIRS tiles were unavailable during the check; the WMTS default-date VIIRS tile returned a valid JPEG (10,229 bytes) and passed. Blue Marble remains a secondary fallback. Terrain RGB passed.
 - ZIP integrity and required-file inventory: passed.
 - SHA-256: `2bf176a30cd108361d483d7a4a2710c89caaec7ae84f0c246016043112c7801f`.
