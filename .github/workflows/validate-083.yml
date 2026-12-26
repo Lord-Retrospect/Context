@@ -224,10 +224,15 @@ jobs:
           for p in required:
               print(("OK " if p.is_file() else "MISSING ") + str(p.relative_to(dist)))
           missing = [str(p.relative_to(dist)) for p in required if not p.is_file()]
+          diagnostics = ["missing_required_files=" + (", ".join(missing) if missing else "none"),
+                         "stage_data_directory_exists=" + str((stage / "data").exists()),
+                         "stage_file_count=" + str(sum(1 for p in stage.rglob("*") if p.is_file()))]
+          (stage / "BUILD_DIAGNOSTICS.txt").write_text("\n".join(diagnostics) + "\n", encoding="utf-8")
           if missing:
               (stage / "MISSING_REQUIRED_FILES.txt").write_text("\n".join(missing) + "\n", encoding="utf-8")
               print("Candidate missing required files: " + ", ".join(missing))
           if (stage / "data").exists():
+              (stage / "BUILD_DIAGNOSTICS.txt").write_text("\n".join(diagnostics + ["ERROR=user data directory present"]) + "\n", encoding="utf-8")
               raise SystemExit("User data directory must not be packaged.")
 
           archive = dist / "Context_0.8.3-validation-candidate.zip"
@@ -256,9 +261,11 @@ jobs:
           print("ZIP integrity and required-file checks passed.")
           PY
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: Context-0.8.3-validation-candidate
           path: |
             dist/Context_0.8.3-validation-candidate.zip
             dist/Context_0.8.3-validation-candidate.sha256
+            dist/Context_0.8.3/**
           if-no-files-found: error
