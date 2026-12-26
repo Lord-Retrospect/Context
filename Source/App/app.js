@@ -95,7 +95,14 @@ function installPersistentMapTileCache(){
    return{data:decodeMapProtocolData(cachedBytes,cached.value.mime,params.type)};
   }
   try{
-   const response=await fetchMapResource(remote,{signal:abortController?.signal,mode:'cors',credentials:'omit'},15000);
+   let response=await fetchMapResource(remote,{signal:abortController?.signal,mode:'cors',credentials:'omit'},15000);
+   if(!response.ok&&provider==='nasa'&&response.status===404){
+    const match=remote.match(/GoogleMapsCompatible_Level(?:8|9)\/(\d+)\/(\d+)\/(\d+)\.(?:jpg|jpeg|png)$/i);
+    if(match){const z=Number(match[1]),y=Number(match[2]),x=Number(match[3]),fallbackZ=Math.min(8,z),factor=2**Math.max(0,z-fallbackZ),fallbackY=Math.floor(y/factor),fallbackX=Math.floor(x/factor),fallbackUrl=`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/${fallbackZ}/${fallbackY}/${fallbackX}.jpeg`;
+     response=await fetchMapResource(fallbackUrl,{signal:abortController?.signal,mode:'cors',credentials:'omit'},15000);
+     if(response.ok){const fallbackMime=response.headers.get('content-type')||'',fallbackBytes=await response.arrayBuffer();if(fallbackMime.toLowerCase().startsWith('image/')&&fallbackBytes.byteLength&&fallbackBytes.byteLength<=8*1024*1024){window.__contextGibsTileFallbacks=window.__contextGibsTileFallbacks||[];window.__contextGibsTileFallbacks.push({requested:remote,fallback:fallbackUrl,status:404,at:new Date().toISOString()});if(window.__contextGibsTileFallbacks.length>100)window.__contextGibsTileFallbacks.shift();const fallbackExpiry=now+MAP_TILE_CACHE_POLICY.nasa.ttl;await cachePut(key,{bytes:fallbackBytes,mime:fallbackMime,provider,providerLabel:policy.label,version:policy.version,storedAt:now,expiresAt:fallbackExpiry,byteLength:fallbackBytes.byteLength,sourceUrl:fallbackUrl,fallbackFor:remote});return{data:decodeMapProtocolData(fallbackBytes,fallbackMime,params.type)};}}
+    }
+   }
    if(!response.ok)throw new Error(`Tile request failed: HTTP ${response.status}`);
    const mime=response.headers.get('content-type')||'';
    const lowerMime=mime.toLowerCase(),isImage=lowerMime.startsWith('image/jpeg')||lowerMime.startsWith('image/png')||lowerMime.startsWith('image/webp')||lowerMime.startsWith('image/avif'),isVector=provider==='openfreemap'&&(lowerMime.includes('x-protobuf')||lowerMime.includes('vnd.mapbox-vector-tile')||lowerMime.includes('application/octet-stream')||lowerMime.includes('application/json'));if(!isImage&&!isVector)throw new Error(`Unexpected map resource content type: ${mime||'unknown'}`);
@@ -391,8 +398,8 @@ function renderMapMarkers(){
  }
  if(!m.hasImage('ctx-approved-commercial')){if(state.map.approvedIconLoadFailed)return;if(!state.map.approvedIconRetryScheduled){state.map.approvedIconRetryScheduled=true;registerApprovedMapIcons().then(ok=>{if(!ok)state.map.approvedIconLoadFailed=true;}).finally(()=>{state.map.approvedIconRetryScheduled=false;if(state.map.instance===m&&mapStyleReady(m)&&!state.map.approvedIconLoadFailed)renderMap();});}return;}
  ensureMapFeatureLayers();const liveItems=Object.values(state.feeds).flat();
- for(const item of liveItems){if(isPinned(item))state.pinnedAssetData[assetKey(item)]={...item,_pinnedSnapshot:true,_stalePin:false};}
- LOCAL.setItem('context.pinnedAssetData',JSON.stringify(state.pinnedAssetData));
+ let pinnedSnapshotChanged=false;for(const item of liveItems){if(isPinned(item)){const key=assetKey(item),next={...item,_pinnedSnapshot:true,_stalePin:false},previous=state.pinnedAssetData[key];if(!previous||JSON.stringify(previous)!==JSON.stringify(next)){state.pinnedAssetData[key]=next;pinnedSnapshotChanged=true;}}}
+ if(pinnedSnapshotChanged)LOCAL.setItem('context.pinnedAssetData',JSON.stringify(state.pinnedAssetData));
  const snapshots=Object.values(state.pinnedAssetData||{}).filter(x=>!liveItems.some(l=>assetKey(l)===assetKey(x))).map(x=>({...x,_stalePin:true}));
  const eventFeatures=[],assetFeatures=[],clusterFeatures=new Map(MAP_CLUSTER_GROUPS.map(group=>[group.id,[]])),itemsByKey=new Map(),all=[...liveItems,...snapshots];
  for(const item of all){
@@ -410,13 +417,15 @@ function renderMapMarkers(){
  window.__contextRenderDebug={renderSeq,eventFeatureCount:eventFeatures.length,assetFeatureCount:assetFeatures.length,feedCount:liveItems.length,iconKinds:allFeatures.map(f=>f.properties.iconKind),iconJobsCompleted:0,iconJobsTotal:allFeatures.length,stage:'prepared'};
  const applyFeatures=()=>{if(renderSeq!==state.mapRenderSeq||!state.map.instance||!mapStyleReady(state.map.instance))return;const ev=m.getSource('context-event-points'),as=m.getSource('context-asset-points');if(ev)ev.setData({type:'FeatureCollection',features:[]});if(as)as.setData({type:'FeatureCollection',features:[]});for(const group of MAP_CLUSTER_GROUPS){const source=m.getSource(group.source);if(source)source.setData({type:'FeatureCollection',features:clusterFeatures.get(group.id)||[]});}window.__contextRenderDebug.clusterGroupCounts=Object.fromEntries(MAP_CLUSTER_GROUPS.map(group=>[group.id,(clusterFeatures.get(group.id)||[]).length]));const aircraftReturned=Number(state.aircraftLastReturnedCount??state.feeds.aircraft?.length??0),aircraftPlotted=assetFeatures.filter(feature=>feature.properties.kind==='aircraft'&&!feature.properties.stale).length;window.__contextRenderDebug.aircraftReturned=aircraftReturned;window.__contextRenderDebug.aircraftPlotted=aircraftPlotted;$('aircraft-map-render-status').textContent=`Map markers: ${aircraftPlotted} plotted / ${aircraftReturned} returned.`;$('mapped-count').textContent=fmt(allFeatures.length);renderMapLegend();};
  window.__contextRenderDebug.stage='approved-icons-loading';
- const iconJobs=allFeatures.map(async feature=>{feature.properties.icon=await ensureMapIcon(feature.properties.iconKind,feature.properties.color,0);window.__contextRenderDebug.iconJobsCompleted++;});
- Promise.all(iconJobs).then(()=>{if(renderSeq!==state.mapRenderSeq||!state.map.instance||!mapStyleReady(state.map.instance))return;applyFeatures();window.__contextRenderDebug.stage='approved-icons-applied';}).catch(error=>{window.__contextRenderDebug.stage='icon-preparation-failed';window.__contextRenderDebug.error=error?.stack||String(error);console.warn('Map icon preparation failed',error);});
+ const iconKinds=[...new Set(allFeatures.map(feature=>feature.properties.iconKind))];
+ const iconJobs=iconKinds.map(async kind=>[kind,await ensureMapIcon(kind,allFeatures.find(feature=>feature.properties.iconKind===kind)?.properties.color||'#d8c16b',0)]);
+ Promise.all(iconJobs).then(results=>{if(renderSeq!==state.mapRenderSeq||!state.map.instance||!mapStyleReady(state.map.instance))return;const icons=new Map(results);for(const feature of allFeatures)feature.properties.icon=icons.get(feature.properties.iconKind)||null;window.__contextRenderDebug.iconJobsCompleted=iconKinds.length;applyFeatures();window.__contextRenderDebug.stage='approved-icons-applied';}).catch(error=>{window.__contextRenderDebug.stage='icon-preparation-failed';window.__contextRenderDebug.error=error?.stack||String(error);console.warn('Map icon preparation failed',error);});
 }
 
 function renderMapLegend(){const host=$('map-legend');if(!host)return;const current=[];for(const group of LAYER_GROUPS){for(const[key,label]of group.items){if(state.layerEnabled[key]&&(state.feeds[key]?.length||state.infrastructure[key]))current.push([key,label]);}}const iconSets={earthquake:[7],'natural-event':[11,8,9,10],'conflict-event':[6],'weather-alert':[12],aircraft:[0,1,2,3],satellite:[4,5]};const iconsFor=key=>(iconSets[key]||[11]).map(index=>{const col=index%5,row=Math.floor(index/5);return `<i class="map-legend-approved-icon" style="background-position:-${col*18}px -${row*18}px"></i>`;}).join('');host.innerHTML=current.slice(0,12).map(([k,l])=>`<span class="map-legend-entry"><span class="map-legend-approved-icons">${iconsFor(k)}</span><span>${escapeHTML(l)}</span></span>`).join('');}
 function renderNaturalGeometry(){const m=state.map.instance;if(!mapStyleReady(m))return;const features=[];for(const item of state.feeds['natural-event']||[]){const g=item.geometry;if(!g||!g.type||!g.coordinates)continue;if(!['Polygon','MultiPolygon'].includes(g.type))continue;features.push({type:'Feature',properties:{id:item.id,title:item.title,category:item.category},geometry:{type:g.type,coordinates:g.coordinates}});}const data={type:'FeatureCollection',features};if(!m.getSource('context-natural-geometry'))m.addSource('context-natural-geometry',{type:'geojson',data});else m.getSource('context-natural-geometry').setData(data);const color=state.layerColors['natural-event']||'#5bc58c';if(!m.getLayer('context-natural-fill'))m.addLayer({id:'context-natural-fill',type:'fill',source:'context-natural-geometry',paint:{'fill-color':color,'fill-opacity':0.17}});if(!m.getLayer('context-natural-line'))m.addLayer({id:'context-natural-line',type:'line',source:'context-natural-geometry',paint:{'line-color':color,'line-width':2,'line-opacity':0.95}});for(const id of ['context-natural-fill','context-natural-line']){m.setPaintProperty(id,id.endsWith('fill')?'fill-color':'line-color',color);m.setLayoutProperty(id,'visibility',state.layerEnabled['natural-event']?'visible':'none');}}
-function renderMap(){renderMapMarkers();renderNaturalGeometry();updateCircles();}
+let mapRenderFrame=0;
+function renderMap(){if(mapRenderFrame)return;mapRenderFrame=requestAnimationFrame(()=>{mapRenderFrame=0;renderMapMarkers();renderNaturalGeometry();updateCircles();});}
 let mapPlaceLookupTimer=null;function updateMapCentre(lat,lon,move=false){state.map.lat=clamp(Number(lat),-85,85);state.map.lon=normalizeLon(Number(lon));state.lastMapPoint={lat:state.map.lat,lon:state.map.lon};$('map-coords').textContent=`LAT ${state.map.lat.toFixed(4)} · LON ${state.map.lon.toFixed(4)}`;$('map-center-readout').textContent=`${state.map.lat.toFixed(5)}° · ${state.map.lon.toFixed(5)}°`;$('map-center-detail').textContent=`Latitude ${state.map.lat.toFixed(5)}° · Longitude ${state.map.lon.toFixed(5)}° · Zoom ${state.map.instance?state.map.instance.getZoom().toFixed(1):state.map.zoom} · EPSG:3857`;if(!move){clearTimeout(mapPlaceLookupTimer);mapPlaceLookupTimer=setTimeout(async()=>{try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${state.map.lat}&lon=${state.map.lon}&zoom=10&addressdetails=1`);if(r.ok){const d=await r.json(),a=d.address||{},place=d.name||[a.city||a.town||a.village||a.county,a.state,a.country].filter(Boolean).join(', ');if(place&&!state.map.selectedAssetKey)$('map-center-detail').textContent=`${place} · ${state.map.lat.toFixed(5)}°, ${state.map.lon.toFixed(5)}° · Zoom ${state.map.instance?.getZoom().toFixed(1)||state.map.zoom}`;}}catch{}},1400);}
  if(move&&state.map.instance)state.map.instance.easeTo({center:[state.map.lon,state.map.lat],duration:900});}
 let mapNavigationSequence=0;function navigateMapTo(lat,lon,zoom=7,label='Selected location'){const targetLat=clamp(Number(lat),-85,85),targetLon=normalizeLon(Number(lon)),targetZoom=clamp(Number(zoom)||7,1,16),m=state.map.instance;if(!Number.isFinite(Number(lat))||!Number.isFinite(Number(lon))||Math.abs(Number(lat))>90||Math.abs(Number(lon))>180){notify('The selected record does not contain valid geographic coordinates.');return false;}const sequence=++mapNavigationSequence;state.map.lat=targetLat;state.map.lon=targetLon;state.lastMapPoint={lat:targetLat,lon:targetLon};switchView('overview');const fly=()=>{if(sequence!==mapNavigationSequence||!m)return;$('maplibre-map')?.scrollIntoView({behavior:'smooth',block:'center'});requestAnimationFrame(()=>requestAnimationFrame(()=>{if(sequence!==mapNavigationSequence)return;mapSize();m.stop();m.flyTo({center:[targetLon,targetLat],zoom:targetZoom,duration:850,essential:true});}));};if(m){if(m.loaded())fly();else m.once('load',fly);}updateMapCentre(targetLat,targetLon,false);const detail=$('map-center-detail');if(detail)detail.textContent=`${label} · ${targetLat.toFixed(5)}°, ${targetLon.toFixed(5)}° · Zoom ${targetZoom.toFixed(1)}`;return true;}
@@ -430,19 +439,46 @@ async function resolveGibsAvailableDate(){
  if(state.map.gibsDate)return state.map.gibsDate;
  if(gibsAvailableDatePromise)return gibsAvailableDatePromise;
  gibsAvailableDatePromise=(async()=>{
-  const base='https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/';
-  const failures=[];
-  for(let offset=1;offset<=7;offset++){
-   const day=new Date(Date.now()-offset*86400000).toISOString().slice(0,10),url=base+day+'/GoogleMapsCompatible_Level9/1/0/0.jpg';
-   state.map.gibsProbeUrl=url;
-   try{
-    const result=await cacheMapDependency(url);
-    if(result.downloaded||result.reused){state.map.gibsProduct='VIIRS_SNPP_CorrectedReflectance_TrueColor';state.map.gibsMatrixSet='GoogleMapsCompatible_Level9';state.map.gibsFormat='jpg';state.map.gibsDate=day;state.map.satelliteOverlayError=null;return day;}
-   }catch(error){failures.push(day+': '+(error?.message||String(error)));}
+  const root='https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/',product='VIIRS_SNPP_CorrectedReflectance_TrueColor',matrix='GoogleMapsCompatible_Level9';
+  const failures=[],today=new Date().toISOString().slice(0,10),start=new Date(Date.now()-60*86400000).toISOString().slice(0,10);
+  // Ask GIBS for the actual available time domain. A rolling list of guessed dates
+  // can repeatedly request dates outside a product's published temporal domain.
+  const domainUrl=`${root}1.0.0/${product}/default/${matrix}/all/${start}--${today}.xml`;
+  state.map.gibsDomainUrl=domainUrl;
+  let availableDays=[];
+  try{
+   const response=await fetchMapResource(domainUrl,{mode:'cors',credentials:'omit'},15000);
+   if(!response.ok)throw new Error('DescribeDomains HTTP '+response.status);
+   const xml=new DOMParser().parseFromString(await response.text(),'application/xml');
+   if(xml.querySelector('parsererror'))throw new Error('NASA DescribeDomains returned invalid XML.');
+   const domains=[...xml.getElementsByTagName('*')].filter(node=>node.localName==='Domain').map(node=>node.textContent.trim()).filter(Boolean);
+   for(const domain of domains)for(const period of domain.split(',')){
+    const parts=period.trim().split('/');if(parts.length===3&&/^P1D$/i.test(parts[2])){
+     const from=new Date(parts[0]+'T00:00:00Z'),to=new Date(parts[1]+'T00:00:00Z');if(!Number.isNaN(from.getTime())&&!Number.isNaN(to.getTime()))for(let d=to;d>=from&&availableDays.length<90;d=new Date(d.getTime()-86400000))availableDays.push(d.toISOString().slice(0,10));
+    }else if(/^\d{4}-\d{2}-\d{2}$/.test(period.trim()))availableDays.push(period.trim());
+   }
+   availableDays=[...new Set(availableDays)].sort().reverse();
+   state.map.gibsAvailableDates=availableDays.slice(0,90);
+  }catch(error){failures.push('DescribeDomains: '+(error?.message||String(error)));}
+  // Probe a tile at the current map centre, not a hard-coded tile on the other
+  // side of the world. This validates the chosen date and the visible viewport.
+  const m=state.map.instance,center=m?.getCenter?.()||{lng:18,lat:5},z=1,n=2**z;
+  const x=Math.max(0,Math.min(n-1,Math.floor((center.lng+180)/360*n))),lat=Math.max(-85.05112878,Math.min(85.05112878,center.lat));
+  const y=Math.max(0,Math.min(n-1,Math.floor((1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n)));
+  for(const day of availableDays.slice(0,14)){
+   const url=`${root}${product}/default/${day}/${matrix}/${z}/${y}/${x}.jpg`;state.map.gibsProbeUrl=url;
+   try{const result=await cacheMapDependency(url);if(result.downloaded||result.reused){state.map.gibsProduct=product;state.map.gibsMatrixSet=matrix;state.map.gibsFormat='jpg';state.map.gibsDate=day;state.map.satelliteOverlayError=null;return day;}}
+   catch(error){failures.push(day+': '+(error?.message||String(error)));}
   }
-  const defaultViirs=base+'default/GoogleMapsCompatible_Level9/1/0/0.jpg';state.map.gibsProbeUrl=defaultViirs;try{const result=await cacheMapDependency(defaultViirs);if(result.downloaded||result.reused){state.map.gibsProduct='VIIRS_SNPP_CorrectedReflectance_TrueColor';state.map.gibsMatrixSet='GoogleMapsCompatible_Level9';state.map.gibsFormat='jpg';state.map.gibsDate='default';state.map.satelliteOverlayError=null;return'default';}}catch(error){failures.push('default VIIRS: '+(error?.message||String(error)));}
-  const blueMarble='https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/1/0/0.jpeg';state.map.gibsProbeUrl=blueMarble;try{const result=await cacheMapDependency(blueMarble);if(result.downloaded||result.reused){state.map.gibsProduct='BlueMarble_NextGeneration';state.map.gibsMatrixSet='GoogleMapsCompatible_Level8';state.map.gibsFormat='jpeg';state.map.gibsDate='default';state.map.satelliteOverlayError=null;return'default';}}catch(error){failures.push('Blue Marble fallback: '+(error?.message||String(error)));}
-  throw new Error('NASA GIBS has no usable VIIRS or Blue Marble WMTS imagery tile. '+failures.join(' | '));
+  // GIBS default time is authoritative when DescribeDomains is unavailable or
+  // the latest dates have no coverage at the current viewport tile.
+  const defaultViirs=`${root}${product}/default/${matrix}/${z}/${y}/${x}.jpg`;state.map.gibsProbeUrl=defaultViirs;
+  try{const result=await cacheMapDependency(defaultViirs);if(result.downloaded||result.reused){state.map.gibsProduct=product;state.map.gibsMatrixSet=matrix;state.map.gibsFormat='jpg';state.map.gibsDate='default';state.map.satelliteOverlayError=null;return'default';}}
+  catch(error){failures.push('default VIIRS: '+(error?.message||String(error)));}
+  const blueMarble=`${root}BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/${z}/${y}/${x}.jpeg`;state.map.gibsProbeUrl=blueMarble;
+  try{const result=await cacheMapDependency(blueMarble);if(result.downloaded||result.reused){state.map.gibsProduct='BlueMarble_NextGeneration';state.map.gibsMatrixSet='GoogleMapsCompatible_Level8';state.map.gibsFormat='jpeg';state.map.gibsDate='default';state.map.satelliteOverlayError=null;return'default';}}
+  catch(error){failures.push('Blue Marble fallback: '+(error?.message||String(error)));}
+  throw new Error('NASA GIBS has no usable VIIRS or Blue Marble tile for the current viewport. '+failures.join(' | '));
  })();
  try{return await gibsAvailableDatePromise;}catch(error){gibsAvailableDatePromise=null;state.map.satelliteOverlayError=error?.message||String(error);throw error;}
 }
@@ -517,7 +553,7 @@ function applyMapViewMode(mode,save=true){
  const previous=state.map.viewMode;if(m&&previous!=='buildings'&&mode==='buildings')state.map.pre3dPitch=m.getPitch();
  state.map.viewMode=mode;state.map.globe=mode==='globe';if(save){LOCAL.setItem('context.mapViewMode',mode);}
  if(m){try{m.setProjection({type:state.map.globe?'globe':'mercator'});}catch{try{m.setProjection(state.map.globe?'globe':'mercator');}catch{}}
-  if(m.getLayer('context-3d-buildings'))m.removeLayer('context-3d-buildings');const pitch=mode==='globe'?0:(state.map.pre3dPitch??0);if(Math.abs(m.getPitch()-pitch)>0.5)m.easeTo({pitch,duration:350});
+  if(m.getLayer('context-3d-buildings'))m.removeLayer('context-3d-buildings');const pitch=mode==='globe'?0:(state.map.pre3dPitch??0);if(Math.abs(m.getPitch()-pitch)>0.5)m.jumpTo({pitch});m.triggerRepaint();
  }
  const select=$('map-orientation');if(select)select.value=mode;
  if(window.__contextStylePerformance)window.__contextStylePerformance.samples.push({type:'projection',mode,durationMs:performance.now()-transitionStarted});
@@ -655,12 +691,12 @@ function renderLayerControls(){
    const row=document.createElement('div');row.className='layer-setting';const top=document.createElement('div');top.className='layer-setting-top';
    const name=document.createElement('label');name.className='layer-setting-name';const check=document.createElement('input');check.type='checkbox';check.checked=!!state.layerEnabled[key];const deferred=!MVP_INFRASTRUCTURE_ENABLED&&INFRA_KEYS.has(key);check.disabled=deferred;if(deferred)check.title='Deferred until the core MVP is accepted; saved selection is preserved.';
    check.addEventListener('change',async()=>{state.layerEnabled[key]=check.checked;persistMapSettings();if(key==='conflict-event'&&check.checked)await loadConflicts();if(key==='aircraft'&&check.checked&&!state.loaded.aircraft)await loadAircraft();if(key==='satellite'&&check.checked&&!state.loaded.satelliteVisual)await loadSatellites();if(INFRA_KEYS.has(key))refreshInfrastructureVisibility(key);else renderMap();renderLayerControls();});
-   const text=document.createElement('span');text.textContent=deferred?label+' · DEFERRED':label;name.append(check,text);
+   const text=document.createElement('span');text.className='layer-setting-label';text.textContent=deferred?label+' · DEFERRED':label;const layerIcon=document.createElement('span');layerIcon.className='layer-approved-icon';layerIcon.setAttribute('aria-hidden','true');const layerIconIndex=({earthquake:7,'natural-event':11,'conflict-event':6,'weather-alert':12,aircraft:0,satellite:4})[key];layerIcon.style.backgroundPosition=`-${(layerIconIndex%5)*18}px -${Math.floor(layerIconIndex/5)*18}px`;name.append(check,layerIcon,text);
    top.append(name);
    const opacity=document.createElement('input');opacity.type='range';opacity.min='0.15';opacity.max='1';opacity.step='0.05';opacity.value=state.layerOpacity[key]??0.9;opacity.className='layer-opacity';opacity.title=`Opacity for ${label}`;
    opacity.addEventListener('input',()=>{state.layerOpacity[key]=Number(opacity.value);persistMapSettings();if(INFRA_KEYS.has(key)&&state.infrastructure[key])addInfrastructureLayers(key,state.infrastructure[key]);renderMap();});row.append(top,opacity);details.appendChild(row);
-   if(key==='aircraft'){const filters=document.createElement('div');filters.className='aircraft-class-filters';filters.innerHTML='<b>SHOW AIRCRAFT CLASSES</b>'+[['commercial','Commercial'],['private','Private / general'],['military','Military'],['unknown','Unknown']].map(([key,label])=>`<label><input type="checkbox" data-aircraft-filter="${key}" ${state.aircraftFilters[key]?'checked':''}>${label}</label>`).join('');filters.querySelectorAll('[data-aircraft-filter]').forEach(box=>box.addEventListener('change',()=>{state.aircraftFilters[box.dataset.aircraftFilter]=box.checked;LOCAL.setItem('context.aircraftFilters',JSON.stringify(state.aircraftFilters));renderMap();}));details.append(filters);}
-   if(key==='satellite'){const types=document.createElement('div');types.className='orbital-type-toggles';types.innerHTML=`<label><input type="checkbox" data-orbital-type="stations" ${state.orbitalTypes.stations?'checked':''}> Stations</label><label><input type="checkbox" data-orbital-type="satellites" ${state.orbitalTypes.satellites?'checked':''}> Satellites</label>`;types.querySelectorAll('[data-orbital-type]').forEach(c=>c.addEventListener('change',()=>{state.orbitalTypes[c.dataset.orbitalType]=c.checked;LOCAL.setItem('context.orbitalTypes',JSON.stringify(state.orbitalTypes));renderMap();}));details.append(types);}
+   if(key==='aircraft'){const filters=document.createElement('div');filters.className='aircraft-class-filters';filters.innerHTML='<b>SHOW AIRCRAFT CLASSES</b>'+[['commercial','Commercial',0],['private','Private / general',1],['military','Military',2],['unknown','Unknown',3]].map(([key,label,index])=>`<label><input type="checkbox" data-aircraft-filter="${key}" ${state.aircraftFilters[key]?'checked':''}><span class="layer-approved-icon" style="background-position:-${(index%5)*18}px -${Math.floor(index/5)*18}px" aria-hidden="true"></span>${label}</label>`).join('');filters.querySelectorAll('[data-aircraft-filter]').forEach(box=>box.addEventListener('change',()=>{state.aircraftFilters[box.dataset.aircraftFilter]=box.checked;LOCAL.setItem('context.aircraftFilters',JSON.stringify(state.aircraftFilters));renderMap();}));details.append(filters);}
+   if(key==='satellite'){const types=document.createElement('div');types.className='orbital-type-toggles';types.innerHTML=`<label><input type="checkbox" data-orbital-type="stations" ${state.orbitalTypes.stations?'checked':''}><span class="layer-approved-icon" style="background-position:-${(5%5)*18}px -${Math.floor(5/5)*18}px" aria-hidden="true"></span> Stations</label><label><input type="checkbox" data-orbital-type="satellites" ${state.orbitalTypes.satellites?'checked':''}><span class="layer-approved-icon" style="background-position:-${(4%5)*18}px -${Math.floor(4/5)*18}px" aria-hidden="true"></span> Satellites</label>`;types.querySelectorAll('[data-orbital-type]').forEach(c=>c.addEventListener('change',()=>{state.orbitalTypes[c.dataset.orbitalType]=c.checked;LOCAL.setItem('context.orbitalTypes',JSON.stringify(state.orbitalTypes));renderMap();}));details.append(types);}
   }
   host.appendChild(details);
  }
