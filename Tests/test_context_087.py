@@ -40,6 +40,8 @@ class Context087AcceptanceTests(unittest.TestCase):
         actual = re.findall(r"'((?:ports|energy|comms)-[a-z-]+)'", block)
         self.assertEqual(actual, expected)
         self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=false", self.js)
+        self.assertLess(self.js.index("const INFRA_KEYS="), self.js.index("for(const key of INFRA_KEYS)"))
+        self.assertNotIn("...Object.fromEntries([...INFRA_KEYS]", self.js[:self.js.index("const INFRA_KEYS=")])
 
     def test_local_file_import_is_not_runtime_third_party_api(self):
         loader = self.js[self.js.index("async function loadImportedInfrastructure"):self.js.index("async function restoreInfrastructureCache")]
@@ -57,6 +59,7 @@ class Context087AcceptanceTests(unittest.TestCase):
         self.assertIn("requires line geometry", self.js)
         self.assertIn('ROOT / "data" / "infrastructure-imports"', self.server)
         self.assertIn("'data' not in p.relative_to(app).parts", self.workflow)
+        self.assertIn("Extract and launch package smoke test", self.workflow)
 
     def test_layer_disclosure_summaries_are_not_interactive(self):
         self.assertIn("const summary=document.createElement('summary');summary.textContent=title;details.append(summary);", self.js)

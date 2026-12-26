@@ -200,7 +200,7 @@ const defaultLayerColors = {
 };
 const state = {
   feeds:{earthquake:[],'natural-event':[],'conflict-event':[],'weather-alert':[],aircraft:[],satellite:[]},
-  layerEnabled:{'conflict-event':true,aircraft:true,satellite:true,...Object.fromEntries([...INFRA_KEYS].map(key=>[key,false])),...safeParse('context.layerEnabled',{})},
+  layerEnabled:{'conflict-event':true,aircraft:true,satellite:true,...safeParse('context.layerEnabled',{})},
   layerColors:{...defaultLayerColors,...safeParse('context.layerColors',{})},
   layerOpacity:safeParse('context.layerOpacity',{}), infrastructure:{}, infrastructureImports:[], infraBounds:{}, infraTileCache:{}, mapItemsByKey:new Map(), mapRenderSeq:0,
   sourceList:[],countries:[],countryMetrics:{},worldMetrics:{},
@@ -286,6 +286,7 @@ const INFRA_LABELS=Object.fromEntries([
  ['energy-pipelines','Pipelines'],['energy-refineries','Refineries'],['energy-substations','Substations'],['energy-lng-terminals','LNG Terminals'],['energy-storage-facilities','Storage Facilities'],
  ['comms-data-centres','Data Centers'],['comms-telecom-towers','Telecom Towers'],['comms-submarine-cables','Submarine Cables'],['comms-cable-landing-stations','Cable Landing Stations'],['comms-internet-exchanges','Internet Exchange Points']
 ]);
+for(const key of INFRA_KEYS){if(state.layerEnabled[key]===undefined)state.layerEnabled[key]=false;}
 const LAYER_LABELS={...INFRA_LABELS,...Object.fromEntries(LAYER_GROUPS.flatMap(g=>g.items))};
 const MAP_ATTR='© OpenStreetMap contributors · OpenFreeMap · NASA GIBS · GEBCO 2026';
 function persistMapSettings(){LOCAL.setItem('context.layerEnabled',JSON.stringify(state.layerEnabled));LOCAL.setItem('context.layerColors',JSON.stringify(state.layerColors));LOCAL.setItem('context.layerOpacity',JSON.stringify(state.layerOpacity));LOCAL.setItem('context.circles',JSON.stringify(state.circles));}

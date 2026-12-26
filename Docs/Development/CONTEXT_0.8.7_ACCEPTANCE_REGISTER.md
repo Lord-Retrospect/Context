@@ -18,7 +18,7 @@
 | Preservation | Existing user data/cache retained | Static safeguards present; automated validation pending |
 | Browsers | Edge and Chromium acceptance | Pending |
 | Regression | Python and JavaScript tests | Pending |
-| Package | Required files, data exclusion, ZIP integrity and checksum | Pending |
+| Package | Required files, data exclusion, ZIP integrity, checksum, clean extraction and local launch smoke test | Pending |
 | User acceptance | Upgrade and test using existing profile/data | Pending user testing |
 
 No automated or live validation result should be marked passed until the corresponding GitHub Actions job and logs have been inspected.

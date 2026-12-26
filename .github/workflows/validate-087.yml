@@ -132,6 +132,44 @@ jobs:
           (dist/'Context-0.8.7.sha256').write_text(f'{digest}  {archive.name}\\n',encoding='utf-8')
           print('Archive bytes:',archive.stat().st_size);print('SHA-256:',digest)
           PY
+      - name: Extract and launch package smoke test
+        run: |
+          python - <<'PY'
+          import json, subprocess, sys, tempfile, time, urllib.request
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive=Path('dist/Context-0.8.7.zip')
+          with tempfile.TemporaryDirectory(prefix='context-087-extract-') as temp:
+              with ZipFile(archive) as z:
+                  z.extractall(temp)
+              app=Path(temp)/'Context_0.8.7'
+              required=['index.html','app.js','server.py','VERSION.txt','START.bat','vendor/maplibre-gl.mjs','vendor/satellite-js.js']
+              missing=[name for name in required if not (app/name).is_file()]
+              if missing: raise SystemExit('Extracted package missing: '+', '.join(missing))
+              if (app/'data').exists(): raise SystemExit('Extracted package unexpectedly contains a data directory.')
+              if (app/'VERSION.txt').read_text(encoding='utf-8').strip()!='0.8.7': raise SystemExit('Extracted package version mismatch.')
+              process=subprocess.Popen([sys.executable,'server.py'],cwd=app,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+              try:
+                  deadline=time.time()+20
+                  health=None
+                  while time.time()<deadline:
+                      if process.poll() is not None:
+                          output=process.stdout.read().decode('utf-8','replace')
+                          raise SystemExit('Extracted server exited before health check: '+output[-4000:])
+                      try:
+                          with urllib.request.urlopen('http://127.0.0.1:8787/api/health',timeout=2) as response:
+                              health=json.loads(response.read().decode('utf-8'))
+                          break
+                      except Exception:
+                          time.sleep(.25)
+                  if not health or health.get('version')!='0.8.7':
+                      raise SystemExit('Extracted package did not return the expected 0.8.7 health response.')
+                  print('Extracted package launched; health version:',health.get('version'))
+              finally:
+                  process.terminate()
+                  try: process.wait(timeout=5)
+                  except subprocess.TimeoutExpired: process.kill(); process.wait(timeout=5)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: Context-0.8.7-release-candidate

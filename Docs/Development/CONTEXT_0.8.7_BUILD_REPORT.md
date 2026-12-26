@@ -30,12 +30,12 @@ The build does not bundle third-party infrastructure data. The user imports publ
 
 ## Validation status
 
-The first 0.8.7 CI attempt (run 52009367298) reached syntax/focused checks and passed the JavaScript syntax check, but one newly authored Python assertion used the wrong literal for the package's data-exclusion condition. This was a test assertion defect, not a package leak. The assertion has been corrected; a subsequent commit/run is required to verify the correction and continue browser/package validation.
+The first 0.8.7 CI attempt (run 52009367298) passed JavaScript syntax and clustering checks but failed one new Python assertion because the test expected the wrong literal for the package data-exclusion condition. The assertion was corrected. The second attempt (run 52009611476) passed syntax/focused checks and all eight Python tests, but Edge browser startup exposed a temporal-dead-zone error: the new INFRA_KEYS constant was referenced while constructing state before its declaration. The initialization order has been corrected by applying default layer values after the constant is defined. A subsequent run must verify browser acceptance and package validation.
 - Repository baseline and branch creation: verified.
 - Automated 0.8.7 tests: pending.
 - Edge/Chromium browser tests: pending.
 - Live-provider checks: pending.
-- ZIP/package and SHA-256: pending.
+- ZIP/package, SHA-256, clean extraction and launch smoke test: pending.
 - Installation against the user's existing profile/data: pending user acceptance.
 - Merge/deployment/final release: not performed and not authorised.
 
