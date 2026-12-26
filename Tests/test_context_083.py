@@ -41,7 +41,7 @@ class Context083OrbitalAndDefaultsTests(unittest.TestCase):
         self.assertIn("position:absolute;right:12px;bottom:12px", self.css)
 
     def test_aircraft_class_label(self):
-        self.assertIn("['private','Private',1]", self.js)
+        self.assertIn("key:'aircraft-private'", self.js)
         self.assertNotIn("Private / general", self.js)
 
     def test_orbital_types_are_classified_separately(self):
