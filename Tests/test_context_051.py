@@ -62,6 +62,7 @@ class Context060AcceptanceTests(unittest.TestCase):
                 ("commodities", "Commodities"),
                 ("finances", "Currency"),
                 ("statistics", "Statistics"),
+                ("events", "Events"),
                 ("news", "News"),
                 ("sources", "Data"),
             ],
@@ -72,15 +73,15 @@ class Context060AcceptanceTests(unittest.TestCase):
         self.assertEqual(duplicates, [], f"Duplicate HTML IDs: {duplicates}")
 
     def test_version_identity_and_local_maplibre_stylesheet(self):
-        self.assertEqual(self.version, "0.8.6")
-        self.assertIn("<title>Context 0.8.6 — OSINT</title>", self.html)
-        self.assertIn("CONTEXT 0.8.6", self.html)
+        self.assertEqual(self.version, "0.8.7")
+        self.assertIn("<title>Context 0.8.7 — OSINT</title>", self.html)
+        self.assertIn("CONTEXT 0.8.7", self.html)
         self.assertIn("Context", self.readme)
         server_source = (APP / "server.py").read_text(encoding="utf-8")
         startup = (APP / "START.bat").read_text(encoding="utf-8")
-        self.assertIn("ContextLocal/0.8.6", server_source)
-        self.assertIn('version": "0.8.6"', server_source)
-        self.assertIn("Context 0.8.6", startup)
+        self.assertIn("ContextLocal/0.8.7", server_source)
+        self.assertIn('version": "0.8.7"', server_source)
+        self.assertIn("Context 0.8.7", startup)
         self.assertTrue((APP / "vendor" / "maplibre-gl.css").is_file())
         self.assertTrue((APP / "vendor" / "LICENSE.txt").is_file())
         self.assertRegex(self.html, r'href=["\'][^"\']*maplibre-gl\.css["\']')
@@ -110,7 +111,7 @@ class Context060AcceptanceTests(unittest.TestCase):
         labels = ["Conflict Records", "Terrestrial Events", "Aerospace"]
         group_start = self.js.find("const LAYER_GROUPS=")
         self.assertGreaterEqual(group_start, 0)
-        infra_start = self.js.find("const INFRA_KEYS=", group_start)
+        infra_start = self.js.find("const INFRA_GROUPS=", group_start)
         self.assertGreater(infra_start, group_start)
         group_block = self.js[group_start:infra_start]
         positions = [group_block.find(label) for label in labels]
@@ -119,6 +120,10 @@ class Context060AcceptanceTests(unittest.TestCase):
         self.assertNotIn("Energy Infrastructure", group_block)
         self.assertNotIn("Comms Infrastructure", group_block)
         self.assertNotIn("Transport Infrastructure", group_block)
+        infra_end = self.js.find("const INFRA_KEYS=", infra_start)
+        infra_block = self.js[infra_start:infra_end]
+        self.assertIn("Energy Infrastructure", infra_block)
+        self.assertIn("Comms Infrastructure", infra_block)
         self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=false", self.js)
         self.assertIn("async function preserveDeferredInfrastructureCache()", self.js)
         self.assertNotIn("store.delete(key)", self.js)
@@ -546,7 +551,7 @@ class Context060AcceptanceTests(unittest.TestCase):
             with urlopen(f"http://127.0.0.1:{httpd.server_port}/api/health", timeout=5) as response:
                 payload = json.loads(response.read().decode("utf-8"))
             self.assertEqual(payload["status"], "ok")
-            self.assertEqual(payload["version"], "0.8.6")
+            self.assertEqual(payload["version"], "0.8.7")
         finally:
             httpd.shutdown()
             httpd.server_close()
