@@ -44,7 +44,9 @@ jobs:
       - name: Edge browser acceptance
         run: |
           node Tests/map_display_acceptance.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node Tests/layer_controls_acceptance.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         env:
           CONTEXT_BROWSER_CHANNEL: msedge
   validate-package:
