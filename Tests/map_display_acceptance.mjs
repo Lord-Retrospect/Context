@@ -17,11 +17,11 @@ try {
     try {
       const response = await fetch(`${base}/api/health`);
       if (response.ok) health = await response.json();
-      if (health?.version === "0.8.1") break;
+      if (health?.version === "0.8.2") break;
     } catch {}
     await delay(250);
   }
-  assert.equal(health?.version, "0.8.1", "Local server must report version 0.8.1.");
+  assert.equal(health?.version, "0.8.2", "Local server must report version 0.8.2.");
 
   const channel = process.env.CONTEXT_BROWSER_CHANNEL;
   browser = await chromium.launch(channel
@@ -59,7 +59,7 @@ try {
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
     let body = { status: "live", count: 0, items: [], sources: [], metrics: [], data: {} };
-    if (path === "/api/health") body = { status: "ok", version: "0.8.1" };
+    if (path === "/api/health") body = { status: "ok", version: "0.8.2" };
     else if (path === "/api/earthquakes") body = {
       status: "live", count: 3,
       items: [
@@ -68,7 +68,7 @@ try {
         { id: "map-acceptance-earthquake-3", kind: "earthquake", title: "Map acceptance earthquake three", lat: 5.202, lon: 18.202, magnitude: 5.1, time: new Date().toISOString() }
       ]
     };
-    else if (path === "/api/aircraft") { aircraftFetches++; body = aircraftProviderFailure ? { status: "unavailable", count: 0, source: "fixture", items: [], provider_errors: ["fixture ADS-B provider unavailable"] } : { status: "live", count: 1, source: "fixture", items: [{ id: "map-acceptance-aircraft", kind: "aircraft", callsign: "CTX071", lat: aircraftFetches<=9?5.25:5.35, lon: 18.25, track: 90, altitude_ft: 12000 }] }; }
+    else if (path === "/api/aircraft") { aircraftFetches++; body = aircraftProviderFailure ? { status: "unavailable", count: 0, source: "fixture", items: [], provider_errors: ["fixture ADS-B provider unavailable"] } : { status: "live", count: 1, source: "fixture", items: [{ id: "map-acceptance-aircraft", kind: "aircraft", callsign: "CTX071", registration: "KN123AB", aircraft_type: "A320", lat: aircraftFetches<=9?5.25:5.35, lon: 18.25, track: 90, altitude_ft: 12000 }] }; }
     else if (path === "/api/satellites") {
       const group = new URL(route.request().url()).searchParams.get("group") || "stations";
       const omm = { OBJECT_NAME: group === "stations" ? "ISS (ZARYA)" : "TEST VISUAL SATELLITE", OBJECT_ID: "1998-067A", EPOCH: new Date().toISOString(), MEAN_MOTION: 15.00555103, ECCENTRICITY: 0.000583, INCLINATION: 51.6432, RA_OF_ASC_NODE: 351.4697, ARG_OF_PERICENTER: 130.5364, MEAN_ANOMALY: 329.6482, EPHEMERIS_TYPE: 0, CLASSIFICATION_TYPE: "U", NORAD_CAT_ID: group === "stations" ? 25544 : 43210, ELEMENT_SET_NO: 900, REV_AT_EPOCH: 29935, BSTAR: 0.0001027, MEAN_MOTION_DOT: 0.000016717, MEAN_MOTION_DDOT: 0 };
@@ -106,7 +106,7 @@ try {
       contentType: "application/json",
       body: JSON.stringify({
         version: 8,
-        name: "Context 0.8.1 map acceptance style",
+        name: "Context 0.8.2 map acceptance style",
         sources: {
           fixture: {
             type: "geojson",
@@ -161,6 +161,23 @@ try {
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.aircraft || 0) === 1, null, { timeout: 20_000 });
   assert.equal(await page.evaluate(()=>window.__contextMapDebug().aircraftPositions[0]?.lat),5.25,"Initial aircraft fixture position must render.");
   await page.waitForFunction(()=>document.querySelector("#aircraft-map-render-status")?.textContent.includes("1 plotted / 1 returned"),null,{timeout:10000});
+  // 0.8.2 Non-Terrestrial Assets Finder: incremental registration-prefix filtering.
+  await page.locator("#open-non-terrestrial-finder").click();
+  await page.locator('[data-asset-finder-mode="aircraft"]').click();
+  const registrationSearch=page.locator("#aircraft-registration-search");
+  await registrationSearch.fill("K");
+  await page.locator("#aircraft-finder-results .aircraft-finder-option").waitFor({state:"visible"});
+  assert.equal(await page.locator("#aircraft-finder-results .aircraft-finder-option").count(),1,"Prefix K must show KN123AB.");
+  await registrationSearch.fill("KN");assert.equal(await page.locator("#aircraft-finder-results .aircraft-finder-option").count(),1);
+  await registrationSearch.fill("KN1");assert.equal(await page.locator("#aircraft-finder-results .aircraft-finder-option").count(),1);
+  await registrationSearch.fill("KX");assert.match(await page.locator("#aircraft-finder-status").innerText(),/No aircraft registration begins with KX/);
+  await registrationSearch.fill("KN1");await page.locator("#aircraft-finder-results .aircraft-finder-option").first().click();
+  assert.equal(await registrationSearch.inputValue(),"KN123AB");
+  assert.equal(await page.locator("#map-center-detail").getAttribute("data-selected-asset-key"),"aircraft:map-acceptance-aircraft");
+  await page.locator("#map-fullscreen").click();await page.waitForFunction(()=>document.fullscreenElement?.id==="global-activity-panel",null,{timeout:5000});
+  assert.ok(await page.locator("#maplibre-map canvas").isVisible());
+  await page.keyboard.press("Escape");await page.waitForFunction(()=>document.fullscreenElement===null,null,{timeout:5000});
+  assert.equal(await page.locator("#map-fullscreen").innerText(),"FULL SCREEN");assert.ok(await page.locator("#maplibre-map canvas").isVisible());
   await page.waitForFunction(() => !!window.__contextSatelliteModuleLoaded, null, { timeout: 10_000 });
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.satellite || 0) > 0, null, {timeout:15000});
   // Three overlapping events form a cluster at world zoom; inspect and select a record.
