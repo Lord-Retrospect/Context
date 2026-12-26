@@ -12,6 +12,7 @@ const cases = [
   [{kind:"natural-event",category:"Floods"}, "floods"],
   [{kind:"natural-event",category:"Drought"}, "drought"],
   [{kind:"natural-event",category:"Manmade"}, "manmade"],
+  [{kind:"natural-event",category:"Manmade events"}, "manmade"],
   [{kind:"natural-event",title:"Tsunami event"}, "tsunamis"],
   [{kind:"natural-event",category:"Volcanoes"}, "volcanoes"],
   [{kind:"natural-event",category:"Wildfires"}, "wildfires"],
