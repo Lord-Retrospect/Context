@@ -39,12 +39,15 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
         self.assertNotIn('id="aircraft-query-radius"', self.html)
         self.assertNotIn('id="load-aircraft"', self.html)
         self.assertIn('id="refresh-aircraft-data"', self.html)
+        self.assertIn('id="aircraft-map-render-status"', self.html)
+        self.assertIn("aircraftPlotted", self.js)
+        self.assertIn("aircraftReturned", self.js)
         data = self.html[self.html.index('id="view-sources"'):]
         self.assertIn('id="aircraft-results-panel"', data)
 
     def test_aircraft_and_orbital_catalogues_are_on_data_page(self):
         data = self.html[self.html.index('id="view-sources"'):]
-        for name in ("aircraft-data-panel","orbital-data-panel","aircraft-live-status","aircraft-list","satellite-list","refresh-orbital-data"):
+        for name in ("aircraft-data-panel","orbital-data-panel","aircraft-live-status","aircraft-map-render-status","aircraft-list","satellite-list","refresh-orbital-data"):
             self.assertIn(name, data)
         overview = self.html[self.html.index('id="view-overview"'):self.html.index('id="view-statistics"')]
         self.assertNotIn("aircraft-results-panel", overview)

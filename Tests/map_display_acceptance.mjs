@@ -126,6 +126,7 @@ try {
   await page.waitForFunction(() => window.__contextMap?.hasImage("ctx-approved-earthquake") && window.__contextMap?.hasImage("ctx-approved-mixed-events"), null, {timeout:10000});
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.aircraft || 0) === 1, null, { timeout: 20_000 });
   assert.equal(await page.evaluate(()=>window.__contextMapDebug().aircraftPositions[0]?.lat),5.25,"Initial aircraft fixture position must render.");
+  await page.waitForFunction(()=>document.querySelector("#aircraft-map-render-status")?.textContent.includes("1 plotted / 1 returned"),null,{timeout:10000});
   await page.waitForFunction(() => !!window.__contextSatelliteModuleLoaded, null, { timeout: 10_000 });
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.satellite || 0) > 0, null, {timeout:15000});
   // Three overlapping events form a cluster at world zoom; inspect and select a record.
@@ -163,6 +164,7 @@ try {
   await page.waitForFunction(()=>document.querySelector("#aircraft-live-status")?.textContent.includes("Retaining 1 previously successful positions"),null,{timeout:10000});
   assert.equal(await page.locator("#aircraft-list .data-row").count(),1,"A provider failure must retain the last successful Data-page results.");
   assert.equal(await page.evaluate(()=>window.__contextMapDebug().feedCounts.aircraft),1,"A provider failure must retain the last successful map positions.");
+  assert.match(await page.locator("#aircraft-map-render-status").textContent(),/1 plotted \/ 1 returned/,"The Data page must distinguish retained map markers from provider-returned positions.");
   aircraftProviderFailure=false;
   await page.locator("#refresh-aircraft-data").click();
   await page.waitForFunction(()=>!document.querySelector("#aircraft-live-status")?.textContent.includes("provider unavailable"),null,{timeout:10000});
