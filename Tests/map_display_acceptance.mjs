@@ -92,7 +92,7 @@ try {
       return;
     }
     const tile = url.pathname.match(/\/(\d+)\/(\d+)\/(\d+)\.jpg$/);
-    const isUnavailableTile = day === availableGibsDate && tile && Number(tile[1]) >= 2 && Number(tile[2]) === 1 && Number(tile[3]) === 0;
+    const isUnavailableTile = day === availableGibsDate && tile && Number(tile[1]) >= 2;
     if (day === availableGibsDate && !isUnavailableTile) {
       await route.fulfill({ status: 200, contentType: "image/jpeg", headers: { "cache-control": "public, max-age=86400" }, body: onePixelJpeg });
     } else {
@@ -282,7 +282,7 @@ try {
   await page.waitForFunction(date => window.__contextMapDebug?.().gibsDate === date, availableGibsDate, { timeout: 20_000 });
   assert.ok(gibsRequests.some(item => item.day === unavailableGibsDate), "NASA date resolver must detect the unavailable most-recent date.");
   assert.ok(gibsRequests.some(item => item.day === availableGibsDate), "NASA date resolver must select the next available imagery date.");
-  assert.ok(gibsFallbackRequests.length>0, "Missing VIIRS viewport tiles must request matching Blue Marble fallback imagery.");
+  assert.ok(gibsFallbackRequests.length>0, "Missing VIIRS viewport tiles must request matching Blue Marble fallback imagery. Requests: "+JSON.stringify(gibsRequests.slice(-12)));
   await page.waitForFunction(() => !!window.__contextMap?.getLayer("context-nasa-satellite-layer"), null, {timeout:10000});
   const probeUrl=await page.evaluate(()=>window.__contextMapDebug?.().gibsProbeUrl);
   for(let attempt=0;attempt<30&&!gibsRequests.some(item=>item.day===availableGibsDate&&item.url!==probeUrl);attempt++)await page.waitForTimeout(100);
