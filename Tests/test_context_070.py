@@ -13,9 +13,9 @@ class Context070MapControlAndLayerTests(unittest.TestCase):
         cls.server = (APP / "server.py").read_text(encoding="utf-8")
 
     def test_release_identity(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.2")
-        self.assertIn("<title>Context 0.8.2 — OSINT</title>", self.html)
-        self.assertIn('"version": "0.8.2"', self.server)
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.3")
+        self.assertIn("<title>Context 0.8.3 — OSINT</title>", self.html)
+        self.assertIn('"version": "0.8.3"', self.server)
 
     def test_style_orientation_and_overlay_are_separate_single_choice_controls(self):
         self.assertIn('id="map-style"', self.html)
