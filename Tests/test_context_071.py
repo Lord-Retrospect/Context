@@ -53,6 +53,13 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
         self.assertNotIn("aircraft-results-panel", overview)
         self.assertNotIn("satellite-results-panel", overview)
 
+    def test_map_feature_rendering_does_not_wait_for_all_tiles(self):
+        start = self.js.index("function renderMapMarkers()")
+        end = self.js.index("function renderMapLegend()", start)
+        renderer = self.js[start:end]
+        self.assertIn("mapStyleReady(state.map.instance)", renderer)
+        self.assertNotIn("isStyleLoaded()", renderer)
+
     def test_satellite_basemap_and_overlay_choices_are_separate(self):
         styles = self.html[self.html.index('id="map-style"'):self.html.index('id="map-orientation"')]
         overlays = self.html[self.html.index('id="map-overlay"'):self.html.index('id="map-language"')]
