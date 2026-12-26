@@ -27,6 +27,8 @@ class Context086AcceptanceTests(unittest.TestCase):
         self.assertIn("function applyDashboardLayout()", self.js)
         apply = self.js[self.js.index("function applyDashboardLayout()"):self.js.index("function saveDashboardLayout()")]
         self.assertIn("hasSaved", apply)
+        self.assertIn("if(!hasSaved||version==='045')LOCAL.setItem('context.dashboardLayoutVersion','046')", apply)
+        self.assertNotIn("if(version!=='046')", apply)
         self.assertNotIn("order.splice(0,order.length,...defaultDashboardOrder())", apply)
         self.assertIn("context.dashboardLayoutVersion','046'", apply)
         self.assertIn("window.innerHeight*.8", self.js)
