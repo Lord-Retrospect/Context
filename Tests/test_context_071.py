@@ -66,6 +66,13 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
         self.assertIn("function changeMapLanguage(language)", self.js)
         self.assertIn("scrollIntoView({behavior:'smooth',block:'center'})", self.js)
 
+    def test_deferred_infrastructure_cache_is_preserved(self):
+        preserve = self.js[self.js.index("async function preserveDeferredInfrastructureCache()"):self.js.index("async function restoreInfrastructureCache()")]
+        self.assertNotIn(".delete(", preserve)
+        self.assertNotIn("indexedDB", preserve)
+        self.assertNotIn("LOCAL.removeItem", preserve)
+        self.assertIn("context.0.7.1.infrastructure-cache-preserved", preserve)
+
     def test_cache_database_is_not_deleted_or_reset(self):
         self.assertIn("context-local-cache-v1", self.js)
         self.assertIn("CACHE_STORE='datasets'", self.js)

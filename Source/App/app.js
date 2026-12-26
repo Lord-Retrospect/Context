@@ -546,38 +546,20 @@ function removeDeferredInfrastructureMapLayers(){
  }
  state.infrastructure={};state.infraTileCache={};
 }
-async function clearDeferredInfrastructureCache(){
+async function preserveDeferredInfrastructureCache(){
  if(MVP_INFRASTRUCTURE_ENABLED)return{removed:0,skipped:true};
- const marker='context.0.6.infrastructure-cache-cleanup',alreadyComplete=LOCAL.getItem(marker)==='complete';
- let removed=0;
- if(!alreadyComplete){
-  const db=await openCacheDB();
-  try{
-   const rows=await new Promise((resolve,reject)=>{const request=db.transaction(CACHE_STORE).objectStore(CACHE_STORE).getAll();request.onsuccess=()=>resolve(request.result||[]);request.onerror=()=>reject(request.error);});
-   const staleKeys=rows.filter(row=>{const parts=String(row.key||'').split(':');return parts[0]==='infra'&&parts.length>=3&&INFRA_KEYS.has(parts[1]);}).map(row=>row.key);
-   if(staleKeys.length)await new Promise((resolve,reject)=>{const tx=db.transaction(CACHE_STORE,'readwrite'),store=tx.objectStore(CACHE_STORE);for(const key of staleKeys)store.delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Infrastructure cache cleanup was aborted.'));});
-   removed=staleKeys.length;
-  }finally{db.close();}
- }
+ // Keep all persistent infrastructure/geographic tile records. The core MVP only disables their display and acquisition.
  for(const key of INFRA_KEYS)state.layerEnabled[key]=false;
  persistMapSettings();
- for(const storageKey of ['context.cacheSyncRetryState','context.cacheSyncFailureDetails']){
-  const saved=safeParse(storageKey,{}),next={};
-  for(const [key,value] of Object.entries(saved)){if(![...INFRA_KEYS].some(layer=>key.startsWith(layer+':')))next[key]=value;}
-  LOCAL.setItem(storageKey,JSON.stringify(next));
- }
- const failedTasks=safeParse('context.cacheSyncFailedTasks',[]);
- LOCAL.setItem('context.cacheSyncFailedTasks',JSON.stringify(failedTasks.filter(task=>![...INFRA_KEYS].some(layer=>String(task).startsWith(layer+':')))));
- for(const key of ['context.cacheLastAttempt','context.cacheLastSync','context.cacheSyncLastResult'])LOCAL.removeItem(key);
  removeDeferredInfrastructureMapLayers();
  renderLayerControls();
  renderMapLegend();
- LOCAL.setItem(marker,'complete');
- return{removed,alreadyComplete};
+ LOCAL.setItem('context.0.7.1.infrastructure-cache-preserved','complete');
+ return{removed:0,preserved:true};
 }
 async function restoreInfrastructureCache(){
  // 0.6 removes only the obsolete infrastructure dataset records; raster and core-feed caches remain intact.
- if(!MVP_INFRASTRUCTURE_ENABLED){try{const result=await clearDeferredInfrastructureCache();if(result.removed)console.info('Removed deferred infrastructure cache records:',result.removed);}catch(error){console.error('Deferred infrastructure cache cleanup failed:',error);notify('Could not complete the one-time infrastructure cache cleanup. See diagnostics.');}await updateCacheStatus();return;}
+ if(!MVP_INFRASTRUCTURE_ENABLED){try{await preserveDeferredInfrastructureCache();console.info('Deferred infrastructure cache records preserved; acquisition remains disabled.');}catch(error){console.error('Deferred infrastructure cache preservation failed:',error);notify('Could not preserve deferred infrastructure cache state. See diagnostics.');}await updateCacheStatus();return;}
  const records=await cacheAll(),groups={};for(const record of records){if(!String(record.key||'').startsWith('infra:')||!record.value?.geojson)continue;const parts=record.key.split(':');const key=parts[1],tileKey=parts.slice(2).join(':');if(!INFRA_KEYS.has(key))continue;(groups[key]??=[]).push({tileKey,fc:record.value.geojson,savedAt:record.savedAt||0});}
  for(const [key,rows] of Object.entries(groups)){state.infraTileCache[key]={};for(const row of rows)state.infraTileCache[key][row.tileKey]=row.fc;const byId=new Map();for(const row of rows)for(const f of row.fc.features||[]){const p=f.properties||{};byId.set(`${p.osm_type||''}:${p.osm_id||JSON.stringify(f.geometry).slice(0,120)}`,f);}state.infrastructure[key]={type:'FeatureCollection',features:[...byId.values()]};if(state.layerEnabled[key]&&state.map.loaded)addInfrastructureLayers(key,state.infrastructure[key]);}
  await updateCacheStatus();
