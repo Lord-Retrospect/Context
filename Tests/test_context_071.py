@@ -92,6 +92,8 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
         self.assertIn("const defaultSpans={map:9,'map-controls':3", self.js)
         self.assertIn("const span={map:9,'map-controls':3", self.js)
         self.assertIn(".map-controls-panel{width:100%;max-width:none", (APP / "styles.css").read_text(encoding="utf-8"))
+        self.assertIn("height:var(--widget-height,auto);min-height:480px", (APP / "styles.css").read_text(encoding="utf-8"))
+        self.assertIn("counterpart.style.setProperty('--widget-height'", self.js)
         self.assertIn("grid-auto-flow:row dense", (APP / "styles.css").read_text(encoding="utf-8"))
 
     def test_072_aircraft_viewport_plan_is_zoom_aware_and_bounded(self):
