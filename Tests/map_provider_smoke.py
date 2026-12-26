@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "dist" / "map-provider-checks.json"
-USER_AGENT = "ContextLocal/0.8.0 (map provider compatibility smoke test)"
+USER_AGENT = "ContextLocal/0.8.1 (map provider compatibility smoke test)"
 STYLES = {
     "dark": "https://tiles.openfreemap.org/styles/dark",
     "standard": "https://tiles.openfreemap.org/styles/liberty",
@@ -120,22 +120,63 @@ if base_style:
 
 today = datetime.now(timezone.utc).date()
 nasa_wmts_base = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/"
+nasa_layer = "VIIRS_SNPP_CorrectedReflectance_TrueColor"
+nasa_matrix = "GoogleMapsCompatible_Level9"
+nasa_start = (today - timedelta(days=60)).isoformat()
+nasa_end = today.isoformat()
+nasa_domain_url = f"{nasa_wmts_base}1.0.0/{nasa_layer}/default/{nasa_matrix}/all/{nasa_start}--{nasa_end}.xml"
+nasa_available_dates = []
+
+def check_nasa_time_domain():
+    import xml.etree.ElementTree as ET
+    status, mime, _, data = fetch(nasa_domain_url, "application/xml,text/xml,*/*;q=0.8")
+    if status != 200 or not data or "xml" not in mime.lower():
+        raise RuntimeError(f"expected WMTS DescribeDomains XML; received HTTP {status}, {mime}")
+    root = ET.fromstring(data)
+    domains = [node.text.strip() for node in root.iter()
+               if node.tag.rsplit("}", 1)[-1] == "Domain" and node.text and node.text.strip()]
+    dates = set()
+    for domain in domains:
+        for period in domain.split(","):
+            parts = period.strip().split("/")
+            if len(parts) == 3 and parts[2].upper() == "P1D":
+                try:
+                    cursor = datetime.fromisoformat(parts[0]).date()
+                    finish = datetime.fromisoformat(parts[1]).date()
+                    while cursor <= finish and len(dates) < 90:
+                        dates.add(cursor.isoformat())
+                        cursor += timedelta(days=1)
+                except ValueError:
+                    continue
+            elif len(parts) == 1:
+                try:
+                    dates.add(datetime.fromisoformat(parts[0]).date().isoformat())
+                except ValueError:
+                    continue
+    nasa_available_dates[:] = sorted((d for d in dates if d <= today.isoformat()), reverse=True)
+    if not nasa_available_dates:
+        raise RuntimeError("NASA DescribeDomains returned no usable VIIRS dates in the requested 60-day window.")
+    return status, mime, f"{len(nasa_available_dates)} available daily dates; latest {nasa_available_dates[0]}"
+
+record("overlay:NASA GIBS VIIRS temporal domain", nasa_domain_url, check_nasa_time_domain)
+
 def check_nasa_overlay():
     errors = []
-    layer = "VIIRS_SNPP_CorrectedReflectance_TrueColor"
-    for offset in range(1, 8):
-        day = (today - timedelta(days=offset)).isoformat()
-        url = nasa_wmts_base + layer + "/default/" + day + "/GoogleMapsCompatible_Level9/0/0/0.jpg"
+    # The map opens over the eastern Atlantic/Africa; probe a valid zoom-one tile
+    # in that view, not the invalid/fragile zoom-zero world tile.
+    tile_path = f"{nasa_matrix}/1/0/1.jpg"
+    for day in nasa_available_dates[:14]:
+        url = f"{nasa_wmts_base}{nasa_layer}/default/{day}/{tile_path}"
         try:
             status, mime, _, data = fetch(url, "image/jpeg,*/*;q=0.8")
             if status == 200 and mime.lower().startswith("image/jpeg") and data:
-                return status, mime, f"{len(data)} bytes; NASA GIBS VIIRS WMTS tile; imagery date {day}"
+                return status, mime, f"{len(data)} bytes; NASA GIBS VIIRS imagery for advertised date {day}; zoom-one viewport tile"
             errors.append(f"{url}: HTTP {status} {mime}")
         except Exception as exc:
             errors.append(f"{url}: {exc}")
     fallback_urls = [
-        (nasa_wmts_base + layer + "/default/default/GoogleMapsCompatible_Level9/0/0/0.jpg", "VIIRS default date"),
-        (nasa_wmts_base + "BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/0/0/0.jpeg", "Blue Marble static fallback"),
+        (f"{nasa_wmts_base}{nasa_layer}/default/default/{tile_path}", "VIIRS default date"),
+        (f"{nasa_wmts_base}BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/1/0/1.jpeg", "Blue Marble static fallback"),
     ]
     for url, label in fallback_urls:
         try:
