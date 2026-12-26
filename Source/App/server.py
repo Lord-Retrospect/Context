@@ -812,7 +812,7 @@ def _parse_celestrak_omm_csv(raw: bytes, group: str) -> list[dict[str, Any]]:
 
 def load_satellite_group(group: str = "stations") -> dict[str, Any]:
     group = (group or "stations").strip().lower()
-    if group not in {"stations", "visual", "communications", "weather", "navigation", "gnss", "scientific", "science", "military", "resource", "earth-resources", "sar", "science", "geodetic", "education", "cubesat", "geo", "starlink", "oneweb", "kuiper", "qianfan", "hulianwang", "iridium-next", "orbcomm", "globalstar", "intelsat", "ses", "eutelsat", "telesat", "other-comm", "experimental"}:
+    if group not in {"stations", "visual", "communications", "weather", "navigation", "gnss", "scientific", "science", "military", "resource", "sar", "sarsat", "argos", "planet", "spire", "tdrss", "science", "geodetic", "education", "cubesat", "geo", "starlink", "oneweb", "kuiper", "qianfan", "hulianwang", "iridium-next", "orbcomm", "globalstar", "intelsat", "ses", "eutelsat", "telesat", "other-comm", "experimental"}:
         raise ValueError("Unsupported CelesTrak orbital group.")
     cache_path = CELESTRAK_CACHE_DIR / f"{group}.json"
     now = time.time()
