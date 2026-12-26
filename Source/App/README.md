@@ -18,18 +18,23 @@ It does not clear the browser cache, reset IndexedDB, delete map tiles, remove N
 
 Do not manually clear site data and do not run a full-world synchronisation during this upgrade. If the selective migration reports an error, retain the existing browser profile and contact the build maintainer with the browser console and local server log.
 
+## 0.8.5 map controls
+
+The Situation Map layer menu is organised as:
+
+1. **Conflict Records** — standalone selectable layer.
+2. **Terrestrial Events** — parent checkbox with 14 event-type layers: Snow, Floods, Drought, Manmade, Tsunamis, Volcanoes, Wildfires, Landslides, Earthquakes, Water Color, Dust and Haze, Severe Storms, Sea and Lake Ice, and Temperature Extremes.
+3. **Aerospace** — Aircraft and Tracked Orbital Objects, with their respective nested classifications.
+
+Parent checkboxes select or deselect their descendants. Partial selection is shown with an indeterminate checkbox. The old separate Select All / Deselect All buttons are not used.
+
+Weather alerts are grouped by event type. The information panel identifies the issuing source. Icebergs are grouped under Sea and Lake Ice. The menu uses the existing approved icons where available and new vector icons for the additional event categories.
+
+Aircraft classes include Commercial, Private, Military and Unknown. Military exposes Cargo / Transport, Bomber, Fighter, Drone and Other / Special Mission. Tracked Orbital Objects exposes Space Stations, Spacecraft and Satellites; satellite subcategories are ordered from shortest label to longest label.
+
 ## 0.6 core MVP scope
 
-Only the previously accepted core layers appear in the Situation Map controls:
-
-- Events: earthquakes, natural events, conflict records and global weather events.
-- Aircraft & Space: aircraft and tracked orbital objects.
-- Space Station Finder and Point Weather remain available.
-- The map visibility footer remains independent of the Data Synchronization window.
-- Currency and Commodities remain feature-complete as accepted in the preceding candidate.
-- Statistics retains the chart interaction, axis and geography-brief improvements.
-
-Infrastructure controls are removed from the core MVP interface. Infrastructure acquisition remains disabled. The implementation and priority research are retained for later, incremental reintroduction after core MVP acceptance.
+The core MVP retains the Situation Map, map visibility controls, Space Station Finder, Point Weather, currency, commodities, statistics and other previously accepted application views. Infrastructure controls remain outside the core MVP interface; infrastructure acquisition remains disabled. Existing infrastructure implementation and cached records are retained for later incremental reintroduction after core MVP acceptance.
 
 ## Validation status
 
