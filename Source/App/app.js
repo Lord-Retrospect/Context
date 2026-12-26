@@ -297,7 +297,7 @@ function classifyOrbitalObject(item){
  if(/\b(GOES|NOAA|METOP|FENGYUN|HIMAWARI|METEOR|WEATHER|GPM|JPSS|SUOMI NPP|EARTH OBSERV|LANDSAT|SENTINEL|WORLDVIEW|PLEIADES|RADARSAT|SAR)\b/.test(n)||g==='weather'||g==='resource')return'weather';
  if(/\b(STARLINK|ONEWEB|KUIPER|IRIDIUM|GLOBALSTAR|INMARSAT|INTELSAT|SES |EUTELSAT|COMMUNICATION|COMSAT|QIANFAN)\b/.test(n)||g==='communications'||['geo','starlink','oneweb','kuiper','qianfan','iridium-next','orbcomm','globalstar','intelsat','ses','eutelsat','telesat','other-comm'].includes(g))return'communications';
  if(/\b(DUPLEX|HUBBLE|JWST|WEBB|TESS|KEPLER|CHANDRA|XMM NEWTON|HAYABUSA|OSIRIS REX|SCIENCE|EXPERIMENT|CUBESAT|TECHNOLOGY|DEMO)\b/.test(n)||g==='science'||g==='scientific'||g==='cubesat')return'science';
- if(/\b(NROL|USA \d|MILITARY|CLASSIFIED|)\b/.test(n)||g==='military')return'military';
+ if(/\b(NROL|USA \d|MILITARY|CLASSIFIED)\b/.test(n)||g==='military')return'military';
  return'other';
 }
 function markerKind(item){if(item.kind==='aircraft')return classifyAircraft(item);if(item.kind==='satellite'){const c=classifyOrbitalObject(item);return c==='stations'?'space-station':c==='spacecraft'?'spacecraft':c==='communications'?'satellite-communications':c==='weather'?'satellite-weather':c==='navigation'?'satellite-navigation':c==='science'?'satellite-science':c==='military'?'satellite-military':'satellite-other';}if(item.kind==='natural-event'){const c=String(item.category||item.event_type||item.eventType||item.type||'').toLowerCase();if(c.includes('fire'))return'wildfire';if(c.includes('flood'))return'flood';if(c.includes('volcan'))return'volcano';return'natural-event';}return item.kind;}
