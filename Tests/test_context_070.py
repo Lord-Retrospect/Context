@@ -46,7 +46,7 @@ class Context070MapControlAndLayerTests(unittest.TestCase):
 
     def test_event_individual_markers_are_visible_and_clickable_after_cluster_zoom(self):
         self.assertIn("clusterMaxZoom:6", self.js)
-        self.assertIn("'circle-radius':['interpolate',['linear'],['zoom'],5,2.5,8,4,13,5.5,18,7]", self.js)
+        self.assertIn("'icon-size':['interpolate',['linear'],['zoom'],1,.34,3,.42,6,.60,10,.78,15,.95]", self.js)
         self.assertIn("'icon-allow-overlap':true,'icon-ignore-placement':true", self.js)
         self.assertIn("context-event-cluster-count", self.js)
         self.assertIn("context-asset-cluster-count", self.js)
