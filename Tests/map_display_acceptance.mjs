@@ -202,6 +202,7 @@ try {
   aircraftProviderFailure=true;
   await page.locator("#refresh-aircraft-data").click();
   await page.waitForFunction(()=>document.querySelector("#aircraft-live-status")?.textContent.includes("Retaining 1 recent aircraft positions"),null,{timeout:10000});
+  await page.waitForFunction(()=>/1 plotted \/ 0 returned/.test(document.querySelector("#aircraft-map-render-status")?.textContent||""),null,{timeout:10000});
   assert.equal(await page.locator("#aircraft-list .data-row").count(),1,"A provider failure must retain the last successful Data-page results.");
   assert.equal(await page.evaluate(()=>window.__contextMapDebug().feedCounts.aircraft),1,"A provider failure must retain the last successful map positions.");
   assert.match(await page.locator("#aircraft-map-render-status").textContent(),/1 plotted \/ 0 returned/,"The Data page must distinguish retained map markers from fresh provider-returned positions.");
