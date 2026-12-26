@@ -1,8 +1,8 @@
-# Context 0.8.3 — OSINT
+# Context 0.8.4 — OSINT
 
 ## Windows launch
 1. Stop any running Context server before upgrading.
-2. Extract the complete Context_0.8.3 folder to a new directory.
+2. Extract the complete Context_0.8.4 folder to a new directory.
 3. Copy your existing installation's data directory into the new folder. Do not overwrite your existing SQLite database or other user data with package contents.
 4. Run START.bat.
 5. Keep the terminal open while using Context.
@@ -12,7 +12,7 @@ The application continues to use http://127.0.0.1:8787. Keep the same Edge brows
 
 ## Historical 0.6.0 cache migration
 
-The 0.8.3 candidate preserves existing IndexedDB infrastructure vector records, geographic tiles, raster imagery, map styles and local synchronisation history. Infrastructure display and acquisition are deferred in the core MVP, but cached records are retained for future activation. No IndexedDB records are deleted during the 0.8.3 startup path.
+The 0.8.4 candidate preserves existing IndexedDB infrastructure vector records, geographic tiles, raster imagery, map styles and local synchronisation history. Infrastructure display and acquisition are deferred in the core MVP, but cached records are retained for future activation. No IndexedDB records are deleted during the 0.8.4 startup path.
 
 It does not clear the browser cache, reset IndexedDB, delete map tiles, remove NASA GIBS satellite imagery, terrain tiles, GEBCO bathymetry/elevation, or delete core event, aircraft or satellite data. It does not clear localStorage as a whole, the SQLite database, the data directory, or saved widget/layout preferences.
 
@@ -33,7 +33,7 @@ Infrastructure controls are removed from the core MVP interface. Infrastructure 
 
 ## Validation status
 
-This package is a 0.8.3 validation candidate. Consult BUILD_REPORT.md and the included acceptance register for automated results, live-provider results, unverified areas and user acceptance still pending.
+This package is a 0.8.4 validation candidate. Consult BUILD_REPORT.md and the included acceptance register for automated results, live-provider results, unverified areas and user acceptance still pending.
 
 ## Data and cache preservation
 
@@ -43,4 +43,4 @@ This package is a 0.8.3 validation candidate. Consult BUILD_REPORT.md and the in
 - Do not run a full geographic synchronisation merely to install the update.
 
 
-Application version: 0.8.3. The browser tab title and sidebar version label both display 0.8.3.
+Application version: 0.8.4. The browser tab title and sidebar version label both display 0.8.4.

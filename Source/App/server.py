@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Context 0.8.3 — local-first OSINT dashboard.
+"""Context 0.8.4 — local-first OSINT dashboard.
 
 Only Python's standard library is required. The server binds to loopback only.
 Public data sources are proxied with caching and explicit attribution metadata.
@@ -44,7 +44,7 @@ OWID_CO2_SOURCE_URL = "https://ourworldindata.org/grapher/co2"
 OWID_CO2_LOCK = threading.Lock()
 HOST = os.environ.get("CONTEXT_HOST", "127.0.0.1")
 PORT = int(os.environ.get("CONTEXT_PORT", "8787"))
-USER_AGENT = "ContextLocal/0.8.3 (personal research dashboard; local installation)"
+USER_AGENT = "ContextLocal/0.8.4 (personal research dashboard; local installation)"
 CACHE: dict[str, dict[str, Any]] = {}
 CACHE_LOCK = threading.RLock()
 DB_PATH = DATA_DIR / "context.sqlite3"
@@ -853,7 +853,8 @@ def load_satellite_group(group: str = "stations") -> dict[str, Any]:
         payload["cache_age_seconds"] = 0
         return payload
     except Exception as exc:
-        if cached_payload and isinstance(cached_payload.get("items"), list):
+        print(f"[Context CelesTrak] group={group!r} refresh_failed={type(exc).__name__}: {str(exc)[:500]}", flush=True)
+        if cached_payload and isinstance(cached_payload.get("items"), list) and cached_payload["items"]:
             age = max(0, int(now - float(cached_payload.get("fetched_at_epoch") or now)))
             out = dict(cached_payload)
             out.update(status="stale", cache="persistent-stale", cache_age_seconds=age, warning=f"CelesTrak refresh failed; retained last successful {group} catalogue: {exc}")
@@ -1760,7 +1761,7 @@ init_db()
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ContextLocal/0.8.3"
+    server_version = "ContextLocal/0.8.4"
 
     def log_message(self, fmt: str, *args):
         print(f"[{utc_now()}] {self.address_string()} {fmt % args}")
@@ -1784,7 +1785,7 @@ class Handler(BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
         try:
             if path == "/api/health":
-                self.send_json({"status": "ok", "app": "Context", "version": "0.8.3", "time": utc_now()}); return
+                self.send_json({"status": "ok", "app": "Context", "version": "0.8.4", "time": utc_now()}); return
             if path == "/api/sources":
                 self.send_json({"status": "ok", "count": len(SOURCES), "items": SOURCES}); return
             if path == "/api/earthquakes":

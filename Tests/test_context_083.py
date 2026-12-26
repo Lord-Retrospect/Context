@@ -13,11 +13,11 @@ class Context083OrbitalAndDefaultsTests(unittest.TestCase):
         cls.css = (APP / "styles.css").read_text(encoding="utf-8")
 
     def test_release_identity(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.3")
-        self.assertIn("<title>Context 0.8.3 — OSINT</title>", self.html)
-        self.assertIn('"version": "0.8.3"', self.server)
-        self.assertIn("ContextLocal/0.8.3", self.server)
-        self.assertIn("title Context 0.8.3 OSINT", (APP / "START.bat").read_text(encoding="utf-8"))
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.4")
+        self.assertIn("<title>Context 0.8.4 — OSINT</title>", self.html)
+        self.assertIn('"version": "0.8.4"', self.server)
+        self.assertIn("ContextLocal/0.8.4", self.server)
+        self.assertIn("title Context 0.8.4 OSINT", (APP / "START.bat").read_text(encoding="utf-8"))
 
     def test_requested_fresh_install_defaults_preserve_saved_choices(self):
         self.assertIn("LOCAL.getItem('context.mapStyle')||'liberty'", self.js)
