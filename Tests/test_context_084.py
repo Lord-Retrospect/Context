@@ -12,7 +12,7 @@ class Context084Tests(unittest.TestCase):
  def test_capsule(self):
   self.assertIn("ctx.shadowBlur=4",self.js);self.assertIn("ctx.createLinearGradient(0,-7,0,7)",self.js);self.assertIn("ctx-orbital-spacecraft",self.js)
  def test_nested_parent_controls(self):
-  self.assertIn("makeDetails('Terrestrial Events'",self.js);self.assertIn("makeDetails('Aerospace'",self.js);self.assertIn("state.orbitalTypes[k]=value",self.js);self.assertIn("data-layer-role",self.js);self.assertNotIn("SELECT ALL",self.js);self.assertNotIn("DESELECT ALL",self.js)
+  self.assertIn("makeDetails('Terrestrial Events'",self.js);self.assertIn("makeDetails('Aerospace'",self.js);self.assertIn("state.orbitalTypes[k]=value",self.js);self.assertIn("dataset.layerRole",self.js);self.assertNotIn("SELECT ALL",self.js);self.assertNotIn("DESELECT ALL",self.js)
  def test_native_language_default(self):
   self.assertIn("LOCAL.getItem('context.mapLanguage')||'local'",self.js);self.assertNotIn("if(!LOCAL.getItem('context.mapLanguage'))LOCAL.setItem('context.mapLanguage','en')",self.js)
  def test_coordinate_copy(self):
