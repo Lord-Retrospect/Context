@@ -8,6 +8,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -220,6 +221,30 @@ def main() -> int:
                 "valid_omm_rows": len(valid), "sample_station": valid[0].get("OBJECT_NAME"), "url": url}
 
     record("CelesTrak stations OMM CSV", check_celestrak_stations)
+
+    specialist_groups = (
+        "visual", "geo", "starlink", "oneweb", "kuiper", "qianfan", "hulianwang",
+        "iridium-next", "orbcomm", "globalstar", "intelsat", "ses", "eutelsat",
+        "telesat", "other-comm", "gnss", "weather", "earth-resources", "sar",
+        "science", "military", "cubesat",
+    )
+    for group in specialist_groups:
+        def check_celestrak_group(group=group):
+            url = "https://celestrak.org/NORAD/elements/gp.php?" + urllib.parse.urlencode({
+                "GROUP": group.upper(), "FORMAT": "JSON",
+            })
+            raw = get_bytes(url, timeout=35)
+            payload = json.loads(raw.decode("utf-8-sig"))
+            if not isinstance(payload, list):
+                raise RuntimeError("CelesTrak response was not a JSON array.")
+            valid = [row for row in payload if isinstance(row, dict)
+                     and row.get("OBJECT_NAME") and row.get("NORAD_CAT_ID") and row.get("EPOCH")]
+            if not valid:
+                raise RuntimeError("No valid OMM JSON records returned for group " + group + ".")
+            return {"group": group, "source_bytes": len(raw), "rows_returned": len(payload),
+                    "valid_omm_rows": len(valid), "sample_object": valid[0].get("OBJECT_NAME"), "url": url}
+        record("CelesTrak " + group + " OMM JSON", check_celestrak_group)
+        time.sleep(0.35)
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
