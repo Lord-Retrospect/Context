@@ -27,7 +27,7 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
         self.assertIn("'circle-radius':0,'circle-opacity':0,'circle-stroke-width':0", self.js)
 
     def test_clusters_are_category_specific_transparent_and_counted(self):
-        for source in ("context-event-cluster-earthquake","context-event-cluster-conflict","context-event-cluster-weather","context-event-cluster-wildfire","context-event-cluster-volcano","context-event-cluster-flood","context-asset-cluster-commercial","context-asset-cluster-private","context-asset-cluster-military","context-asset-cluster-unknown","context-asset-cluster-satellite","context-asset-cluster-station"):
+        for source in ("context-event-cluster-earthquake","context-event-cluster-conflict","context-event-cluster-weather","context-event-cluster-wildfire","context-event-cluster-volcano","context-event-cluster-flood","context-asset-cluster-commercial","context-asset-cluster-private","context-asset-cluster-military","context-asset-cluster-unknown","context-asset-cluster-spacecraft","context-asset-cluster-communications","context-asset-cluster-weather","context-asset-cluster-navigation","context-asset-cluster-science","context-asset-cluster-military-space","context-asset-cluster-other","context-asset-cluster-station"):
             self.assertIn(source, self.js)
         self.assertIn("'circle-opacity':0", self.js)
         self.assertIn("'circle-stroke-color':group.color", self.js)
