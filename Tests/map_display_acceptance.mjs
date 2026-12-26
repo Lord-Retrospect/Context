@@ -78,7 +78,7 @@ try {
   });
   await page.route("https://gibs.earthdata.nasa.gov/**", async route => {
     const url = new URL(route.request().url());
-    const day = url.pathname.match(/\\/default\\/(\\d{4}-\\d{2}-\\d{2})\\//)?.[1] || null;
+    const day = url.pathname.match(/\/default\/(\d{4}-\d{2}-\d{2})\//)?.[1] || null;
     gibsRequests.push({ day, url: url.href });
     if (day === availableGibsDate) {
       await route.fulfill({ status: 200, contentType: "image/jpeg", headers: { "cache-control": "public, max-age=86400" }, body: onePixelJpeg });
@@ -120,6 +120,23 @@ try {
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
   try { await page.waitForFunction(() => Number((document.querySelector("#mapped-count")?.textContent || "0").replace(/,/g, "")) > 0, null, { timeout: 20_000 }); }
   catch (error) { const diagnostics = await page.evaluate(() => ({ mapped: document.querySelector("#mapped-count")?.textContent, iconPresent: window.__contextMap?.hasImage("ctx-approved-commercial"), render: window.__contextRenderDebug, iconRegistration: window.__contextIconDiagnostics, imagePresence:["commercial","private","military","unknown","satellite","space-station","conflict","earthquake","wildfire","volcano","flood","natural-event","weather","mixed-events","mixed-assets"].map(x=>[x,window.__contextMap?.hasImage("ctx-approved-"+x)]), feeds: window.__contextMapDebug?.().feedCounts, layers: window.__contextMap?.getStyle?.().layers?.map(x=>x.id).filter(x=>x.includes("context-")) })); console.error("Map render diagnostics", JSON.stringify(diagnostics)); console.error("Browser errors", JSON.stringify({pageErrors,consoleErrors,failedRequests:failedRequests.slice(-15)})); throw error; }
+  const dashboardGeometry=await page.evaluate(()=>{const map=document.querySelector('[data-widget-id="map"]').getBoundingClientRect(),controls=document.querySelector('[data-widget-id="map-controls"]').getBoundingClientRect(),workspace=document.querySelector('#dashboard-workspace').getBoundingClientRect();return{map:{left:map.left,right:map.right,width:map.width},controls:{left:controls.left,right:controls.right,width:controls.width},workspace:{right:workspace.right}};});
+  assert.ok(dashboardGeometry.controls.right>=dashboardGeometry.workspace.right-3,"Map Configuration must sit at the right edge of the dashboard.");
+  assert.ok(Math.abs(dashboardGeometry.map.right-dashboardGeometry.controls.left)<18,"Map and controls must occupy adjacent columns without a blank gap.");
+  assert.ok(dashboardGeometry.map.width>dashboardGeometry.controls.width*2,"The map must receive the majority of the available width.");
+  assert.equal(await page.locator("#map-orientation option[value='default']").textContent(),"Flat","Orientation label must read Flat.");
+  const clusterKeys=await page.evaluate(()=>[
+    window.__contextClusterGroupKey({kind:"conflict-event"}),
+    window.__contextClusterGroupKey({kind:"weather-alert"}),
+    window.__contextClusterGroupKey({kind:"aircraft",operator:"Example Airlines",callsign:"EX123"}),
+    window.__contextClusterGroupKey({kind:"aircraft",military_flag:true,aircraft_type:"F16"}),
+    window.__contextClusterGroupKey({kind:"satellite",name:"ISS (ZARYA)",group:"stations"}),
+    window.__contextClusterGroupKey({kind:"satellite",name:"TEST SATELLITE"})
+  ]);
+  assert.deepEqual(clusterKeys,["conflict","weather","aircraft-commercial","aircraft-military","space-station","satellite"],"Different event and asset categories must map to independent cluster sources.");
+  const viewportPlan=await page.evaluate(()=>window.__contextAircraftViewportPlan(window.__contextMap.getBounds(),{lat:5,lon:18},2));
+  assert.equal(viewportPlan.length,9,"Global aircraft view must sample a 3x3 set of bounded viewport areas.");
+  assert.ok(viewportPlan.every(point=>point.radius===250),"Every ADS-B query area must remain within the 250 NM provider limit.");
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.earthquake || 0) > 0, null, { timeout: 20_000 });
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.earthquake || 0) === 3, null, { timeout: 20_000 });
   await page.waitForFunction(() => document.querySelectorAll("#map-legend .map-legend-approved-icon").length > 0, null, {timeout:10000});
@@ -131,7 +148,7 @@ try {
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.satellite || 0) > 0, null, {timeout:15000});
   // Three overlapping events form a cluster at world zoom; inspect and select a record.
   await page.waitForFunction(() => { const map=window.__contextMap; const p=map.project([18.201,5.201]); return map.queryRenderedFeatures(p,{layers:["context-event-cluster-earthquake-circles"]}).some(f=>f.properties.point_count===3); }, null, {timeout:10000});
-  const clusterPoint = await page.evaluate(() => { const map=window.__contextMap; const p=map.project([18.201,5.201]); const f=map.queryRenderedFeatures(p,{layers:["context-event-cluster-earthquake-circles"]})[0]; const countLabel=map.queryRenderedFeatures(p,{layers:["context-event-cluster-earthquake-count"]})[0]; const icon=map.queryRenderedFeatures({x:p.x,y:p.y-6},{layers:["context-event-cluster-earthquake-icon"]})[0]; return f?{x:p.x,y:p.y,count:f.properties.point_count,countLabel:!!countLabel,icon:!!icon}:null; });
+  const clusterPoint = await page.evaluate(() => { const map=window.__contextMap; const p=map.project([18.201,5.201]); const f=map.queryRenderedFeatures(p,{layers:["context-event-cluster-earthquake-icon"]})[0]; const countLabel=map.queryRenderedFeatures({x:p.x,y:p.y+10},{layers:["context-event-cluster-earthquake-count"]})[0]; const icon=f; return f?{x:p.x,y:p.y,count:f.properties.point_count,countLabel:!!countLabel,icon:!!icon}:null; });
   assert.ok(clusterPoint && clusterPoint.count===3 && clusterPoint.countLabel && clusterPoint.icon, "The event cluster must contain its approved icon and count label at world zoom.");
   assert.equal(await page.evaluate(()=>window.__contextMap.getPaintProperty("context-event-cluster-earthquake-circles","circle-opacity")),0,"Cluster interiors must be transparent.");
   assert.equal(await page.evaluate(()=>window.__contextMap.getPaintProperty("context-event-cluster-earthquake-circles","circle-stroke-color")),"#e3a445","Cluster outlines must use their category colour.");
@@ -156,6 +173,9 @@ try {
   await page.waitForFunction(()=>window.__contextMapDebug?.().aircraftLastQuery?.lon>19,null,{timeout:10000});
   assert.ok(aircraftFetches>=10,"Moving and zooming the map must issue multiple bounded ADS-B area requests.");
   assert.ok(await page.evaluate(()=>window.__contextMapDebug().aircraftPositions.length)>=1,"Aircraft positions must remain present when zooming out.");
+  await page.evaluate(()=>window.__contextMap.easeTo({center:[20,5],zoom:2,duration:0}));
+  await page.waitForFunction(()=>window.__contextMapDebug?.().aircraftLastQuery?.areas?.length===9,null,{timeout:15000});
+  assert.equal(await page.evaluate(()=>window.__contextMapDebug().aircraftPositions.length),1,"Zooming out must retain the last successful aircraft positions.");
   assert.ok(await page.evaluate(()=>window.__contextMapDebug().aircraftLastQuery.radius)>=25 && await page.evaluate(()=>window.__contextMapDebug().aircraftLastQuery.radius)<=250,"Viewport-derived aircraft query radius must remain within provider limits.");
   assert.equal(await page.evaluate(()=>window.__contextMapDebug().aircraftPositions[0]?.lat),5.35,"The refreshed aircraft position must replace the previous coordinates.");
   await page.evaluate(()=>window.__contextMap.easeTo({center:[20,5],zoom:9,duration:0}));
