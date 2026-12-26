@@ -11,9 +11,9 @@ class Context063SituationMapTests(unittest.TestCase):
         cls.html = (APP / "index.html").read_text(encoding="utf-8")
 
     def test_all_version_surfaces_are_065(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.7.0")
-        self.assertIn("<title>Context 0.7.0 — OSINT</title>", self.html)
-        self.assertIn("CONTEXT 0.7.0", self.html)
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.7.1")
+        self.assertIn("<title>Context 0.7.1 — OSINT</title>", self.html)
+        self.assertIn("CONTEXT 0.7.1", self.html)
 
     def test_3d_uses_valid_base_style(self):
         self.assertNotIn("'3d':'https://tiles.openfreemap.org/styles/liberty'", self.js)
@@ -25,7 +25,7 @@ class Context063SituationMapTests(unittest.TestCase):
     def test_style_changes_are_serialised(self):
         self.assertIn("let mapStyleTransition=Promise.resolve()", self.js)
         self.assertIn("mapStyleTransition=mapStyleTransition.catch", self.js)
-        self.assertIn("m.setStyle(MAP_STYLES[style],{diff:false})", self.js)
+        self.assertIn("m.setStyle(MAP_STYLES[baseStyle],{diff:true})", self.js)
 
     def test_dem_sources_are_separate(self):
         start = self.js.index("function addRasterOverlays(){")
