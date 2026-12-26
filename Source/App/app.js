@@ -288,18 +288,19 @@ const APPROVED_MAP_ICON_INDEX={aircraftCommercial:0,aircraftPrivate:1,aircraftMi
 function registerApprovedMapIcons(){
  const m=state.map.instance;if(!mapStyleReady(m))return Promise.resolve(false);
  if(approvedMapIconAtlasPromise)return approvedMapIconAtlasPromise;
+ window.__contextIconDiagnostics={status:'loading',added:[],error:null};
  approvedMapIconAtlasPromise=new Promise(resolve=>{
   const image=new Image();image.onload=()=>{
    try{
     const canvas=document.createElement('canvas');canvas.width=160;canvas.height=96;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
     const names=['commercial','private','military','unknown','satellite','space-station','conflict','earthquake','wildfire','volcano','flood','natural-event','weather'];
-    names.forEach((name,index)=>{const pixels=ctx.getImageData((index%5)*32,Math.floor(index/5)*32,32,32);const id='ctx-approved-'+name;if(!m.hasImage(id))m.addImage(id,pixels,{pixelRatio:1});});
+    names.forEach((name,index)=>{const pixels=ctx.getImageData((index%5)*32,Math.floor(index/5)*32,32,32);const id='ctx-approved-'+name;if(!m.hasImage(id))m.addImage(id,pixels,{pixelRatio:1});window.__contextIconDiagnostics.added.push(id);});window.__contextIconDiagnostics.status='individual-icons-added';
     const mixed=(id,parts)=>{const c=document.createElement('canvas');c.width=32;c.height=32;const x=c.getContext('2d');for(const [idx,dx,dy] of parts)x.drawImage(image,(idx%5)*32,Math.floor(idx/5)*32,32,32,dx,dy,16,16);if(!m.hasImage(id))m.addImage(id,x.getImageData(0,0,32,32),{pixelRatio:1});};
     mixed('ctx-approved-mixed-events',[[7,0,0],[6,16,0],[8,0,16],[10,16,16]]);
     mixed('ctx-approved-mixed-assets',[[0,0,0],[2,16,0],[4,0,16],[5,16,16]]);
-    resolve(true);
-   }catch(error){console.warn('Approved icon atlas registration failed',error);resolve(false);}
-  };image.onerror=()=>{approvedMapIconAtlasPromise=null;console.warn('Approved icon atlas could not be loaded.');resolve(false);};image.src='/assets/context-map-icons.png';
+    window.__contextIconDiagnostics.status='complete';resolve(true);
+   }catch(error){window.__contextIconDiagnostics.status='failed';window.__contextIconDiagnostics.error=error?.stack||String(error);console.warn('Approved icon atlas registration failed',error);resolve(false);}
+  };image.onerror=()=>{window.__contextIconDiagnostics.status='image-error';approvedMapIconAtlasPromise=null;console.warn('Approved icon atlas could not be loaded.');resolve(false);};image.src='/assets/context-map-icons.png';
  });
  return approvedMapIconAtlasPromise;
 }
