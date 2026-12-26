@@ -78,7 +78,7 @@ class Context087AcceptanceTests(unittest.TestCase):
         self.assertIn("LOCAL.getItem('context.mapLanguage')||'en'", self.js)
         self.assertNotIn("LOCAL.getItem('context.mapLanguage')||'local'", self.js)
         self.assertIn("map.once('idle',()=>{if(map===state.map.instance)applyMapLanguage();});", self.js)
-        self.assertIn('<option value="en">English</option>', self.html)
+        self.assertIn('<option value="en" selected>English</option>', self.html)
 
     def test_cache_preservation_and_responsive_headers(self):
         self.assertIn("preserveDeferredInfrastructureCache", self.js)
