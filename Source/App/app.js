@@ -386,6 +386,7 @@ function renderMapMarkers(){
   if(!state.map.markerRenderRetryScheduled){state.map.markerRenderRetryScheduled=true;m.once('idle',()=>{state.map.markerRenderRetryScheduled=false;renderMap();});}
   return;
  }
+ if(!m.hasImage('ctx-approved-commercial')){if(!state.map.approvedIconRetryScheduled){state.map.approvedIconRetryScheduled=true;registerApprovedMapIcons().finally(()=>{state.map.approvedIconRetryScheduled=false;if(state.map.instance===m&&mapStyleReady(m))renderMap();});}return;}
  ensureMapFeatureLayers();const liveItems=Object.values(state.feeds).flat();
  for(const item of liveItems){if(isPinned(item))state.pinnedAssetData[assetKey(item)]={...item,_pinnedSnapshot:true,_stalePin:false};}
  LOCAL.setItem('context.pinnedAssetData',JSON.stringify(state.pinnedAssetData));
