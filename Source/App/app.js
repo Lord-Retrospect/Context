@@ -187,7 +187,7 @@ const state = {
   map:{lat:5,lon:18,zoom:2,mode:'pan',instance:null,markers:[],loaded:false,markerRenderRetryScheduled:false,style:'liberty',styleRequestSeq:0,styleDefinitionReady:false,pre3dPitch:null,viewMode:'default',threeDBuildingsStatus:'not loaded',language:'local',satellite:safeParse('context.satelliteImagery',false),gibsDate:null,gibsProbeUrl:null,satelliteOverlayError:null,terrain:safeParse('context.terrain',false),bathymetry:safeParse('context.bathymetry',false),globe:false,drawStart:null,previewCircle:null},
   circles:safeParse('context.circles',[]),lastMapPoint:{lat:5,lon:18},
   activeEventTab:'conflict-event',eventTabs:safeParse('context.eventTabs',[{key:'conflict-event',visible:true},{key:'earthquake',visible:true},{key:'weather-alert',visible:true},{key:'natural-event',visible:true},{key:'aircraft',visible:true},{key:'satellite',visible:true}]),
-  loaded:{core:false,conflicts:false,satellites:false,satelliteVisual:false,aircraft:false,countries:false,bitcoin:false,crypto:false,fx:false,commodities:false}, pinnedAssets:safeParse('context.pinnedAssets',[]), pinnedAssetData:safeParse('context.pinnedAssetData',{}), onlyPinned:safeParse('context.onlyPinned',false), aircraftFilters:safeParse('context.aircraftFilters',{commercial:true,private:true,military:true,unknown:true}),militaryAircraftFilters:safeParse('context.militaryAircraftFilters',{cargo:true,bomber:true,fighter:true,drone:true,other:true}), aircraftRefreshInFlight:false,aircraftRefreshPending:false,aircraftLastReturnedCount:0, aircraftLastQuery:null, aircraftRefreshFailures:0, aircraftNextRefreshAt:0, orbitalTypes:(()=>{const saved=safeParse('context.orbitalTypes',{}),legacySatellite=saved.satellites!==undefined?!!saved.satellites:true;return{stations:saved.stations!==undefined?!!saved.stations:true,spacecraft:saved.spacecraft!==undefined?!!saved.spacecraft:legacySatellite,communications:saved.communications!==undefined?!!saved.communications:legacySatellite,weather:saved.weather!==undefined?!!saved.weather:legacySatellite,navigation:saved.navigation!==undefined?!!saved.navigation:legacySatellite,science:saved.science!==undefined?!!saved.science:legacySatellite,military:saved.military!==undefined?!!saved.military:legacySatellite,other:saved.other!==undefined?!!saved.other:legacySatellite,...saved};})(), stationFinderOpen:false, aircraftFinderMode:'space', trackedAssetKey:LOCAL.getItem('context.trackedAssetKey')||null
+  loaded:{core:false,conflicts:false,satellites:false,satelliteVisual:false,aircraft:false,countries:false,bitcoin:false,crypto:false,fx:false,commodities:false}, pinnedAssets:safeParse('context.pinnedAssets',[]), pinnedAssetData:safeParse('context.pinnedAssetData',{}), onlyPinned:safeParse('context.onlyPinned',false), aircraftFilters:safeParse('context.aircraftFilters',{commercial:true,private:true,military:true,unknown:true}),militaryAircraftFilters:(()=>{const saved=safeParse('context.militaryAircraftFilters',null),legacy=safeParse('context.aircraftFilters',{commercial:true,private:true,military:true,unknown:true});return saved||{cargo:legacy.military!==false,bomber:legacy.military!==false,fighter:legacy.military!==false,drone:legacy.military!==false,other:legacy.military!==false};})(), aircraftRefreshInFlight:false,aircraftRefreshPending:false,aircraftLastReturnedCount:0, aircraftLastQuery:null, aircraftRefreshFailures:0, aircraftNextRefreshAt:0, orbitalTypes:(()=>{const saved=safeParse('context.orbitalTypes',{}),legacySatellite=saved.satellites!==undefined?!!saved.satellites:true;return{stations:saved.stations!==undefined?!!saved.stations:true,spacecraft:saved.spacecraft!==undefined?!!saved.spacecraft:legacySatellite,communications:saved.communications!==undefined?!!saved.communications:legacySatellite,weather:saved.weather!==undefined?!!saved.weather:legacySatellite,navigation:saved.navigation!==undefined?!!saved.navigation:legacySatellite,science:saved.science!==undefined?!!saved.science:legacySatellite,military:saved.military!==undefined?!!saved.military:legacySatellite,other:saved.other!==undefined?!!saved.other:legacySatellite,...saved};})(), stationFinderOpen:false, aircraftFinderMode:'space', trackedAssetKey:LOCAL.getItem('context.trackedAssetKey')||null
 };
 const savedLayerEnabled=safeParse('context.layerEnabled',{});
 const legacyTerrestrialDefault=savedLayerEnabled['natural-event']??savedLayerEnabled['weather-alert']??true;
@@ -332,22 +332,24 @@ function classifyOrbitalObject(item){
 function terrestrialEventLayer(item){
  if(item?.kind==='earthquake')return'earthquakes';
  if(!['natural-event','weather-alert'].includes(item?.kind))return null;
+ const categoryCode=String(item.category||item.event_type||item.eventType||'').trim().toUpperCase();
+ if(categoryCode==='EQ')return'earthquakes';if(categoryCode==='TS')return'tsunamis';if(categoryCode==='FL')return'floods';if(categoryCode==='DR')return'drought';if(categoryCode==='WF')return'wildfires';if(categoryCode==='VO')return'volcanoes';if(categoryCode==='TC')return'severe-storms';
  const raw=[item.category,item.event_type,item.eventType,item.type,item.title,item.headline,item.description].filter(Boolean).join(' ').toLowerCase().replace(/[_-]+/g,' ');
  const has=pattern=>pattern.test(raw);
- if(has(/\\b(earthquake|seismic|aftershock)\\b/))return'earthquakes';
- if(has(/\\b(tsunami|tidal wave)\\b/))return'tsunamis';
- if(has(/\\b(flood|inundation|storm surge|coastal flooding|flash flood)\\b/))return'floods';
- if(has(/\\b(drought|dry spell|water shortage)\\b/))return'drought';
- if(has(/\\b(wild ?fire|bushfire|forest fire|fire weather|red flag warning)\\b/))return'wildfires';
- if(has(/\\b(volcano|volcanic|ash plume|ashfall|lahar)\\b/))return'volcanoes';
- if(has(/\\b(landslide|mudslide|rockslide|avalanche|debris flow)\\b/))return'landslides';
- if(has(/\\b(sea and lake ice|sea ice|lake ice|iceberg|ice floe)\\b/))return'sea-lake-ice';
- if(has(/\\b(snow|blizzard|winter storm|snow squall|ice storm|freezing rain)\\b/))return'snow';
- if(has(/\\b(temperature extremes|heat wave|heatwave|extreme heat|cold wave|extreme cold|wind chill|frost|freeze warning|temperature)\\b/))return'temperature-extremes';
- if(has(/\\b(water color|water colour|red tide|algal bloom|phytoplankton|water discoloration)\\b/))return'water-color';
- if(has(/\\b(dust and haze|dust storm|sandstorm|haze|dust)\\b/))return'dust-haze';
- if(has(/\\b(manmade|industrial accident|chemical spill|hazmat|oil spill|radiation|radiological|nuclear incident|industrial explosion|pollution event)\\b/))return'manmade';
- if(has(/\\b(severe storms?|tropical cyclone|cyclone|hurricane|typhoon|tornado|thunderstorm|hail|lightning|gale|wind warning|squall|waterspout|severe weather)\\b/))return'severe-storms';
+ if(has(/\b(earthquake|seismic|aftershock)\b/))return'earthquakes';
+ if(has(/\b(tsunami|tidal wave)\b/))return'tsunamis';
+ if(has(/\b(flood|inundation|storm surge|coastal flooding|flash flood)\b/))return'floods';
+ if(has(/\b(drought|dry spell|water shortage)\b/))return'drought';
+ if(has(/\b(wild ?fire|bushfire|forest fire|fire weather|red flag warning)\b/))return'wildfires';
+ if(has(/\b(volcano|volcanic|ash plume|ashfall|lahar)\b/))return'volcanoes';
+ if(has(/\b(landslide|mudslide|rockslide|avalanche|debris flow)\b/))return'landslides';
+ if(has(/\b(sea and lake ice|sea ice|lake ice|iceberg|ice floe)\b/))return'sea-lake-ice';
+ if(has(/\b(snow|blizzard|winter storm|snow squall|ice storm|freezing rain)\b/))return'snow';
+ if(has(/\b(temperature extremes|heat wave|heatwave|extreme heat|cold wave|extreme cold|wind chill|frost|freeze warning|temperature)\b/))return'temperature-extremes';
+ if(has(/\b(water color|water colour|red tide|algal bloom|phytoplankton|water discoloration)\b/))return'water-color';
+ if(has(/\b(dust and haze|dust storm|sandstorm|haze|dust)\b/))return'dust-haze';
+ if(has(/\b(manmade|industrial accident|chemical spill|hazmat|oil spill|radiation|radiological|nuclear incident|industrial explosion|pollution event)\b/))return'manmade';
+ if(has(/\b(severe storms?|tropical cyclone|cyclone|hurricane|typhoon|tornado|thunderstorm|hail|lightning|gale|wind warning|squall|waterspout|severe weather)\b/))return'severe-storms';
  return null;
 }
 function terrestrialIconKind(item){
@@ -395,6 +397,8 @@ const TERRESTRIAL_ICON_SVGS={
  'terrestrial-sea-lake-ice':'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><g fill="none" stroke="#7ccfe8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M16 3L28 10v13l-12 6L4 23V10zM16 3v13m12-6l-12 6-12-6M16 16v13"/></g></svg>',
  'terrestrial-temperature-extremes':'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><g fill="none" stroke="#e46a4d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 18V6a4 4 0 018 0v12a7 7 0 11-8 0z"/><path d="M17 10v13"/><circle cx="17" cy="24" r="2.5" fill="#e46a4d" stroke="none"/><path d="M23 7h4M23 12h3"/></g></svg>'
 };
+const SPACECRAFT_ICON_SVG='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M3 16c3-5 8-7 14-7s9 2 12 7c-3 5-6 7-12 7S6 21 3 16z" fill="#dce5e8" stroke="#17232b" stroke-width="1.5"/><path d="M5 12L2 9v14l3-3M27 12l3-3v14l-3-3" fill="#67c9d0" stroke="#17232b" stroke-width="1.2"/><circle cx="20" cy="16" r="2.7" fill="#91d6e8" stroke="#263746" stroke-width="1"/></svg>';
+function spacecraftIconDataUri(){return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(SPACECRAFT_ICON_SVG);}
 function terrestrialIconDataUri(kind){const svg=TERRESTRIAL_ICON_SVGS[kind];return svg?'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg):null;}
 function registerTerrestrialMarkerIcon(kind){
  const m=state.map.instance,id='ctx-'+kind;if(!mapStyleReady(m))return Promise.resolve(false);if(m.hasImage(id))return Promise.resolve(true);
@@ -793,7 +797,7 @@ function renderLayerControls(){
   const glyph=document.createElement('span');glyph.className='layer-approved-icon';glyph.setAttribute('aria-hidden','true');
   const spriteIndex=({commercial:0,private:1,military:2,unknown:3,satellite:4,'space-station':5,'conflict-event':6,earthquake:7,wildfire:8,volcano:9,flood:10,'natural-event':11,'weather-alert':12})[icon||''];
   if(icon&&icon.startsWith('terrestrial-')){const uri=terrestrialIconDataUri(icon);if(uri){glyph.style.backgroundImage='url("'+uri+'")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='18px 18px';}}
-  else if(icon==='spacecraft'){glyph.style.backgroundImage='url("'+terrestrialIconDataUri('terrestrial-snow')+'")';glyph.style.backgroundPosition='center';}
+  else if(icon==='spacecraft'){glyph.style.backgroundImage='url("'+spacecraftIconDataUri()+'")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='18px 18px';}
   else if(Number.isInteger(spriteIndex))glyph.style.backgroundPosition='-'+(spriteIndex%5)*18+'px -'+Math.floor(spriteIndex/5)*18+'px';
   else glyph.hidden=true;
   const text=document.createElement('span');text.className='layer-setting-label';text.textContent=label;
@@ -801,15 +805,14 @@ function renderLayerControls(){
  };
  const makeRow=(parent,options)=>{const row=document.createElement('div');row.className='layer-setting';if(options.depth)row.dataset.depth=String(options.depth);const label=makeLabel(row,options);parent.append(row);return label;};
  const parentState=values=>({checked:values.length>0&&values.every(Boolean),indeterminate:values.some(Boolean)&&!values.every(Boolean)});
- const makeDetails=(title,key,checked,indeterminate)=>{
+ const makeDetails=(title,key,checked,indeterminate,onChange)=>{
   const details=document.createElement('details');details.className='layer-group';details.open=openState[title]!==undefined?!!openState[title]:true;
   details.addEventListener('toggle',()=>{const current=safeParse('context.layerGroupsOpen',{});current[title]=details.open;LOCAL.setItem('context.layerGroupsOpen',JSON.stringify(current));});
-  const summary=document.createElement('summary');makeLabel(summary,{key,label:title,checked,indeterminate,role:'parent',onChange:()=>{}});details.append(summary);host.append(details);return details;
+  const summary=document.createElement('summary');makeLabel(summary,{key,label:title,checked,indeterminate,role:'parent',onChange:onChange||(()=>{})});details.append(summary);host.append(details);return details;
  };
  const conflict=document.createElement('div');conflict.className='layer-group layer-group-standalone';makeRow(conflict,{key:'conflict-event',label:'Conflict Records',icon:'conflict-event',checked:!!state.layerEnabled['conflict-event'],role:'leaf',onChange:value=>{state.layerEnabled['conflict-event']=value;if(value&&!state.loaded.conflicts)loadConflicts();}});host.append(conflict);
  const terrestrialState=parentState(TERRESTRIAL_KEYS.map(key=>!!state.layerEnabled[key]));
- const terrestrial=makeDetails('Terrestrial Events','terrestrial-events',terrestrialState.checked,terrestrialState.indeterminate);
- const parentInput=terrestrial.querySelector('summary input');parentInput.addEventListener('change',()=>{for(const key of TERRESTRIAL_KEYS)state.layerEnabled[key]=parentInput.checked;saveAndRefresh();});
+ const terrestrial=makeDetails('Terrestrial Events','terrestrial-events',terrestrialState.checked,terrestrialState.indeterminate,value=>{for(const key of TERRESTRIAL_KEYS)state.layerEnabled[key]=value;});
  for(const layer of TERRESTRIAL_LAYERS){
   const row=document.createElement('div');row.className='layer-setting';const label=makeLabel(row,{key:layer.key,label:layer.label,icon:layer.icon,checked:!!state.layerEnabled[layer.key],onChange:value=>{state.layerEnabled[layer.key]=value;}});const opacity=document.createElement('input');opacity.type='range';opacity.min='0.15';opacity.max='1';opacity.step='0.05';opacity.value=state.layerOpacity[layer.key]??0.9;opacity.className='layer-opacity';opacity.title='Opacity for '+layer.label;opacity.addEventListener('input',()=>{state.layerOpacity[layer.key]=Number(opacity.value);persistMapSettings();renderMap();});row.append(opacity);terrestrial.append(row);
  }
@@ -820,9 +823,8 @@ function renderLayerControls(){
  const satelliteKeys=['communications','weather','navigation','science','military','other'];
  const orbitalValues=['stations','spacecraft',...satelliteKeys].map(k=>!!state.orbitalTypes[k]);
  const orbitalState=parentState(orbitalValues);
- const aerospaceState=parentState([aircraftState.checked||aircraftState.indeterminate,orbitalState.checked||orbitalState.indeterminate].map(Boolean));
- const aerospace=makeDetails('Aerospace','aerospace',aerospaceState.checked,aerospaceState.indeterminate);
- const aerospaceInput=aerospace.querySelector('summary input');aerospaceInput.addEventListener('change',()=>{const value=aerospaceInput.checked;for(const k of aircraftClassKeys)state.aircraftFilters[k]=value;for(const k of militaryKeys)state.militaryAircraftFilters[k]=value;for(const k of Object.keys(state.orbitalTypes))state.orbitalTypes[k]=value;saveAndRefresh();});
+ const aerospaceFull=aircraftState.checked&&orbitalState.checked,aerospaceSome=aircraftState.checked||aircraftState.indeterminate||orbitalState.checked||orbitalState.indeterminate,aerospaceState={checked:aerospaceFull,indeterminate:aerospaceSome&&!aerospaceFull};
+ const aerospace=makeDetails('Aerospace','aerospace',aerospaceState.checked,aerospaceState.indeterminate,value=>{for(const k of aircraftClassKeys)state.aircraftFilters[k]=value;for(const k of militaryKeys)state.militaryAircraftFilters[k]=value;for(const k of Object.keys(state.orbitalTypes))state.orbitalTypes[k]=value;});
  const aircraft=makeRow(aerospace,{key:'aircraft',label:'Aircraft',checked:aircraftState.checked,indeterminate:aircraftState.indeterminate,role:'parent',onChange:value=>{for(const k of aircraftClassKeys)state.aircraftFilters[k]=value;for(const k of militaryKeys)state.militaryAircraftFilters[k]=value;state.layerEnabled.aircraft=value;}});
  for(const [key,label,icon] of [['commercial','Commercial','commercial'],['private','Private','private']])makeRow(aerospace,{key:'aircraft-'+key,label,icon,depth:1,checked:!!state.aircraftFilters[key],onChange:value=>{state.aircraftFilters[key]=value;state.layerEnabled.aircraft=Object.values(state.aircraftFilters).some(Boolean);}});
  const militaryState=parentState(militaryKeys.map(k=>!!state.militaryAircraftFilters[k]));
@@ -1229,7 +1231,7 @@ async function cacheMapDependency(url){
  if(lower.includes('text/html')||lower.includes('application/xhtml'))throw new Error('provider returned HTML instead of a map resource');
  if(url.endsWith('.json')&&!lower.includes('json'))throw new Error('expected JSON resource; received '+(mime||'unknown content type'));
  if(url.endsWith('.png')&&!lower.startsWith('image/png'))throw new Error('expected PNG resource; received '+(mime||'unknown content type'));if(url.endsWith('.jpg')&&!lower.startsWith('image/jpeg'))throw new Error('expected JPEG resource; received '+(mime||'unknown content type'));
- const cc=response.headers.get('cache-control')||'',maxAge=cc.match(/(?:^|,)\\s*max-age=(\\d+)/i),expiresHeader=Date.parse(response.headers.get('expires')||''),expiresAt=Math.min(now+policy.ttl,maxAge?now+Number(maxAge[1])*1000:Infinity,Number.isFinite(expiresHeader)?expiresHeader:Infinity),cacheable=!/\\bno-store\\b|\\bno-cache\\b/i.test(cc)&&expiresAt>now;
+ const cc=response.headers.get('cache-control')||'',maxAge=cc.match(/(?:^|,)\\s*max-age=(\\d+)/i),expiresHeader=Date.parse(response.headers.get('expires')||''),expiresAt=Math.min(now+policy.ttl,maxAge?now+Number(maxAge[1])*1000:Infinity,Number.isFinite(expiresHeader)?expiresHeader:Infinity),cacheable=!/\bno-store\b|\bno-cache\b/i.test(cc)&&expiresAt>now;
  if(cacheable)await cachePut(key,{bytes,mime,provider,providerLabel:policy.label,version:policy.version,storedAt:now,expiresAt,byteLength:bytes.byteLength,sourceUrl:url,cacheControl:cc});
  return{downloaded:true,cached:cacheable,bytes:bytes.byteLength};
 }
