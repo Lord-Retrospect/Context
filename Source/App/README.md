@@ -12,7 +12,7 @@ The application continues to use http://127.0.0.1:8787. Keep the same Edge brows
 
 ## Historical 0.6.0 cache migration
 
-The original 0.6.0 transition introduced a one-time, selective cleanup of cached infrastructure vector datasets from the existing IndexedDB store. The 0.7.1 candidate does not introduce a new cache migration or clear existing map caches. It removes only records with the known infra: keys for the deferred infrastructure layers and sets those saved infrastructure selections to off.
+The 0.7.1 candidate preserves existing IndexedDB infrastructure vector records, geographic tiles, raster imagery, map styles and local synchronisation history. Infrastructure display and acquisition are deferred in the core MVP, but cached records are retained for future activation. No IndexedDB records are deleted during the 0.7.1 startup path.
 
 It does not clear the browser cache, reset IndexedDB, delete map tiles, remove NASA GIBS satellite imagery, terrain tiles, GEBCO bathymetry/elevation, or delete core event, aircraft or satellite data. It does not clear localStorage as a whole, the SQLite database, the data directory, or saved widget/layout preferences.
 
@@ -29,7 +29,7 @@ Only the previously accepted core layers appear in the Situation Map controls:
 - Currency and Commodities remain feature-complete as accepted in the preceding candidate.
 - Statistics retains the chart interaction, axis and geography-brief improvements.
 
-Infrastructure controls are removed from the 0.6 interface. Infrastructure acquisition remains disabled. The implementation and priority research are retained for later, incremental reintroduction after core MVP acceptance.
+Infrastructure controls are removed from the core MVP interface. Infrastructure acquisition remains disabled. The implementation and priority research are retained for later, incremental reintroduction after core MVP acceptance.
 
 ## Validation status
 
