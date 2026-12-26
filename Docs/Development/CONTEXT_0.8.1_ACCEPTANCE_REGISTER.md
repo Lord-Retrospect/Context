@@ -34,3 +34,5 @@ Status: pending automated and user verification. Passing static checks does not 
 ## Release gate
 
 Deliver the 0.8.1 validation candidate for user testing. Keep the full 0.8.0 application acceptance register for the planned application-wide audit. Do not merge into main or create 1.0 until the user has completed the full audit and explicitly accepted MVP readiness.
+
+| 081-21 | NASA temporal-domain check: on 26 Dec 2026, seven dates were advertised in the 60-day range, latest 2026-11-02; recent 19–25 Dec dates were not advertised | Live provider report |
