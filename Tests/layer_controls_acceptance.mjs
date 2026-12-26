@@ -94,6 +94,9 @@ try {
   );
   assert.deepEqual(groupNames, ["Conflict Records", "Terrestrial Events", "Aerospace"]);
   assert.equal(await page.locator("#map-layer-groups button").count(), 0, "Separate Select All / Deselect All buttons must not exist.");
+  const controlScroll = await page.locator("#map-control-popover").evaluate(el => ({ overflowY: getComputedStyle(el).overflowY, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }));
+  assert.equal(controlScroll.overflowY, "auto", "The expanded layer hierarchy should scroll inside the controls panel.");
+  assert.ok(controlScroll.scrollHeight >= controlScroll.clientHeight, "Map controls should retain all nested categories in the scroll area.");
   assert.equal(await page.locator("#map-layer-groups details summary .layer-approved-icon").count(), 0,
     "Group headings must not display icons.");
 
