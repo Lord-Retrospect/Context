@@ -135,7 +135,7 @@ jobs:
         with:
           name: Context-0.8.6-release-candidate
           path: |
-            dist/Context_0.8.6-validation-candidate.zip
-            dist/Context_0.8.6-validation-candidate.sha256
+            dist/Context-0.8.6.zip
+            dist/Context-0.8.6.sha256
             dist/Context_0.8.6/**
           if-no-files-found: error
