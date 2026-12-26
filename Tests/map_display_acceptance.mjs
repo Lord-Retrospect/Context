@@ -92,7 +92,7 @@ try {
       return;
     }
     const tile = url.pathname.match(/\/(\d+)\/(\d+)\/(\d+)\.jpg$/);
-    const isUnavailableTile = day === availableGibsDate && tile && Number(tile[1]) >= 2;
+    const isUnavailableTile = day === availableGibsDate && tile && Number(tile[1]) >= 2 && Number(tile[3]) === 1;
     if (day === availableGibsDate && !isUnavailableTile) {
       await route.fulfill({ status: 200, contentType: "image/jpeg", headers: { "cache-control": "public, max-age=86400" }, body: onePixelJpeg });
     } else {
@@ -287,6 +287,7 @@ try {
   for(let attempt=0;attempt<30&&!gibsRequests.some(item=>item.day===availableGibsDate&&item.url!==probeUrl);attempt++)await page.waitForTimeout(100);
   const actualGibsTileUrls=gibsRequests.filter(item=>item.day===availableGibsDate&&item.url!==probeUrl).map(item=>item.url);
   assert.ok(actualGibsTileUrls.length>0,"NASA imagery layer must request at least one viewport tile, not just its availability probe.");
+  await page.waitForFunction(() => (window.__contextGibsTileFallbacks||[]).length>0, null, {timeout:10000});
   const cachedGibsTileUrl = await page.waitForFunction(async urls => {
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open("context-local-cache-v1", 1);
