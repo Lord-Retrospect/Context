@@ -221,6 +221,8 @@ jobs:
               docs / "CONTEXT_0.8.3_ACCEPTANCE_REGISTER.md",
               docs / "CONTEXT_0.8.3_BUILD_SPEC.md",
           ]
+          for p in required:
+              print(("OK " if p.is_file() else "MISSING ") + str(p.relative_to(dist)))
           missing = [str(p.relative_to(dist)) for p in required if not p.is_file()]
           if missing:
               raise SystemExit("Candidate missing required files: " + ", ".join(missing))
