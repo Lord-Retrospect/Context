@@ -16,7 +16,7 @@ check("manual layer colour inputs are absent from renderer", "color.type='color'
 check("aircraft class colour selectors are removed", "makeSubColor('aircraftCommercial'" not in APP)
 check("approved palette is migrated once", "context.layerColorsLockedVersion" in APP)
 check("map controls no longer have 230px cap", ".map-control-body{max-width:230px" not in CSS and ".map-control-body{max-width:none;width:100%}" in CSS)
-check("NASA date probes use zoom one", "GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg" in APP)
+check("NASA date probes use zoom one", "GoogleMapsCompatible_Level9/{z}/{y}/{x}.${format}" in APP)
 check("NASA raster source minimum zoom is one", "tileSize:256,minzoom:1,maxzoom:maxZoom" in APP)
 check("style transition avoids redundant source restoration", "applyMapViewMode(state.map.viewMode,false);installMapSources()" not in APP)
 check("page title identifies Context 0.8.0", "Context 0.8.0" in HTML)
