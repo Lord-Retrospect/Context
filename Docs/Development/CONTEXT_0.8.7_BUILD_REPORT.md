@@ -49,3 +49,6 @@ The subsequent Edge run (52011055292) failed at the Escape/full-screen exit asse
 
 
 Run 52011843767 passed syntax/focused checks but Edge acceptance again timed out at the post-Escape button-label assertion. The browser had exited full-screen (the wait for `document.fullscreenElement === null` succeeded); the remaining issue was the toolbar label not synchronising within five seconds. A dedicated `syncMapFullscreenButton()` helper now updates the label and aria state on fullscreenchange and directly after the fullscreen/exit promises, including the Escape path. The label wait is now ten seconds, and static regression checks cover the explicit synchronisation. A further CI run is required.
+
+
+Run 52012386468 passed the full Edge browser acceptance suite. Package preflight passed JavaScript syntax, Python compilation, the 0.8.6 regression checks, terrestrial classification (27 cases) and the updated 0.8.3 suite (10 tests). It then stopped at Tests/test_context_082.py, which still hard-coded the 0.8.6 version. Inspection found equivalent stale release-identity checks in Tests/test_context_081.py and Tests/test_context_080.py; all three historical regression tests now target the 0.8.7 release identity. Chromium, remaining Python regression discovery, live-provider smoke, package creation, extracted launch/import smoke and artifact upload remain pending.
