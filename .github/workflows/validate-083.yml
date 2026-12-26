@@ -177,61 +177,40 @@ jobs:
 
           Status: automated validation candidate; user acceptance pending.
 
-          ## 0.8.3 changes
-          - Non-Terrestrial Assets Finder with Space Station and Aircraft modes.
-          - Prefix-based aircraft registration autocomplete over currently available viewport-feed records.
-          - Full-screen Global Activity Map using the existing MapLibre instance; Escape exits and map resize is handled.
-          - Bounded retry for transient raster-tile network and retryable HTTP failures; provider/source diagnostics.
+          ## Scope delivered
+          - Corrected aircraft class label to Commercial, Private, Military and Unknown.
+          - Moved selected-asset information and actions into a visible inspector.
+          - Exposed pin/unpin, tracking and clear-pin actions for aircraft and orbital objects.
+          - Added separate space-station, spacecraft, communications, weather/Earth-observation, navigation, science/technology, military/defence and other/unclassified classifications.
+          - Added targeted CelesTrak GP/OMM group retrieval, bounded concurrency and NORAD-ID deduplication.
+          - Kept the approved station and satellite icons; satellite categories use the satellite silhouette with a subordinate category accent; spacecraft use a capsule-form marker.
+          - Added independent orbital filters and category-specific cluster sources.
+          - Added station-complex/module context and a selected-object inspector with source links.
+          - Added a NASA-sourced DUPLEX description and CU Aerospace reference.
+          - Fresh-profile map defaults: Standard, Flat, Terrain shading and Native/local labels. Existing saved selections are read and retained.
 
-          ## 0.8.1 baseline and preservation
-
-          Status: automated validation passed; user acceptance pending.
-
-          ## Automated validation
-
-          - Microsoft Edge map/layer acceptance passed.
-          - Chromium map/layer acceptance passed.
-          - Python acceptance/regression suite passed.
-          - Satellite.js 7.2.0 OMM/SGP4 test passed.
-          - Local MapLibre and Satellite.js runtime bundles are included; no runtime satellite.js CDN dependency.
-          - ZIP integrity and required-file checks passed.
-
-          ## Implemented
-
-          - Default desktop dashboard uses a 9/12 map and 3/12 Map Configuration panel at the right edge; both fill their grid cells, with dense grid placement and responsive stacking.
-          - Reset order is Map, Map Configuration, Data Synchronisation, Operational Tools and Event Reports.
-          - Orientation labels are Flat and Globe Projection.
-          - Independent cluster sources separate earthquake, conflict, weather, wildfire, volcano, flood, other natural events, four aircraft classes, satellites and space stations.
-          - Cluster circles have transparent interiors, category-coloured outlines, exact approved icon artwork and numerical counts; individual markers remain icon-only.
-          - Individual icon sizes increase with zoom using the supplied approved artwork.
-          - Aircraft viewport acquisition samples 3x3, 2x2 or one bounded 250 NM query area according to zoom; fresh positions are deduplicated and merged with recent retained positions.
-          - Aircraft provider failures retain prior positions; in-flight viewport changes queue a follow-up request. Data status distinguishes newly returned records from retained plotted markers.
-          - NASA GIBS satellite imagery uses WMTS DescribeDomains to select provider-advertised VIIRS dates, probes the current map-centre tile, and falls back per missing VIIRS tile to matching Blue Marble GoogleMapsCompatible_Level8 imagery. Fallback URLs and statuses are recorded in bounded diagnostics; the existing persistent cache and attribution are retained.
-          - Live NASA DescribeDomains probe on 2026-12-26 advertised seven daily VIIRS dates in the 60-day query range, latest 2026-11-02. The representative zoom-one tile for that advertised date returned HTTP 200; 2026-12-19 through 2026-12-25 were not in the advertised temporal domain.
-          - Exact approved icon-atlas indicators appear beside aircraft classifications, orbital-object types and event-layer labels.
-          - Repeated map renders are coalesced per animation frame, marker icon preparation is deduplicated by icon kind, unchanged pinned snapshots are not repeatedly serialised, and projection pitch changes are immediate.
-          - Existing MapLibre style switching, terrain shading, GEBCO, orbital propagation, data-page catalogues and local runtime bundles remain.
-          - Existing browser origin, IndexedDB, geographic/raster caches, local database, preferences and deferred infrastructure records are preserved.
-
-          ## Live provider checks
-
-          Live public-provider checks are reported in Validation/ when produced. They are best-effort snapshots and do not guarantee availability from the user's network. The local /api/aircraft endpoint must be reachable at 127.0.0.1:8787; an ERR_CONNECTION_REFUSED indicates the local app server is not accepting the request, not necessarily a remote ADS-B outage.
+          ## Data and classification limitations
+          - CelesTrak specialist groups are cataloguing scopes; object names and group membership are used as evidence for functional categories. Unmatched objects remain Other / unclassified.
+          - A military group label is not evidence of a satellite's classified mission or operational capability.
+          - Docking status is not inferred from proximity. Station module relationships are catalogue-name associations, not live docking telemetry.
+          - Orbital positions are propagated locally from public GP/OMM elements with SGP4/SDP4, not radar observations.
+          - CelesTrak feed availability, group contents and provider rate limits can change.
 
           ## Preservation
+          - The existing IndexedDB context-local-cache-v1 / datasets store is retained.
+          - No browser storage clear, IndexedDB deletion, SQLite data deletion or cache reset is part of this build.
+          - Existing saved map preferences, pinned assets and the local browser origin are preserved.
+          - The portable archive excludes the local data directory and SQLite database.
+          - main is not modified; this candidate is built from context-0.8.3-dev.
 
-          - The package excludes the local data directory and SQLite database; neither is deleted from the user's installation.
-          - The existing IndexedDB context-local-cache-v1 / datasets store, browser origin http://127.0.0.1:8787, Edge profile, geographic and raster caches, and user preferences are retained.
-          - Deferred infrastructure cache records are preserved; only infrastructure display and acquisition are disabled in the core MVP.
-          - No cache-clearing migration, full-world sync, or infrastructure acquisition is performed.
-          - main remains unchanged pending user acceptance.
+          ## Automated validation
+          The workflow records JavaScript and Python syntax, Python regression tests, OMM/SGP4 propagation, Chromium map acceptance, Microsoft Edge map acceptance, live-provider smoke checks, ZIP integrity and required-file checks. Live-provider smoke tests are best-effort and their failures are reported separately from deterministic regression tests.
 
-          ## Known limitations
-
-          - Road-shield filter warnings were not rewritten without verified style-expression semantics. They remain an explicit live-provider inspection item.
-          - Live provider results are not a guarantee of availability from the user's network or machine. The user must verify live map styles, tiles and overlays after installation.
+          ## User acceptance
+          Pending user testing of visible pin controls, pin persistence, pinned-only filtering, station/spacecraft separation, satellite category filters and markers, selected-object details, and fresh-profile defaults.
 
           This is a validation candidate, not a final release.
-          """ + provider_summary + """
+          """""" + provider_summary + """
           """
           (stage / "BUILD_REPORT.md").write_text(build_report, encoding="utf-8")
 
