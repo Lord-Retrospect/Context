@@ -175,7 +175,7 @@ const TERRESTRIAL_LAYERS=[
  {key:'snow',label:'Snow',icon:'terrestrial-snow'},
  {key:'floods',label:'Floods',icon:'flood'},
  {key:'drought',label:'Drought',icon:'terrestrial-drought'},
- {key:'manmade',label:'Manmade',icon:'terrestrial-manmade'},
+ {key:'manmade',label:'Manmade events',icon:'terrestrial-manmade'},
  {key:'tsunamis',label:'Tsunamis',icon:'terrestrial-tsunami'},
  {key:'volcanoes',label:'Volcanoes',icon:'volcano'},
  {key:'wildfires',label:'Wildfires',icon:'wildfire'},
