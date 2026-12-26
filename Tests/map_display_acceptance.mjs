@@ -128,12 +128,15 @@ try {
   const clusterKeys=await page.evaluate(()=>[
     window.__contextClusterGroupKey({kind:"conflict-event"}),
     window.__contextClusterGroupKey({kind:"weather-alert"}),
+    window.__contextClusterGroupKey({kind:"natural-event",category:"Wildfire"}),
+    window.__contextClusterGroupKey({kind:"natural-event",category:"Volcano"}),
+    window.__contextClusterGroupKey({kind:"natural-event",category:"Flood"}),
     window.__contextClusterGroupKey({kind:"aircraft",operator:"Example Airlines",callsign:"EX123"}),
     window.__contextClusterGroupKey({kind:"aircraft",military_flag:true,aircraft_type:"F16"}),
     window.__contextClusterGroupKey({kind:"satellite",name:"ISS (ZARYA)",group:"stations"}),
     window.__contextClusterGroupKey({kind:"satellite",name:"TEST SATELLITE"})
   ]);
-  assert.deepEqual(clusterKeys,["conflict","weather","aircraft-commercial","aircraft-military","space-station","satellite"],"Different event and asset categories must map to independent cluster sources.");
+  assert.deepEqual(clusterKeys,["conflict","weather","wildfire","volcano","flood","aircraft-commercial","aircraft-military","space-station","satellite"],"Different event and asset categories must map to independent cluster sources.");
   const viewportPlan=await page.evaluate(()=>window.__contextAircraftViewportPlan(window.__contextMap.getBounds(),{lat:5,lon:18},2));
   assert.equal(viewportPlan.length,9,"Global aircraft view must sample a 3x3 set of bounded viewport areas.");
   assert.ok(viewportPlan.every(point=>point.radius===250),"Every ADS-B query area must remain within the 250 NM provider limit.");
