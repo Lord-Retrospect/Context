@@ -1,0 +1,26 @@
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+APP=(ROOT/"Source/App/app.js").read_text(encoding="utf-8")
+HTML=(ROOT/"Source/App/index.html").read_text(encoding="utf-8")
+CSS=(ROOT/"Source/App/styles.css").read_text(encoding="utf-8")
+SERVER=(ROOT/"Source/App/server.py").read_text(encoding="utf-8")
+ASSET=ROOT/"Source/App/assets/context-map-icons.png"
+def check(name, condition):
+    if not condition: raise AssertionError(name)
+    print("PASS:",name)
+check("server reports Context 0.8.1", '"version": "0.8.1"' in SERVER)
+check("page title identifies Context 0.8.1", "Context 0.8.1" in HTML)
+check("approved icon atlas is retained", ASSET.exists() and ASSET.stat().st_size > 1000)
+check("event layer controls map to approved icon atlas", "layer-approved-icon" in APP and "earthquake:7" in APP and "'natural-event':11" in APP and "'conflict-event':6" in APP and "'weather-alert':12" in APP)
+check("aircraft classes show approved category icons", "['commercial','Commercial',0]" in APP and "['private','Private / general',1]" in APP and "['military','Military',2]" in APP and "['unknown','Unknown',3]" in APP)
+check("orbital subtypes show approved icons", "data-orbital-type=\"stations\"" in APP and "data-orbital-type=\"satellites\"" in APP)
+check("icon sprite uses exact project asset", "background-image:url('/assets/context-map-icons.png')" in CSS)
+check("NASA availability uses WMTS DescribeDomains", "DescribeDomains" in APP and "GoogleMapsCompatible_Level9/all/" in APP)
+check("NASA date selection probes current viewport tile", "m?.getCenter?.()" in APP and "state.map.gibsAvailableDates" in APP)
+check("NASA 404 tiles fall back to Blue Marble at matching tile bounds", "provider==='nasa'&&response.status===404" in APP and "BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8" in APP and "fallbackFor:remote" in APP)
+check("NASA fallback diagnostics are retained", "window.__contextGibsTileFallbacks" in APP)
+check("map render work is coalesced per animation frame", "let mapRenderFrame=0;" in APP and "if(mapRenderFrame)return" in APP)
+check("icon loading is deduplicated by icon kind", "const iconKinds=[...new Set(allFeatures.map" in APP)
+check("pinned snapshots are not serialised on every map render", "if(pinnedSnapshotChanged)LOCAL.setItem('context.pinnedAssetData'" in APP)
+check("projection changes avoid animated pitch transition", "m.jumpTo({pitch})" in APP and "m.easeTo({pitch,duration:350})" not in APP)
+print("Context 0.8.1 static acceptance checks passed.")
