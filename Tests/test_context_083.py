@@ -76,7 +76,7 @@ class Context083OrbitalAndDefaultsTests(unittest.TestCase):
     def test_duplex_description_uses_primary_nasa_source(self):
         self.assertIn("Dual Propulsion Experiment (DUPLEX), a 6U CubeSat", self.js)
         self.assertIn("fiber-fed pulsed plasma", self.js)
-        self.assertIn("Monofilament Vaporization", self.js)
+        self.assertIn("monofilament vaporization", self.js)
         self.assertIn("nasa.gov/centers-and-facilities/ames/nasas-two-in-one-satellite-propulsion-demo-begins-in-space-test/", self.js)
 
     def test_station_complex_relationships_and_non-destructive_cache(self):
