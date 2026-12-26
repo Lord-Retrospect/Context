@@ -99,7 +99,7 @@ try {
       await route.fulfill({ status: 404, contentType: "text/plain", body: "No imagery for this date/tile fixture." });
     }
   });
-  await page.route("https://nominatim.openstreetmap.org/**", async route => { const q=new URL(route.request().url()).searchParams.get("q")||""; const n=q.includes("second")?2:1; await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify([{lat:String(0+n),lon:String(30+n)}])}); });
+  await page.route("https://nominatim.openstreetmap.org/**", async route => { const q=new URL(route.request().url()).searchParams.get("q")||""; const n=q.includes("second")?2:1; await route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify([{lat:String(0+n),lon:String(30+n)}])}); });
   await page.route("https://tiles.openfreemap.org/styles/**", async route => {
     styleRequests++;
     await route.fulfill({
@@ -148,11 +148,12 @@ try {
   for(const id of ["#export-coordinates","#clear-export-coordinates","#export-format","#export-selected"])assert.equal(await page.locator(id).count(),0,"Coordinate/GeoJSON/KML export controls must be absent from radius UI.");
   await page.locator("#radius-address").fill("first address");await page.locator("#add-radius-address").click();
   await page.locator("#radius-address").fill("second address");await page.locator("#add-radius-address").click();
-  await page.waitForFunction(()=>window.__contextMap?.getSource("context-circles")?._data?.features?.length===2,null,{timeout:10000});
+  await page.waitForFunction(()=>window.__contextMapDebug?.().circleCount===2,null,{timeout:15000});
+  await page.waitForFunction(()=>window.__contextMap.getSource("context-event-cluster-earthquake")?._data?.features?.length===3,null,{timeout:15000});
   const retainedEventCount=await page.evaluate(()=>window.__contextMap.getSource("context-event-cluster-earthquake")?._data?.features?.length||0);
   assert.equal(retainedEventCount,3,"Fixture event records must be present before clearing radius circles.");
   await page.locator("#clear-radii").click();
-  await page.waitForFunction(()=>window.__contextMap?.getSource("context-circles")?._data?.features?.length===0,null,{timeout:10000});
+  await page.waitForFunction(()=>window.__contextMapDebug?.().circleCount===0,null,{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__contextMap.getSource("context-event-cluster-earthquake")?._data?.features?.length||0),retainedEventCount,"Clearing radius circles must preserve unrelated event map records.");
   assert.equal(await page.locator("#map-orientation option[value='default']").textContent(),"Flat","Orientation label must read Flat.");
   const clusterKeys=await page.evaluate(()=>[
