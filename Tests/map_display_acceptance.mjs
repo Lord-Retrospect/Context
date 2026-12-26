@@ -17,11 +17,11 @@ try {
     try {
       const response = await fetch(`${base}/api/health`);
       if (response.ok) health = await response.json();
-      if (health?.version === "0.7.0") break;
+      if (health?.version === "0.7.1") break;
     } catch {}
     await delay(250);
   }
-  assert.equal(health?.version, "0.7.0", "Local server must report version 0.7.0.");
+  assert.equal(health?.version, "0.7.1", "Local server must report version 0.7.0.");
 
   const channel = process.env.CONTEXT_BROWSER_CHANNEL;
   browser = await chromium.launch(channel
@@ -56,7 +56,7 @@ try {
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
     let body = { status: "live", count: 0, items: [], sources: [], metrics: [], data: {} };
-    if (path === "/api/health") body = { status: "ok", version: "0.7.0" };
+    if (path === "/api/health") body = { status: "ok", version: "0.7.1" };
     else if (path === "/api/earthquakes") body = {
       status: "live", count: 3,
       items: [
@@ -65,7 +65,7 @@ try {
         { id: "map-acceptance-earthquake-3", kind: "earthquake", title: "Map acceptance earthquake three", lat: 5.202, lon: 18.202, magnitude: 5.1, time: new Date().toISOString() }
       ]
     };
-    else if (path === "/api/aircraft") { aircraftFetches++; body = { status: "live", count: 1, source: "fixture", items: [{ id: "map-acceptance-aircraft", kind: "aircraft", callsign: "CTX070", lat: aircraftFetches===1?5.25:5.35, lon: 18.25, track: 90, altitude_ft: 12000 }] }; }
+    else if (path === "/api/aircraft") { aircraftFetches++; body = { status: "live", count: 1, source: "fixture", items: [{ id: "map-acceptance-aircraft", kind: "aircraft", callsign: "CTX071", lat: aircraftFetches===1?5.25:5.35, lon: 18.25, track: 90, altitude_ft: 12000 }] }; }
     else if (path === "/api/satellites") {
       const group = new URL(route.request().url()).searchParams.get("group") || "stations";
       const omm = { OBJECT_NAME: group === "stations" ? "ISS (ZARYA)" : "TEST VISUAL SATELLITE", OBJECT_ID: "1998-067A", EPOCH: new Date().toISOString(), MEAN_MOTION: 15.00555103, ECCENTRICITY: 0.000583, INCLINATION: 51.6432, RA_OF_ASC_NODE: 351.4697, ARG_OF_PERICENTER: 130.5364, MEAN_ANOMALY: 329.6482, EPHEMERIS_TYPE: 0, CLASSIFICATION_TYPE: "U", NORAD_CAT_ID: group === "stations" ? 25544 : 43210, ELEMENT_SET_NO: 900, REV_AT_EPOCH: 29935, BSTAR: 0.0001027, MEAN_MOTION_DOT: 0.000016717, MEAN_MOTION_DDOT: 0 };
@@ -90,7 +90,7 @@ try {
       contentType: "application/json",
       body: JSON.stringify({
         version: 8,
-        name: "Context 0.7.0 map acceptance style",
+        name: "Context 0.7.1 map acceptance style",
         sources: {
           fixture: {
             type: "geojson",
@@ -144,12 +144,11 @@ try {
   await page.evaluate(()=>window.__contextMap.easeTo({center:[20,5],zoom:2,duration:0}));
   await page.waitForFunction(()=>window.__contextMapDebug?.().aircraftLastQuery?.lon>19,null,{timeout:10000});
   assert.ok(aircraftFetches>=2,"Moving the map to a new aircraft query area must issue a second ADS-B request.");
-  assert.equal(await page.evaluate(()=>window.__contextMapDebug().aircraftLastQuery.radius),250,"Aircraft query radius must remain unchanged during automatic area refresh.");
+  assert.ok(await page.evaluate(()=>window.__contextMapDebug().aircraftLastQuery.radius)>=25 && await page.evaluate(()=>window.__contextMapDebug().aircraftLastQuery.radius)<=250,"Viewport-derived aircraft query radius must remain within provider limits.");
   assert.equal(await page.evaluate(()=>window.__contextMapDebug().aircraftPositions[0]?.lat),5.35,"The refreshed aircraft position must replace the previous coordinates.");
 
-  assert.deepEqual(await page.locator("#map-style option").evaluateAll(o=>o.map(x=>x.value)),["dark","liberty","bright","positron","fiord"]);
-  await page.locator("#map-orientation").selectOption("buildings");
-  await page.waitForFunction(()=>window.__contextMapDebug?.().viewMode==="buildings"&&window.__contextMap.getPitch()>=45);
+  assert.deepEqual(await page.locator("#map-style option").evaluateAll(o=>o.map(x=>x.value)),["dark","liberty","bright","positron","fiord","satellite"]);
+  assert.deepEqual(await page.locator("#map-orientation option").evaluateAll(o=>o.map(x=>x.value)),["default","globe"]);
   await page.locator("#map-orientation").selectOption("default");
   await page.waitForFunction(()=>window.__contextMapDebug?.().viewMode==="default"&&window.__contextMap.getPitch()<1);
   await page.locator("#map-orientation").selectOption("globe");
@@ -211,7 +210,7 @@ try {
   // Return to the app's initial viewport so the reload cache check compares identical tile coordinates.
   await page.evaluate(()=>window.__contextMap.jumpTo({center:[18,5],zoom:2,bearing:0,pitch:0}));
   await page.waitForTimeout(250);
-  await page.locator("#map-overlay").selectOption("satellite");
+  await page.locator("#map-style").selectOption("satellite");
   await page.waitForFunction(date => window.__contextMapDebug?.().gibsDate === date, availableGibsDate, { timeout: 20_000 });
   assert.ok(gibsRequests.some(item => item.day === unavailableGibsDate), "NASA date resolver must detect the unavailable most-recent date.");
   assert.ok(gibsRequests.some(item => item.day === availableGibsDate), "NASA date resolver must select the next available imagery date.");
@@ -290,7 +289,7 @@ try {
       Array.isArray(layer.layout["text-font"]) && layer.layout["text-font"].every(font => typeof font === "string"));
   });
   assert.equal(repairedFonts, true, "A poisoned cached boolean text-font must be repaired to strings before MapLibre reads it.");
-  assert.equal(await page.locator("#map-overlay").inputValue(), "satellite", "The selected overlay must persist after reload.");
+  assert.equal(await page.locator("#map-style").inputValue(), "satellite", "The selected satellite basemap must persist after reload.");
   await page.waitForFunction(date => window.__contextMapDebug?.().gibsDate === date, availableGibsDate, { timeout: 20_000 });
   assert.equal(styleRequests, beforeReload, "Second load must reuse the cached style without another style fetch.");
   assert.equal(gibsRequests.slice(availableGibsRequestsBeforeReload).some(item=>item.url===actualGibsTileUrls[0]),false,

@@ -206,7 +206,7 @@ jobs:
           (stage / "BUILD_REPORT.md").write_text(build_report, encoding="utf-8")
 
           required = [
-              stage / "README.md", stage / "VERSION.txt", stage / "BUILD_REPORT.md", stage / "Tests" / "map_display_acceptance.mjs", stage / "Tests" / "map_provider_smoke.py", stage / "Tests" / "test_context_071.py", stage / "Tests" / "test_satellite_omm.mjs",
+              stage / "README.md", stage / "VERSION.txt", stage / "BUILD_REPORT.md", stage / "Tests" / "map_display_acceptance.mjs", stage / "Tests" / "map_provider_smoke.py", stage / "Tests" / "test_context_071.py", stage / "Tests" / "test_satellite_omm.mjs", stage / "assets" / "context-map-icons.png",
               stage / "DATA_SOURCES.md", stage / "vendor" / "maplibre-gl.mjs",
               stage / "vendor" / "maplibre-gl-worker.mjs", stage / "vendor" / "maplibre-gl.css", stage / "vendor" / "LICENSE.txt", stage / "vendor" / "satellite-js.js", stage / "vendor" / "satellite-js-LICENSE.md",
               docs / "CONTEXT_0.7.1_ACCEPTANCE_REGISTER.md",

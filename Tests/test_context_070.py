@@ -13,9 +13,9 @@ class Context070MapControlAndLayerTests(unittest.TestCase):
         cls.server = (APP / "server.py").read_text(encoding="utf-8")
 
     def test_release_identity(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.7.0")
-        self.assertIn("<title>Context 0.7.0 — OSINT</title>", self.html)
-        self.assertIn('"version": "0.7.0"', self.server)
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.7.1")
+        self.assertIn("<title>Context 0.7.1 — OSINT</title>", self.html)
+        self.assertIn('"version": "0.7.1"', self.server)
 
     def test_style_orientation_and_overlay_are_separate_single_choice_controls(self):
         self.assertIn('id="map-style"', self.html)
@@ -24,7 +24,7 @@ class Context070MapControlAndLayerTests(unittest.TestCase):
         self.assertIn("function setMapStyle(style)", self.js)
         self.assertIn("function setMapViewMode(mode)", self.js)
         self.assertIn("function setMapOverlay(overlay)", self.js)
-        self.assertIn("state.map.satellite=overlay==='satellite'", self.js)
+        self.assertIn("state.map.satellite=state.map.style==='satellite'", self.js)
         self.assertIn("state.map.terrain=overlay==='terrain'", self.js)
         self.assertIn("state.map.bathymetry=overlay==='bathymetry'", self.js)
         self.assertNotIn('id="toggle-globe"', self.html)
@@ -41,7 +41,7 @@ class Context070MapControlAndLayerTests(unittest.TestCase):
     def test_old_3d_and_topographic_style_values_are_migrated(self):
         self.assertIn("legacyStyle==='3d'", self.js)
         self.assertIn("legacyStyle==='topographic'", self.js)
-        self.assertIn("state.map.viewMode='buildings'", self.js)
+        self.assertIn("state.map.viewMode='default'", self.js)
         self.assertIn("state.map.style='bright'", self.js)
 
     def test_event_individual_markers_are_visible_and_clickable_after_cluster_zoom(self):
