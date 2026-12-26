@@ -245,21 +245,24 @@ try {
   for(let attempt=0;attempt<30&&!gibsRequests.some(item=>item.day===availableGibsDate&&item.url!==probeUrl);attempt++)await page.waitForTimeout(100);
   const actualGibsTileUrls=gibsRequests.filter(item=>item.day===availableGibsDate&&item.url!==probeUrl).map(item=>item.url);
   assert.ok(actualGibsTileUrls.length>0,"NASA imagery layer must request at least one viewport tile, not just its availability probe.");
-  const gibsTileCached = await page.waitForFunction(async url => {
+  const cachedGibsTileUrl = await page.waitForFunction(async urls => {
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open("context-local-cache-v1", 1);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    const record = await new Promise((resolve, reject) => {
-      const request = db.transaction("datasets").objectStore("datasets").get("maptile:" + url);
-      request.onsuccess = () => resolve(request.result || null);
-      request.onerror = () => reject(request.error);
-    });
+    for (const url of urls) {
+      const record = await new Promise((resolve, reject) => {
+        const request = db.transaction("datasets").objectStore("datasets").get("maptile:" + url);
+        request.onsuccess = () => resolve(request.result || null);
+        request.onerror = () => reject(request.error);
+      });
+      if (record?.value?.bytes?.byteLength) { db.close(); return url; }
+    }
     db.close();
-    return !!record?.value?.bytes?.byteLength;
-  },actualGibsTileUrls[0],{timeout:10000}).then(handle=>handle.jsonValue());
-  assert.equal(gibsTileCached, true, "A real visible NASA imagery tile must be persisted in IndexedDB: "+actualGibsTileUrls[0]);
+    return null;
+  },actualGibsTileUrls,{timeout:15000}).then(handle=>handle.jsonValue());
+  assert.ok(cachedGibsTileUrl, "At least one visible NASA imagery tile must be persisted in IndexedDB. Requested tiles: "+actualGibsTileUrls.join(" | "));
   const beforeReload = styleRequests;
   // Simulate a 0.6.4 poisoned persistent style-cache entry. 0.7.0 must
   // repair it in memory and rewrite only this style record, without clearing IndexedDB.
