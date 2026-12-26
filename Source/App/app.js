@@ -1237,6 +1237,7 @@ function showItem(item) {
             : `${item.category || 'Natural event'} · ${item.source || ''}`;
   if (Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon))) updateMapCentre(Number(item.lat), Number(item.lon), false);
   const host = $('map-center-detail');
+  if(host?.parentElement)host.parentElement.hidden=false;
   const pinKinds=['aircraft','satellite'].includes(item.kind);
   state.map.selectedAssetKey=pinKinds?assetKey(item):null;
   if(host){if(pinKinds)host.dataset.selectedAssetKey=assetKey(item);else delete host.dataset.selectedAssetKey;
