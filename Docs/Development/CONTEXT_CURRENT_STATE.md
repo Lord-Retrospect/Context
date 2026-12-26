@@ -2,7 +2,7 @@
 
 **As of:** 26 December 2026\
 **Current development candidate:** 0.8.1\
-**Accepted base candidate:** 0.8.0 (user testing pending)\\
+**Accepted base candidate:** 0.8.0 (user testing pending)\
 **Next milestone:** 0.8.1 user testing, then the full application acceptance audit before the 1.0 MVP branch
 
 ## Current development snapshot — 26 December 2026
