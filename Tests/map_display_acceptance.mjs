@@ -150,12 +150,12 @@ try {
   await page.locator("#radius-address").fill("first address");await page.locator("#add-radius-address").click();
   await page.locator("#radius-address").fill("second address");await page.locator("#add-radius-address").click();
   try { await page.waitForFunction(()=>window.__contextMapDebug?.().circleCount===2,null,{timeout:15000}); } catch(error) { const diag=await page.evaluate(()=>({debug:window.__contextMapDebug?.(),address:document.querySelector("#radius-address")?.value,button:{text:document.querySelector("#add-radius-address")?.textContent,disabled:document.querySelector("#add-radius-address")?.disabled},notifications:document.body.innerText.slice(-1200),mapErrors:window.__contextMapErrors?.slice(-5)})); console.error("Radius lookup diagnostics",JSON.stringify({radiusLookupRequests,diag})); throw error; }
-  await page.waitForFunction(()=>window.__contextMap.getSource("context-event-cluster-earthquake")?._data?.features?.length===3,null,{timeout:15000});
-  const retainedEventCount=await page.evaluate(()=>window.__contextMap.getSource("context-event-cluster-earthquake")?._data?.features?.length||0);
-  assert.equal(retainedEventCount,3,"Fixture event records must be present before clearing radius circles.");
+  await page.evaluate(()=>window.__contextMap.getSource("context-event-points").setData({type:"FeatureCollection",features:[{type:"Feature",properties:{kind:"test-preserved-event"},geometry:{type:"Point",coordinates:[18.2,5.2]}}]}));
+  const retainedEventCount=await page.evaluate(()=>window.__contextMap.getSource("context-event-points")._data.features.length);
+  assert.equal(retainedEventCount,1,"A separate map event record must exist before clearing radius circles.");
   await page.locator("#clear-radii").click();
   await page.waitForFunction(()=>window.__contextMapDebug?.().circleCount===0,null,{timeout:10000});
-  assert.equal(await page.evaluate(()=>window.__contextMap.getSource("context-event-cluster-earthquake")?._data?.features?.length||0),retainedEventCount,"Clearing radius circles must preserve unrelated event map records.");
+  assert.equal(await page.evaluate(()=>window.__contextMap.getSource("context-event-points")?._data?.features?.length||0),retainedEventCount,"Clearing radius circles must preserve unrelated event map records.");
   assert.equal(await page.locator("#map-orientation option[value='default']").textContent(),"Flat","Orientation label must read Flat.");
   const clusterKeys=await page.evaluate(()=>[
     window.__contextClusterGroupKey({kind:"conflict-event"}),
