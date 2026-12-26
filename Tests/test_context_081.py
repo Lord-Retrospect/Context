@@ -9,8 +9,8 @@ ASSET=ROOT/"Source/App/assets/context-map-icons.png"
 def check(name, condition):
     if not condition: raise AssertionError(name)
     print("PASS:",name)
-check("server reports Context 0.8.3", '"version": "0.8.3"' in SERVER)
-check("page title identifies Context 0.8.3", "Context 0.8.3" in HTML)
+check("server reports Context 0.8.4", '"version": "0.8.4"' in SERVER)
+check("page title identifies Context 0.8.4", "Context 0.8.4" in HTML)
 check("approved icon atlas is retained", ASSET.exists() and ASSET.stat().st_size > 1000)
 check("event layer controls map to approved icon atlas", "layer-approved-icon" in APP and "earthquake:7" in APP and "'natural-event':11" in APP and "'conflict-event':6" in APP and "'weather-alert':12" in APP)
 check("aircraft classes show approved category icons", "['commercial','Commercial',0]" in APP and "['private','Private',1]" in APP and "['military','Military',2]" in APP and "['unknown','Unknown',3]" in APP)
@@ -26,4 +26,4 @@ check("map render work is coalesced per animation frame", "let mapRenderFrame=0;
 check("icon loading is deduplicated by icon kind", "const iconKinds=[...new Set(allFeatures.map" in APP)
 check("pinned snapshots are not serialised on every map render", "if(pinnedSnapshotChanged)LOCAL.setItem('context.pinnedAssetData'" in APP)
 check("projection changes avoid animated pitch transition", "m.jumpTo({pitch})" in APP and "m.easeTo({pitch,duration:350})" not in APP)
-print("Context 0.8.3 static acceptance checks passed.")
+print("Context 0.8.4 static acceptance checks passed.")
