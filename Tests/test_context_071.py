@@ -73,6 +73,8 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
         self.assertIn("state.map.satellite=style==='satellite'", self.js)
         self.assertIn("m.setStyle(MAP_STYLES[baseStyle],{diff:true})", self.js)
         self.assertIn("GoogleMapsCompatible_Level9/0/0/0.jpg", self.js)
+        self.assertIn("BlueMarble_NextGeneration", self.js)
+        self.assertIn("GoogleMapsCompatible_Level8", self.js)
         self.assertIn("GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg", self.js)
         self.assertIn("expected JPEG resource", self.js)
 

@@ -436,10 +436,12 @@ async function resolveGibsAvailableDate(){
    state.map.gibsProbeUrl=url;
    try{
     const result=await cacheMapDependency(url);
-    if(result.downloaded||result.reused){state.map.gibsDate=day;state.map.satelliteOverlayError=null;return day;}
+    if(result.downloaded||result.reused){state.map.gibsProduct='VIIRS_SNPP_CorrectedReflectance_TrueColor';state.map.gibsMatrixSet='GoogleMapsCompatible_Level9';state.map.gibsFormat='jpg';state.map.gibsDate=day;state.map.satelliteOverlayError=null;return day;}
    }catch(error){failures.push(day+': '+(error?.message||String(error)));}
   }
-  throw new Error('NASA GIBS has no usable recent imagery tile in the last seven days. '+failures.join(' | '));
+  const defaultViirs=base+'default/GoogleMapsCompatible_Level9/0/0/0.jpg';state.map.gibsProbeUrl=defaultViirs;try{const result=await cacheMapDependency(defaultViirs);if(result.downloaded||result.reused){state.map.gibsProduct='VIIRS_SNPP_CorrectedReflectance_TrueColor';state.map.gibsMatrixSet='GoogleMapsCompatible_Level9';state.map.gibsFormat='jpg';state.map.gibsDate='default';state.map.satelliteOverlayError=null;return'default';}}catch(error){failures.push('default VIIRS: '+(error?.message||String(error)));}
+  const blueMarble='https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/0/0/0.jpeg';state.map.gibsProbeUrl=blueMarble;try{const result=await cacheMapDependency(blueMarble);if(result.downloaded||result.reused){state.map.gibsProduct='BlueMarble_NextGeneration';state.map.gibsMatrixSet='GoogleMapsCompatible_Level8';state.map.gibsFormat='jpeg';state.map.gibsDate='default';state.map.satelliteOverlayError=null;return'default';}}catch(error){failures.push('Blue Marble fallback: '+(error?.message||String(error)));}
+  throw new Error('NASA GIBS has no usable VIIRS or Blue Marble WMTS imagery tile. '+failures.join(' | '));
  })();
  try{return await gibsAvailableDatePromise;}catch(error){gibsAvailableDatePromise=null;state.map.satelliteOverlayError=error?.message||String(error);throw error;}
 }
@@ -459,7 +461,7 @@ function addRasterOverlays(){
  if(!state.map.bathymetry)remove('context-gebco-layer','context-gebco');
  if(!state.map.terrain){remove('context-hillshade','context-dem-hillshade');if(m.getSource('context-dem-terrain'))m.removeSource('context-dem-terrain');try{m.setTerrain(null);}catch{}}
  if(state.map.satellite&&!m.getSource('context-nasa-satellite')){
-  const addNasaSource=day=>{if(!state.map.satellite||m!==state.map.instance||!mapStyleReady(m)||m.getSource('context-nasa-satellite'))return;m.addSource('context-nasa-satellite',{type:'raster',tiles:[`ctxcache://tile/https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${day}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`],tileSize:256,minzoom:0,maxzoom:9,attribution:'NASA GIBS'});m.addLayer({id:'context-nasa-satellite-layer',type:'raster',source:'context-nasa-satellite',paint:{'raster-opacity':1}},anchor);};
+  const addNasaSource=day=>{if(!state.map.satellite||m!==state.map.instance||!mapStyleReady(m)||m.getSource('context-nasa-satellite'))return;const product=state.map.gibsProduct||'VIIRS_SNPP_CorrectedReflectance_TrueColor',matrix=state.map.gibsMatrixSet||'GoogleMapsCompatible_Level9',format=state.map.gibsFormat||'jpg',timePath=product==='BlueMarble_NextGeneration'?'':`${day}/`;m.addSource('context-nasa-satellite',{type:'raster',tiles:[`ctxcache://tile/https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${product}/default/${timePath}${matrix}/{z}/{y}/{x}.${format}`],tileSize:256,minzoom:0,maxzoom:matrix==='GoogleMapsCompatible_Level8'?8:9,attribution:'NASA GIBS'});m.addLayer({id:'context-nasa-satellite-layer',type:'raster',source:'context-nasa-satellite',paint:{'raster-opacity':1}},anchor);};
   if(state.map.gibsDate)addNasaSource(state.map.gibsDate);else resolveGibsAvailableDate().then(addNasaSource).catch(error=>{console.warn('NASA GIBS imagery unavailable',error);if(state.map.satellite)notify('NASA satellite imagery is unavailable: '+(error?.message||'no recent image date was found.'));});
  }
  if(state.map.bathymetry&&!m.getSource('context-gebco')){m.addSource('context-gebco',{type:'raster',tiles:['ctxcache://tile/https://wms.gebco.net/mapserv?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=gebco_latest_3&STYLES=&FORMAT=image/jpeg&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox-epsg-3857}'],tileSize:256,attribution:'GEBCO_2026 Grid · GEBCO Compilation Group · BODC'});m.addLayer({id:'context-gebco-layer',type:'raster',source:'context-gebco',paint:{'raster-opacity':0.82}},anchor);}
@@ -1068,14 +1070,14 @@ async function prefetchRasterOverlayTiles(status){
  const m=state.map.instance;if(!m)return{downloaded:0,reused:0,failed:0,bytes:0,limited:false};
  let day=null,nasaDateError=null;
  try{day=await resolveGibsAvailableDate();}catch(error){nasaDateError=error?.message||String(error);}
- const bounds=m.getBounds(),zoom=Math.floor(m.getZoom()),maxTiles=900,urls=new Set(),world=20037508.342789244;
+ const bounds=m.getBounds(),zoom=Math.floor(m.getZoom()),maxTiles=900,urls=new Set(),world=20037508.342789244,product=state.map.gibsProduct||'VIIRS_SNPP_CorrectedReflectance_TrueColor',matrix=state.map.gibsMatrixSet||'GoogleMapsCompatible_Level9',format=state.map.gibsFormat||'jpg',maxNasaZoom=matrix==='GoogleMapsCompatible_Level8'?8:9;
  const clampLat=lat=>Math.max(-85.05112878,Math.min(85.05112878,lat)),tx=(lon,z)=>Math.floor((lon+180)/360*2**z),ty=(lat,z)=>Math.floor((1-Math.asinh(Math.tan(clampLat(lat)*Math.PI/180))/Math.PI)/2*2**z),segments=bounds.getWest()<=bounds.getEast()?[[bounds.getWest(),bounds.getEast()]]:[[bounds.getWest(),180],[-180,bounds.getEast()]];
  for(const z of [zoom-1,zoom,zoom+1]){
   if(z<1)continue;const n=2**z,y0=Math.max(0,Math.min(n-1,ty(bounds.getNorth(),z))),y1=Math.max(0,Math.min(n-1,ty(bounds.getSouth(),z)));
   for(const [west,east] of segments){
    const x0=Math.max(0,Math.min(n-1,tx(west,z))),x1=Math.max(0,Math.min(n-1,tx(east,z)));
    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
-    if(day&&z<=9)urls.add(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${day}/GoogleMapsCompatible_Level9/${z}/${y}/${x}.jpg`);
+    if(day&&z<=maxNasaZoom){const timePath=product==='BlueMarble_NextGeneration'?'':`${day}/`;urls.add(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${product}/default/${timePath}${matrix}/${z}/${y}/${x}.${format}`);}
     if(z<=15)urls.add(`https://elevation-tiles-prod.s3.amazonaws.com/terrarium/${z}/${x}/${y}.png`);
     const span=2*world/n,minx=-world+x*span,maxx=minx+span,maxy=world-y*span,miny=maxy-span;
     urls.add(`https://wms.gebco.net/mapserv?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=gebco_latest_3&STYLES=&FORMAT=image/jpeg&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX=${minx},${miny},${maxx},${maxy}`);

@@ -119,20 +119,33 @@ if base_style:
         break
 
 today = datetime.now(timezone.utc).date()
-nasa_wmts_base = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/"
+nasa_wmts_base = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/"
 def check_nasa_overlay():
     errors = []
+    layer = "VIIRS_SNPP_CorrectedReflectance_TrueColor"
     for offset in range(1, 8):
         day = (today - timedelta(days=offset)).isoformat()
-        url = nasa_wmts_base + day + "/GoogleMapsCompatible_Level9/0/0/0.jpg"
+        url = nasa_wmts_base + layer + "/default/" + day + "/GoogleMapsCompatible_Level9/0/0/0.jpg"
         try:
             status, mime, _, data = fetch(url, "image/jpeg,*/*;q=0.8")
             if status == 200 and mime.lower().startswith("image/jpeg") and data:
-                return status, mime, f"{len(data)} bytes; NASA GIBS WMTS tile; imagery date {day} ({offset} days behind UTC date)"
+                return status, mime, f"{len(data)} bytes; NASA GIBS VIIRS WMTS tile; imagery date {day}"
             errors.append(f"{url}: HTTP {status} {mime}")
         except Exception as exc:
             errors.append(f"{url}: {exc}")
-    raise RuntimeError("No recent NASA GIBS WMTS imagery tile found across the last seven days: " + "; ".join(errors[-10:]))
+    fallback_urls = [
+        (nasa_wmts_base + layer + "/default/default/GoogleMapsCompatible_Level9/0/0/0.jpg", "VIIRS default date"),
+        (nasa_wmts_base + "BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/0/0/0.jpeg", "Blue Marble static fallback"),
+    ]
+    for url, label in fallback_urls:
+        try:
+            status, mime, _, data = fetch(url, "image/jpeg,*/*;q=0.8")
+            if status == 200 and mime.lower().startswith("image/jpeg") and data:
+                return status, mime, f"{len(data)} bytes; NASA GIBS {label} WMTS imagery"
+            errors.append(f"{url}: HTTP {status} {mime}")
+        except Exception as exc:
+            errors.append(f"{url}: {exc}")
+    raise RuntimeError("No usable NASA GIBS VIIRS or Blue Marble WMTS tile: " + "; ".join(errors[-10:]))
 
 record("overlay:NASA GIBS WMTS", nasa_wmts_base, check_nasa_overlay)
 overlay_urls = {
