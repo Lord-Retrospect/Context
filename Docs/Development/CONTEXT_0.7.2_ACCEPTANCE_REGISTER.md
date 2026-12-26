@@ -21,7 +21,7 @@ Status: approved scope; implementation and automated validation in progress.
 | 072-15 | Each ADS-B query is at most 250 NM | Unit and browser tests |
 | 072-16 | Fresh aircraft results deduplicate and merge | Regression tests |
 | 072-17 | Successful aircraft positions survive zoom changes/provider failures | Browser test |
-| 072-18 | NASA GIBS WMTS tiles load as JPEG | Provider and browser tests |
+| 072-18 | NASA GIBS VIIRS WMTS tiles load as JPEG, with default-date/Blue Marble fallback | Provider and browser tests |
 | 072-19 | NASA imagery cache is reused | IndexedDB cache test |
 | 072-20 | Existing map, overlay and orbital behaviour regresses cleanly | Browser suite |
 | 072-21 | Local data and caches remain untouched | Source regression and package inspection |

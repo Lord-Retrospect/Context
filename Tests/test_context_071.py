@@ -75,7 +75,8 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
         self.assertIn("GoogleMapsCompatible_Level9/0/0/0.jpg", self.js)
         self.assertIn("BlueMarble_NextGeneration", self.js)
         self.assertIn("GoogleMapsCompatible_Level8", self.js)
-        self.assertIn("GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg", self.js)
+        self.assertIn("${matrix}/{z}/{y}/{x}.${format}", self.js)
+        self.assertIn("GoogleMapsCompatible_Level9", self.js)
         self.assertIn("expected JPEG resource", self.js)
 
     def test_3d_buildings_removed_but_globe_retained(self):
