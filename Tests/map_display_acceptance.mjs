@@ -47,6 +47,7 @@ try {
   const unavailableGibsDate = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const gibsRequests = [];
   let aircraftFetches = 0;
+  let aircraftMoved = false;
   let radiusLookupRequests = 0;
   let aircraftProviderFailure = false;
   const onePixelJpeg = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/AP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAT8Af//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQIBAT8Af//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8Af//Z", "base64");
@@ -69,7 +70,7 @@ try {
         { id: "map-acceptance-earthquake-3", kind: "earthquake", title: "Map acceptance earthquake three", lat: 5.202, lon: 18.202, magnitude: 5.1, time: new Date().toISOString() }
       ]
     };
-    else if (path === "/api/aircraft") { aircraftFetches++; body = aircraftProviderFailure ? { status: "unavailable", count: 0, source: "fixture", items: [], provider_errors: ["fixture ADS-B provider unavailable"] } : { status: "live", count: 1, source: "fixture", items: [{ id: "map-acceptance-aircraft", kind: "aircraft", callsign: "CTX071", registration: "KN123AB", aircraft_type: "A320", lat: aircraftFetches<=9?5.25:5.35, lon: 18.25, track: 90, altitude_ft: 12000 }] }; }
+    else if (path === "/api/aircraft") { aircraftFetches++; body = aircraftProviderFailure ? { status: "unavailable", count: 0, source: "fixture", items: [], provider_errors: ["fixture ADS-B provider unavailable"] } : { status: "live", count: 1, source: "fixture", items: [{ id: "map-acceptance-aircraft", kind: "aircraft", callsign: "CTX071", registration: "KN123AB", aircraft_type: "A320", lat: aircraftMoved?5.35:5.25, lon: 18.25, track: 90, altitude_ft: 12000 }] }; }
     else if (path === "/api/satellites") {
       const group = new URL(route.request().url()).searchParams.get("group") || "stations";
       const omm = { OBJECT_NAME: group === "stations" ? "ISS (ZARYA)" : "TEST VISUAL SATELLITE", OBJECT_ID: "1998-067A", EPOCH: new Date().toISOString(), MEAN_MOTION: 15.00555103, ECCENTRICITY: 0.000583, INCLINATION: 51.6432, RA_OF_ASC_NODE: 351.4697, ARG_OF_PERICENTER: 130.5364, MEAN_ANOMALY: 329.6482, EPHEMERIS_TYPE: 0, CLASSIFICATION_TYPE: "U", NORAD_CAT_ID: group === "stations" ? 25544 : 43210, ELEMENT_SET_NO: 900, REV_AT_EPOCH: 29935, BSTAR: 0.0001027, MEAN_MOTION_DOT: 0.000016717, MEAN_MOTION_DDOT: 0 };
@@ -255,6 +256,7 @@ try {
   const individualEvents=await page.evaluate(()=>window.__contextMap.queryRenderedFeatures(undefined,{layers:["context-event-cluster-earthquake-individual"]}).length);
   assert.ok(individualEvents>=3,"Individual event markers must be visible beyond the event cluster zoom threshold.");
   // A meaningful map-area change should trigger a fresh aircraft query without waiting for the 30-second timer.
+  aircraftMoved=true;
   await page.evaluate(()=>window.__contextMap.easeTo({center:[20,5],zoom:2,duration:0}));
   await page.waitForFunction(()=>window.__contextMapDebug?.().aircraftLastQuery?.lon>19,null,{timeout:10000});
   assert.ok(aircraftFetches>=10,"Moving and zooming the map must issue multiple bounded ADS-B area requests.");
