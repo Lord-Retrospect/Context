@@ -180,11 +180,11 @@ jobs:
 
           ## Implemented
 
-          - Separate single-choice basemap style, orientation and overlay controls.
-          - Mutually exclusive raster overlays; terrain shading is hillshade-only.
-          - Clickable event cluster circles/count labels with selectable event records and close-zoom individual markers.
-          - Debounced aircraft area refresh while retaining provider-aware periodic refresh/backoff.
-          - Local Satellite.js bundle for orbital calculations.
+          - Satellite imagery is a basemap; orientation and overlay controls remain separate.
+          - Terrain shading and GEBCO overlays; terrain shading remains hillshade-only.
+          - Approved icon-only individual markers; category-aware approved icon-in-circle clusters with numeric counts and selectable records.
+          - Viewport-derived aircraft query areas, automatic refresh and Data-page status/results.
+          - Aircraft and orbital catalogue status/results are on the Data page.\n          - Local Satellite.js bundle for orbital calculations.\n          - Approved map icon sprite atlas is bundled locally.
 
           ## Live provider checks
 

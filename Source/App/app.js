@@ -403,9 +403,8 @@ function renderMapMarkers(){
  state.mapItemsByKey=itemsByKey;
  const renderSeq=++state.mapRenderSeq,allFeatures=[...eventFeatures,...assetFeatures];
  window.__contextRenderDebug={renderSeq,eventFeatureCount:eventFeatures.length,assetFeatureCount:assetFeatures.length,feedCount:liveItems.length,stage:'prepared'};
- for(const feature of allFeatures)feature.properties.icon=ensureFallbackMapIcon(feature.properties.color);
  const applyFeatures=()=>{if(renderSeq!==state.mapRenderSeq||!state.map.instance||!mapStyleReady(state.map.instance))return;const ev=m.getSource('context-event-points'),as=m.getSource('context-asset-points');if(ev)ev.setData({type:'FeatureCollection',features:eventFeatures});if(as)as.setData({type:'FeatureCollection',features:assetFeatures});$('mapped-count').textContent=fmt(allFeatures.length);renderMapLegend();};
- try{applyFeatures();window.__contextRenderDebug.stage='fallbacks-applied';}catch(error){window.__contextRenderDebug.stage='fallback-apply-failed';window.__contextRenderDebug.error=error?.stack||String(error);console.warn('Map fallback marker rendering failed',error);}
+ window.__contextRenderDebug.stage='approved-icons-loading';
  const iconJobs=allFeatures.map(async feature=>{feature.properties.icon=await ensureMapIcon(feature.properties.iconKind,feature.properties.color,0);});
  Promise.all(iconJobs).then(()=>{if(renderSeq!==state.mapRenderSeq||!state.map.instance||!state.map.instance.isStyleLoaded())return;applyFeatures();window.__contextRenderDebug.stage='approved-icons-applied';}).catch(error=>{window.__contextRenderDebug.stage='icon-preparation-failed';window.__contextRenderDebug.error=error?.stack||String(error);console.warn('Map icon preparation failed',error);});
 }
