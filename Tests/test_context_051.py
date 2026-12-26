@@ -159,7 +159,8 @@ class Context060AcceptanceTests(unittest.TestCase):
     def test_orbital_data_is_separated_and_station_catalogue_loads(self):
         self.assertIn("await loadSpaceStations()", self.js)
         self.assertIn("/api/satellites?group=stations", self.js)
-        self.assertIn("/api/satellites?group=visual", self.js)
+        self.assertIn("const groups=['visual','geo','starlink'", self.js)
+        self.assertIn("encodeURIComponent(group)", self.js)
         self.assertIn("if(state.layerEnabled.satellite)await loadSatellites()", self.js)
         self.assertIn("satellitejs.json2satrec(om)", self.js)
         self.assertNotIn("satellitejs.csv2satrec", self.js)
