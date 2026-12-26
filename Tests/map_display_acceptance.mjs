@@ -169,7 +169,7 @@ try {
   await page.locator("#close-conflict-report").click();
   await page.evaluate(()=>window.__contextMap.easeTo({center:[18.201,5.201],zoom:8,duration:0}));
   await page.waitForTimeout(500);
-  const individualEvents=await page.evaluate(()=>window.__contextMap.queryRenderedFeatures(undefined,{layers:["context-event-dots","context-event-symbol"]}).length);
+  const individualEvents=await page.evaluate(()=>window.__contextMap.queryRenderedFeatures(undefined,{layers:["context-event-cluster-earthquake-individual"]}).length);
   assert.ok(individualEvents>=3,"Individual event markers must be visible beyond the event cluster zoom threshold.");
   // A meaningful map-area change should trigger a fresh aircraft query without waiting for the 30-second timer.
   await page.evaluate(()=>window.__contextMap.easeTo({center:[20,5],zoom:2,duration:0}));
