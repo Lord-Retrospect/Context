@@ -30,7 +30,7 @@ Status: implementation complete; automated validation passed; user acceptance pe
 
 ### NASA satellite imagery
 - Satellite imagery uses date-specific NASA GIBS WMTS GoogleMapsCompatible_Level9 JPEG tiles rather than WMS GetMap requests.
-- Availability probing checks an actual date-specific WMTS tile and validates JPEG response content.
+- Availability probing checks an actual date-specific WMTS tile and validates JPEG response content. The current viewport centre tile is explicitly prefetched into the persistent tile cache when the satellite basemap is enabled.
 - Existing IndexedDB tile cache records and cache policy are retained.
 
 ## Preservation

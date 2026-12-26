@@ -42,7 +42,7 @@ Status: approved by the user; implementation complete; automated validation pass
 
 ## Satellite imagery
 - Use NASA GIBS WMTS GoogleMapsCompatible_Level9 JPEG tiles with a date-specific VIIRS product path; fall back to the WMTS default time or Blue Marble GoogleMapsCompatible_Level8 imagery if recent VIIRS tiles are unavailable.
-- Probe actual imagery tiles over a recent-date fallback window.
+- Probe actual imagery tiles over a recent-date fallback window and prefetch the current viewport centre tile into the persistent cache.
 - Validate JPEG MIME type before caching.
 - Preserve existing cache records and NASA attribution.
 - Satellite imagery remains a basemap; terrain shading and GEBCO remain separate overlays.

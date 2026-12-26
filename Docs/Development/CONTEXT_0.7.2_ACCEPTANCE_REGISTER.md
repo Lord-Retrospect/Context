@@ -22,7 +22,7 @@ Status: implementation complete; automated acceptance passed; awaiting user test
 | 072-16 | Fresh aircraft results deduplicate and merge | Regression tests |
 | 072-17 | Successful aircraft positions survive zoom changes/provider failures | Browser test |
 | 072-18 | NASA GIBS VIIRS WMTS tiles load as JPEG, with default-date/Blue Marble fallback | Provider and browser tests |
-| 072-19 | NASA imagery cache is reused | IndexedDB cache test |
+| 072-19 | NASA imagery cache is reused | IndexedDB cache test; viewport centre tile prefetch |
 | 072-20 | Existing map, overlay and orbital behaviour regresses cleanly | Browser suite |
 | 072-21 | Local data and caches remain untouched | Source regression and package inspection |
 | 072-22 | ZIP and SHA-256 validate | Passed — GitHub Actions packaging |

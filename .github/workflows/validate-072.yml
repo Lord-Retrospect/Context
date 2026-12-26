@@ -188,7 +188,7 @@ jobs:
           - Individual icon sizes increase with zoom using the supplied approved artwork.
           - Aircraft viewport acquisition samples 3x3, 2x2 or one bounded 250 NM query area according to zoom; fresh positions are deduplicated and merged with recent retained positions.
           - Aircraft provider failures retain prior positions; in-flight viewport changes queue a follow-up request. Data status distinguishes newly returned records from retained plotted markers.
-          - NASA GIBS satellite imagery uses date-specific VIIRS WMTS GoogleMapsCompatible_Level9 JPEG tiles, falling back to the WMTS default date or Blue Marble GoogleMapsCompatible_Level8 imagery when recent VIIRS tiles are unavailable; JPEG MIME validation and existing persistent caching remain.
+          - NASA GIBS satellite imagery uses date-specific VIIRS WMTS GoogleMapsCompatible_Level9 JPEG tiles, falling back to the WMTS default date or Blue Marble GoogleMapsCompatible_Level8 imagery when recent VIIRS tiles are unavailable. The current viewport centre tile is explicitly prefetched into the persistent cache; JPEG MIME validation and existing cache policy remain.
           - Existing MapLibre style switching, terrain shading, GEBCO, orbital propagation, data-page catalogues and local runtime bundles remain.
           - Existing browser origin, IndexedDB, geographic/raster caches, local database, preferences and deferred infrastructure records are preserved.
 
