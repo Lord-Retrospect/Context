@@ -65,3 +65,11 @@ Do not activate deferred infrastructure acquisition, clear existing caches, run 
 - Report provider checks separately from application tests; a provider outage must not be misreported as an application pass.
 
 The 0.8.1 candidate remains subject to user testing. The full application acceptance register remains scheduled for the later 1.0 MVP decision.
+
+## Live NASA GIBS diagnosis — 26 December 2026
+
+The live DescribeDomains smoke test returned HTTP 200 and advertised seven daily VIIRS dates within the queried 60-day interval. The latest advertised date was **2026-11-02**. The requested dates 2026-12-19 through 2026-12-25 were therefore outside the provider's advertised time domain at the time of testing. Their HTTP 404 responses do not demonstrate a geographical coverage gap or an application tile-coordinate defect.
+
+A representative VIIRS tile for the latest advertised date returned HTTP 200, image/jpeg, 13,033 bytes at zoom one for the test viewport. NASA's default product endpoint also returned HTTP 200. The test establishes that the service currently advertises older imagery; it does not establish why newer dates are absent or when the provider will publish them.
+
+The app now queries the advertised temporal domain instead of requesting guessed recent calendar dates. If an individual tile still returns 404, the custom tile protocol attempts a same-area Blue Marble fallback. Blue Marble is a static background and must not be described as current satellite observation.
