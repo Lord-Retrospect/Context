@@ -93,11 +93,14 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
     def test_072_dashboard_defaults_to_full_width_map_and_right_controls(self):
         self.assertIn("return ['map','map-controls','sync','operational-tools','event-reports']", self.js)
         self.assertIn("const defaultSpans={map:10,'map-controls':2", self.js)
-        self.assertIn("const span={map:10,'map-controls':2", self.js)
-        self.assertIn(".map-controls-panel{width:100%;max-width:none", (APP / "styles.css").read_text(encoding="utf-8"))
-        self.assertIn("height:var(--widget-height,auto);min-height:480px", (APP / "styles.css").read_text(encoding="utf-8"))
+        self.assertIn("function defaultDashboardSpans(){return {map:10,'map-controls':2", self.js)
+        self.assertIn("clamp(Math.round(resize.span+dx/resize.cell),10,11)", self.js)
+        self.assertIn("clamp(Math.round(resize.span+dx/resize.cell),1,2)", self.js)
+        styles = (APP / "styles.css").read_text(encoding="utf-8")
+        self.assertIn(".dashboard-map-widget{display:flex;flex-direction:column;height:var(--widget-height,80vh);min-height:80vh", styles)
+        self.assertIn(".map-controls-panel{min-height:0;height:var(--widget-height,auto);align-self:stretch", styles)
         self.assertIn("counterpart.style.setProperty('--widget-height'", self.js)
-        self.assertIn("grid-auto-flow:row dense", (APP / "styles.css").read_text(encoding="utf-8"))
+        self.assertIn("grid-auto-flow:row dense", styles)
 
     def test_072_aircraft_viewport_plan_is_zoom_aware_and_bounded(self):
         self.assertIn("z<2.8?3:z<5?2:1", self.js)
