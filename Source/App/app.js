@@ -294,9 +294,9 @@ function classifyOrbitalObject(item){
  if(/\b(ISS|ZARYA|TIANGONG|CSS|SPACE STATION)\b/.test(n)||/\b(NAUKA|POISK|ZVEZDA|UNITY|DESTINY|HARMONY|TRANQUILITY|COLUMBUS|KIBO|QUEST|PIRS|RASSVET|TIANHE|WENTIAN|MENGTIAN)\b/.test(n))return'stations';
  if(/\b(CREW DRAGON|CARGO DRAGON|DRAGONFLY|DRAGON CRS|SOYUZ|PROGRESS|CYGNUS|STARLINER|SHENZHOU|TIANZHOU|HTV|KOUNOTORI|ATV|SPX \d+|SZ \d+ MODULE|SZ \d+ ORBITAL)\b/.test(n))return'spacecraft';
  if(/\b(GPS|NAVSTAR|GLONASS|GALILEO|BEIDOU|COMPASS|QZSS|IRNSS|NAVIGATION)\b/.test(n)||g==='navigation'||g==='gnss')return'navigation';
- if(/\b(GOES|NOAA|METOP|FENGYUN|HIMAWARI|METEOR|WEATHER|GPM|JPSS|SUOMI NPP|EARTH OBSERV|LANDSAT|SENTINEL|WORLDVIEW|PLEIADES|RADARSAT|SAR)\b/.test(n)||g==='weather'||g==='resource')return'weather';
- if(/\b(STARLINK|ONEWEB|KUIPER|IRIDIUM|GLOBALSTAR|INMARSAT|INTELSAT|SES |EUTELSAT|COMMUNICATION|COMSAT|QIANFAN)\b/.test(n)||g==='communications'||['geo','starlink','oneweb','kuiper','qianfan','iridium-next','orbcomm','globalstar','intelsat','ses','eutelsat','telesat','other-comm'].includes(g))return'communications';
- if(/\b(DUPLEX|HUBBLE|JWST|WEBB|TESS|KEPLER|CHANDRA|XMM NEWTON|HAYABUSA|OSIRIS REX|SCIENCE|EXPERIMENT|CUBESAT|TECHNOLOGY|DEMO)\b/.test(n)||g==='science'||g==='scientific'||g==='cubesat')return'science';
+ if(/\b(GOES|NOAA|METOP|FENGYUN|HIMAWARI|METEOR|WEATHER|GPM|JPSS|SUOMI NPP|EARTH OBSERV|LANDSAT|SENTINEL|WORLDVIEW|PLEIADES|RADARSAT|SAR)\b/.test(n)||g==='weather'||['earth-resources','sar'].includes(g))return'weather';
+ if(/\b(STARLINK|ONEWEB|KUIPER|IRIDIUM|GLOBALSTAR|INMARSAT|INTELSAT|SES |EUTELSAT|COMMUNICATION|COMSAT|QIANFAN)\b/.test(n)||g==='communications'||['geo','starlink','oneweb','kuiper','qianfan','hulianwang','iridium-next','orbcomm','globalstar','intelsat','ses','eutelsat','telesat','other-comm','experimental'].includes(g))return'communications';
+ if(/\b(DUPLEX|HUBBLE|JWST|WEBB|TESS|KEPLER|CHANDRA|XMM NEWTON|HAYABUSA|OSIRIS REX|SCIENCE|EXPERIMENT|CUBESAT|TECHNOLOGY|DEMO)\b/.test(n)||g==='science'||g==='scientific'||g==='cubesat'||g==='geodetic'||g==='education')return'science';
  if(/\b(NROL|MILITARY|CLASSIFIED)\b/.test(n)||g==='military')return'military';
  return'other';
 }
@@ -1480,7 +1480,7 @@ function orbitalItemsFromResponse(d,group){
  return items;
 }
 function mergeOrbitalItems(items){
- const priority={stations:100,military:90,gnss:85,navigation:85,weather:80,resource:75,science:70,scientific:70,cubesat:65,communications:60,geo:60,starlink:60,oneweb:60,kuiper:60,qianfan:60,'iridium-next':60,orbcomm:60,globalstar:60,intelsat:60,ses:60,eutelsat:60,telesat:60,'other-comm':60,visual:10};
+ const priority={stations:100,military:90,gnss:85,navigation:85,weather:80,'earth-resources':78,sar:77,science:70,scientific:70,cubesat:65,communications:60,geo:60,starlink:60,oneweb:60,kuiper:60,qianfan:60,hulianwang:60,'iridium-next':60,orbcomm:60,globalstar:60,intelsat:60,ses:60,eutelsat:60,telesat:60,'other-comm':60,experimental:60,visual:10};
  const merged=new Map((state.feeds.satellite||[]).map(x=>[String(x.id),x]));
  for(const item of items){const key=String(item.id),previous=merged.get(key);if(!previous||(priority[item.group]||0)>=(priority[previous.group]||0))merged.set(key,item);}
  state.feeds.satellite=[...merged.values()];
@@ -1548,7 +1548,7 @@ async function loadSatellites(force=false){
  try{
   if(!state.loaded.satellites)await loadSpaceStations();
   const satModule=await satellitejsReady;if(!satModule)throw new Error('Satellite propagation module is unavailable; the base map remains available.');
-  const groups=['visual','geo','starlink','oneweb','kuiper','qianfan','iridium-next','orbcomm','globalstar','intelsat','ses','eutelsat','telesat','other-comm','gnss','weather','resource','science','military','cubesat'];
+  const groups=['visual','geo','starlink','oneweb','kuiper','qianfan','hulianwang','iridium-next','orbcomm','globalstar','intelsat','ses','eutelsat','telesat','other-comm','gnss','weather','earth-resources','sar','science','military','cubesat'];
   const results=[];for(let offset=0;offset<groups.length;offset+=4){const batch=await Promise.allSettled(groups.slice(offset,offset+4).map(async group=>{const d=await getJSON('/api/satellites?group='+encodeURIComponent(group));return{group,d,items:orbitalItemsFromResponse(d,group)};}));results.push(...batch);if(offset+4<groups.length)await new Promise(resolve=>setTimeout(resolve,250));}
   const successful=[],errors=[];
   for(let i=0;i<results.length;i++){const result=results[i];if(result.status==='fulfilled'){successful.push(result.value);mergeOrbitalItems(result.value.items);}else errors.push(groups[i]+': '+(result.reason?.message||String(result.reason)));}
