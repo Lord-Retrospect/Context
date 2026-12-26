@@ -134,9 +134,9 @@ try {
   assert.ok(clusterPoint && clusterPoint.count===3 && clusterPoint.countLabel && clusterPoint.icon, "The event cluster must contain its approved icon and count label at world zoom.");
   await page.locator("#maplibre-map").click({position:{x:clusterPoint.x,y:clusterPoint.y}});
   await page.waitForFunction(() => (window.__contextClusterClickDebug?.clicks || 0) > 0, null, {timeout:5000});
+  await page.waitForFunction(() => (window.__contextClusterClickDebug?.leafCount || 0) > 0 || !!window.__contextClusterClickDebug?.error, null, {timeout:5000});
   const clusterClickDebug=await page.evaluate(()=>window.__contextClusterClickDebug);
   assert.ok(clusterClickDebug.hits>0, "Cluster click did not hit a rendered cluster layer: "+JSON.stringify(clusterClickDebug));
-  await page.waitForFunction(() => (window.__contextClusterClickDebug?.leafCount || 0) > 0 || !!window.__contextClusterClickDebug?.error, null, {timeout:5000});
   assert.equal(clusterClickDebug.leafCount,3,"Cluster query must return all three event records: "+JSON.stringify(clusterClickDebug));
   await page.locator(".cluster-inspector").waitFor({state:"visible",timeout:10000});
   assert.equal(await page.locator(".cluster-inspector").count(),1,"One cluster click must create exactly one inspector popup.");
