@@ -12,9 +12,9 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
         cls.server = (APP / "server.py").read_text(encoding="utf-8")
 
     def test_release_identity_and_approved_asset(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.7.2")
-        self.assertIn("<title>Context 0.7.2 — OSINT</title>", self.html)
-        self.assertIn('"version": "0.7.2"', self.server)
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.0")
+        self.assertIn("<title>Context 0.8.0 — OSINT</title>", self.html)
+        self.assertIn('"version": "0.8.0"', self.server)
         self.assertTrue((APP / "assets" / "context-map-icons.png").is_file())
 
     def test_approved_icon_artwork_and_icon_only_individual_markers(self):
@@ -72,7 +72,7 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
         self.assertNotIn('value="satellite"', overlays)
         self.assertIn("state.map.satellite=style==='satellite'", self.js)
         self.assertIn("m.setStyle(MAP_STYLES[baseStyle],{diff:true})", self.js)
-        self.assertIn("GoogleMapsCompatible_Level9/0/0/0.jpg", self.js)
+        self.assertIn("GoogleMapsCompatible_Level9/1/0/0.jpg", self.js)
         self.assertIn("BlueMarble_NextGeneration", self.js)
         self.assertIn("GoogleMapsCompatible_Level8", self.js)
         self.assertIn("${matrix}/{z}/{y}/{x}.${format}", self.js)
