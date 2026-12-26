@@ -265,7 +265,7 @@ const LAYER_GROUPS=[
  {title:'Terrestrial Events',items:TERRESTRIAL_LAYERS.map(x=>[x.key,x.label])},
  {title:'Aerospace',items:[['aircraft','Aircraft'],['satellite','Tracked Orbital Objects']]}
 ];
-// Keep the complete infrastructure catalogue available to the development code, but out of the 0.6 UI.
+// The 0.8.7 infrastructure catalogue is exposed through local file imports only.
 // 0.8.7 infrastructure layers are populated only from user-imported public files.
 // Runtime third-party infrastructure APIs remain disabled.
 const INFRA_GROUPS=[
@@ -2152,7 +2152,7 @@ $('refresh-bitcoin-blocks')?.addEventListener('click',loadRecentBitcoinBlocks);
 
 (function startClock(){const update=()=>$('utc-clock').textContent='UTC '+new Date().toISOString().slice(11,19);update();setInterval(update,1000);setInterval(()=>{if(document.getElementById('view-finances')?.classList.contains('active'))loadRecentBitcoinBlocks();},90000);setInterval(()=>{if(document.getElementById('view-finances')?.classList.contains('active'))updateCryptoStatus();},5000);})();
 (async function init(){
-  setupSidebar();setupDashboardWorkspace();$('refresh-data-cache')?.addEventListener('click',refreshDataCache);updateCacheStatus();bindMapControls();renderLayerControls();initMap();$('test-infrastructure-connections').addEventListener('click',testInfrastructureConnections);
+  setupSidebar();setupDashboardWorkspace();$('refresh-data-cache')?.addEventListener('click',refreshDataCache);updateCacheStatus();bindMapControls();renderLayerControls();initMap();updateTrackingControl();$('test-infrastructure-connections').addEventListener('click',testInfrastructureConnections);
   try{await getJSON('/api/health');}catch{notify('Context local server is not responding. Restart START.bat.');}
   await loadSources();await loadCountries();await loadSpaceStations();if(state.layerEnabled.satellite)await loadSatellites();loadSavedDomainQueries();
   loadCoreFeeds();loadConflicts();if(state.layerEnabled.aircraft)loadAircraft();

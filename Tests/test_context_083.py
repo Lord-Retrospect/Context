@@ -13,21 +13,21 @@ class Context083OrbitalAndDefaultsTests(unittest.TestCase):
         cls.css = (APP / "styles.css").read_text(encoding="utf-8")
 
     def test_release_identity(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.6")
-        self.assertIn("<title>Context 0.8.6 — OSINT</title>", self.html)
-        self.assertIn('"version": "0.8.6"', self.server)
-        self.assertIn("ContextLocal/0.8.6", self.server)
-        self.assertIn("title Context 0.8.6 OSINT", (APP / "START.bat").read_text(encoding="utf-8"))
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.7")
+        self.assertIn("<title>Context 0.8.7 — OSINT</title>", self.html)
+        self.assertIn('"version": "0.8.7"', self.server)
+        self.assertIn("ContextLocal/0.8.7", self.server)
+        self.assertIn("title Context 0.8.7 OSINT", (APP / "START.bat").read_text(encoding="utf-8"))
 
     def test_requested_fresh_install_defaults_preserve_saved_choices(self):
         self.assertIn("LOCAL.getItem('context.mapStyle')||'liberty'", self.js)
         self.assertIn("LOCAL.getItem('context.mapOverlay')===null?'terrain'", self.js)
-        self.assertIn("language:'local'", self.js)
-        self.assertIn("LOCAL.getItem('context.mapLanguage')||'local'", self.js)
+        self.assertIn("language:'en'", self.js)
+        self.assertIn("LOCAL.getItem('context.mapLanguage')||'en'", self.js)
         self.assertIn('<option value="liberty">Standard</option>', self.html)
         self.assertIn('<option value="default">Flat</option>', self.html)
         self.assertIn('<option value="terrain">Terrain shading</option>', self.html)
-        self.assertLess(self.html.index('<option value="local">Native/local name</option>'), self.html.index('<option value="en">English</option>'))
+        self.assertLess(self.html.index('<option value="en" selected>English</option>'), self.html.index('<option value="local">Native/local name</option>'))
 
     def test_visible_inspector_and_asset_pin_actions(self):
         self.assertIn('class="map-selection-panel"', self.html)
