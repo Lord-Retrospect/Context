@@ -47,6 +47,7 @@ try {
   const unavailableGibsDate = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const gibsRequests = [];
   let aircraftFetches = 0;
+  let radiusLookupRequests = 0;
   let aircraftProviderFailure = false;
   const onePixelJpeg = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/AP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAT8Af//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQIBAT8Af//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8Af//Z", "base64");
   await page.addInitScript(() => {
@@ -99,7 +100,7 @@ try {
       await route.fulfill({ status: 404, contentType: "text/plain", body: "No imagery for this date/tile fixture." });
     }
   });
-  await page.route("https://nominatim.openstreetmap.org/**", async route => { const q=new URL(route.request().url()).searchParams.get("q")||""; const n=q.includes("second")?2:1; await route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify([{lat:String(0+n),lon:String(30+n)}])}); });
+  await page.route("**nominatim.openstreetmap.org/**", async route => { radiusLookupRequests++; const q=new URL(route.request().url()).searchParams.get("q")||""; const n=q.includes("second")?2:1; await route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*","access-control-allow-methods":"GET, OPTIONS","access-control-allow-headers":"Accept"},body:JSON.stringify([{lat:String(0+n),lon:String(30+n)}])}); });
   await page.route("https://tiles.openfreemap.org/styles/**", async route => {
     styleRequests++;
     await route.fulfill({
@@ -148,7 +149,7 @@ try {
   for(const id of ["#export-coordinates","#clear-export-coordinates","#export-format","#export-selected"])assert.equal(await page.locator(id).count(),0,"Coordinate/GeoJSON/KML export controls must be absent from radius UI.");
   await page.locator("#radius-address").fill("first address");await page.locator("#add-radius-address").click();
   await page.locator("#radius-address").fill("second address");await page.locator("#add-radius-address").click();
-  await page.waitForFunction(()=>window.__contextMapDebug?.().circleCount===2,null,{timeout:15000});
+  try { await page.waitForFunction(()=>window.__contextMapDebug?.().circleCount===2,null,{timeout:15000}); } catch(error) { const diag=await page.evaluate(()=>({debug:window.__contextMapDebug?.(),address:document.querySelector("#radius-address")?.value,button:{text:document.querySelector("#add-radius-address")?.textContent,disabled:document.querySelector("#add-radius-address")?.disabled},notifications:document.body.innerText.slice(-1200),mapErrors:window.__contextMapErrors?.slice(-5)})); console.error("Radius lookup diagnostics",JSON.stringify({radiusLookupRequests,diag})); throw error; }
   await page.waitForFunction(()=>window.__contextMap.getSource("context-event-cluster-earthquake")?._data?.features?.length===3,null,{timeout:15000});
   const retainedEventCount=await page.evaluate(()=>window.__contextMap.getSource("context-event-cluster-earthquake")?._data?.features?.length||0);
   assert.equal(retainedEventCount,3,"Fixture event records must be present before clearing radius circles.");
