@@ -40,6 +40,10 @@ The core MVP retains the Situation Map, map visibility controls, Space Station F
 
 This package is a 0.8.5 validation candidate. Consult BUILD_REPORT.md and the included acceptance register for automated results, live-provider results, unverified areas and user acceptance still pending.
 
+## Radius-circle controls
+
+The radius-circle controls contain one address-search input labelled `Paste address`. The separate coordinate-export field is explicitly labelled for longitude/latitude export and is not an address-search control.
+
 ## Data and cache preservation
 
 - Preserve the existing data directory and SQLite database.
