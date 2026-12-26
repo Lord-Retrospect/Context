@@ -180,18 +180,17 @@ jobs:
 
           ## Implemented
 
-          - Satellite imagery is a basemap; orientation and overlay controls remain separate.
-          - Terrain shading and GEBCO overlays; terrain shading remains hillshade-only.
-          - Approved artwork is used for icon-only individual markers, category-aware icon-in-circle clusters with numeric counts, and the on-map legend.
-          - Cluster records remain selectable; event and asset record clicks are isolated from map-click handling.
-          - Viewport-derived ADS-B query areas and automatic refresh on map movement and zoom.
-          - Data page reports aircraft and orbital catalogues, provider status, and map markers plotted versus positions returned.
-          - Last successful aircraft positions remain available during provider failures.
-          - Aircraft and orbital catalogue results are on the Data page.
-          - Map style changes are debounced and record transition timing and browser long tasks.
-          - Map feature rendering and raster-overlay restoration do not wait for every map tile to become idle.
-          - Map controls are narrower; the existing responsive dashboard window grid remains horizontal.
-          - 3D Buildings is removed from the selector; Globe Projection remains available.
+          - Default desktop dashboard uses a 9/12 map and 3/12 Map Configuration panel at the right edge; both fill their grid cells, with dense grid placement and responsive stacking.
+          - Reset order is Map, Map Configuration, Data Synchronisation, Operational Tools and Event Reports.
+          - Orientation labels are Flat and Globe Projection.
+          - Independent cluster sources separate earthquake, conflict, weather, wildfire, volcano, flood, other natural events, four aircraft classes, satellites and space stations.
+          - Cluster circles have transparent interiors, category-coloured outlines, exact approved icon artwork and numerical counts; individual markers remain icon-only.
+          - Individual icon sizes increase with zoom using the supplied approved artwork.
+          - Aircraft viewport acquisition samples 3x3, 2x2 or one bounded 250 NM query area according to zoom; fresh positions are deduplicated and merged with recent retained positions.
+          - Aircraft provider failures retain prior positions; in-flight viewport changes queue a follow-up request. Data status distinguishes newly returned records from retained plotted markers.
+          - NASA GIBS satellite imagery uses date-specific WMTS GoogleMapsCompatible_Level9 JPEG tiles, with image MIME validation and existing persistent caching.
+          - Existing MapLibre style switching, terrain shading, GEBCO, orbital propagation, data-page catalogues and local runtime bundles remain.
+          - Existing browser origin, IndexedDB, geographic/raster caches, local database, preferences and deferred infrastructure records are preserved.
 
           ## Live provider checks
 
