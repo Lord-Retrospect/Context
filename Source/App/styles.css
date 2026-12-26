@@ -430,3 +430,8 @@
 .map-controls-panel .map-control-body{width:100%;max-width:none;box-sizing:border-box}
 .map-controls-panel{width:100%;max-width:none;min-width:0;box-sizing:border-box}
 .layer-color,.layer-subcolor input[type=color],.layer-subcolors{display:none!important}
+
+/* Context 0.8.0: controls fill their allocated column; layer colours follow approved artwork. */
+.map-controls-panel .map-control-body{width:100%;max-width:none;box-sizing:border-box}
+.map-controls-panel{width:100%;max-width:none;min-width:0;box-sizing:border-box}
+.layer-color,.layer-subcolor input[type=color],.layer-subcolors{display:none!important}
