@@ -160,7 +160,7 @@ jobs:
 
           docs = stage / "Docs" / "Development"
           docs.mkdir(parents=True, exist_ok=True)
-          for name in ("CONTEXT_0.8.1_ACCEPTANCE_REGISTER.md", "CONTEXT_0.8.1_BUILD_REPORT.md", "CONTEXT_0.8.0_ACCEPTANCE_REGISTER.md", "CONTEXT_0.8.0_BUILD_SPEC.md", "CONTEXT_0.6.5_ACCEPTANCE_REGISTER.md", "CONTEXT_0.6.5_BUILD_SPEC.md", "CONTEXT_0.6.3_ACCEPTANCE_REGISTER.md", "CONTEXT_0.5.1_SYNC_DESIGN.md"):
+          for name in ("CONTEXT_0.8.1_ACCEPTANCE_REGISTER.md", "CONTEXT_0.8.1_BUILD_REPORT.md", "CONTEXT_0.8.1_BUILD_SPEC.md", "CONTEXT_0.8.0_ACCEPTANCE_REGISTER.md", "CONTEXT_0.8.0_BUILD_SPEC.md", "CONTEXT_0.6.5_ACCEPTANCE_REGISTER.md", "CONTEXT_0.6.5_BUILD_SPEC.md", "CONTEXT_0.6.3_ACCEPTANCE_REGISTER.md", "CONTEXT_0.5.1_SYNC_DESIGN.md"):
               source = root / "Docs" / "Development" / name
               if source.is_file():
                   (docs / name).write_bytes(source.read_bytes())
