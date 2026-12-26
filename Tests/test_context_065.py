@@ -31,10 +31,10 @@ class MapStyleCacheCorrectionTests(unittest.TestCase):
         self.assertIn('"text-font": ["Open Sans Regular", "Open Sans Bold"]', self.browser_test)
 
     def test_application_identity_is_consistent(self):
-        self.assertEqual(self.version, "0.8.4")
-        self.assertIn("<title>Context 0.8.4 — OSINT</title>", self.html)
-        self.assertIn("CONTEXT 0.8.4", self.html)
-        self.assertIn("ContextLocal/0.8.4", self.server)
+        self.assertEqual(self.version, "0.8.5")
+        self.assertIn("<title>Context 0.8.5 — OSINT</title>", self.html)
+        self.assertIn("CONTEXT 0.8.5", self.html)
+        self.assertIn("ContextLocal/0.8.5", self.server)
 
     def test_existing_cache_namespace_and_origin_are_preserved(self):
         self.assertIn("context-local-cache-v1", self.js)
