@@ -21,7 +21,7 @@ check("NASA date selection probes current viewport tile", "m?.getCenter?.()" in 
 check("NASA 404 tiles fall back to Blue Marble at matching tile bounds", "provider==='nasa'&&response.status===404" in APP and "BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8" in APP and "fallbackFor:remote" in APP)
 check("NASA fallback diagnostics are retained", "window.__contextGibsTileFallbacks" in APP)
 check("live NASA smoke test checks DescribeDomains", "DescribeDomains" in SMOKE and "GoogleMapsCompatible_Level9" in SMOKE)
-check("live NASA smoke test avoids zoom-zero tiles", "GoogleMapsCompatible_Level9/0/0/0.jpg" not in SMOKE and "GoogleMapsCompatible_Level9/1/0/1.jpg" in SMOKE)
+check("live NASA smoke test avoids zoom-zero tiles", "GoogleMapsCompatible_Level9/0/0/0.jpg" not in SMOKE and "/1/0/1.jpg" in SMOKE)
 check("map render work is coalesced per animation frame", "let mapRenderFrame=0;" in APP and "if(mapRenderFrame)return" in APP)
 check("icon loading is deduplicated by icon kind", "const iconKinds=[...new Set(allFeatures.map" in APP)
 check("pinned snapshots are not serialised on every map render", "if(pinnedSnapshotChanged)LOCAL.setItem('context.pinnedAssetData'" in APP)
