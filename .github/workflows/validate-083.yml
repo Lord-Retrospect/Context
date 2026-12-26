@@ -210,8 +210,8 @@ jobs:
           Pending user testing of visible pin controls, pin persistence, pinned-only filtering, station/spacecraft separation, satellite category filters and markers, selected-object details, and fresh-profile defaults.
 
           This is a validation candidate, not a final release.
-          """""" + provider_summary + """
           """
+          build_report += "\n" + provider_summary + "\n"
           (stage / "BUILD_REPORT.md").write_text(build_report, encoding="utf-8")
 
           required = [
