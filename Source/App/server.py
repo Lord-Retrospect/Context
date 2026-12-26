@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Context 0.7.0 — local-first OSINT dashboard.
+"""Context 0.7.1 — local-first OSINT dashboard.
 
 Only Python's standard library is required. The server binds to loopback only.
 Public data sources are proxied with caching and explicit attribution metadata.
@@ -1784,7 +1784,7 @@ class Handler(BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
         try:
             if path == "/api/health":
-                self.send_json({"status": "ok", "app": "Context", "version": "0.7.0", "time": utc_now()}); return
+                self.send_json({"status": "ok", "app": "Context", "version": "0.7.1", "time": utc_now()}); return
             if path == "/api/sources":
                 self.send_json({"status": "ok", "count": len(SOURCES), "items": SOURCES}); return
             if path == "/api/earthquakes":
