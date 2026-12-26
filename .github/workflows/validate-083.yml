@@ -167,11 +167,22 @@ jobs:
               if source.is_file():
                   (docs / name).write_bytes(source.read_bytes())
 
+          provider_summaries = []
+          live_report = dist / "live-provider-checks.json"
+          if live_report.is_file():
+              live_data = json.loads(live_report.read_text(encoding="utf-8"))
+              live_counts = {status: sum(1 for item in live_data.get("checks", []) if item.get("status") == status)
+                             for status in ("passed", "archived", "failed")}
+              provider_summaries.append(f"Live public-provider smoke checks: {live_counts['passed']} passed, {live_counts['archived']} archived, {live_counts['failed']} failed. Archived indicators are identified in Validation/live-provider-checks.json.")
+          else:
+              provider_summaries.append("Live public-provider smoke report was not produced.")
           provider_report = dist / "map-provider-checks.json"
-          provider_summary = "Live map-provider smoke report was not produced."
           if provider_report.is_file():
               provider_data = json.loads(provider_report.read_text(encoding="utf-8"))
-              provider_summary = f"Live map-provider smoke checks: {provider_data.get('passed', 0)} passed, {provider_data.get('failed', 0)} failed. See Validation/map-provider-checks.json; checks are representative endpoint requests, not a full regional tile-grid test."
+              provider_summaries.append(f"Live map-provider smoke checks: {provider_data.get('passed', 0)} passed, {provider_data.get('failed', 0)} failed. See Validation/map-provider-checks.json; checks are representative endpoint requests, not a full regional tile-grid test.")
+          else:
+              provider_summaries.append("Live map-provider smoke report was not produced.")
+          provider_summary = "\n".join(provider_summaries)
 
           build_report = """# Context 0.8.3 — Build report
 
