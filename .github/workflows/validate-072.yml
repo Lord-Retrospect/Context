@@ -1,0 +1,260 @@
+name: Context 0.7.2 Situation Map and tracking validation
+
+on:
+  push:
+    branches:
+      - context-0.7.2-dev
+    paths:
+      - 'Source/App/**'
+      - 'Docs/**'
+      - 'Tests/**'
+      - '.github/workflows/validate-072.yml'
+  pull_request:
+    branches:
+      - context-0.7.2-dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: context-072-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  edge-browser:
+    name: Windows Microsoft Edge map acceptance
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned browser and map dependencies
+        run: npm install --no-save --package-lock=false maplibre-gl@6.23.0 satellite.js@7.2.0 esbuild@0.25.0 playwright@1.56.0
+      - name: Stage local MapLibre runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force Source/App/vendor | Out-Null
+          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl.mjs Source/App/vendor/maplibre-gl.mjs
+          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs Source/App/vendor/maplibre-gl-worker.mjs
+          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl.css Source/App/vendor/maplibre-gl.css
+          Copy-Item node_modules/maplibre-gl/LICENSE.txt Source/App/vendor/LICENSE.txt
+          npx esbuild node_modules/satellite.js/dist/index.js --bundle --format=esm --platform=browser --outfile=Source/App/vendor/satellite-js.js --loader:.wasm=dataurl --external:node:*
+          Copy-Item node_modules/satellite.js/LICENSE.md Source/App/vendor/satellite-js-LICENSE.md
+          if (-not (Test-Path Source/App/vendor/maplibre-gl-worker.mjs)) { throw "MapLibre worker bundle missing." }
+          if (-not (Test-Path Source/App/vendor/satellite-js.js)) { throw "Local Satellite.js bundle missing." }
+      - name: Browser syntax
+        run: |
+          node --check Source/App/app.js
+          node --check Tests/map_display_acceptance.mjs
+      - name: Run Microsoft Edge browser acceptance
+        timeout-minutes: 8
+        run: node Tests/map_display_acceptance.mjs
+        env:
+          CONTEXT_BROWSER_CHANNEL: msedge
+
+  validate-and-package-candidate:
+    needs: edge-browser
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned runtime and browser dependencies
+        run: npm install --no-save --package-lock=false maplibre-gl@6.23.0 satellite.js@7.2.0 esbuild@0.25.0 playwright@1.56.0
+      - name: Stage local MapLibre runtime
+        run: |
+          mkdir -p Source/App/vendor
+          cp node_modules/maplibre-gl/dist/maplibre-gl.mjs Source/App/vendor/maplibre-gl.mjs
+          cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs Source/App/vendor/maplibre-gl-worker.mjs
+          cp node_modules/maplibre-gl/dist/maplibre-gl.css Source/App/vendor/maplibre-gl.css
+          cp node_modules/maplibre-gl/LICENSE.txt Source/App/vendor/LICENSE.txt
+          npx esbuild node_modules/satellite.js/dist/index.js --bundle --format=esm --platform=browser --outfile=Source/App/vendor/satellite-js.js --loader:.wasm=dataurl --external:node:*
+          cp node_modules/satellite.js/LICENSE.md Source/App/vendor/satellite-js-LICENSE.md
+          test -s Source/App/vendor/maplibre-gl.mjs
+          test -s Source/App/vendor/maplibre-gl-worker.mjs
+          test -s Source/App/vendor/maplibre-gl.css
+          test -s Source/App/vendor/LICENSE.txt
+          test -s Source/App/vendor/satellite-js.js
+          test -s Source/App/vendor/satellite-js-LICENSE.md
+      - name: JavaScript and Python syntax
+        run: |
+          node --check Source/App/app.js
+                    node --check Tests/map_display_acceptance.mjs
+          python -m py_compile Source/App/server.py Tests/test_context_051.py Tests/test_context_062.py Tests/test_context_064.py Tests/test_context_065.py Tests/test_context_072.py Tests/live_provider_smoke.py Tests/map_provider_smoke.py
+      - name: Verify 0.7.2 application identity and vendored runtime
+        run: python -c 'from pathlib import Path; p=Path("Source/App"); h=(p/"index.html").read_text(encoding="utf-8"); s=(p/"server.py").read_text(encoding="utf-8"); b=(p/"START.bat").read_text(encoding="utf-8"); assert (p/"VERSION.txt").read_text(encoding="utf-8").strip()=="0.7.2"; assert "<title>Context 0.7.2 — OSINT</title>" in h; assert "CONTEXT 0.7.2" in h; assert "ContextLocal/0.7.2" in s; assert "title Context 0.7.2 OSINT" in b; assert all((p/"vendor"/n).is_file() for n in ("maplibre-gl.mjs","maplibre-gl-worker.mjs","maplibre-gl.css","LICENSE.txt","satellite-js.js","satellite-js-LICENSE.md")); assert "cdn.jsdelivr.net/npm/satellite.js" not in (p/"app.js").read_text(encoding="utf-8")'
+      - name: Satellite OMM and SGP4 propagation
+        run: node Tests/test_satellite_omm.mjs
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Focused Chromium map display and cache acceptance
+        run: node Tests/map_display_acceptance.mjs
+      - name: Python acceptance and regression tests
+        run: python -m unittest discover -s Tests -v
+      - name: Live public-provider smoke checks
+        continue-on-error: true
+        run: python Tests/live_provider_smoke.py
+      - name: Live map style and overlay provider smoke checks
+        continue-on-error: true
+        run: python Tests/map_provider_smoke.py
+      - name: Build and verify 0.7.2 validation candidate
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          import hashlib
+          import json
+
+          root = Path.cwd()
+          app = root / "Source" / "App"
+          dist = root / "dist"
+          stage = dist / "Context_0.7.2"
+          stage.mkdir(parents=True, exist_ok=True)
+          for path in app.rglob("*"):
+              if not path.is_file():
+                  continue
+              rel = path.relative_to(app)
+              if "data" in rel.parts or "__pycache__" in rel.parts or path.suffix in {".pyc", ".db", ".sqlite", ".sqlite3"}:
+                  continue
+              target = stage / rel
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_bytes(path.read_bytes())
+
+          validation = stage / "Validation"
+          validation.mkdir(parents=True, exist_ok=True)
+          live_report = dist / "live-provider-checks.json"
+          if live_report.is_file():
+              (validation / "live-provider-checks.json").write_bytes(live_report.read_bytes())
+
+          tests = stage / "Tests"
+          tests.mkdir(parents=True, exist_ok=True)
+          (tests / "map_display_acceptance.mjs").write_bytes((root / "Tests" / "map_display_acceptance.mjs").read_bytes())
+          (tests / "map_provider_smoke.py").write_bytes((root / "Tests" / "map_provider_smoke.py").read_bytes())
+          (tests / "test_context_072.py").write_bytes((root / "Tests" / "test_context_072.py").read_bytes())
+          (tests / "test_satellite_omm.mjs").write_bytes((root / "Tests" / "test_satellite_omm.mjs").read_bytes())
+          map_report = dist / "map-provider-checks.json"
+          if map_report.is_file():
+              validation_dir = stage / "Validation"
+              validation_dir.mkdir(parents=True, exist_ok=True)
+              (validation_dir / "map-provider-checks.json").write_bytes(map_report.read_bytes())
+
+          docs = stage / "Docs" / "Development"
+          docs.mkdir(parents=True, exist_ok=True)
+          for name in ("CONTEXT_0.7.2_ACCEPTANCE_REGISTER.md", "CONTEXT_0.7.2_BUILD_SPEC.md", "CONTEXT_0.6.5_ACCEPTANCE_REGISTER.md", "CONTEXT_0.6.5_BUILD_SPEC.md", "CONTEXT_0.6.3_ACCEPTANCE_REGISTER.md", "CONTEXT_0.5.1_SYNC_DESIGN.md"):
+              source = root / "Docs" / "Development" / name
+              if source.is_file():
+                  (docs / name).write_bytes(source.read_bytes())
+
+          provider_report = dist / "map-provider-checks.json"
+          provider_summary = "Live map-provider smoke report was not produced."
+          if provider_report.is_file():
+              provider_data = json.loads(provider_report.read_text(encoding="utf-8"))
+              provider_summary = f"Live map-provider smoke checks: {provider_data.get('passed', 0)} passed, {provider_data.get('failed', 0)} failed. See Validation/map-provider-checks.json; checks are representative endpoint requests, not a full regional tile-grid test."
+
+          build_report = """# Context 0.7.2 — Build report
+
+          Status: automated validation passed; user acceptance pending.
+
+          ## Automated validation
+
+          - Microsoft Edge map/layer acceptance passed.
+          - Chromium map/layer acceptance passed.
+          - Python acceptance/regression suite passed.
+          - Satellite.js 7.2.0 OMM/SGP4 test passed.
+          - Local MapLibre and Satellite.js runtime bundles are included; no runtime satellite.js CDN dependency.
+          - ZIP integrity and required-file checks passed.
+
+          ## Implemented
+
+          - Satellite imagery is a basemap; orientation and overlay controls remain separate.
+          - Terrain shading and GEBCO overlays; terrain shading remains hillshade-only.
+          - Approved artwork is used for icon-only individual markers, category-aware icon-in-circle clusters with numeric counts, and the on-map legend.
+          - Cluster records remain selectable; event and asset record clicks are isolated from map-click handling.
+          - Viewport-derived ADS-B query areas and automatic refresh on map movement and zoom.
+          - Data page reports aircraft and orbital catalogues, provider status, and map markers plotted versus positions returned.
+          - Last successful aircraft positions remain available during provider failures.
+          - Aircraft and orbital catalogue results are on the Data page.
+          - Map style changes are debounced and record transition timing and browser long tasks.
+          - Map feature rendering and raster-overlay restoration do not wait for every map tile to become idle.
+          - Map controls are narrower; the existing responsive dashboard window grid remains horizontal.
+          - 3D Buildings is removed from the selector; Globe Projection remains available.
+
+          ## Live provider checks
+
+          Live public-provider checks are reported in Validation/ when produced. They are best-effort snapshots and do not guarantee availability from the user's network. The local /api/aircraft endpoint must be reachable at 127.0.0.1:8787; an ERR_CONNECTION_REFUSED indicates the local app server is not accepting the request, not necessarily a remote ADS-B outage.
+
+          ## Preservation
+
+          - The package excludes the local data directory and SQLite database; neither is deleted from the user's installation.
+          - The existing IndexedDB context-local-cache-v1 / datasets store, browser origin http://127.0.0.1:8787, Edge profile, geographic and raster caches, and user preferences are retained.
+          - Deferred infrastructure cache records are preserved; only infrastructure display and acquisition are disabled in the core MVP.
+          - No cache-clearing migration, full-world sync, or infrastructure acquisition is performed.
+          - main remains unchanged pending user acceptance.
+
+          ## Known limitations
+
+          - Road-shield filter warnings were not rewritten without verified style-expression semantics. They remain an explicit live-provider inspection item.
+          - Live provider results are not a guarantee of availability from the user's network or machine. The user must verify live map styles, tiles and overlays after installation.
+
+          This is a validation candidate, not a final release.
+          """ + provider_summary + """
+          """
+          (stage / "BUILD_REPORT.md").write_text(build_report, encoding="utf-8")
+
+          required = [
+              stage / "README.md", stage / "VERSION.txt", stage / "BUILD_REPORT.md", stage / "Tests" / "map_display_acceptance.mjs", stage / "Tests" / "map_provider_smoke.py", stage / "Tests" / "test_context_072.py", stage / "Tests" / "test_satellite_omm.mjs", stage / "assets" / "context-map-icons.png",
+              stage / "DATA_SOURCES.md", stage / "vendor" / "maplibre-gl.mjs",
+              stage / "vendor" / "maplibre-gl-worker.mjs", stage / "vendor" / "maplibre-gl.css", stage / "vendor" / "LICENSE.txt", stage / "vendor" / "satellite-js.js", stage / "vendor" / "satellite-js-LICENSE.md",
+              docs / "CONTEXT_0.7.2_ACCEPTANCE_REGISTER.md",
+              docs / "CONTEXT_0.7.2_BUILD_SPEC.md",
+          ]
+          missing = [str(p.relative_to(dist)) for p in required if not p.is_file()]
+          if missing:
+              raise SystemExit("Candidate missing required files: " + ", ".join(missing))
+          if (stage / "data").exists():
+              raise SystemExit("User data directory must not be packaged.")
+
+          archive = dist / "Context_0.7.2-validation-candidate.zip"
+          with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=9) as zf:
+              for path in sorted(stage.rglob("*")):
+                  if path.is_file():
+                      zf.write(path, Path("Context_0.7.2") / path.relative_to(stage))
+          with ZipFile(archive) as zf:
+              bad = zf.testzip()
+              if bad:
+                  raise SystemExit("ZIP integrity failed: " + bad)
+              names = set(zf.namelist())
+              for p in required:
+                  rel = (Path("Context_0.7.2") / p.relative_to(stage)).as_posix()
+                  if rel not in names:
+                      raise SystemExit("ZIP missing " + rel)
+              if any("/data/" in name or name.endswith((".pyc",".sqlite3")) for name in names):
+                  raise SystemExit("Archive contains local user data or runtime debris.")
+
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          (dist / "Context_0.7.2-validation-candidate.sha256").write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
+          print(f"Candidate archive: {archive.stat().st_size} bytes")
+          print(f"SHA-256: {digest}")
+          print("ZIP integrity and required-file checks passed.")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Context-0.7.2-validation-candidate
+          path: |
+            dist/Context_0.7.2-validation-candidate.zip
+            dist/Context_0.7.2-validation-candidate.sha256
+          if-no-files-found: error

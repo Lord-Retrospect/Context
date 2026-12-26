@@ -17,11 +17,11 @@ try {
     try {
       const response = await fetch(`${base}/api/health`);
       if (response.ok) health = await response.json();
-      if (health?.version === "0.7.1") break;
+      if (health?.version === "0.7.2") break;
     } catch {}
     await delay(250);
   }
-  assert.equal(health?.version, "0.7.1", "Local server must report version 0.7.1.");
+  assert.equal(health?.version, "0.7.2", "Local server must report version 0.7.2.");
 
   const channel = process.env.CONTEXT_BROWSER_CHANNEL;
   browser = await chromium.launch(channel
@@ -48,7 +48,7 @@ try {
   const gibsRequests = [];
   let aircraftFetches = 0;
   let aircraftProviderFailure = false;
-  const onePixelPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7k0AAAAASUVORK5CYII=", "base64");
+  const onePixelJpeg = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/AP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAT8Af//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQIBAT8Af//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8Af//Z", "base64");
   await page.addInitScript(() => {
     localStorage.setItem("context.layerEnabled", JSON.stringify({
       earthquake: true, naturalEvents: false, conflicts: false, weatherAlerts: false,
@@ -59,7 +59,7 @@ try {
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
     let body = { status: "live", count: 0, items: [], sources: [], metrics: [], data: {} };
-    if (path === "/api/health") body = { status: "ok", version: "0.7.1" };
+    if (path === "/api/health") body = { status: "ok", version: "0.7.2" };
     else if (path === "/api/earthquakes") body = {
       status: "live", count: 3,
       items: [
@@ -68,7 +68,7 @@ try {
         { id: "map-acceptance-earthquake-3", kind: "earthquake", title: "Map acceptance earthquake three", lat: 5.202, lon: 18.202, magnitude: 5.1, time: new Date().toISOString() }
       ]
     };
-    else if (path === "/api/aircraft") { aircraftFetches++; body = aircraftProviderFailure ? { status: "unavailable", count: 0, source: "fixture", items: [], provider_errors: ["fixture ADS-B provider unavailable"] } : { status: "live", count: 1, source: "fixture", items: [{ id: "map-acceptance-aircraft", kind: "aircraft", callsign: "CTX071", lat: aircraftFetches===1?5.25:5.35, lon: 18.25, track: 90, altitude_ft: 12000 }] }; }
+    else if (path === "/api/aircraft") { aircraftFetches++; body = aircraftProviderFailure ? { status: "unavailable", count: 0, source: "fixture", items: [], provider_errors: ["fixture ADS-B provider unavailable"] } : { status: "live", count: 1, source: "fixture", items: [{ id: "map-acceptance-aircraft", kind: "aircraft", callsign: "CTX071", lat: aircraftFetches<=9?5.25:5.35, lon: 18.25, track: 90, altitude_ft: 12000 }] }; }
     else if (path === "/api/satellites") {
       const group = new URL(route.request().url()).searchParams.get("group") || "stations";
       const omm = { OBJECT_NAME: group === "stations" ? "ISS (ZARYA)" : "TEST VISUAL SATELLITE", OBJECT_ID: "1998-067A", EPOCH: new Date().toISOString(), MEAN_MOTION: 15.00555103, ECCENTRICITY: 0.000583, INCLINATION: 51.6432, RA_OF_ASC_NODE: 351.4697, ARG_OF_PERICENTER: 130.5364, MEAN_ANOMALY: 329.6482, EPHEMERIS_TYPE: 0, CLASSIFICATION_TYPE: "U", NORAD_CAT_ID: group === "stations" ? 25544 : 43210, ELEMENT_SET_NO: 900, REV_AT_EPOCH: 29935, BSTAR: 0.0001027, MEAN_MOTION_DOT: 0.000016717, MEAN_MOTION_DDOT: 0 };
@@ -78,10 +78,10 @@ try {
   });
   await page.route("https://gibs.earthdata.nasa.gov/**", async route => {
     const url = new URL(route.request().url());
-    const day = url.searchParams.get("TIME");
+    const day = url.pathname.match(/\\/default\\/(\\d{4}-\\d{2}-\\d{2})\\//)?.[1] || null;
     gibsRequests.push({ day, url: url.href });
     if (day === availableGibsDate) {
-      await route.fulfill({ status: 200, contentType: "image/png", headers: { "cache-control": "public, max-age=86400" }, body: onePixelPng });
+      await route.fulfill({ status: 200, contentType: "image/jpeg", headers: { "cache-control": "public, max-age=86400" }, body: onePixelJpeg });
     } else {
       await route.fulfill({ status: 404, contentType: "text/plain", body: "No imagery for this date fixture." });
     }
@@ -93,7 +93,7 @@ try {
       contentType: "application/json",
       body: JSON.stringify({
         version: 8,
-        name: "Context 0.7.1 map acceptance style",
+        name: "Context 0.7.2 map acceptance style",
         sources: {
           fixture: {
             type: "geojson",
@@ -123,16 +123,18 @@ try {
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.earthquake || 0) > 0, null, { timeout: 20_000 });
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.earthquake || 0) === 3, null, { timeout: 20_000 });
   await page.waitForFunction(() => document.querySelectorAll("#map-legend .map-legend-approved-icon").length > 0, null, {timeout:10000});
-  await page.waitForFunction(() => window.__contextMap?.hasImage("ctx-approved-earthquake") && window.__contextMap?.hasImage("ctx-approved-mixed-events"), null, {timeout:10000});
+  await page.waitForFunction(() => window.__contextMap?.hasImage("ctx-approved-earthquake") && window.__contextMap?.hasImage("ctx-approved-conflict"), null, {timeout:10000});
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.aircraft || 0) === 1, null, { timeout: 20_000 });
   assert.equal(await page.evaluate(()=>window.__contextMapDebug().aircraftPositions[0]?.lat),5.25,"Initial aircraft fixture position must render.");
   await page.waitForFunction(()=>document.querySelector("#aircraft-map-render-status")?.textContent.includes("1 plotted / 1 returned"),null,{timeout:10000});
   await page.waitForFunction(() => !!window.__contextSatelliteModuleLoaded, null, { timeout: 10_000 });
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.satellite || 0) > 0, null, {timeout:15000});
   // Three overlapping events form a cluster at world zoom; inspect and select a record.
-  await page.waitForFunction(() => { const map=window.__contextMap; const p=map.project([18.201,5.201]); return map.queryRenderedFeatures(p,{layers:["context-event-clusters"]}).some(f=>f.properties.point_count===3); }, null, {timeout:10000});
-  const clusterPoint = await page.evaluate(() => { const map=window.__contextMap; const p=map.project([18.201,5.201]); const f=map.queryRenderedFeatures(p,{layers:["context-event-clusters"]})[0]; const countLabel=map.queryRenderedFeatures(p,{layers:["context-event-cluster-count"]})[0]; const icon=map.queryRenderedFeatures({x:p.x,y:p.y-6},{layers:["context-event-cluster-icon"]})[0]; return f?{x:p.x,y:p.y,count:f.properties.point_count,countLabel:!!countLabel,icon:!!icon}:null; });
+  await page.waitForFunction(() => { const map=window.__contextMap; const p=map.project([18.201,5.201]); return map.queryRenderedFeatures(p,{layers:["context-event-cluster-earthquake-circles"]}).some(f=>f.properties.point_count===3); }, null, {timeout:10000});
+  const clusterPoint = await page.evaluate(() => { const map=window.__contextMap; const p=map.project([18.201,5.201]); const f=map.queryRenderedFeatures(p,{layers:["context-event-cluster-earthquake-circles"]})[0]; const countLabel=map.queryRenderedFeatures(p,{layers:["context-event-cluster-earthquake-count"]})[0]; const icon=map.queryRenderedFeatures({x:p.x,y:p.y-6},{layers:["context-event-cluster-earthquake-icon"]})[0]; return f?{x:p.x,y:p.y,count:f.properties.point_count,countLabel:!!countLabel,icon:!!icon}:null; });
   assert.ok(clusterPoint && clusterPoint.count===3 && clusterPoint.countLabel && clusterPoint.icon, "The event cluster must contain its approved icon and count label at world zoom.");
+  assert.equal(await page.evaluate(()=>window.__contextMap.getPaintProperty("context-event-cluster-earthquake-circles","circle-opacity")),0,"Cluster interiors must be transparent.");
+  assert.equal(await page.evaluate(()=>window.__contextMap.getPaintProperty("context-event-cluster-earthquake-circles","circle-stroke-color")),"#e3a445","Cluster outlines must use their category colour.");
   await page.locator("#maplibre-map").click({position:{x:clusterPoint.x,y:clusterPoint.y}});
   await page.waitForFunction(() => (window.__contextClusterClickDebug?.clicks || 0) > 0, null, {timeout:5000});
   await page.waitForFunction(() => (window.__contextClusterClickDebug?.leafCount || 0) > 0 || !!window.__contextClusterClickDebug?.error, null, {timeout:5000});
@@ -152,16 +154,17 @@ try {
   // A meaningful map-area change should trigger a fresh aircraft query without waiting for the 30-second timer.
   await page.evaluate(()=>window.__contextMap.easeTo({center:[20,5],zoom:2,duration:0}));
   await page.waitForFunction(()=>window.__contextMapDebug?.().aircraftLastQuery?.lon>19,null,{timeout:10000});
-  assert.ok(aircraftFetches>=2,"Moving the map to a new aircraft query area must issue a second ADS-B request.");
+  assert.ok(aircraftFetches>=10,"Moving and zooming the map must issue multiple bounded ADS-B area requests.");
+  assert.ok(await page.evaluate(()=>window.__contextMapDebug().aircraftPositions.length)>=1,"Aircraft positions must remain present when zooming out.");
   assert.ok(await page.evaluate(()=>window.__contextMapDebug().aircraftLastQuery.radius)>=25 && await page.evaluate(()=>window.__contextMapDebug().aircraftLastQuery.radius)<=250,"Viewport-derived aircraft query radius must remain within provider limits.");
   assert.equal(await page.evaluate(()=>window.__contextMapDebug().aircraftPositions[0]?.lat),5.35,"The refreshed aircraft position must replace the previous coordinates.");
   await page.evaluate(()=>window.__contextMap.easeTo({center:[20,5],zoom:9,duration:0}));
-  await page.waitForFunction(()=>window.__contextMapDebug?.().aircraftLastQuery?.radius<250,null,{timeout:15000});
+  await page.waitForFunction(()=>window.__contextMapDebug?.().aircraftLastQuery?.areas?.length>=1,null,{timeout:15000});
   assert.ok(aircraftFetches>=3,"Zooming the map must trigger a new viewport-sized ADS-B query.");
   await page.locator('[data-view="sources"]').click();
   aircraftProviderFailure=true;
   await page.locator("#refresh-aircraft-data").click();
-  await page.waitForFunction(()=>document.querySelector("#aircraft-live-status")?.textContent.includes("Retaining 1 previously successful positions"),null,{timeout:10000});
+  await page.waitForFunction(()=>document.querySelector("#aircraft-live-status")?.textContent.includes("Retaining 1 recent aircraft positions"),null,{timeout:10000});
   assert.equal(await page.locator("#aircraft-list .data-row").count(),1,"A provider failure must retain the last successful Data-page results.");
   assert.equal(await page.evaluate(()=>window.__contextMapDebug().feedCounts.aircraft),1,"A provider failure must retain the last successful map positions.");
   assert.match(await page.locator("#aircraft-map-render-status").textContent(),/1 plotted \/ 1 returned/,"The Data page must distinguish retained map markers from provider-returned positions.");

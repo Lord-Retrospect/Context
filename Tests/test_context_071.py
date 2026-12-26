@@ -12,9 +12,9 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
         cls.server = (APP / "server.py").read_text(encoding="utf-8")
 
     def test_release_identity_and_approved_asset(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.7.1")
-        self.assertIn("<title>Context 0.7.1 — OSINT</title>", self.html)
-        self.assertIn('"version": "0.7.1"', self.server)
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.7.2")
+        self.assertIn("<title>Context 0.7.2 — OSINT</title>", self.html)
+        self.assertIn('"version": "0.7.2"', self.server)
         self.assertTrue((APP / "assets" / "context-map-icons.png").is_file())
 
     def test_approved_icon_artwork_and_icon_only_individual_markers(self):
@@ -26,16 +26,21 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
             self.assertIn("ctx-approved-" + icon, self.js)
         self.assertIn("'circle-radius':0,'circle-opacity':0,'circle-stroke-width':0", self.js)
 
-    def test_clusters_show_approved_icon_and_count(self):
-        self.assertIn("context-event-cluster-icon", self.js)
-        self.assertIn("context-asset-cluster-icon", self.js)
-        self.assertIn("ctx-approved-mixed-events", self.js)
-        self.assertIn("ctx-approved-mixed-assets", self.js)
+    def test_clusters_are_category_specific_transparent_and_counted(self):
+        for source in ("context-event-cluster-earthquake","context-event-cluster-conflict","context-event-cluster-weather","context-event-cluster-wildfire","context-event-cluster-volcano","context-event-cluster-flood","context-asset-cluster-commercial","context-asset-cluster-private","context-asset-cluster-military","context-asset-cluster-unknown","context-asset-cluster-satellite","context-asset-cluster-station"):
+            self.assertIn(source, self.js)
+        self.assertIn("'circle-opacity':0", self.js)
+        self.assertIn("'circle-stroke-color':group.color", self.js)
         self.assertIn("'text-field':['to-string',['get','point_count']]", self.js)
+        self.assertIn("mapClusterGroupKey", self.js)
+        self.assertIn("cluster:false", self.js)
 
     def test_aircraft_query_is_viewport_derived_and_controls_moved(self):
         self.assertIn("getBounds?.()", self.js)
-        self.assertIn("Math.max(25,Math.ceil", self.js)
+        self.assertIn("buildAircraftViewportPlan", self.js)
+        self.assertIn("areas:plan.map(point=>point.key)", self.js)
+        self.assertIn("retainedByKey", self.js)
+        self.assertIn("now-seen<=180000", self.js)
         self.assertNotIn('id="aircraft-query-radius"', self.html)
         self.assertNotIn('id="load-aircraft"', self.html)
         self.assertIn('id="refresh-aircraft-data"', self.html)
@@ -67,10 +72,13 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
         self.assertNotIn('value="satellite"', overlays)
         self.assertIn("state.map.satellite=style==='satellite'", self.js)
         self.assertIn("m.setStyle(MAP_STYLES[baseStyle],{diff:true})", self.js)
+        self.assertIn("GoogleMapsCompatible_Level9/0/0/0.jpg", self.js)
+        self.assertIn("GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg", self.js)
+        self.assertIn("expected JPEG resource", self.js)
 
     def test_3d_buildings_removed_but_globe_retained(self):
         orientation = self.html[self.html.index('id="map-orientation"'):self.html.index('id="map-overlay"')]
-        self.assertIn('value="default"', orientation)
+        self.assertIn('value="default">Flat</option>', orientation)
         self.assertIn('value="globe"', orientation)
         self.assertNotIn('value="buildings"', orientation)
 
@@ -78,12 +86,25 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
         self.assertIn("function changeMapLanguage(language)", self.js)
         self.assertIn("scrollIntoView({behavior:'smooth',block:'center'})", self.js)
 
+
+    def test_072_dashboard_defaults_to_full_width_map_and_right_controls(self):
+        self.assertIn("return ['map','map-controls','sync','operational-tools','event-reports']", self.js)
+        self.assertIn("const defaultSpans={map:9,'map-controls':3", self.js)
+        self.assertIn("const span={map:9,'map-controls':3", self.js)
+        self.assertIn(".map-controls-panel{width:100%;max-width:none", (APP / "styles.css").read_text(encoding="utf-8"))
+        self.assertIn("grid-auto-flow:row dense", (APP / "styles.css").read_text(encoding="utf-8"))
+
+    def test_072_aircraft_viewport_plan_is_zoom_aware_and_bounded(self):
+        self.assertIn("z<2.8?3:z<5?2:1", self.js)
+        self.assertIn("radius:250", self.js)
+        self.assertIn("slice(0,15000)", self.js)
+
     def test_deferred_infrastructure_cache_is_preserved(self):
         preserve = self.js[self.js.index("async function preserveDeferredInfrastructureCache()"):self.js.index("async function restoreInfrastructureCache()")]
         self.assertNotIn(".delete(", preserve)
         self.assertNotIn("indexedDB", preserve)
         self.assertNotIn("LOCAL.removeItem", preserve)
-        self.assertIn("context.0.7.1.infrastructure-cache-preserved", preserve)
+        self.assertIn("context.0.7.2.infrastructure-cache-preserved", preserve)
 
     def test_cache_database_is_not_deleted_or_reset(self):
         self.assertIn("context-local-cache-v1", self.js)
