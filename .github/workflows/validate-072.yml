@@ -144,7 +144,7 @@ jobs:
           tests.mkdir(parents=True, exist_ok=True)
           (tests / "map_display_acceptance.mjs").write_bytes((root / "Tests" / "map_display_acceptance.mjs").read_bytes())
           (tests / "map_provider_smoke.py").write_bytes((root / "Tests" / "map_provider_smoke.py").read_bytes())
-          (tests / "test_context_072.py").write_bytes((root / "Tests" / "test_context_072.py").read_bytes())
+          (tests / "test_context_071.py").write_bytes((root / "Tests" / "test_context_071.py").read_bytes())
           (tests / "test_satellite_omm.mjs").write_bytes((root / "Tests" / "test_satellite_omm.mjs").read_bytes())
           map_report = dist / "map-provider-checks.json"
           if map_report.is_file():
