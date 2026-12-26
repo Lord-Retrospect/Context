@@ -73,7 +73,7 @@ class Context085LayerControlsTests(unittest.TestCase):
         self.assertNotIn("SELECT ALL", renderer)
         self.assertNotIn("DESELECT ALL", renderer)
         self.assertIn("check.indeterminate", renderer)
-        self.assertIn("data-layer-role", renderer)
+        self.assertIn("dataset.layerRole", renderer)
 
     def test_aerospace_hierarchy_and_sorted_satellite_categories(self):
         self.assertIn("MILITARY_AIRCRAFT_ROWS", self.js)
