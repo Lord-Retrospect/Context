@@ -119,7 +119,7 @@ jobs:
           missing=[x for x in required if not (stage/x).is_file()]
           if missing: raise SystemExit('Missing package files: '+', '.join(missing))
           if (stage/'data').exists(): raise SystemExit('Local data directory must not be packaged.')
-          archive=dist/'Context_0.8.6-validation-candidate.zip'
+          archive=dist/'Context-0.8.6.zip'
           with ZipFile(archive,'w',ZIP_DEFLATED,compresslevel=9) as z:
               for p in sorted(stage.rglob('*')):
                   if p.is_file(): z.write(p,Path('Context_0.8.6')/p.relative_to(stage))
@@ -128,12 +128,12 @@ jobs:
               names=z.namelist()
               if any('/data/' in x or x.endswith(('.db','.sqlite','.sqlite3','.pyc')) for x in names): raise SystemExit('Archive contains user data/runtime debris')
           digest=hashlib.sha256(archive.read_bytes()).hexdigest()
-          (dist/'Context_0.8.6-validation-candidate.sha256').write_text(f'{digest}  {archive.name}\\n',encoding='utf-8')
+          (dist/'Context-0.8.6.sha256').write_text(f'{digest}  {archive.name}\\n',encoding='utf-8')
           print('Archive bytes:',archive.stat().st_size);print('SHA-256:',digest)
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: Context-0.8.6-validation-candidate
+          name: Context-0.8.6-release-candidate
           path: |
             dist/Context_0.8.6-validation-candidate.zip
             dist/Context_0.8.6-validation-candidate.sha256
