@@ -19,5 +19,5 @@ check("map controls no longer have 230px cap", ".map-control-body{max-width:230p
 check("NASA date probes use zoom one", "GoogleMapsCompatible_Level9/{z}/{y}/{x}.${format}" in APP)
 check("NASA raster source minimum zoom is one", "tileSize:256,minzoom:1,maxzoom:maxZoom" in APP)
 check("style transition avoids redundant source restoration", "applyMapViewMode(state.map.viewMode,false);installMapSources()" not in APP)
-check("page title identifies Context 0.8.0", "Context 0.8.0" in HTML)
+check("page title identifies Context 0.8.1", "Context 0.8.1" in HTML)
 print("Context 0.8.0 baseline regression checks passed on 0.8.1.")
