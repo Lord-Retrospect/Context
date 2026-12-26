@@ -76,14 +76,27 @@ try {
     }
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
+  const gibsFallbackRequests = [];
   await page.route("https://gibs.earthdata.nasa.gov/**", async route => {
     const url = new URL(route.request().url());
-    const day = url.pathname.match(/\/default\/(\d{4}-\d{2}-\d{2})\//)?.[1] || null;
+    const day = url.pathname.match(/\\/default\\/(\\d{4}-\\d{2}-\\d{2})\\//)?.[1] || null;
     gibsRequests.push({ day, url: url.href });
-    if (day === availableGibsDate) {
+    if (url.pathname.includes("/1.0.0/") && url.pathname.endsWith(".xml")) {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?><DescribeDomainsResponse><DimensionDomain><ows:Identifier>time</ows:Identifier><Domain>${unavailableGibsDate}/${unavailableGibsDate}/P1D,${availableGibsDate}/${availableGibsDate}/P1D</Domain></DimensionDomain></DescribeDomainsResponse>`;
+      await route.fulfill({ status: 200, contentType: "application/xml", body: xml });
+      return;
+    }
+    if (url.pathname.includes("BlueMarble_NextGeneration")) {
+      gibsFallbackRequests.push(url.href);
+      await route.fulfill({ status: 200, contentType: "image/jpeg", headers: { "cache-control": "public, max-age=86400" }, body: onePixelJpeg });
+      return;
+    }
+    const tile = url.pathname.match(/\\/(\\d+)\\/(\\d+)\\/(\\d+)\\.jpg$/);
+    const isUnavailableTile = day === availableGibsDate && tile && Number(tile[1]) >= 2 && Number(tile[2]) === 1 && Number(tile[3]) === 0;
+    if (day === availableGibsDate && !isUnavailableTile) {
       await route.fulfill({ status: 200, contentType: "image/jpeg", headers: { "cache-control": "public, max-age=86400" }, body: onePixelJpeg });
     } else {
-      await route.fulfill({ status: 404, contentType: "text/plain", body: "No imagery for this date fixture." });
+      await route.fulfill({ status: 404, contentType: "text/plain", body: "No imagery for this date/tile fixture." });
     }
   });
   await page.route("https://tiles.openfreemap.org/styles/**", async route => {
@@ -269,6 +282,7 @@ try {
   await page.waitForFunction(date => window.__contextMapDebug?.().gibsDate === date, availableGibsDate, { timeout: 20_000 });
   assert.ok(gibsRequests.some(item => item.day === unavailableGibsDate), "NASA date resolver must detect the unavailable most-recent date.");
   assert.ok(gibsRequests.some(item => item.day === availableGibsDate), "NASA date resolver must select the next available imagery date.");
+  assert.ok(gibsFallbackRequests.length>0, "Missing VIIRS viewport tiles must request matching Blue Marble fallback imagery.");
   await page.waitForFunction(() => !!window.__contextMap?.getLayer("context-nasa-satellite-layer"), null, {timeout:10000});
   const probeUrl=await page.evaluate(()=>window.__contextMapDebug?.().gibsProbeUrl);
   for(let attempt=0;attempt<30&&!gibsRequests.some(item=>item.day===availableGibsDate&&item.url!==probeUrl);attempt++)await page.waitForTimeout(100);
