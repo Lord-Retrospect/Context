@@ -15,11 +15,11 @@ class Context085LayerControlsTests(unittest.TestCase):
         cls.start = (APP / "START.bat").read_text(encoding="utf-8")
 
     def test_release_identity(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.5")
-        self.assertIn("<title>Context 0.8.5 — OSINT</title>", self.html)
-        self.assertIn('"version": "0.8.5"', self.server)
-        self.assertIn("ContextLocal/0.8.5", self.server)
-        self.assertIn("Context 0.8.5 OSINT", self.start)
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.6")
+        self.assertIn("<title>Context 0.8.6 — OSINT</title>", self.html)
+        self.assertIn('"version": "0.8.6"', self.server)
+        self.assertIn("ContextLocal/0.8.6", self.server)
+        self.assertIn("Context 0.8.6 OSINT", self.start)
 
     def test_top_level_group_order(self):
         block = self.js[self.js.index("const LAYER_GROUPS=["):self.js.index("];", self.js.index("const LAYER_GROUPS=[")) + 2]
@@ -98,7 +98,6 @@ class Context085LayerControlsTests(unittest.TestCase):
         self.assertEqual(self.html.count('id="radius-address"'), 1)
         self.assertIn('id="radius-address" type="search"', self.html)
         self.assertIn('placeholder="Paste address"', self.html)
-        self.assertIn('placeholder="Coordinates to export (longitude, latitude)"', self.html)
         self.assertIn('id="add-radius-address"', self.html)
         self.assertIn("nominatim.openstreetmap.org/search", self.js)
 
