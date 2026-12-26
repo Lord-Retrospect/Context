@@ -21,7 +21,7 @@ try {
     } catch {}
     await delay(250);
   }
-  assert.equal(health?.version, "0.7.1", "Local server must report version 0.7.0.");
+  assert.equal(health?.version, "0.7.1", "Local server must report version 0.7.1.");
 
   const channel = process.env.CONTEXT_BROWSER_CHANNEL;
   browser = await chromium.launch(channel
@@ -30,10 +30,12 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
   page.setDefaultTimeout(15_000);
   const pageErrors = [];
+  const consoleErrors = [];
   const failedRequests = [];
   const runtimeResponses = [];
   let styleRequests = 0;
   page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
   page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
   page.on("response", response => {
     if (response.url().includes("/vendor/maplibre-gl") || response.url().endsWith(".mjs")) {
@@ -110,11 +112,14 @@ try {
     });
   });
 
+  const iconAssetResponse = await fetch(`${base}/assets/context-map-icons.png`);
+  assert.equal(iconAssetResponse.status, 200, "Approved icon atlas must be served from the local app.");
   await page.goto(base, { waitUntil: "domcontentloaded", timeout: 60_000 });
   assert.equal(await page.evaluate(() => !!window.__contextMap), true, "MapLibre instance must be created.");
   await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
-  await page.waitForFunction(() => Number((document.querySelector("#mapped-count")?.textContent || "0").replace(/,/g, "")) > 0, null, { timeout: 20_000 });
+  try { await page.waitForFunction(() => Number((document.querySelector("#mapped-count")?.textContent || "0").replace(/,/g, "")) > 0, null, { timeout: 20_000 }); }
+  catch (error) { const diagnostics = await page.evaluate(() => ({ mapped: document.querySelector("#mapped-count")?.textContent, iconPresent: window.__contextMap?.hasImage("ctx-approved-commercial"), render: window.__contextRenderDebug, feeds: window.__contextMapDebug?.().feedCounts, layers: window.__contextMap?.getStyle?.().layers?.map(x=>x.id).filter(x=>x.includes("context-")) })); console.error("Map render diagnostics", JSON.stringify(diagnostics)); console.error("Browser errors", JSON.stringify({pageErrors,consoleErrors,failedRequests:failedRequests.slice(-15)})); throw error; }
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.earthquake || 0) > 0, null, { timeout: 20_000 });
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.earthquake || 0) === 3, null, { timeout: 20_000 });
   await page.waitForFunction(() => window.__contextMap?.hasImage("ctx-approved-earthquake") && window.__contextMap?.hasImage("ctx-approved-mixed-events"), null, {timeout:10000});
