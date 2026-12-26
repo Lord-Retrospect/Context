@@ -94,6 +94,13 @@ class Context085LayerControlsTests(unittest.TestCase):
         self.assertIn("state.layerEnabled.aircraft=Object.values(state.aircraftFilters).some(Boolean)", self.js)
         self.assertIn("state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean)", self.js)
 
+    def test_radius_circle_has_one_concise_address_input(self):
+        self.assertEqual(self.html.count('id="radius-address"'), 1)
+        self.assertIn('id="radius-address" type="search"', self.html)
+        self.assertIn('placeholder="Paste address"', self.html)
+        self.assertIn('id="add-radius-address"', self.html)
+        self.assertIn("nominatim.openstreetmap.org/search", self.js)
+
     def test_legacy_settings_and_local_caches_are_preserved(self):
         self.assertIn("legacyTerrestrialDefault", self.js)
         self.assertNotIn("indexedDB.deleteDatabase", self.js)
