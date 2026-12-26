@@ -37,6 +37,8 @@ class Context083OrbitalAndDefaultsTests(unittest.TestCase):
         self.assertIn("function toggleTracking(item)", self.js)
         self.assertIn("state.onlyPinned&&['aircraft','satellite'].includes(kind)&&!pinned", self.js)
         self.assertIn("CLEAR ALL PINS", self.js)
+        self.assertIn("legacySatellite=saved.satellites!==undefined?!!saved.satellites:true", self.js)
+        self.assertIn("position:absolute;right:12px;bottom:12px", self.css)
 
     def test_aircraft_class_label(self):
         self.assertIn("['private','Private',1]", self.js)
