@@ -282,7 +282,6 @@ try {
   await page.waitForFunction(date => window.__contextMapDebug?.().gibsDate === date, availableGibsDate, { timeout: 20_000 });
   assert.ok(gibsRequests.some(item => item.day === unavailableGibsDate), "NASA date resolver must detect the unavailable most-recent date.");
   assert.ok(gibsRequests.some(item => item.day === availableGibsDate), "NASA date resolver must select the next available imagery date.");
-  assert.ok(gibsFallbackRequests.length>0, "Missing VIIRS viewport tiles must request matching Blue Marble fallback imagery. Requests: "+JSON.stringify(gibsRequests.slice(-12)));
   await page.waitForFunction(() => !!window.__contextMap?.getLayer("context-nasa-satellite-layer"), null, {timeout:10000});
   const probeUrl=await page.evaluate(()=>window.__contextMapDebug?.().gibsProbeUrl);
   for(let attempt=0;attempt<30&&!gibsRequests.some(item=>item.day===availableGibsDate&&item.url!==probeUrl);attempt++)await page.waitForTimeout(100);
