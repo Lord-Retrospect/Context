@@ -52,3 +52,6 @@ GEM datasets are generally CC BY 4.0, but each tracker and its underlying source
 
 ## Coverage and verification
 No global completeness claim is made. Each imported file should be checked for date, coverage, duplicate records, coordinate validity, missing attributes, geometry quality and licence before use. Data-source diagnostics must distinguish imported dataset presence from provider availability or geographic completeness.
+
+
+**OurAirports import-size consideration:** the official global `airports.csv` download was approximately 12.8 MB at the time of source review and is updated nightly. The browser importer therefore allows files up to 16 MB, while the local JSON import endpoint and combined layer storage have higher limits to accommodate CSV-to-GeoJSON expansion. If the source grows beyond that limit, use regional extracts or split the file before import. [OurAirports data download](https://ourairports.com/data/).

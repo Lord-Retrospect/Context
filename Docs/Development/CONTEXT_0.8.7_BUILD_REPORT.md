@@ -40,3 +40,9 @@ The first 0.8.7 CI attempt (run 52009367298) passed JavaScript syntax and cluste
 - Merge/deployment/final release: not performed and not authorised.
 
 This report must be updated with exact commit IDs, Actions job conclusions/log evidence, package digest and limitations after validation.
+
+
+Run 52011055292 passed syntax/focused checks but Edge browser acceptance timed out while exiting full-screen with Escape; the full-screen entry and preceding dashboard geometry/resize checks passed. The Escape handler has been changed not to cancel the browser's default Escape handling, and the test wait was extended to 10 seconds. The same correction set raises the browser file-import limit to 16 MB for the current approximately 12.8 MB global OurAirports CSV, with a 75 MB local JSON request cap and 100 MB merged-layer cap. The next run must verify these changes. Chromium, live-provider smoke, package archive, extraction and launch checks remain pending.
+
+
+The subsequent Edge run (52011055292) failed at the Escape/full-screen exit assertion after full-screen entry and dashboard geometry/resize assertions passed. The application Escape handler no longer calls preventDefault before requesting exit, and the browser test now allows 10 seconds for the fullscreenchange transition. The local import path is now exercised in the extracted-package smoke test: initial storage import, stable-ID update/merge, append/preservation, stored-resource metadata, GET readback, rejection of point geometry for pipelines and acceptance of pipeline LineString geometry. The upload limit has been raised to 16 MB for the current OurAirports global CSV size; server request and merged-layer limits are 75 MB and 100 MB respectively.

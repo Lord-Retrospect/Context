@@ -135,7 +135,7 @@ jobs:
       - name: Extract and launch package smoke test
         run: |
           python - <<'PY'
-          import json, subprocess, sys, tempfile, time, urllib.request
+          import json, subprocess, sys, tempfile, time, urllib.error, urllib.request
           from pathlib import Path
           from zipfile import ZipFile
           archive=Path('dist/Context-0.8.7.zip')
@@ -164,7 +164,43 @@ jobs:
                           time.sleep(.25)
                   if not health or health.get('version')!='0.8.7':
                       raise SystemExit('Extracted package did not return the expected 0.8.7 health response.')
-                  print('Extracted package launched; health version:',health.get('version'))
+                  base='http://127.0.0.1:8787'
+                  def post_import(payload):
+                      request=urllib.request.Request(base+'/api/infrastructure-import',data=json.dumps(payload).encode('utf-8'),headers={'Content-Type':'application/json'},method='POST')
+                      try:
+                          with urllib.request.urlopen(request,timeout=5) as response:
+                              return response.status,json.loads(response.read().decode('utf-8'))
+                      except urllib.error.HTTPError as error:
+                          return error.code,json.loads(error.read().decode('utf-8'))
+                  def feature(identifier,name,resource,geometry):
+                      return {'type':'Feature','id':identifier,'properties':{'name':name,'content':resource},'geometry':geometry}
+                  common={'source':'CI fixture','licence':'CC BY 4.0','dataset_date':'2026-12-27'}
+                  storage1=feature('storage-1','Fixture Storage','crude oil',{'type':'Point','coordinates':[32.5,0.3]})
+                  status,first=post_import({**common,'layer':'energy-storage-facilities','geojson':{'type':'FeatureCollection','features':[storage1]}})
+                  if status!=201 or first.get('item',{}).get('feature_count')!=1 or first.get('item',{}).get('resource_tagged_count')!=1:
+                      raise SystemExit('Local infrastructure import smoke test failed on initial storage import: '+str(first))
+                  storage_update=feature('storage-1','Updated Fixture Storage','LNG',{'type':'Point','coordinates':[32.5,0.3]})
+                  status,second=post_import({**common,'layer':'energy-storage-facilities','geojson':{'type':'FeatureCollection','features':[storage_update]}})
+                  if status!=201 or second.get('item',{}).get('feature_count')!=1 or second.get('item',{}).get('updated_count')!=1:
+                      raise SystemExit('Local infrastructure merge did not update a matching ID: '+str(second))
+                  storage2=feature('storage-2','Second Fixture Storage','natural gas',{'type':'Point','coordinates':[32.6,0.4]})
+                  status,third=post_import({**common,'layer':'energy-storage-facilities','geojson':{'type':'FeatureCollection','features':[storage2]}})
+                  if status!=201 or third.get('item',{}).get('feature_count')!=2 or third.get('item',{}).get('added_count')!=1:
+                      raise SystemExit('Local infrastructure merge did not preserve and append records: '+str(third))
+                  with urllib.request.urlopen(base+'/api/infrastructure-import?layer=energy-storage-facilities',timeout=5) as response:
+                      stored=json.loads(response.read().decode('utf-8'))
+                  if len(stored.get('geojson',{}).get('features',[]))!=2 or stored['geojson']['features'][0].get('properties',{}).get('name')!='Updated Fixture Storage':
+                      raise SystemExit('Local infrastructure GET verification failed.')
+                  point_pipeline={**common,'layer':'energy-pipelines','geojson':{'type':'FeatureCollection','features':[feature('bad-pipeline','Point Pipeline','oil',{'type':'Point','coordinates':[32.5,0.3]})]}}
+                  status,rejected=post_import(point_pipeline)
+                  if status!=400:
+                      raise SystemExit('Pipeline layer accepted point geometry; expected rejection: '+str(rejected))
+                  line_pipeline={**common,'layer':'energy-pipelines','geojson':{'type':'FeatureCollection','features':[feature('pipeline-1','Fixture Pipeline','crude oil',{'type':'LineString','coordinates':[[32.5,0.3],[32.6,0.4]]})]}}
+                  status,accepted=post_import(line_pipeline)
+                  if status!=201 or accepted.get('item',{}).get('feature_count')!=1:
+                      raise SystemExit('Pipeline line-geometry import failed: '+str(accepted))
+                  print('Extracted package launched; health, local import, merge, storage-resource and line-only pipeline checks passed.')
+
               finally:
                   process.terminate()
                   try: process.wait(timeout=5)

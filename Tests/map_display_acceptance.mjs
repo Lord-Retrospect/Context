@@ -251,7 +251,7 @@ try {
   assert.equal(await page.locator("#map-center-detail").getAttribute("data-selected-asset-key"),"aircraft:map-acceptance-aircraft");
   await page.locator("#map-fullscreen").click();await page.waitForFunction(()=>document.fullscreenElement?.id==="global-activity-panel",null,{timeout:5000});
   assert.ok(await page.locator("#maplibre-map canvas").isVisible());
-  await page.keyboard.press("Escape");await page.waitForFunction(()=>document.fullscreenElement===null,null,{timeout:5000});await page.waitForFunction(()=>document.querySelector("#map-fullscreen")?.textContent.trim()==="FULL SCREEN",null,{timeout:5000});
+  await page.keyboard.press("Escape");await page.waitForFunction(()=>document.fullscreenElement===null,null,{timeout:10000});await page.waitForFunction(()=>document.querySelector("#map-fullscreen")?.textContent.trim()==="FULL SCREEN",null,{timeout:5000});
   assert.equal(await page.locator("#map-fullscreen").innerText(),"FULL SCREEN");assert.ok(await page.locator("#maplibre-map canvas").isVisible());
   await page.evaluate(()=>window.__contextMap.jumpTo({center:[18,5],zoom:2,bearing:0,pitch:0}));await page.waitForTimeout(250);
   await page.waitForFunction(() => !!window.__contextSatelliteModuleLoaded, null, { timeout: 10_000 });

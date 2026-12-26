@@ -53,7 +53,10 @@ class Context087AcceptanceTests(unittest.TestCase):
         self.assertIn("source,licence,dataset_date", self.js)
         self.assertIn('path == "/api/infrastructure-import"', self.server)
         self.assertIn('path == "/api/infrastructure-imports"', self.server)
-        self.assertIn("max_bytes=25_000_000", self.server)
+        self.assertIn("max_bytes=75_000_000", self.server)
+        self.assertIn("100_000_000", self.server)
+        self.assertIn("file.size>16_000_000", self.js)
+        self.assertNotIn("event.preventDefault();document.exitFullscreen()", self.js)
         self.assertIn("def feature_key(feature)", self.server)
         self.assertIn("Existing local dataset could not be read safely", self.server)
         self.assertIn("resource_tagged_count", self.server)
@@ -61,6 +64,8 @@ class Context087AcceptanceTests(unittest.TestCase):
         self.assertIn('ROOT / "data" / "infrastructure-imports"', self.server)
         self.assertIn("'data' not in p.relative_to(app).parts", self.workflow)
         self.assertIn("Extract and launch package smoke test", self.workflow)
+        self.assertIn("Local infrastructure merge did not preserve", self.workflow)
+        self.assertIn("expected rejection", self.workflow)
 
     def test_layer_disclosure_summaries_are_not_interactive(self):
         self.assertIn("const summary=document.createElement('summary');summary.textContent=title;details.append(summary);", self.js)

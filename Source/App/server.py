@@ -837,7 +837,7 @@ def load_satellite_group(group: str = "stations") -> dict[str, Any]:
             cached_payload = None
     url = f"https://celestrak.org/NORAD/elements/gp.php?GROUP={group.upper()}&FORMAT=CSV"
     try:
-        raw = fetch_bytes(url, timeout=45, accept="text/csv, text/plain;q=0.9, */*;q=0.5", max_bytes=25_000_000)
+        raw = fetch_bytes(url, timeout=45, accept="text/csv, text/plain;q=0.9, */*;q=0.5", max_bytes=75_000_000)
         items = _parse_celestrak_omm_csv(raw, group)
         if not items:
             raise RuntimeError(f"CelesTrak returned no OMM records for the {group} group.")
@@ -1167,7 +1167,7 @@ def load_commodities(force: bool = False) -> dict[str, Any]:
         stage_start = 12 + int(index / max(1, len(datasets)) * 76)
         _commodity_progress(status="downloading",stage=f"Downloading {dataset}",percent=stage_start,detail=f"Retrieving EIA {dataset} daily market series…")
         try:
-            raw = fetch_bytes_progress(files[dataset],timeout=150,max_bytes=350_000_000,dataset_index=index,dataset_total=len(datasets),stage_label=dataset)
+            raw = fetch_bytes_progress(files[dataset],timeout=150,max_bytes=3100_000_000,dataset_index=index,dataset_total=len(datasets),stage_label=dataset)
             _commodity_progress(status="processing",stage=f"Processing {dataset}",percent=min(93,stage_start+18),detail=f"Checking daily frequency, price units and source rights in {dataset}…")
             parsed = _parse_eia_bulk_zip(raw,dataset)
             results.extend(parsed)
@@ -1936,7 +1936,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             path = urllib.parse.urlparse(self.path).path
             if path == "/api/infrastructure-import":
-                payload = self.read_json(max_bytes=25_000_000)
+                payload = self.read_json(max_bytes=75_000_000)
                 layer = str(payload.get("layer", "")).strip()
                 allowed = {
                     "ports-airports", "ports-seaports", "ports-border-crossings",
@@ -2026,8 +2026,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"status": "error", "error": "Combined local layer would exceed the 100,000-feature limit. Split the source into smaller layers or regions."}, 413); return
                 merged_geojson = {"type": "FeatureCollection", "features": merged_features}
                 encoded = json.dumps(merged_geojson, ensure_ascii=False, separators=(",", ":"))
-                if len(encoded.encode("utf-8")) > 50_000_000:
-                    self.send_json({"status": "error", "error": "Combined local layer would exceed the 50 MB storage limit."}, 413); return
+                if len(encoded.encode("utf-8")) > 100_000_000:
+                    self.send_json({"status": "error", "error": "Combined local layer would exceed the 100 MB storage limit."}, 413); return
                 temp = target.with_suffix(".geojson.tmp")
                 temp.write_text(encoded, encoding="utf-8")
                 temp.replace(target)
