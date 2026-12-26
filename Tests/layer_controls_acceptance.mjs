@@ -77,10 +77,14 @@ try {
       layers: [{ id: "background", type: "background", paint: { "background-color": "#10140f" } }]
     })
   }));
-  await page.route("https://nominatim.openstreetmap.org/**", route => route.fulfill({
-    status: 200, contentType: "application/json",
-    body: JSON.stringify({ name: "Fixture location", address: { country: "Uganda" } })
-  }));
+  let geocoderRequests = 0;
+  await page.route("https://nominatim.openstreetmap.org/**", route => {
+    geocoderRequests++;
+    return route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify([{ lat: "0.3476", lon: "32.5825", display_name: "Kampala, Uganda" }])
+    });
+  });
   await page.route("https://gibs.earthdata.nasa.gov/**", route => route.abort());
 
   await page.goto(base, { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -88,6 +92,16 @@ try {
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45000 });
   await page.waitForFunction(() => !!window.__contextMap, null, { timeout: 15000 });
   await page.waitForFunction(() => document.querySelectorAll("#map-layer-groups .layer-group").length === 3, null, { timeout: 15000 });
+
+  const radiusAddress = page.locator("#radius-address");
+  assert.equal(await radiusAddress.count(), 1, "Exactly one radius address input must exist.");
+  assert.equal(await page.locator('input[placeholder="Paste address"]').count(), 1,
+    "The single address input must use the concise Paste address placeholder.");
+  await radiusAddress.fill("Kampala, Uganda");
+  await page.locator("#add-radius-address").click();
+  await page.waitForFunction(() => document.querySelector("#add-radius-address")?.disabled === false);
+  assert.equal(geocoderRequests, 1, "The single address input must perform one geocoding request.");
+  assert.equal(await page.locator("#radius-address").inputValue(), "Kampala, Uganda");
 
   const groupNames = await page.locator("#map-layer-groups > .layer-group").evaluateAll(nodes =>
     nodes.map(node => node.querySelector(".layer-setting-label")?.textContent.trim())
