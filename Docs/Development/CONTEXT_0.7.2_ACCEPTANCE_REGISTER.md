@@ -31,7 +31,7 @@ Status: implementation complete; automated acceptance passed; awaiting user test
 - Microsoft Edge and Chromium browser acceptance: passed.
 - Python regression suite: 75 passed.
 - Satellite.js OMM/SGP4: passed.
-- Live provider checks: 14 passed, 0 failed.
+- Live map-provider checks: 13 passed, 1 failed (GEBCO WMS connection refused from the GitHub runner; user's network remains unverified).
 - NASA GIBS WMTS default-date VIIRS tile: valid JPEG response confirmed; Blue Marble fallback retained.
 - ZIP integrity and required-file checks: passed.
 - SHA-256: `2bf176a30cd108361d483d7a4a2710c89caaec7ae84f0c246016043112c7801f`.

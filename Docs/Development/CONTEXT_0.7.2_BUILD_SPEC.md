@@ -52,7 +52,7 @@ Status: approved by the user; implementation complete; automated validation pass
 - 75 Python acceptance/regression tests passed.
 - Category-specific cluster rendering, click-through, dashboard geometry and aircraft zoom-retention tests passed.
 - Satellite.js OMM/SGP4 propagation passed.
-- 14 public-provider smoke checks passed, 0 failed.
+- 13 of 14 map-provider smoke checks passed. NASA GIBS default-date VIIRS WMTS and Terrain RGB passed; the GEBCO WMS request returned connection refused from the GitHub runner and remains unverified from the user's network.
 - NASA GIBS WMTS default-date VIIRS tile returned a valid JPEG during live verification; Blue Marble is retained as secondary fallback.
 - ZIP integrity, required-file checks and SHA-256 generation passed.
 - Live provider checks remain best-effort snapshots, not guarantees of availability from the user's network.
