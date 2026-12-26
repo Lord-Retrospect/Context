@@ -15,7 +15,7 @@ The latest 0.8.6 Actions run (51995278907) completed successfully. Edge and Chro
 | Ports | Airports, Seaports, Land Border Crossings | Taxonomy authored; import pipeline in progress |
 | Energy | Renewable, Non-renewable, Energy Transfer groups in approved order | Taxonomy authored; import pipeline in progress |
 | Comms | Five approved layers | Taxonomy authored; import pipeline in progress |
-| Data acquisition | Local GeoJSON/CSV import; no runtime third-party API for new infrastructure | Server endpoints and UI importer authored; validation pending |
+| Data acquisition | Local GeoJSON/CSV import; no runtime third-party API for new infrastructure | Server endpoints and UI importer authored; repeat imports merge by stable IDs; diagnostics flag stale/large/missing-resource datasets; validation pending |
 | Events | Move earthquake, natural-event and weather reports to Events | DOM relocation logic authored; browser validation pending |
 | Conflict reports | Remain in Situation Map | Preserved in relocation logic; browser validation pending |
 | Tracking | Visible status, stop action, Reset View clears target | Authored; browser validation pending |
@@ -29,6 +29,8 @@ The latest 0.8.6 Actions run (51995278907) completed successfully. Edge and Chro
 The build does not bundle third-party infrastructure data. The user imports public GeoJSON/CSV files and must record source and licence. GEM, Geofabrik/OSM and OurAirports are identified as candidate public download sources. Dataset completeness is variable; CSV without coordinates/WKT and line assets without line geometry cannot be displayed as routes. Licensing is dataset-specific, and CC BY-NC restrictions must not be redistributed commercially. The app does not automatically fetch these sources.
 
 ## Validation status
+
+The first 0.8.7 CI attempt (run 52009367298) reached syntax/focused checks and passed the JavaScript syntax check, but one newly authored Python assertion used the wrong literal for the package's data-exclusion condition. This was a test assertion defect, not a package leak. The assertion has been corrected; a subsequent commit/run is required to verify the correction and continue browser/package validation.
 - Repository baseline and branch creation: verified.
 - Automated 0.8.7 tests: pending.
 - Edge/Chromium browser tests: pending.

@@ -100,3 +100,9 @@ Imported datasets are stored under `Source/App/data/infrastructure-imports`. Thi
 - Data Center, Telecom Tower and Internet Exchange Point coverage in OSM is incomplete and country-dependent.
 - Marine energy currently has no complete global public tracker identified; imported records may be sparse.
 - The import UI is a local file-ingestion mechanism, not a data downloader. Users must retrieve the file from the source and verify its licence before importing.
+
+
+### Local import merging and validation
+Repeated regional imports for the same layer are merged into the existing local GeoJSON dataset. Stable source identifiers (including OSM type/ID and tracker/facility IDs) update matching records; records without stable identifiers are retained and deduplicated by source, geometry and name where possible. Existing files are not overwritten if they cannot be read safely. The combined layer is capped at 100,000 features and 50 MB. Import history, source names, licences and dataset dates are retained in local metadata. This is a conservative merge, not a guarantee of perfect cross-provider entity resolution.
+
+OurAirports CSV columns `latitude_deg` and `longitude_deg` are recognised. GEM XLSX files and Geofabrik PBF/shapefile downloads must be exported or converted to GeoJSON/CSV before import; the application does not parse XLSX, PBF or shapefiles directly.

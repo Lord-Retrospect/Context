@@ -1965,6 +1965,9 @@ class Handler(BaseHTTPRequestHandler):
                 for feature in features:
                     if not isinstance(feature, dict) or feature.get("type") != "Feature" or not isinstance(feature.get("geometry"), dict):
                         self.send_json({"status": "error", "error": "Every dataset entry must be a GeoJSON Feature with geometry."}, 400); return
+                    properties = feature.get("properties")
+                    if properties is not None and not isinstance(properties, dict):
+                        self.send_json({"status": "error", "error": "Feature properties must be a JSON object."}, 400); return
                     geometry = feature["geometry"]
                     geometry_type = geometry.get("type")
                     if geometry_type not in allowed_geometry or not valid_coordinates(geometry.get("coordinates")):
@@ -1982,12 +1985,65 @@ class Handler(BaseHTTPRequestHandler):
                 folder.mkdir(parents=True, exist_ok=True)
                 target = folder / (layer + ".geojson")
                 metadata_path = folder / (layer + ".meta.json")
-                encoded = json.dumps(geojson, ensure_ascii=False, separators=(",", ":"))
+                existing_features = []
+                previous_metadata = {}
+                if target.is_file():
+                    try:
+                        previous_geojson = json.loads(target.read_text(encoding="utf-8"))
+                        if previous_geojson.get("type") != "FeatureCollection" or not isinstance(previous_geojson.get("features"), list):
+                            raise ValueError("Existing local dataset is not a valid FeatureCollection.")
+                        existing_features = previous_geojson["features"]
+                        if metadata_path.is_file():
+                            previous_metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+                    except (OSError, ValueError, TypeError) as exc:
+                        self.send_json({"status": "error", "error": "Existing local dataset could not be read safely; it was not overwritten."}, 409); return
+                def feature_key(feature):
+                    props = feature.get("properties") or {}
+                    osm_id = props.get("osm_id")
+                    if osm_id is not None:
+                        return "osm:" + str(props.get("osm_type") or "") + ":" + str(osm_id)
+                    for field in ("global_id", "tracker_id", "facility_id", "project_id", "plant_id", "id", "ref"):
+                        value = feature.get("id") if field == "id" else props.get(field)
+                        if value not in (None, ""):
+                            return source.lower() + ":" + field + ":" + str(value).strip().lower()
+                    return source.lower() + ":" + json.dumps([feature.get("geometry"), props.get("name") or props.get("Name")], ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+                merged = {feature_key(feature): feature for feature in existing_features}
+                added_count = 0
+                updated_count = 0
+                for feature in features:
+                    key = feature_key(feature)
+                    if key in merged:
+                        updated_count += 1
+                    else:
+                        added_count += 1
+                    merged[key] = feature
+                merged_features = list(merged.values())
+                if len(merged_features) > 100_000:
+                    self.send_json({"status": "error", "error": "Combined local layer would exceed the 100,000-feature limit. Split the source into smaller layers or regions."}, 413); return
+                merged_geojson = {"type": "FeatureCollection", "features": merged_features}
+                encoded = json.dumps(merged_geojson, ensure_ascii=False, separators=(",", ":"))
+                if len(encoded.encode("utf-8")) > 50_000_000:
+                    self.send_json({"status": "error", "error": "Combined local layer would exceed the 50 MB storage limit."}, 413); return
                 temp = target.with_suffix(".geojson.tmp")
                 temp.write_text(encoded, encoding="utf-8")
                 temp.replace(target)
-                metadata = {"layer": layer, "source": source, "licence": licence, "dataset_date": dataset_date, "imported_at": imported_at, "feature_count": len(features), "geometry_counts": geometry_counts, "bytes": target.stat().st_size, "format": "GeoJSON"}
-                metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+                sources = list(dict.fromkeys((previous_metadata.get("sources") or ([previous_metadata["source"]] if previous_metadata.get("source") else [])) + [source]))
+                licences = list(dict.fromkeys((previous_metadata.get("licences") or ([previous_metadata["licence"]] if previous_metadata.get("licence") else [])) + [licence]))
+                history = list(previous_metadata.get("imports") or [])
+                history.append({"source": source, "licence": licence, "dataset_date": dataset_date, "imported_at": imported_at, "imported_features": len(features), "added_count": added_count, "updated_count": updated_count})
+                history = history[-50:]
+                total_geometry_counts = {}
+                resource_tagged_count = 0
+                for feature in merged_features:
+                    kind = feature.get("geometry", {}).get("type", "Unknown")
+                    total_geometry_counts[kind] = total_geometry_counts.get(kind, 0) + 1
+                    props = feature.get("properties") or {}
+                    if any(str(props.get(field, "")).strip() for field in ("content", "storage_resource", "resource", "commodity", "product", "substance")):
+                        resource_tagged_count += 1
+                metadata = {"layer": layer, "source": "; ".join(sources), "sources": sources, "licence": "; ".join(licences), "licences": licences, "dataset_date": dataset_date or previous_metadata.get("dataset_date", ""), "imported_at": imported_at, "feature_count": len(merged_features), "imported_features": len(features), "added_count": added_count, "updated_count": updated_count, "geometry_counts": total_geometry_counts, "resource_tagged_count": resource_tagged_count if layer == "energy-storage-facilities" else None, "bytes": target.stat().st_size, "format": "GeoJSON", "imports": history}
+                metadata_temp = metadata_path.with_suffix(".meta.json.tmp")
+                metadata_temp.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+                metadata_temp.replace(metadata_path)
                 self.send_json({"status": "ok", "item": metadata}, 201); return
             payload = self.read_json()
             if path == "/api/domain-queries":

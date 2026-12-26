@@ -51,8 +51,12 @@ class Context087AcceptanceTests(unittest.TestCase):
         self.assertIn('path == "/api/infrastructure-import"', self.server)
         self.assertIn('path == "/api/infrastructure-imports"', self.server)
         self.assertIn("max_bytes=25_000_000", self.server)
+        self.assertIn("def feature_key(feature)", self.server)
+        self.assertIn("Existing local dataset could not be read safely", self.server)
+        self.assertIn("resource_tagged_count", self.server)
+        self.assertIn("requires line geometry", self.js)
         self.assertIn('ROOT / "data" / "infrastructure-imports"', self.server)
-        self.assertIn("if 'data' not in p.relative_to(app).parts", self.workflow)
+        self.assertIn("'data' not in p.relative_to(app).parts", self.workflow)
 
     def test_layer_disclosure_summaries_are_not_interactive(self):
         self.assertIn("const summary=document.createElement('summary');summary.textContent=title;details.append(summary);", self.js)

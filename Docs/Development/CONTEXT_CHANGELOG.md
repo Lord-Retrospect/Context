@@ -131,7 +131,8 @@ Preserve all accepted existing functionality.
 
 - Added the Events workspace between Statistics and News; earthquake, natural-event and weather-alert report panels move out of Situation Map. Conflict reports and map event markers/layers remain on Situation Map.
 - Added Ports, Energy Infrastructure and Comms Infrastructure layer taxonomy using the user-approved order.
-- Added local GeoJSON/CSV infrastructure import and provenance metadata. New infrastructure layers use local files only; legacy third-party acquisition remains disabled. Imports are stored under the local data directory and excluded from distributable packages.
+- Added local GeoJSON/CSV infrastructure import and provenance metadata. New infrastructure layers use local files only; legacy third-party acquisition remains disabled. Repeated regional imports merge using stable source identifiers; unreadable existing files are not overwritten. Imports are stored under the local data directory and excluded from distributable packages.
+- Added import diagnostics for dataset age, large files/feature counts and missing explicit stored-resource attributes.
 - Added visible active tracking status and a stop-tracking action; Reset View clears the active tracking target.
 - Made English the default map-label language and scheduled label application after map style readiness.
 - Removed workspace numbering and updated navigation glyphs.

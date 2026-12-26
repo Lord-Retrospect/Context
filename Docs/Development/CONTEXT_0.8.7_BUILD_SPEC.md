@@ -35,6 +35,7 @@ Generation facilities must remain distinguishable from extraction facilities. An
 - The new layer path must not query third-party runtime APIs, use paid subscriptions, or require API keys.
 - CSV import accepts coordinate columns or WKT Point/LineString geometry; GeoJSON FeatureCollection/Feature is supported.
 - Record source name, licence, optional dataset date, import timestamp, feature count and geometry counts.
+- Merge repeat regional imports conservatively rather than replacing existing layer data; reject unreadable existing files and cap the combined layer at 100,000 features/50 MB.
 - Reject invalid geometry, invalid coordinates, missing provenance, files above the import size limit and excessive feature counts.
 - Store imports under `Source/App/data/infrastructure-imports`; do not include user datasets in the distributable package.
 - Existing unrelated app connectors remain unchanged. Legacy infrastructure acquisition remains disabled.
