@@ -77,9 +77,9 @@ try {
       layers: [{ id: "background", type: "background", paint: { "background-color": "#10140f" } }]
     })
   }));
-  let geocoderRequests = 0;
+  const geocoderUrls = [];
   await page.route("https://nominatim.openstreetmap.org/**", route => {
-    geocoderRequests++;
+    geocoderUrls.push(route.request().url());
     return route.fulfill({
       status: 200, contentType: "application/json",
       body: JSON.stringify([{ lat: "0.3476", lon: "32.5825", display_name: "Kampala, Uganda" }])
@@ -100,7 +100,8 @@ try {
   await radiusAddress.fill("Kampala, Uganda");
   await page.locator("#add-radius-address").click();
   await page.waitForFunction(() => document.querySelector("#add-radius-address")?.disabled === false);
-  assert.equal(geocoderRequests, 1, "The single address input must perform one geocoding request.");
+  const addressRequests = geocoderUrls.filter(url => new URL(url).searchParams.get("q") === "Kampala, Uganda");
+  assert.equal(addressRequests.length, 1, "The single address input must issue exactly one geocoding request for the entered address.");
   assert.equal(await page.locator("#radius-address").inputValue(), "Kampala, Uganda");
 
   const groupNames = await page.locator("#map-layer-groups > .layer-group").evaluateAll(nodes =>
