@@ -115,7 +115,7 @@ try {
   const iconAssetResponse = await fetch(`${base}/assets/context-map-icons.png`);
   assert.equal(iconAssetResponse.status, 200, "Approved icon atlas must be served from the local app.");
   await page.goto(base, { waitUntil: "domcontentloaded", timeout: 60_000 });
-  assert.equal(await page.evaluate(() => !!window.__contextMap), true, "MapLibre instance must be created.");
+  await page.waitForFunction(() => !!window.__contextMap, null, { timeout: 15_000 }).catch(async error => { const diagnostics = await page.evaluate(() => ({ title: document.title, readyState: document.readyState, pageText: document.body.innerText.slice(0, 1200), mapInstance: !!window.__contextMap })); console.error("Map startup diagnostics", JSON.stringify({ diagnostics, pageErrors, consoleErrors, failedRequests: failedRequests.slice(-15) })); throw error; });
   await page.locator("#maplibre-map canvas").first().waitFor({ state: "visible", timeout: 45_000 });
   await page.waitForFunction(() => document.querySelector("#map-loading")?.classList.contains("hidden"), null, { timeout: 45_000 });
   try { await page.waitForFunction(() => Number((document.querySelector("#mapped-count")?.textContent || "0").replace(/,/g, "")) > 0, null, { timeout: 20_000 }); }
