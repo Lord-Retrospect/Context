@@ -171,6 +171,26 @@ function clearInfrastructureFailure(key,tileKey){
  if(Object.prototype.hasOwnProperty.call(cacheSyncRetryState,id)){delete cacheSyncRetryState[id];LOCAL.setItem('context.cacheSyncRetryState',JSON.stringify(cacheSyncRetryState));}
  return changed;
 }
+const TERRESTRIAL_LAYERS=[
+ {key:'snow',label:'Snow',icon:'terrestrial-snow'},
+ {key:'floods',label:'Floods',icon:'flood'},
+ {key:'drought',label:'Drought',icon:'terrestrial-drought'},
+ {key:'manmade',label:'Manmade',icon:'terrestrial-manmade'},
+ {key:'tsunamis',label:'Tsunamis',icon:'terrestrial-tsunami'},
+ {key:'volcanoes',label:'Volcanoes',icon:'volcano'},
+ {key:'wildfires',label:'Wildfires',icon:'wildfire'},
+ {key:'landslides',label:'Landslides',icon:'terrestrial-landslide'},
+ {key:'earthquakes',label:'Earthquakes',icon:'earthquake'},
+ {key:'water-color',label:'Water Color',icon:'terrestrial-water-color'},
+ {key:'dust-haze',label:'Dust and Haze',icon:'terrestrial-dust-haze'},
+ {key:'severe-storms',label:'Severe Storms',icon:'weather-alert'},
+ {key:'sea-lake-ice',label:'Sea and Lake Ice',icon:'terrestrial-sea-lake-ice'},
+ {key:'temperature-extremes',label:'Temperature Extremes',icon:'terrestrial-temperature-extremes'}
+];
+const TERRESTRIAL_LABELS=Object.fromEntries(TERRESTRIAL_LAYERS.map(x=>[x.key,x.label]));
+const TERRESTRIAL_KEYS=TERRESTRIAL_LAYERS.map(x=>x.key);
+const SATELLITE_TYPE_ROWS=[['navigation','Navigation'],['communications','Communications'],['military','Military / Defence'],['other','Other / Unclassified'],['science','Science / Technology'],['weather','Weather / Earth Observation']];
+const MILITARY_AIRCRAFT_ROWS=[['cargo','Cargo / Transport'],['bomber','Bomber'],['fighter','Fighter'],['drone','Drone'],['other','Other / Special Mission']];
 const defaultLayerColors = {
   earthquake:'#e3a445','natural-event':'#5bc58c','conflict-event':'#e56a57','weather-alert':'#72b5df',snow:'#83cfe8',drought:'#e3a445',manmade:'#d4b36b',tsunamis:'#3d9fe2',landslides:'#b88a58','water-color':'#ed4b55','dust-haze':'#c5c6b9','sea-lake-ice':'#7ccfe8','temperature-extremes':'#e46a4d',
   aircraftCommercial:'#38c977',aircraftPrivate:'#a78bfa',aircraftMilitary:'#ef625d',aircraftUnknown:'#e6d8a1',
@@ -239,26 +259,6 @@ function escapeAttr(v){return escapeHTML(v);}
 
 // ---------- MapLibre map, layer registry and map tools ----------
 const MAP_STYLES={dark:'https://tiles.openfreemap.org/styles/dark',liberty:'https://tiles.openfreemap.org/styles/liberty',bright:'https://tiles.openfreemap.org/styles/bright',positron:'https://tiles.openfreemap.org/styles/positron',fiord:'https://tiles.openfreemap.org/styles/fiord',satellite:'https://tiles.openfreemap.org/styles/dark'};
-const TERRESTRIAL_LAYERS=[
- {key:'snow',label:'Snow',icon:'terrestrial-snow'},
- {key:'floods',label:'Floods',icon:'flood'},
- {key:'drought',label:'Drought',icon:'terrestrial-drought'},
- {key:'manmade',label:'Manmade',icon:'terrestrial-manmade'},
- {key:'tsunamis',label:'Tsunamis',icon:'terrestrial-tsunami'},
- {key:'volcanoes',label:'Volcanoes',icon:'volcano'},
- {key:'wildfires',label:'Wildfires',icon:'wildfire'},
- {key:'landslides',label:'Landslides',icon:'terrestrial-landslide'},
- {key:'earthquakes',label:'Earthquakes',icon:'earthquake'},
- {key:'water-color',label:'Water Color',icon:'terrestrial-water-color'},
- {key:'dust-haze',label:'Dust and Haze',icon:'terrestrial-dust-haze'},
- {key:'severe-storms',label:'Severe Storms',icon:'weather-alert'},
- {key:'sea-lake-ice',label:'Sea and Lake Ice',icon:'terrestrial-sea-lake-ice'},
- {key:'temperature-extremes',label:'Temperature Extremes',icon:'terrestrial-temperature-extremes'}
-];
-const TERRESTRIAL_LABELS=Object.fromEntries(TERRESTRIAL_LAYERS.map(x=>[x.key,x.label]));
-const TERRESTRIAL_KEYS=TERRESTRIAL_LAYERS.map(x=>x.key);
-const SATELLITE_TYPE_ROWS=[['navigation','Navigation'],['communications','Communications'],['military','Military / Defence'],['other','Other / Unclassified'],['science','Science / Technology'],['weather','Weather / Earth Observation']];
-const MILITARY_AIRCRAFT_ROWS=[['cargo','Cargo / Transport'],['bomber','Bomber'],['fighter','Fighter'],['drone','Drone'],['other','Other / Special Mission']];
 const LAYER_GROUPS=[
  {title:'Conflict Records',items:[['conflict-event','Conflict Records']]},
  {title:'Terrestrial Events',items:TERRESTRIAL_LAYERS.map(x=>[x.key,x.label])},
