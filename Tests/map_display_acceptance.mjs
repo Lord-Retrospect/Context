@@ -178,6 +178,7 @@ try {
   assert.ok(await page.locator("#maplibre-map canvas").isVisible());
   await page.keyboard.press("Escape");await page.waitForFunction(()=>document.fullscreenElement===null,null,{timeout:5000});
   assert.equal(await page.locator("#map-fullscreen").innerText(),"FULL SCREEN");assert.ok(await page.locator("#maplibre-map canvas").isVisible());
+  await page.evaluate(()=>window.__contextMap.jumpTo({center:[18,5],zoom:2,bearing:0,pitch:0}));await page.waitForTimeout(250);
   await page.waitForFunction(() => !!window.__contextSatelliteModuleLoaded, null, { timeout: 10_000 });
   await page.waitForFunction(() => (window.__contextMapDebug?.().feedCounts?.satellite || 0) > 0, null, {timeout:15000});
   // Three overlapping events form a cluster at world zoom; inspect and select a record.
