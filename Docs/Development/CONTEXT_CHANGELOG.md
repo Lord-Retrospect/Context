@@ -112,3 +112,16 @@ Preserve all accepted existing functionality.
 - Adds a browser regression that injects the 0.6.4 malformed cache value and verifies repair after reload.
 - Preserves the local origin, IndexedDB database/store, unrelated cache records and deferred infrastructure boundary.
 - Candidate remains subject to automated validation and user acceptance.
+
+## 0.8.1 — imagery, icon legend and responsiveness correction
+
+- Replaced guessed rolling seven-day NASA VIIRS date probes with WMTS DescribeDomains temporal availability lookup.
+- Selects available dates from the provider's published time domain and probes the current map-centre tile.
+- Added per-tile Blue Marble fallback when an individual VIIRS tile returns HTTP 404; records bounded diagnostics for each fallback.
+- Added exact approved icon atlas indicators beside aircraft classes, satellite/space-station subtype options, and earthquake, natural-event, conflict and weather layer controls.
+- Coalesces repeated map render requests per animation frame.
+- Deduplicates approved icon resolution by icon kind instead of by individual feature.
+- Avoids writing pinned-object snapshots to localStorage when unchanged.
+- Makes projection pitch adjustment immediate rather than adding a separate 350ms animation.
+- Retains 0.8.0 behaviour, caches and deferred infrastructure acquisition.
+- Automated and browser validation pending; user acceptance pending.
