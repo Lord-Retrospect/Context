@@ -481,7 +481,7 @@ function install3DBuildings(){
  if(m.getPitch()<40)m.easeTo({pitch:55,duration:650});
  return true;
 }
-function installMapSources(){const m=state.map.instance;if(!mapStyleReady(m))return;registerApprovedMapIcons().finally(()=>{if(m!==state.map.instance||!mapStyleReady(m))return;addRasterOverlays();install3DBuildings();addCircleLayers();ensureMapFeatureLayers();for(const [key,fc] of Object.entries(state.infrastructure)){if(!fc)continue;addInfrastructureLayers(key,fc,false);}applyMapLanguage();renderMap();});}
+function installMapSources(){const m=state.map.instance;if(!mapStyleReady(m))return;addRasterOverlays();install3DBuildings();addCircleLayers();registerApprovedMapIcons().finally(()=>{if(m!==state.map.instance||!mapStyleReady(m))return;ensureMapFeatureLayers();for(const [key,fc] of Object.entries(state.infrastructure)){if(!fc)continue;addInfrastructureLayers(key,fc,false);}applyMapLanguage();renderMap();});}
 window.__contextStylePerformance={samples:[],longTasks:[],visited:new Set()};
 try{if('PerformanceObserver'in window){const observer=new PerformanceObserver(list=>{for(const entry of list.getEntries()){window.__contextStylePerformance.longTasks.push({durationMs:entry.duration,startTime:entry.startTime});if(window.__contextStylePerformance.longTasks.length>100)window.__contextStylePerformance.longTasks.shift();}});observer.observe({entryTypes:['longtask']});}}catch{}
 let mapStyleTransition=Promise.resolve(),mapStyleDebounceTimer=null,mapStyleDebounceResolve=null;
