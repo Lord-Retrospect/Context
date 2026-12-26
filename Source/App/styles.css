@@ -43,7 +43,7 @@
 .map-layer-groups{display:grid;gap:5px}
 .layer-group{border:1px solid rgba(90,103,75,.28);border-radius:6px;background:rgba(255,255,255,.018);padding:6px 8px}
 .layer-group summary{color:#d6c78f;font-size:10px;font-weight:800;letter-spacing:.06em;cursor:pointer;list-style-position:inside;padding:2px 0}
-.layer-setting{padding:7px 0 4px;border-top:1px solid rgba(90,103,75,.17)}
+.layer-setting{padding:7px 0 4px;border-top:1px solid rgba(90,103,75,.17)}.layer-setting[data-depth="1"]{padding-left:15px}.layer-setting[data-depth="2"]{padding-left:30px}.layer-group summary .layer-setting-name{display:inline-flex;align-items:center;vertical-align:middle;color:#d6c78f;font-size:10px;font-weight:800;letter-spacing:.06em}.layer-group summary .layer-setting-name input{margin-right:1px}.layer-group-standalone .layer-setting{border-top:0;padding-top:2px;padding-bottom:2px}.layer-group-standalone .layer-setting-name{font-weight:800;color:#d6c78f}
 .layer-setting-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .layer-setting-name{display:flex;align-items:center;gap:8px;color:#d7d9cf;font-size:10px;cursor:pointer;min-width:0}
 .layer-setting-name input{accent-color:var(--green);width:14px;height:14px}
