@@ -158,6 +158,8 @@ try {
   console.log("Dashboard resize result",JSON.stringify({resized,resizeGrip}));
   assert.equal(resized.mapSpan,"11","Map width resize must remain available above the 80% minimum.");assert.equal(resized.controlsSpan,"1","Controls width must adjust when the map is resized.");assert.ok(resized.height>dashboardGeometry.map.height,"Map height resize must remain available.");
   await page.locator("#reset-dashboard-layout").click();await page.evaluate(()=>window.scrollTo(0,0));
+  await page.reload({waitUntil:"domcontentloaded"});await page.waitForFunction(()=>window.__contextMap&&window.__contextMap.isStyleLoaded(),null,{timeout:45000});
+  await page.locator("#radius-address").waitFor({state:"visible"});
   assert.equal(await page.locator("#radius-address").count(),1,"Radius UI must contain one address input.");
   assert.equal(await page.locator("#add-radius-address").count(),1,"Radius UI must contain one address action.");
   assert.equal(await page.locator("#clear-radii").count(),1,"Radius UI must contain one Clear action.");
