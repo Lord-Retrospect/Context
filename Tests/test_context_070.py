@@ -63,7 +63,7 @@ class Context070MapControlAndLayerTests(unittest.TestCase):
     def test_aircraft_refresh_is_area_aware_and_keeps_periodic_updates(self):
         self.assertIn("state.aircraftLastQuery={lat,lon,radius}", self.js)
         self.assertIn("state.aircraftMoveRefreshTimer=setTimeout", self.js)
-        self.assertIn("loadAircraft({silent:true,auto:true,reason:'map area changed'})", self.js)
+        self.assertIn("loadAircraft({silent:true,auto:true,reason:zoomChanged?'map zoom changed':'map area changed'})", self.js)
         self.assertIn("state.aircraftNextRefreshAt=Date.now()", self.js)
         self.assertIn("Date.now()>=(state.aircraftNextRefreshAt||0)", self.js)
         self.assertIn("setInterval(()=>{if(state.layerEnabled.aircraft", self.js)

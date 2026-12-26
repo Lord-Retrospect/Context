@@ -183,8 +183,8 @@ jobs:
           - Satellite imagery is a basemap; orientation and overlay controls remain separate.
           - Terrain shading and GEBCO overlays; terrain shading remains hillshade-only.
           - Approved icon-only individual markers; category-aware approved icon-in-circle clusters with numeric counts and selectable records.
-          - Viewport-derived aircraft query areas, automatic refresh and Data-page status/results.
-          - Aircraft and orbital catalogue status/results are on the Data page.\n          - Local Satellite.js bundle for orbital calculations.\n          - Approved map icon sprite atlas is bundled locally.
+          - Viewport-derived ADS-B query areas, automatic refresh on map movement and zoom, and Data-page status/results; last successful positions remain visible through provider errors.
+          - Aircraft and orbital catalogue status/results are on the Data page.\n          - Local Satellite.js bundle for orbital calculations.\n          - Approved map icon sprite atlas is bundled locally.\n          - Map style changes are debounced and record transition timing and browser long tasks.
 
           ## Live provider checks
 

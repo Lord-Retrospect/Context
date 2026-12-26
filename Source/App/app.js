@@ -487,7 +487,7 @@ let mapStyleTransition=Promise.resolve(),mapStyleDebounceTimer=null,mapStyleDebo
 function setMapStyle(style){
  if(mapStyleDebounceTimer)clearTimeout(mapStyleDebounceTimer);
  if(mapStyleDebounceResolve){mapStyleDebounceResolve();mapStyleDebounceResolve=null;}
- return new Promise(resolve=>{mapStyleDebounceResolve=resolve;mapStyleDebounceTimer=setTimeout(()=>{mapStyleDebounceTimer=null;if(mapStyleDebounceResolve===resolve)mapStyleDebounceResolve=null;applyMapStyle(style).finally(resolve);},140);});
+ return new Promise(resolve=>{mapStyleDebounceResolve=resolve;mapStyleDebounceTimer=setTimeout(()=>{mapStyleDebounceTimer=null;if(mapStyleDebounceResolve===resolve)mapStyleDebounceResolve=null;Promise.resolve(applyMapStyle(style)).finally(resolve);},140);});
 }
 async function applyMapStyle(style){
  const m=state.map.instance;if(!m||!MAP_STYLES[style])return;const seq=++state.map.styleRequestSeq;
@@ -1475,7 +1475,7 @@ async function loadSatellites(force=false){
 async function loadAircraft(options={}) {
   if(state.aircraftRefreshInFlight)return;
   state.aircraftRefreshInFlight=true;
-  const host=$('aircraft-list');if(!options.silent){$('aircraft-results-panel')?.setAttribute('open','');host.innerHTML='<div class="empty-state">Querying ADS-B receiver coverage for the visible map area…</div>';}
+  const host=$('aircraft-list');if(!options.silent){$('aircraft-results-panel')?.setAttribute('open','');if(!state.loaded.aircraft||!state.feeds.aircraft.length)host.innerHTML='<div class="empty-state">Querying ADS-B receiver coverage for the visible map area…</div>';}
   const scheduleNext=()=>{const failures=Number(state.aircraftRefreshFailures)||0;state.aircraftNextRefreshAt=Date.now()+(failures?Math.min(300000,30000*Math.pow(2,Math.min(failures,4))):30000);};
   const {lat,lon}=state.map;
   try {
