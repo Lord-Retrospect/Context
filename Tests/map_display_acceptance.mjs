@@ -82,7 +82,7 @@ try {
     const day = url.pathname.match(/\\/default\\/(\\d{4}-\\d{2}-\\d{2})\\//)?.[1] || null;
     gibsRequests.push({ day, url: url.href });
     if (url.pathname.includes("/1.0.0/") && url.pathname.endsWith(".xml")) {
-      const xml = `<?xml version="1.0" encoding="UTF-8"?><DescribeDomainsResponse><DimensionDomain><ows:Identifier>time</ows:Identifier><Domain>${unavailableGibsDate}/${unavailableGibsDate}/P1D,${availableGibsDate}/${availableGibsDate}/P1D</Domain></DimensionDomain></DescribeDomainsResponse>`;
+      const xml = `<?xml version="1.0" encoding="UTF-8"?><DescribeDomainsResponse><DimensionDomain><Identifier>time</Identifier><Domain>${unavailableGibsDate}/${unavailableGibsDate}/P1D,${availableGibsDate}/${availableGibsDate}/P1D</Domain></DimensionDomain></DescribeDomainsResponse>`;
       await route.fulfill({ status: 200, contentType: "application/xml", body: xml });
       return;
     }
