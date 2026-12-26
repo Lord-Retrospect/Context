@@ -794,7 +794,7 @@ function renderLayerControls(){
   const check=document.createElement('input');check.type='checkbox';check.checked=!!checked;check.indeterminate=!!indeterminate;check.dataset.layerKey=key;check.dataset.layerRole=role;
   check.addEventListener('click',event=>{if(parent.tagName==='SUMMARY')event.stopPropagation();});
   check.addEventListener('change',()=>{onChange(check.checked);saveAndRefresh();});
-  const glyph=document.createElement('span');glyph.className='layer-approved-icon';glyph.setAttribute('aria-hidden','true');
+  const glyph=document.createElement('span');glyph.className='layer-approved-icon';glyph.setAttribute('aria-hidden','true');if(key.startsWith('orbital-')&&icon==='satellite')glyph.classList.add('orbital-type-'+key.slice(8));
   const spriteIndex=({commercial:0,private:1,military:2,unknown:3,satellite:4,'space-station':5,'conflict-event':6,earthquake:7,wildfire:8,volcano:9,flood:10,'natural-event':11,'weather-alert':12})[icon||''];
   if(icon&&icon.startsWith('terrestrial-')){const uri=terrestrialIconDataUri(icon);if(uri){glyph.style.backgroundImage='url("'+uri+'")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='18px 18px';}}
   else if(icon==='spacecraft'){glyph.style.backgroundImage='url("'+spacecraftIconDataUri()+'")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='18px 18px';}
