@@ -174,7 +174,7 @@ function clearInfrastructureFailure(key,tileKey){
 const defaultLayerColors = {
   earthquake:'#e3a445','natural-event':'#5bc58c','conflict-event':'#e56a57','weather-alert':'#72b5df',
   aircraftCommercial:'#38c977',aircraftPrivate:'#a78bfa',aircraftMilitary:'#ef625d',aircraftUnknown:'#e6d8a1',
-  satellite:'#bfc8d5','space-station':'#e2bd57',airports:'#65b9df',seaports:'#56c6c5',
+  satellite:'#bfc8d5','space-station':'#e2bd57',spacecraft:'#67c9d0','satellite-communications':'#4da3e8','satellite-weather':'#58bd83','satellite-navigation':'#a78bfa','satellite-science':'#e5b45b','satellite-military':'#d96a6a','satellite-other':'#bfc8d5',airports:'#65b9df',seaports:'#56c6c5',
   'power-plants':'#8dcf6b','power-lines':'#6fbd78',substations:'#b8d68b',renewables:'#a9d65e',pipelines:'#e18b48','oil-facilities':'#d58b44','fuel-stations':'#c5a36a',
   'submarine-cables':'#9c82d4','cable-landings':'#b9a1e7','fibre-networks':'#80b8e8','internet-exchanges':'#63d2c0','data-centres':'#68b7c7','telecom-sites':'#b48dd8'
 };
@@ -292,8 +292,8 @@ function classifyAircraft(item){if(item.military_flag){const type=String(item.ai
 function classifyOrbitalObject(item){
  const n=String(item.name||'').toUpperCase().replace(/[_-]+/g,' '),g=String(item.group||'').toLowerCase();
  if(/\b(ISS|ZARYA|TIANGONG|CSS|SPACE STATION)\b/.test(n)||/\b(NAUKA|POISK|ZVEZDA|UNITY|DESTINY|HARMONY|TRANQUILITY|COLUMBUS|KIBO|QUEST|PIRS|RASSVET|TIANHE|WENTIAN|MENGTIAN)\b/.test(n))return'stations';
- if(/\b(CREW DRAGON|CARGO DRAGON|DRAGONFLY|SOYUZ|PROGRESS|CYGNUS|STARLINER|SHENZHOU|TIANZHOU|HTV|KOUNOTORI|ATV|SZ \d+ MODULE|SZ \d+ ORBITAL)\b/.test(n))return'spacecraft';
- if(/\b(GPS|NAVSTAR|GLONASS|GALILEO|BEIDOU|COMPASS|QZSS|IRNSS|NAVIGATION)\b/.test(n)||g==='navigation')return'navigation';
+ if(/\b(CREW DRAGON|CARGO DRAGON|DRAGONFLY|DRAGON CRS|SOYUZ|PROGRESS|CYGNUS|STARLINER|SHENZHOU|TIANZHOU|HTV|KOUNOTORI|ATV|SPX \d+|SZ \d+ MODULE|SZ \d+ ORBITAL)\b/.test(n))return'spacecraft';
+ if(/\b(GPS|NAVSTAR|GLONASS|GALILEO|BEIDOU|COMPASS|QZSS|IRNSS|NAVIGATION)\b/.test(n)||g==='navigation'||g==='gnss')return'navigation';
  if(/\b(GOES|NOAA|METOP|FENGYUN|HIMAWARI|METEOR|WEATHER|GPM|JPSS|SUOMI NPP|EARTH OBSERV|LANDSAT|SENTINEL|WORLDVIEW|PLEIADES|RADARSAT|SAR)\b/.test(n)||g==='weather'||g==='resource')return'weather';
  if(/\b(STARLINK|ONEWEB|KUIPER|IRIDIUM|GLOBALSTAR|INMARSAT|INTELSAT|SES |EUTELSAT|COMMUNICATION|COMSAT|QIANFAN)\b/.test(n)||g==='communications')return'communications';
  if(/\b(DUPLEX|HUBBLE|JWST|WEBB|TESS|KEPLER|CHANDRA|XMM NEWTON|HAYABUSA|OSIRIS REX|SCIENCE|EXPERIMENT|CUBESAT|TECHNOLOGY|DEMO)\b/.test(n)||g==='scientific'||g==='cubesat')return'science';
@@ -1478,8 +1478,9 @@ function orbitalItemsFromResponse(d,group){
  return items;
 }
 function mergeOrbitalItems(items){
+ const priority={stations:100,military:90,gnss:85,navigation:85,weather:80,resource:75,science:70,scientific:70,cubesat:65,communications:60,visual:10};
  const merged=new Map((state.feeds.satellite||[]).map(x=>[String(x.id),x]));
- for(const item of items)merged.set(String(item.id),item);
+ for(const item of items){const key=String(item.id),previous=merged.get(key);if(!previous||(priority[item.group]||0)>=(priority[previous.group]||0))merged.set(key,item);}
  state.feeds.satellite=[...merged.values()];
 }
 function aircraftRegistration(item){return String(item?.registration||item?.tail_number||item?.tailNumber||'').trim().toUpperCase();}
@@ -1541,20 +1542,27 @@ function renderSatelliteCatalogue(){
 }
 async function loadSatellites(force=false){
  if(state.loaded.satelliteVisual&&!force){$('satellite-results-panel')?.setAttribute('open','');return true;}
- $('satellite-results-panel')?.setAttribute('open','');$('orbital-data-status').textContent='Retrieving the visual-satellite catalogue…';
+ $('satellite-results-panel')?.setAttribute('open','');$('orbital-data-status').textContent='Retrieving orbital catalogues by mission group…';
  try{
   if(!state.loaded.satellites)await loadSpaceStations();
-  const satModule=await satellitejsReady;if(!satModule)throw new Error('Satellite propagation module is unavailable; the base map remains available.');const d=await getJSON('/api/satellites?group=visual'),items=orbitalItemsFromResponse(d,'visual');
-  if(!items.length)throw new Error('No valid visual-satellite orbital elements were returned.');
-  mergeOrbitalItems(items);state.loaded.satelliteVisual=true;
-  populateStationFinder({cache:d.cache,source_bytes:d.source_bytes});
-  const size=d.source_bytes?(d.source_bytes/1048576).toFixed(2)+' MB':'size unavailable';
-  $('orbital-data-status').textContent=`Stations and visual satellites: ${state.feeds.satellite.length} objects · visual catalogue ${size} · ${d.cache||'provider response'}`;
+  const satModule=await satellitejsReady;if(!satModule)throw new Error('Satellite propagation module is unavailable; the base map remains available.');
+  const groups=['visual','communications','gnss','weather','resource','science','military','cubesat'];
+  const results=await Promise.allSettled(groups.map(async group=>{const d=await getJSON('/api/satellites?group='+encodeURIComponent(group));return{group,d,items:orbitalItemsFromResponse(d,group)};}));
+  const successful=[],errors=[];
+  for(let i=0;i<results.length;i++){const result=results[i];if(result.status==='fulfilled'){successful.push(result.value);mergeOrbitalItems(result.value.items);}else errors.push(groups[i]+': '+(result.reason?.message||String(result.reason)));}
+  const specialistCount=successful.filter(x=>x.group!=='visual').reduce((n,x)=>n+x.items.length,0);
+  if(!successful.length||(!successful.some(x=>x.group==='visual')&&!specialistCount))throw new Error('No orbital catalogue returned valid elements. '+errors.join('; '));
+  state.loaded.satelliteVisual=true;
+  const stationData={cache:'combined',source_bytes:successful.reduce((n,x)=>n+Number(x.d.source_bytes||0),0)};
+  populateStationFinder(stationData);
+  const size=stationData.source_bytes?(stationData.source_bytes/1048576).toFixed(2)+' MB':'size unavailable';
+  $('orbital-data-status').textContent='Orbital catalogue: '+state.feeds.satellite.length.toLocaleString()+' unique objects · '+successful.length+'/'+groups.length+' groups loaded · '+size+(errors.length?' · '+errors.length+' group warnings':'');
+  if(errors.length)console.warn('Some CelesTrak specialist groups were unavailable',errors);
   renderSatelliteCatalogue();renderLayerControls();renderMap();renderEventStream();return true;
  }catch(e){
-  $('orbital-data-status').textContent=`Visual-satellite catalogue unavailable: ${e.message}`;
-  $('satellite-list').innerHTML=`<div class="empty-state">Orbital data unavailable: ${escapeHTML(e.message)}</div>`;
-  console.warn('CelesTrak visual catalogue unavailable',e);return false;
+  $('orbital-data-status').textContent='Orbital catalogue unavailable: '+e.message;
+  $('satellite-list').innerHTML='<div class="empty-state">Orbital data unavailable: '+escapeHTML(e.message)+'</div>';
+  console.warn('CelesTrak orbital catalogues unavailable',e);return false;
  }
 }
 function buildAircraftViewportPlan(bounds,center,zoom){
