@@ -74,8 +74,10 @@ class Context086AcceptanceTests(unittest.TestCase):
     def test_terrestrial_event_categories_and_category_clusters(self):
         block = self.js[self.js.index("const TERRESTRIAL_LAYERS="):self.js.index("];", self.js.index("const TERRESTRIAL_LAYERS=")) + 2]
         keys = re.findall(r"\{key:'([^']+)'", block)
+        labels = re.findall(r"\{key:'([^']+)',label:'([^']+)'", block)
         self.assertEqual(len(keys), 14)
         self.assertEqual(set(keys), {"snow","floods","drought","manmade","tsunamis","volcanoes","wildfires","landslides","earthquakes","water-color","dust-haze","severe-storms","sea-lake-ice","temperature-extremes"})
+        self.assertEqual(dict(labels), {"snow":"Snow","floods":"Floods","drought":"Drought","manmade":"Manmade events","tsunamis":"Tsunamis","volcanoes":"Volcanoes","wildfires":"Wildfires","landslides":"Landslides","earthquakes":"Earthquakes","water-color":"Water Colour anomalies","dust-haze":"Dust and Haze","severe-storms":"Severe Storms","sea-lake-ice":"Sea and Lake Ice","temperature-extremes":"Temperature Extremes"})
         self.assertIn("function mapClusterGroupKey(item,iconKind)", self.js)
         self.assertIn("if(key==='water-color')return'terrestrial-water-color'", self.js)
         self.assertIn("if(key==='temperature-extremes')return'terrestrial-temperature-extremes'", self.js)
