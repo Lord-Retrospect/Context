@@ -20,3 +20,11 @@ Satellite API 502s, basemap provider timeouts, Nominatim availability and browse
 
 ## Validation
 Edge and Chromium browser acceptance; Python regression; JavaScript syntax; MapLibre layer-registration fixture; package integrity; extracted-package launch and health endpoint; optional live-provider smoke checks. User acceptance remains pending.
+
+
+## Supplemental brand and style-lifecycle requirements
+11. Derive a transparent outline PNG from the supplied `context-logo-new.webp`, removing the black field while preserving the original artwork and anti-aliased outline.
+12. Crop transparent margins so the visible mark uses the available display area; restore the sidebar and header logo to approximately the previous visual scale.
+13. Derive the brand-black colour from the source logo's corner background and generate a shared CSS palette so the application base background and logo source use the same colour.
+14. Preserve the user's selected map-label language across style changes; English remains the first-launch default. Reapply label expressions after every style load without waiting indefinitely for all remote tiles to become idle.
+15. Add automated regression coverage for logo transparency, generated palette, displayed logo dimensions and label persistence across a map-style transition.
