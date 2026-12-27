@@ -19,6 +19,7 @@ class Context088Acceptance(unittest.TestCase):
   self.assertIn('id="events-unified-stream"',self.html)
   for key in ["events-category-filter","events-time-filter","conflict-group-mode"]:self.assertIn('id="'+key+'"',self.html)
   for fn in ["renderEventsWorkspace","renderConflictRecords","trackNewConflictRecords","eventRecordTime"]:self.assertIn("function "+fn,self.js)
+  self.assertIn("raw<1e12?raw*1000:raw",self.js)
  def test_layout_and_preservation(self):
   self.assertIn("applyMapLanguageWhenReady",self.js)
   self.assertIn("head.querySelectorAll('.panel-drag-handle,.widget-drag-handle')",self.js)
