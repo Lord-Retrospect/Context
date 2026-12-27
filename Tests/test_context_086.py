@@ -53,7 +53,7 @@ class Context086AcceptanceTests(unittest.TestCase):
         self.assertNotIn("aircraftMilitaryFighter:2", atlas)
         self.assertNotIn("aircraftMilitaryDrone:2", atlas)
         self.assertIn("function approvedIconId(kind)", self.js)
-        self.assertIn("registerSvgMarkerIcon(id,kind,svgIcon(kind,color,0))", self.js)
+        self.assertIn("const fallback=ensureFallbackMapIcon(color),id=approvedIconId(kind)", self.js)
         self.assertIn('"id":"aircraft-military"', self.js)
         self.assertIn('"icon":"ctx-approved-military"', self.js)
         self.assertIn("Cargo / Transport", self.js)
