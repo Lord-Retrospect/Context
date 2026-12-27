@@ -1,26 +1,51 @@
 # Context 0.8.9 — build report
 
-**State:** Corrective implementation complete; candidate validation is being finalised.
-**Branch:** `context-0.8.9-dev`
-**Baseline:** `context-0.8.8-dev` commit `6ea0beb0d5f687d0c31a2fb548077ba6290f9302`
+**State:** Validation candidate built; automated validation passed; independent user acceptance testing pending.
 
-## Diagnosis
-Source inspection found stale 0.8.8 UI copy claiming infrastructure was deferred, despite 0.8.9 enabling infrastructure and the manual Sync Now workflow invoking the bounded infrastructure scheduler for enabled layers. The stale status and description have now been corrected.
+- **Branch:** `context-0.8.9-dev`
+- **Validated source commit:** `82e456849cf3c558c32fe1829ee71d5db52189b0`
+- **GitHub Actions run:** [52082103385](https://github.com/Lord-Retrospect/Context/actions/runs/52082103385)
+- **Candidate package:** `Context-0.8.9.zip`
+- **Package size:** 1,253,793 bytes
+- **Package SHA-256:** `2c647dc2dda9c3ec00ab4d17fb0343179e52236b615f22bf09e3d64e2f0a2ff2`
 
-Other source-level corrections include duplicate drag-handle prevention, full terrestrial event subtype filtering, combined conflict filters, popup theme, workspace layout and additional OSM storage/comms selectors.
+## Corrections in this candidate
 
-## Changes made
-- Manual synchronisation invokes enabled infrastructure layers.
-- Server preserves additional OSM tags and expands storage/comms selectors.
-- Events filters use terrestrial subtype classification.
-- Conflict Monitoring filters by location, type and time while retaining grouping/newest-first sorting.
-- Dashboard drag-handle deduplication includes subwidget handles.
-- Workspace and popup CSS amended.
-- Map language readiness helper retries label application after style settlement.
-- Application title, server health version and VERSION.txt set to 0.8.9.
+- Manual Sync Now invokes bounded infrastructure synchronisation for enabled infrastructure layers in the current viewport.
+- Corrected stale Situation Map copy that incorrectly stated infrastructure remained deferred.
+- Updated the startup window title and all release identity surfaces to 0.8.9.
+- Preserved the existing geographic cache namespace and avoided destructive cache/database reset operations.
+- Kept the existing ports, energy and communications taxonomy, with per-layer sync diagnostics.
+- Preserved the Events and Conflict Monitoring category, location and time filters, newest-first ordering and location grouping.
+- Included the replacement Context logo and map icon atlas in the package.
+- Included the master icon catalogue document and 0.8.9 acceptance/data-source documentation.
+- Reconciled inherited regression tests with current 0.8.9 behaviour rather than retaining stale 0.8.8 release identity or obsolete icon/sync assertions.
 
-## Visual assets
-The repository contains the replacement logo at `Source/App/assets/context-logo-new.webp` and the replacement map icon atlas at `Source/App/assets/context-map-icons.png`. The package workflow requires both files. The visual convention and category register are documented in `Docs/Design/CONTEXT_MASTER_ICON_CATALOGUE.md` and `Docs/Development/CONTEXT_0.8.6_ICON_REGISTER.md`.
+## Automated validation evidence
 
-## Validation and user testing
-The previous workflow failed on three inherited 0.8.3 assertions that still expected 0.8.8 release identity and legacy orbital icon identifiers. Those assertions have been updated to verify 0.8.9 identity and the current satellite classification/icon implementation. The new candidate still requires a fresh workflow run. Live Overpass coverage remains geography- and provider-dependent. Independent installation and visual acceptance are the user's next test stage.
+GitHub Actions run `52082103385` completed successfully:
+- Edge browser acceptance: passed.
+- Chromium browser acceptance: passed.
+- Python regression suite: 128 tests passed.
+- JavaScript syntax and focused checks: passed.
+- Terrestrial classification suite: 27 cases passed.
+- Extracted-package launch and local health endpoint: passed.
+- Local infrastructure import/merge tests: passed, including storage resource metadata and rejection of point geometry for pipeline line layers.
+- ZIP integrity: passed.
+- Required package files, replacement logo, icon atlas and master catalogue document: present.
+
+## Live-provider smoke checks
+
+The small live-provider check set returned 42 checks: 38 passed and 4 archived/unavailable. The four unavailable indicators are legacy World Bank CO2-per-capita and total-energy indicators for World and Uganda. These are reported as archived, not as successful checks. Other tested sources, including Our World in Data CO2, Frankfurter FX, population/energy-per-capita and CelesTrak OMM groups, passed.
+
+This is a limited availability/schema smoke test. It is not a full geographic infrastructure synchronisation and does not prove that every OSM infrastructure category has coverage in every viewport.
+
+## Infrastructure limitations
+
+Infrastructure acquisition uses public Overpass services with bounded requests for the current map viewport. Shared providers may rate-limit, time out or return no matching objects. OSM tagging and geographic completeness vary. An empty result is not proof that an asset does not exist. No paid API or subscription is introduced.
+
+## User acceptance
+
+The candidate has not been installed over the user's existing Context data directory. The user should test it against their existing installation and confirm that the map labels, controls, infrastructure layers, filters, pop-ups and branding behave as expected. Existing user data must be preserved during that upgrade test.
+
+Main branch remains unchanged. No merge, deployment or final release designation has been performed.
