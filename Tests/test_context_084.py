@@ -10,7 +10,7 @@ class Context084Tests(unittest.TestCase):
  def test_image_dimensions_and_per_icon_fallback(self):
   self.assertIn("registerSvgMarkerIcon(id,kind,normaliseTerrestrialSvg(TERRESTRIAL_ICON_SVGS[kind]))",self.js);self.assertIn("m.addImage(id,image,{pixelRatio:1})",self.js);self.assertNotIn("if(!m.hasImage('ctx-approved-commercial')){",self.js);self.assertIn("Map marker icon registration failed; using fallback marker",self.js)
  def test_capsule(self):
-  self.assertIn("ctx.shadowBlur=4",self.js);self.assertIn("ctx.createLinearGradient(0,-7,0,7)",self.js);self.assertIn("ctx-orbital-spacecraft",self.js)
+  self.assertIn("ctx.shadowBlur=4",self.js);self.assertIn("ctx.createLinearGradient(0,-7,0,7)",self.js);self.assertIn("satellite-science",self.js)
  def test_nested_parent_controls(self):
   self.assertIn("makeDetails('Terrestrial Events'",self.js);self.assertIn("makeDetails('Aerospace'",self.js);self.assertIn("state.orbitalTypes[k]=value",self.js);self.assertIn("dataset.layerRole",self.js)
   start=self.js.index("function renderLayerControls(){");end=self.js.index("function renderEventTabs()",start);renderer=self.js[start:end]
