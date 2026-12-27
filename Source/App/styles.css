@@ -551,3 +551,23 @@
 .panel-head,.map-panel-head,.sync-panel-head{justify-content:flex-start;text-align:left}
 .event-panel-below[data-panel-id="conflict-events"]{grid-column:1/-1;width:100%;max-width:none}
 .events-unified-panel,.events-workspace-panel{grid-column:1/-1;width:100%;max-width:none}
+
+/* Context 0.9.0 map-controls and marker legibility correction */
+.map-top-controls{align-items:flex-start;left:12px;right:auto;max-width:min(480px,calc(100vw - 24px))}
+.map-control-popover{width:min(440px,calc(100vw - 36px));max-width:calc(100vw - 36px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px}
+.map-layer-groups{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0}
+.layer-group{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:0;min-width:0;padding:7px 9px}
+.layer-group>.layer-group-parent-control,.layer-group-nested>.layer-group-parent-control{grid-column:1;grid-row:auto;white-space:normal;margin:0;padding:5px 2px}
+.layer-group>.layer-group-disclosure,.layer-group-nested>.layer-group-disclosure{grid-column:1;grid-row:auto;min-width:0;width:100%;margin:0}
+.layer-group-disclosure>summary{display:block;min-height:30px;padding:7px 3px;text-align:left;line-height:1.35}
+.layer-group-nested{grid-template-columns:minmax(0,1fr);margin:5px 0 5px 9px;padding:5px 8px;border-left:1px solid var(--line2)}
+.layer-setting{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 2px 5px}
+.layer-setting-name{display:grid;grid-template-columns:18px 30px minmax(0,1fr);align-items:center;justify-content:start;gap:9px;width:100%;min-width:0;text-align:left;font-size:11px;line-height:1.3}
+.layer-setting-name input{grid-column:1;width:17px;height:17px;margin:0;justify-self:start}
+.layer-approved-icon{grid-column:2;display:inline-block;flex:0 0 30px;width:30px;height:30px;background-size:150px 360px;filter:drop-shadow(0 0 2px rgba(255,255,255,.18))}
+.layer-setting-label{grid-column:3;min-width:0;overflow-wrap:anywhere;text-align:left;font-size:11px}
+.layer-setting[data-depth="1"]{padding-left:10px}.layer-setting[data-depth="2"]{padding-left:20px}
+.layer-group-standalone .layer-setting-name{font-size:11px}
+.layer-group-parent-control .layer-setting-name{font-weight:750}
+.layer-opacity{max-width:100px;flex:0 1 100px;margin:0 0 0 auto}
+@media(max-width:520px){.map-top-controls{left:8px;right:8px;max-width:none}.map-control-popover{width:100%;max-width:100%}.layer-setting-name{grid-template-columns:18px 28px minmax(0,1fr);gap:7px}.layer-approved-icon{width:28px;height:28px;flex-basis:28px;background-size:140px 336px}}
