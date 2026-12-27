@@ -77,7 +77,7 @@ class Context063SituationMapTests(unittest.TestCase):
     def test_sync_progress_and_skips_are_explicit(self):
         self.assertIn('id="sync-now-progress-bar"', self.html)
         self.assertIn("updateCoreSyncProgress", self.js)
-        self.assertIn("Map resources were NOT synchronised", self.js)
+        self.assertIn("runInfrastructurePrefetch(selectedInfra)", self.js)
         self.assertIn("MapLibre did not create a map instance", self.js)
 
     def test_visible_window_groups_are_horizontal(self):
