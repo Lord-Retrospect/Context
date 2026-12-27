@@ -18,7 +18,7 @@ try {
  await page.locator('[data-view="events"]').click();
  assert.equal(await page.locator("#view-events").evaluate(el=>el.classList.contains("active")),true);
  assert.equal(await page.locator("#events-unified-stream").count(),1);
- assert.deepEqual(await page.locator("#events-category-filter option").allTextContents(),["All Events","Earthquakes","Floods","Wildfires","Volcanoes","Severe Storms","Snow","Drought","Tsunamis","Landslides","Manmade Events","Water Colour Anomalies","Dust and Haze","Sea and Lake Ice","Temperature Extremes"]);
+ assert.deepEqual(await page.locator("#events-category-filter option").allTextContents(),["All Events","Earthquakes","Floods","Wildfires","Volcanoes","Severe Storms","Snow","Drought","Tsunamis","Landslides","Manmade Events","Water Colour Anomalies","Dust and Haze","Sea and Lake Ice","Temperature Extremes — Unclassified","Temperature Extreme — Hot","Temperature Extreme — Cold"]);
  assert.deepEqual(await page.locator("#events-time-filter option").allTextContents(),["One week","One month","One year"]);
  await page.locator("#events-time-filter").selectOption("365");assert.equal(await page.locator("#events-time-filter").inputValue(),"365");
  await page.locator('[data-view="overview"]').click();
