@@ -1144,6 +1144,7 @@ async function runInfrastructurePrefetchOnce(requestedLayers){
   tasks.push({key,tile:{...tile,key:tileKey},tileKey});stats[key].queued++;
  }
  for(const key of active)for(const tile of tiles)enqueueTile(key,tile);
+ if(tasks.length>48){const detail='Current viewport and layer selection would queue '+tasks.length+' Overpass tile requests. The safe per-run limit is 48. Zoom in to a smaller area or synchronise fewer layers at a time; no provider requests were sent.';updateSyncProgress(0,tasks.length,'Viewport too broad for safe synchronisation',startedAt,detail,stats);if($('cache-sync-eta'))$('cache-sync-eta').textContent='Zoom in or reduce selected layers';await updateCacheStatus();notify(detail);return{total:tasks.length,checked:0,success:retained,failed:[],failedCurrent:[],tiles:tiles.length,categories:active.length,retained,cooldown,viewportTooBroad:true,requiredTasks:tasks.length,maxTasks:48};}
  const progress=$('cache-sync-progress');if(progress)progress.hidden=false;
  if(!active.length){
   updateSyncProgress(0,0,'No infrastructure layers selected',startedAt,'Enable only the infrastructure layers you need in Map Controls. No Overpass requests were sent.',{});
@@ -1208,7 +1209,7 @@ async function runInfrastructurePrefetch(requestedLayers=null){
 }
 async function refreshDataCache(){
  const btn=$('refresh-data-cache');if(!MVP_INFRASTRUCTURE_ENABLED){notify('Infrastructure acquisition is disabled in this build. Existing infrastructure cache records are retained.');await updateCacheStatus();return;}if(btn)btn.disabled=true;
- try{const result=await runInfrastructurePrefetch();const message='Visible map: '+result.tiles+' geographic tiles · '+result.success+'/'+result.total+' successful/retained · '+result.retained+' cached without redownload.';
+ try{const result=await runInfrastructurePrefetch();const message=result.viewportTooBroad?'Synchronisation not started: '+result.requiredTasks+' tile requests exceed the safe limit of '+result.maxTasks+'. Zoom in or select fewer layers.':'Visible map: '+result.tiles+' geographic tiles · '+result.success+'/'+result.total+' successful/retained · '+result.retained+' cached without redownload.';
   notify(result.failed.length?message+' '+result.failed.length+' incomplete checks remain.':message);
  }catch(error){notify('Synchronisation interrupted: '+error.message+'. Existing cached data was retained.');}
  finally{if(btn)btn.disabled=false;await updateCacheStatus();}
@@ -1406,7 +1407,7 @@ async function runCoreManualSync(){
     updateCoreSyncProgress('Selected infrastructure layers',0,1,'Synchronising '+selectedInfra.length+' enabled infrastructure layers for the current viewport.');
     const infra=await runInfrastructurePrefetch(selectedInfra);
     const layerSummary=Object.entries(infra.stats||{}).map(([key,value])=>(LAYER_LABELS[key]||key)+': '+(value.features||0)+' features · '+(value.success||0)+' successful tiles · '+(value.failed||0)+' failed').join(' · ');
-    results.push('Infrastructure: '+(infra.success||0)+' successful/cached tile checks · '+(infra.failedCurrent?.length||0)+' failed · '+(infra.cooldown||0)+' cooling down · '+(infra.tiles||0)+' viewport tiles. '+layerSummary);
+    results.push(infra.viewportTooBroad?'Infrastructure sync not started: '+infra.requiredTasks+' requests exceed the safe limit of '+infra.maxTasks+'. Zoom in or synchronise fewer layers.':'Infrastructure: '+(infra.success||0)+' successful/cached tile checks · '+(infra.failedCurrent?.length||0)+' failed · '+(infra.cooldown||0)+' cooling down · '+(infra.tiles||0)+' viewport tiles. '+layerSummary);
    }else results.push('Infrastructure: skipped — no infrastructure layers are enabled.');
   }else results.push('Infrastructure: skipped — base map was not ready.');
   await run('Cache status',()=>updateCacheStatus());
