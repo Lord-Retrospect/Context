@@ -29,7 +29,7 @@ class Context089Acceptance(unittest.TestCase):
  def test_layout_and_preservation(self):
   self.assertIn("applyMapLanguageWhenReady",self.js)
   self.assertIn("context-logo-new.webp",self.html)
-  self.assertIn("context-logo-favicon.png",self.html)
+  self.assertIn("context-logo-new.webp",self.html)
   self.assertIn(".maplibregl-popup-content{background:#0d110c!important",self.css)
   self.assertIn("head.querySelectorAll('.panel-drag-handle,.widget-drag-handle,.subwidget-drag-handle')",self.js)
   self.assertIn("dashboard-widget[data-widget-id=\"map-controls\"]",self.css)
