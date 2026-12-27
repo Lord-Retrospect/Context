@@ -1374,7 +1374,7 @@ async function prefetchRasterOverlayTiles(status){
 }
 async function runCoreManualSync(){
  const button=$('sync-now'),status=$('sync-now-status');if(button)button.disabled=true;
- const results=[],stageCount=10;let stageIndex=0,mapReady=false;coreSyncProgressState={stageIndex,stageCount};
+ const results=[],stageCount=11;let stageIndex=0,mapReady=false;coreSyncProgressState={stageIndex,stageCount};
  const run=async(label,fn,skipReason='')=>{
   coreSyncProgressState.stageIndex=stageIndex;updateCoreSyncProgress(label,0,1,skipReason||'Starting');
   if(skipReason){results.push(label+': skipped — '+skipReason);updateCoreSyncProgress(label,1,1,'Skipped — '+skipReason);stageIndex++;return;}
@@ -1399,10 +1399,20 @@ async function runCoreManualSync(){
    await run('Shared vector tiles',null,'Skipped because the base map did not become ready.');
    await run('Raster overlays',null,'Skipped because the base map did not become ready.');
   }
+  if(mapReady){
+   const selectedInfra=[...INFRA_KEYS].filter(key=>state.layerEnabled[key]);
+   if(selectedInfra.length){
+    coreSyncProgressState.stageIndex=9;
+    updateCoreSyncProgress('Selected infrastructure layers',0,1,'Synchronising '+selectedInfra.length+' enabled infrastructure layers for the current viewport.');
+    const infra=await runInfrastructurePrefetch(selectedInfra);
+    const layerSummary=Object.entries(infra.stats||{}).map(([key,value])=>(LAYER_LABELS[key]||key)+': '+(value.features||0)+' features · '+(value.success||0)+' successful tiles · '+(value.failed||0)+' failed').join(' · ');
+    results.push('Infrastructure: '+(infra.success||0)+' successful/cached tile checks · '+(infra.failedCurrent?.length||0)+' failed · '+(infra.cooldown||0)+' cooling down · '+(infra.tiles||0)+' viewport tiles. '+layerSummary);
+   }else results.push('Infrastructure: skipped — no infrastructure layers are enabled.');
+  }else results.push('Infrastructure: skipped — base map was not ready.');
   await run('Cache status',()=>updateCacheStatus());
-  if(status)status.textContent=results.join(' · ')+(mapReady?' · Prepared only the current viewport and adjacent zooms.':' · Map resources were NOT synchronised because the base map was not ready.')+' Infrastructure remains excluded.';
-  coreSyncProgressState.stageIndex=mapReady?9:5;
-  updateCoreSyncProgress('Synchronisation',mapReady?1:0,1,mapReady?'Finished. Review downloaded, reused and failed counts.':'Map preparation skipped; progress reflects the five completed feed stages, not a successful map sync. See the base map error.');
+  if(status)status.textContent=results.join(' · ')+(mapReady?' · Selected infrastructure layers synchronised for the current viewport.':' · Map and infrastructure synchronisation skipped because the base map was not ready.');
+  coreSyncProgressState.stageIndex=10;
+  updateCoreSyncProgress('Synchronisation',1,1,results.some(item=>/failed/.test(item))?'Finished with failures or unavailable resources. Review the detailed status.':'Finished. Review downloaded, reused, cached and failed counts.');
   const failed=!mapReady||results.some(item=>/failed/.test(item));
   notify(failed?'Core data refresh finished with map preparation warnings. Review the detailed status.':'Core data and map-resource synchronisation finished. Review the detailed status.');
  }catch(error){if(status)status.textContent='Synchronisation failed: '+(error?.message||String(error));updateCoreSyncProgress('Synchronisation failed',1,1,error?.message||String(error));notify('Synchronisation failed. Review the detailed status.');}
@@ -2073,7 +2083,7 @@ function setupDashboardWorkspace(){
 }
 function addSubwidgetDragHandle(panel,label){
  const head=panel.querySelector('.panel-head,.event-panel-head,.metric-panel-head')||panel;
- head.querySelectorAll('.panel-drag-handle,.widget-drag-handle').forEach(child=>child.remove());if([...head.children].some(child=>child.classList?.contains('subwidget-drag-handle')))return;
+ head.querySelectorAll('.panel-drag-handle,.widget-drag-handle,.subwidget-drag-handle').forEach(child=>child.remove());if([...head.children].some(child=>child.classList?.contains('subwidget-drag-handle')))return;
  const drag=document.createElement('button');drag.type='button';drag.className='subwidget-drag-handle';drag.title=label;drag.setAttribute('aria-label',label);drag.textContent='⠿';head.prepend(drag);
 }
 function saveDashboardSubwidgetLayout(roots){
