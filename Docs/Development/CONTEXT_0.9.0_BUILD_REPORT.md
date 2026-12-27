@@ -77,3 +77,25 @@ These are not evidence that the infrastructure filter fix failed. They should be
 ## Release authority
 
 Version 0.9.0 is a validation candidate only. The development branch is `context-0.9.0-dev`. Main remains unchanged. No merge, deployment or final release designation has been performed.
+
+
+## Supplemental amendments — 27 December 2026
+
+### Context logo and application palette
+- The original supplied `context-logo-new.webp` remains the source artwork and is not overwritten.
+- Added `Source/App/tools/prepare_brand_assets.py` to derive a transparent PNG, remove the source black field, crop unused transparent margins and emit `assets/brand-palette.css`.
+- The generated palette derives its black value from the source image's corner background samples and applies that exact value to the app's base background and sidebar.
+- The sidebar logo is displayed at 68 × 68 CSS px and the header logo at 76 × 76 CSS px on desktop, with responsive sizes on narrow screens. Tight cropping prevents the artwork from appearing undersized within those image boxes.
+- The favicon and visible app logos now use the transparent PNG.
+
+### Map-label persistence
+- Map label application no longer relies exclusively on the map's `idle` event, which can be delayed by remote tile requests.
+- Label language is reapplied after style loading and after application-managed sources and layers are restored.
+- The saved language remains authoritative; English remains the default when no saved preference exists.
+- Added browser coverage that changes the label language, changes map style, confirms the selected language expression is restored, and then switches back to English.
+
+### Additional validation
+- Python acceptance checks verify the generated PNG is RGBA with transparent pixels, the generated palette exists and the logo sizing rules are present.
+- Browser acceptance checks verify both logo images load at the expected dimensions and the CSS brand-black and base background values match.
+- The new image-generation step requires Pillow in CI and runs before both browser validation and packaging.
+- Results for this supplemental scope remain pending until the new workflow run completes. No claim of final validation is made in this report.
