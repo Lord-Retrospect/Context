@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Context 0.8.7 — local-first OSINT dashboard.
+"""Context 0.8.8 — local-first OSINT dashboard.
 
 Only Python's standard library is required. The server binds to loopback only.
 Public data sources are proxied with caching and explicit attribution metadata.
@@ -1190,23 +1190,31 @@ def load_commodities(force: bool = False) -> dict[str, Any]:
 
 
 INFRA_LAYER_TAGS = {
-    # Only distinctive infrastructure assets remain as overlays. Roads and railways
-    # are already represented by the selectable basemaps and are intentionally omitted.
-    "airports": ('nwr', '"aeroway"~"^(aerodrome|heliport|helipad)$"'),
-    "seaports": ('nwr', '"landuse"="port"'),
-    "power-plants": ('nwr', '"power"="plant"'),
-    "power-lines": ('way', '"power"="line"'),
-    "substations": ('nwr', '"power"="substation"'),
+    # Existing legacy keys retained for cache and compatibility.
+    "airports": ('nwr', '"aeroway"~"^(aerodrome|heliport|helipad|airstrip)$"'),
+    "seaports": ('nwr', '"landuse"="port"'), "power-plants": ('nwr', '"power"="plant"'),
+    "power-lines": ('way', '"power"="line"'), "substations": ('nwr', '"power"="substation"'),
     "renewables": ('nwr', '"generator:source"~"^(solar|wind|hydro|geothermal)$"'),
-    "pipelines": ('way', '"man_made"="pipeline"'),
-    "oil-facilities": ('nwr', '"industrial"~"^(oil|petroleum|gas)$"'),
-    "fuel-stations": ('nwr', '"amenity"="fuel"'),
-    "submarine-cables": ('way', '"communication:line"~".+"'),
-    "cable-landings": ('nwr', '"telecom"="landing_point"'),
-    "fibre-networks": ('way', '"telecom"="line"'),
-    "internet-exchanges": ('nwr', '"telecom"="exchange"'),
-    "data-centres": ('nwr', '"telecom"="data_center"'),
+    "pipelines": ('way', '"man_made"="pipeline"'), "oil-facilities": ('nwr', '"industrial"~"^(oil|petroleum|gas)$"'),
+    "fuel-stations": ('nwr', '"amenity"="fuel"'), "submarine-cables": ('way', '"communication:line"~".+"'),
+    "cable-landings": ('nwr', '"telecom"="cable_landing_station"'), "fibre-networks": ('way', '"telecom"="line"'),
+    "internet-exchanges": ('nwr', '"telecom"="exchange"'), "data-centres": ('nwr', '"telecom"="data_center"'),
     "telecom-sites": ('nwr', '"man_made"="communications_tower"'),
+    # 0.8.8 taxonomy.
+    "ports-airports": ('nwr', '"aeroway"~"^(aerodrome|heliport|airstrip)$"'),
+    "ports-seaports": ('nwr', '"landuse"="port"'), "ports-border-crossings": ('nwr', '"barrier"="border_control"'),
+    "energy-wind": ('nwr', '"generator:source"="wind"'), "energy-solar": ('nwr', '"generator:source"="solar"'),
+    "energy-hydro": ('nwr', '"generator:source"="hydro"'), "energy-bioenergy": ('nwr', '"generator:source"~"^(biomass|biogas)$"'),
+    "energy-geothermal": ('nwr', '"generator:source"="geothermal"'), "energy-marine": ('nwr', '"generator:source"~"^(tidal|wave)$"'),
+    "energy-oil": ('nwr', '"man_made"="petroleum_well"'), "energy-gas": ('nwr', '"man_made"="petroleum_well"'),
+    "energy-coal": ('nwr', '"resource"="coal"'), "energy-nuclear": ('nwr', '"plant:source"="nuclear"'),
+    "energy-pipelines": ('way', '"man_made"="pipeline"'), "energy-refineries": ('nwr', '"industrial"="refinery"'),
+    "energy-substations": ('nwr', '"power"="substation"'), "energy-lng-terminals": ('nwr', '"industrial"="lng_terminal"'),
+    "energy-storage-facilities": ('nwr', '"man_made"="storage_tank"'),
+    "comms-data-centres": ('nwr', '"telecom"="data_center"'), "comms-telecom-towers": ('nwr', '"man_made"="communications_tower"'),
+    "comms-submarine-cables": ('way', '"communication:line"~".+"'),
+    "comms-cable-landing-stations": ('nwr', '"telecom"="cable_landing_station"'),
+    "comms-internet-exchanges": ('nwr', '"telecom"="exchange"'),
 }
 
 
@@ -1491,10 +1499,31 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
         raise ValueError("Infrastructure cache tiles are limited to 18° × 12°. Context subdivides larger views into reusable geographic tiles.")
     element_type, selector = INFRA_LAYER_TAGS[layer]
     bbox_text = f"{south:.5f},{west:.5f},{north:.5f},{east:.5f}"
-    if layer == "submarine-cables":
-        selectors = f'way["communication:line"]({bbox_text});way["seamark:type"="cable_submarine"]({bbox_text});'
-    elif layer == "seaports":
-        selectors = f'nwr["landuse"="port"]({bbox_text});nwr["harbour"]({bbox_text});nwr["man_made"="pier"]({bbox_text});'
+    if layer in {"submarine-cables", "comms-submarine-cables"}:
+        selectors = f'way["communication:line"]["location"~"^(underwater|undersea)$"]({bbox_text});way["seamark:type"="cable_submarine"]({bbox_text});'
+    elif layer in {"seaports", "ports-seaports"}:
+        selectors = f'nwr["landuse"="port"]({bbox_text});nwr["harbour"~"."]({bbox_text});nwr["seamark:type"="harbour"]({bbox_text});'
+    elif layer == "ports-border-crossings":
+        selectors = f'nwr["barrier"="border_control"]({bbox_text});nwr["highway"="border_control"]({bbox_text});'
+    elif layer in {"energy-wind","energy-solar","energy-hydro","energy-bioenergy","energy-geothermal","energy-marine"}:
+        source = {"energy-wind":"wind","energy-solar":"solar","energy-hydro":"hydro","energy-bioenergy":"biomass|biogas","energy-geothermal":"geothermal","energy-marine":"tidal|wave"}[layer]
+        selectors = f'nwr["power"~"^(plant|generator)$"]["generator:source"~"^({source})$"]({bbox_text});nwr["power"="plant"]["plant:source"~"^({source})$"]({bbox_text});'
+    elif layer == "energy-oil":
+        selectors = f'nwr["man_made"="petroleum_well"]({bbox_text});nwr["industrial"="oil"]({bbox_text});'
+    elif layer == "energy-gas":
+        selectors = f'nwr["man_made"="petroleum_well"]["resource"="gas"]({bbox_text});nwr["industrial"="gas"]({bbox_text});'
+    elif layer == "energy-coal":
+        selectors = f'nwr["resource"="coal"]({bbox_text});nwr["landuse"="quarry"]["resource"="coal"]({bbox_text});'
+    elif layer == "energy-nuclear":
+        selectors = f'nwr["power"="plant"]["plant:source"="nuclear"]({bbox_text});nwr["power"="generator"]["generator:source"="nuclear"]({bbox_text});'
+    elif layer == "energy-refineries":
+        selectors = f'nwr["industrial"="refinery"]({bbox_text});nwr["man_made"="works"]["product"~"petroleum|oil"]({bbox_text});'
+    elif layer == "energy-lng-terminals":
+        selectors = f'nwr["industrial"="lng_terminal"]({bbox_text});nwr["man_made"="storage_tank"]["content"~"^(LNG|liquefied natural gas)$"]({bbox_text});'
+    elif layer == "energy-storage-facilities":
+        selectors = f'nwr["man_made"="storage_tank"]({bbox_text});nwr["industrial"="storage"]({bbox_text});'
+    elif layer == "comms-cable-landing-stations":
+        selectors = f'nwr["telecom"="cable_landing_station"]({bbox_text});'
     else:
         selectors = f'{element_type}[{selector}]({bbox_text});'
     query = f"[out:json][timeout:20];({selectors});out body geom;"
@@ -1764,7 +1793,7 @@ init_db()
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ContextLocal/0.8.7"
+    server_version = "ContextLocal/0.8.8"
 
     def log_message(self, fmt: str, *args):
         print(f"[{utc_now()}] {self.address_string()} {fmt % args}")
@@ -1790,7 +1819,7 @@ class Handler(BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
         try:
             if path == "/api/health":
-                self.send_json({"status": "ok", "app": "Context", "version": "0.8.7", "time": utc_now()}); return
+                self.send_json({"status": "ok", "app": "Context", "version": "0.8.8", "time": utc_now()}); return
             if path == "/api/sources":
                 self.send_json({"status": "ok", "count": len(SOURCES), "items": SOURCES}); return
             if path == "/api/infrastructure-imports":

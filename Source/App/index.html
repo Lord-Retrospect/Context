@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080a08">
-  <title>Context 0.8.7 — OSINT</title>
+  <title>Context 0.8.8 — OSINT</title>
   <link rel="icon" type="image/png" href="/assets/context-favicon.png">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
   <link rel="stylesheet" href="styles.css">
@@ -78,7 +78,7 @@
           </div>
           <small class="station-finder-status" id="station-finder-status">Calculated orbital positions · CelesTrak</small>
         </section>
-        <section class="panel event-panel event-panel-below" data-panel-id="conflict-events"><div class="panel-head"><button class="panel-drag-handle" aria-label="Drag conflict events panel" title="Drag to move">⠿</button><div><div class="panel-kicker">CONFLICT MONITORING</div><h2>Conflict records</h2></div><span class="live-tag"><i></i> PUBLIC DATA</span></div><div id="stream-conflicts" class="event-stream event-stream-large"><div class="empty-state">Loading conflict records…</div></div><div class="map-footer"><span><b id="count-conflicts">0</b> records</span><button class="text-link" id="refresh-events">REFRESH ↻</button></div></section>
+        <section class="panel event-panel event-panel-below" data-panel-id="conflict-events"><div class="panel-head"><div><div class="panel-kicker">CONFLICT MONITORING</div><h2>Conflict records</h2></div><span class="live-tag"><i></i> PUBLIC DATA</span></div><div class="conflict-toolbar"><label>GROUP BY <select id="conflict-group-mode"><option value="none">No grouping</option><option value="location">Location</option></select></label><span class="small-status">Newest records first</span></div><div id="stream-conflicts" class="event-stream event-stream-large"><div class="empty-state">Loading conflict records…</div></div><div class="map-footer"><span><b id="count-conflicts">0</b> records</span><button class="text-link" id="refresh-events">REFRESH ↻</button></div></section>
         <section class="panel event-panel event-panel-below" data-panel-id="earthquakesPanel"><div class="panel-head"><button class="panel-drag-handle" aria-label="Drag earthquakes panel" title="Drag to move">⠿</button><div><div class="panel-kicker">SEISMIC ACTIVITY</div><h2>Earthquakes</h2></div></div><div id="stream-earthquakes" class="event-stream event-stream-large"><div class="empty-state">Loading earthquake records…</div></div><div class="map-footer"><span><b id="count-earthquakes">0</b> records</span></div></section>
         <section class="panel event-panel event-panel-below" data-panel-id="natural-events"><div class="panel-head"><button class="panel-drag-handle" aria-label="Drag natural events panel" title="Drag to move">⠿</button><div><div class="panel-kicker">ENVIRONMENTAL MONITORING</div><h2>Natural events</h2></div></div><div id="stream-natural" class="event-stream event-stream-large"><div class="empty-state">Loading natural-event records…</div></div><div class="map-footer"><span><b id="count-natural">0</b> records</span></div></section>
         <section class="panel event-panel event-panel-below" data-panel-id="weather-alerts"><div class="panel-head"><button class="panel-drag-handle" aria-label="Drag weather alerts panel" title="Drag to move">⠿</button><div><div class="panel-kicker">WEATHER EVENTS</div><h2>Global weather events</h2></div></div><div id="stream-weather" class="event-stream event-stream-large"><div class="empty-state">Loading weather warnings…</div></div><div class="map-footer"><span><b id="count-weather">0</b> records</span></div></section>
@@ -112,8 +112,7 @@
     <!-- EVENTS -->
     <section class="view" id="view-events">
       <div class="page-head"><div><div class="eyebrow">GLOBAL EVENT MONITORING</div><h1>Events</h1><p>Earthquake reports, natural-event observations and official weather alerts from public sources.</p></div><div class="updated">REPORTS <strong>LIVE / CACHED</strong></div></div>
-      <div class="events-report-intro panel"><b>Event reports</b><p>Reports are source observations and alerts. They do not constitute predictions. Map markers and event layers remain available in Situation Map.</p><button class="btn subtle small" id="refresh-events-page" type="button">REFRESH EVENTS</button></div>
-      <div id="events-report-panels" class="events-report-panels"></div>
+      <section class="panel events-unified-panel"><div class="events-unified-toolbar"><label>EVENT TYPE<select id="events-category-filter"><option value="all">All Events</option><option value="earthquake">Earthquakes</option><option value="natural-event">Natural Events</option><option value="weather-alert">Weather Alerts</option></select></label><label>TIME WINDOW<select id="events-time-filter"><option value="7">One week</option><option value="30">One month</option><option value="365">One year</option></select></label><button class="btn subtle small" id="refresh-events-page" type="button">REFRESH EVENTS</button></div><div class="events-feed-meta" id="events-feed-meta" aria-live="polite">Latest available event records.</div><div id="events-unified-stream" class="event-stream events-unified-stream"><div class="empty-state">Loading event records…</div></div></section>
     </section>
 
     <!-- NEWS -->
