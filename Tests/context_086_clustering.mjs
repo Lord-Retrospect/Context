@@ -19,7 +19,7 @@ const military = js.slice(js.indexOf("function classifyAircraft"), js.indexOf("f
 for (const subtype of ["Cargo","Bomber","Fighter","Drone","Other"]) assert.ok(military.includes("aircraftMilitary" + subtype), "Missing military subtype " + subtype);
 const atlas = js.slice(js.indexOf("const APPROVED_MAP_ICON_INDEX="), js.indexOf("function registerApprovedMapIcons()"));
 assert.ok(!/aircraftMilitary(?:Cargo|Bomber|Fighter|Drone|Other):2/.test(atlas), "Military subtype must not reuse atlas cell 2");
-assert.ok(js.includes("registerSvgMarkerIcon(id,kind,svgIcon(kind,color,0))"));
+assert.ok(js.includes("APPROVED_MAP_ICON_NAMES"));
 assert.ok(js.includes('"id":"aircraft-military"') && js.includes('"icon":"ctx-approved-military"'));
 
 const rows = js.slice(js.indexOf("const SATELLITE_TYPE_ROWS="), js.indexOf("const MILITARY_AIRCRAFT_ROWS="));
