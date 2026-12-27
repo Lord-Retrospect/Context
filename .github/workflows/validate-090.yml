@@ -110,7 +110,7 @@ jobs:
           design_docs=stage/'Docs'/'Design';design_docs.mkdir(parents=True,exist_ok=True)
           (design_docs/'CONTEXT_MASTER_ICON_CATALOGUE.md').write_bytes((root/'Docs'/'Design'/'CONTEXT_MASTER_ICON_CATALOGUE.md').read_bytes())
           tests=stage/'Tests';tests.mkdir(parents=True,exist_ok=True)
-          for name in ('test_context_086.py','test_context_087.py','test_context_090.py','context_090_browser_acceptance.mjs','context_086_clustering.mjs','terrestrial_event_classification.mjs','test_satellite_omm.mjs'):
+          for name in ('test_context_086.py','test_context_090.py','context_090_browser_acceptance.mjs','context_086_clustering.mjs','terrestrial_event_classification.mjs','test_satellite_omm.mjs'):
               (tests/name).write_bytes((root/'Tests'/name).read_bytes())
           live_report=dist/'live-provider-checks.json'
           if live_report.is_file():
@@ -138,7 +138,7 @@ jobs:
           from pathlib import Path
           from zipfile import ZipFile
           archive=Path('dist/Context-0.9.0.zip')
-          with tempfile.TemporaryDirectory(prefix='context-087-extract-') as temp:
+          with tempfile.TemporaryDirectory(prefix='context-090-extract-') as temp:
               with ZipFile(archive) as z:
                   z.extractall(temp)
               app=Path(temp)/'Context_0.9.0'
