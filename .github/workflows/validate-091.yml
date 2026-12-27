@@ -47,6 +47,7 @@ jobs:
           node Tests/context_086_clustering.mjs
           node --check Tests/layer_controls_acceptance.mjs
           python Tests/test_context_086.py
+          python Tests/test_context_090.py
           python Tests/test_context_091.py
       - name: Edge browser acceptance
         run: |
