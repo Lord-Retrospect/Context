@@ -395,7 +395,7 @@ function registerApprovedMapIcons(){
  approvedMapIconAtlasPromise=new Promise(resolve=>{
   const image=new Image();image.onload=()=>{
    try{
-    const canvas=document.createElement('canvas');canvas.width=160;canvas.height=384;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
+    const canvas=document.createElement('canvas');canvas.width=120;canvas.height=288;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
     const names=APPROVED_MAP_ICON_NAMES;
     names.forEach((name,index)=>{const pixels=ctx.getImageData((index%5)*32,Math.floor(index/5)*32,32,32);const id='ctx-approved-'+name;if(!m.hasImage(id))m.addImage(id,{width:32,height:32,data:pixels.data},{pixelRatio:1});window.__contextIconDiagnostics.added.push(id);});window.__contextIconDiagnostics.status='individual-icons-added';
     window.__contextIconDiagnostics.status='complete';resolve(true);
