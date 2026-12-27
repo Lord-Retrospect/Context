@@ -139,3 +139,14 @@ Preserve all accepted existing functionality.
 - Moved parent layer checkboxes outside disclosure summaries to correct the interactive-descendant accessibility defect.
 - Tightened map/panel headers and responsive layouts.
 - Automated validation, live-provider checks, package integrity and user acceptance remain pending.
+
+
+## 0.8.8 — development candidate
+
+- Re-enabled bounded viewport-based infrastructure acquisition and added server-side mappings for the approved 23 new Ports, Energy and Comms layer identifiers.
+- Retained local infrastructure imports and existing cache records.
+- Added map-language reapplication after style readiness and corrected map-control sizing/alignment.
+- Consolidated Events into one filtered stream and added newest-first conflict records, location grouping and first-seen notifications.
+- Unified dark Context styling for selection detail panels.
+- Replacement logo and map icon catalogue remain pending binary asset integration; existing assets are retained in this candidate.
+- Validation and user acceptance pending.
