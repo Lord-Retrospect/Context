@@ -1,11 +1,11 @@
 # Context 0.8.9 — build report
 
-**State:** Implementation in progress; automated validation not yet confirmed.
+**State:** Corrective implementation complete; candidate validation is being finalised.
 **Branch:** `context-0.8.9-dev`
 **Baseline:** `context-0.8.8-dev` commit `6ea0beb0d5f687d0c31a2fb548077ba6290f9302`
 
 ## Diagnosis
-Source inspection confirmed that the 0.8.8 manual Sync Now workflow ended after map style, vector tile, raster overlay and cache stages, explicitly reporting that infrastructure remained excluded. This contradicted the enabled infrastructure feature flag and the checkbox-triggered scheduler. The 0.8.9 manual sync now calls the infrastructure scheduler for enabled layers.
+Source inspection found stale 0.8.8 UI copy claiming infrastructure was deferred, despite 0.8.9 enabling infrastructure and the manual Sync Now workflow invoking the bounded infrastructure scheduler for enabled layers. The stale status and description have now been corrected.
 
 Other source-level corrections include duplicate drag-handle prevention, full terrestrial event subtype filtering, combined conflict filters, popup theme, workspace layout and additional OSM storage/comms selectors.
 
@@ -20,7 +20,7 @@ Other source-level corrections include duplicate drag-handle prevention, full te
 - Application title, server health version and VERSION.txt set to 0.8.9.
 
 ## Visual assets
-The exact supplied logo and master icon catalogue are available in the working session, but their binary inclusion in the GitHub source/package has not yet been verified. Do not treat branding acceptance as passed until the two exact assets are present in the repository and package. The build workflow must fail if required assets are missing.
+The repository contains the replacement logo at `Source/App/assets/context-logo-new.webp` and the replacement map icon atlas at `Source/App/assets/context-map-icons.png`. The package workflow requires both files. The visual convention and category register are documented in `Docs/Design/CONTEXT_MASTER_ICON_CATALOGUE.md` and `Docs/Development/CONTEXT_0.8.6_ICON_REGISTER.md`.
 
-## Testing status
-Pending GitHub Actions execution on the 0.8.9 branch. Live Overpass coverage and user installation testing remain separate acceptance steps.
+## Validation and user testing
+The previous workflow failed on three inherited 0.8.3 assertions that still expected 0.8.8 release identity and legacy orbital icon identifiers. Those assertions have been updated to verify 0.8.9 identity and the current satellite classification/icon implementation. The new candidate still requires a fresh workflow run. Live Overpass coverage remains geography- and provider-dependent. Independent installation and visual acceptance are the user's next test stage.
