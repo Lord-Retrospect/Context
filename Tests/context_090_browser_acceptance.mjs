@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {setTimeout as delay} from "node:timers/promises";
+import {chromium} from "playwright";
+const port=8791,base="http://127.0.0.1:"+port;
+const server=spawn("python",["Source/App/server.py"],{cwd:process.cwd(),env:{...process.env,CONTEXT_HOST:"127.0.0.1",CONTEXT_PORT:String(port)},stdio:"ignore"});
+let browser;
+try {
+ let health=null;for(let i=0;i<80;i++){try{const r=await fetch(base+"/api/health");if(r.ok)health=await r.json();if(health&&health.version==="0.9.0")break;}catch{}await delay(250);}
+ assert.equal(health&&health.version,"0.9.0");
+ browser=await chromium.launch(process.env.CONTEXT_BROWSER_CHANNEL?{headless:true,channel:process.env.CONTEXT_BROWSER_CHANNEL,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]}:{headless:true,args:["--no-sandbox","--use-gl=swiftshader","--enable-unsafe-swiftshader"]});
+ const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.route("**/api/**",async route=>{const p=new URL(route.request().url()).pathname;const body=p==="/api/health"?{status:"ok",version:"0.9.0"}:{status:"live",count:0,items:[]};await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(body)});});
+ await page.route("https://tiles.openfreemap.org/styles/**",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({version:8,name:"fixture",sources:{},layers:[{id:"background",type:"background",paint:{"background-color":"#10140f"}}]})}));
+ await page.route("**/api/infrastructure-import?*",async route=>{const point={type:"Feature",properties:{osm_type:"node",osm_id:9001,name:"Context test infrastructure"},geometry:{type:"Point",coordinates:[32.58,0.32]}};await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({status:"ok",geojson:{type:"FeatureCollection",features:[point]},metadata:{source:"Browser fixture"}})});});
+ await page.goto(base,{waitUntil:"domcontentloaded",timeout:60000});
+ await page.waitForSelector("#view-events",{state:"attached",timeout:30000});
+ assert.equal(await page.locator("#map-language").inputValue(),"en");
+ await page.waitForFunction(()=>window.__contextMap?.isStyleLoaded()===true,{timeout:30000});
+ await page.locator("#map-layer-groups input[data-layer-key='ports-airports']").check({force:true});
+ await page.waitForFunction(()=>window.__contextMap?.getLayer("infra-ports-airports-line")&&window.__contextMap?.getLayer("infra-ports-airports-point")&&window.__contextMap?.getLayer("infra-ports-airports-fill"),{timeout:15000});
+ assert.equal(await page.locator("#map-layer-groups label[data-layer-key='ports-airports'] .layer-approved-icon").count(),1);
+ const controlStyle=await page.locator("#map-control-popover").evaluate(el=>({overflowX:getComputedStyle(el).overflowX,width:el.getBoundingClientRect().width,scrollWidth:el.scrollWidth}));
+ assert.equal(controlStyle.overflowX,"hidden");assert.ok(controlStyle.width>=360);assert.ok(controlStyle.scrollWidth<=controlStyle.width+2);
+ const markerStyle=await page.locator("#map-layer-groups label[data-layer-key='ports-airports'] .layer-approved-icon").evaluate(el=>({width:getComputedStyle(el).width,height:getComputedStyle(el).height}));
+ assert.equal(markerStyle.width,"30px");assert.equal(markerStyle.height,"30px");
+ await page.locator('[data-view="events"]').click();
+ assert.equal(await page.locator("#view-events").evaluate(el=>el.classList.contains("active")),true);
+ assert.equal(await page.locator("#events-unified-stream").count(),1);
+ assert.deepEqual(await page.locator("#events-category-filter option").allTextContents(),["All Events","Earthquakes","Floods","Wildfires","Volcanoes","Severe Storms","Snow","Drought","Tsunamis","Landslides","Manmade Events","Water Colour Anomalies","Dust and Haze","Sea and Lake Ice","Temperature Extremes — Unclassified","Temperature Extreme — Hot","Temperature Extreme — Cold"]);
+ assert.deepEqual(await page.locator("#events-time-filter option").allTextContents(),["One week","One month","One year"]);
+ await page.locator("#events-time-filter").selectOption("365");assert.equal(await page.locator("#events-time-filter").inputValue(),"365");
+ await page.locator('[data-view="overview"]').click();
+ assert.equal(await page.locator("#conflict-group-mode").count(),1);
+ assert.equal(await page.locator("#conflict-location-filter").count(),1);
+ assert.equal(await page.locator("#conflict-type-filter").count(),1);
+ assert.equal(await page.locator("#conflict-time-filter").count(),1);
+ assert.equal(await page.locator("#map-control-popover").count(),1);
+ assert.equal(await page.locator("#stream-conflicts").count(),1);
+ assert.deepEqual(errors,[]);console.log(JSON.stringify({status:"passed",events:"unified workspace and filter controls",conflicts:"grouping control present",map:"English default and controls present",pageErrors:errors}));
+} finally {if(browser)await browser.close();if(server.exitCode===null){server.kill("SIGTERM");await Promise.race([new Promise(r=>server.once("exit",r)),delay(2000)]);}}
