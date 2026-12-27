@@ -1501,6 +1501,8 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     bbox_text = f"{south:.5f},{west:.5f},{north:.5f},{east:.5f}"
     if layer in {"submarine-cables", "comms-submarine-cables"}:
         selectors = f'way["communication"="line"]["submarine"="yes"]({bbox_text});way["communication"="line"]["location"~"^(underwater|undersea)$"]({bbox_text});way["communication:line"]["location"~"^(underwater|undersea)$"]({bbox_text});way["seamark:type"="cable_submarine"]({bbox_text});'
+    elif layer == "ports-airports":
+        selectors = f'nwr["aeroway"~"^(aerodrome|airport|heliport|helipad|airstrip)$"]({bbox_text});'
     elif layer in {"seaports", "ports-seaports"}:
         selectors = f'nwr["industrial"="port"]({bbox_text});nwr["landuse"="port"]({bbox_text});nwr["harbour"~"."]({bbox_text});nwr["seamark:type"="harbour"]({bbox_text});'
     elif layer == "ports-border-crossings":

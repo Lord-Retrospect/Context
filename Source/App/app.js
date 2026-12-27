@@ -278,6 +278,8 @@ const INFRA_GROUPS=[
 ];
 const INFRA_KEYS=new Set(INFRA_GROUPS.flatMap(group=>group.groups?group.groups.flatMap(x=>x.keys):group.keys));
 const MVP_INFRASTRUCTURE_ENABLED=true;
+const INFRASTRUCTURE_ROLLOUT_ENABLED_KEYS=new Set(['ports-airports','ports-seaports','ports-border-crossings','energy-pipelines','comms-submarine-cables']);
+function infrastructureRolloutEnabled(key){return MVP_INFRASTRUCTURE_ENABLED&&INFRASTRUCTURE_ROLLOUT_ENABLED_KEYS.has(key);}
 const INFRA_LABELS=Object.fromEntries([
  ['ports-airports','Airports'],['ports-seaports','Seaports'],['ports-border-crossings','Land Border Crossings'],
  ['energy-wind','Wind'],['energy-solar','Solar'],['energy-hydro','Hydro'],['energy-bioenergy','Bioenergy'],['energy-geothermal','Geothermal'],
@@ -285,7 +287,7 @@ const INFRA_LABELS=Object.fromEntries([
  ['energy-pipelines','Gas Pipelines'],['energy-refineries','Refineries'],['energy-substations','Substations'],['energy-lng-terminals','LNG Terminals'],['energy-storage-facilities','Storage Facilities'],
  ['comms-data-centres','Data Centers'],['comms-telecom-towers','Telecom Towers'],['comms-submarine-cables','Submarine Cables'],['comms-cable-landing-stations','Cable Landing Stations'],['comms-internet-exchanges','Internet Exchange Points']
 ]);
-for(const key of INFRA_KEYS){if(state.layerEnabled[key]===undefined)state.layerEnabled[key]=savedLayerEnabled[key]??false;}state.layerEnabled['energy-marine']=false;
+for(const key of INFRA_KEYS){if(state.layerEnabled[key]===undefined)state.layerEnabled[key]=savedLayerEnabled[key]??INFRASTRUCTURE_ROLLOUT_ENABLED_KEYS.has(key);if(!INFRASTRUCTURE_ROLLOUT_ENABLED_KEYS.has(key))state.layerEnabled[key]=false;}state.layerEnabled['energy-marine']=false;
 const LAYER_LABELS={...INFRA_LABELS,...Object.fromEntries(LAYER_GROUPS.flatMap(g=>g.items))};
 const MAP_ATTR='© OpenStreetMap contributors · OpenFreeMap · NASA GIBS · GEBCO 2026';
 function persistMapSettings(){LOCAL.setItem('context.layerEnabled',JSON.stringify(state.layerEnabled));LOCAL.setItem('context.layerColors',JSON.stringify(state.layerColors));LOCAL.setItem('context.layerOpacity',JSON.stringify(state.layerOpacity));LOCAL.setItem('context.circles',JSON.stringify(state.circles));}
@@ -835,7 +837,7 @@ function infrastructureTileKey(tile){
  return [tile.west,tile.south,tile.east,tile.north].map(clean).join('_');
 }
 async function _loadInfrastructureTileOnce(key,tile,force=false){
- if(!MVP_INFRASTRUCTURE_ENABLED&&INFRA_KEYS.has(key))return{ok:false,deferred:true};
+ if(INFRA_KEYS.has(key)&&!infrastructureRolloutEnabled(key))return{ok:false,deferred:true};
  const tileKey=infrastructureTileKey(tile),cacheKey='infra:'+key+':'+tileKey;
  try{
   const cached=await cacheGet(cacheKey);
@@ -884,13 +886,13 @@ async function loadInfrastructureTile(key,tile,force=false){
  finally{if(infrastructureTilePromises.get(cacheKey)===promise)infrastructureTilePromises.delete(cacheKey);}
 }
 async function loadInfrastructure(key,force=false,allowDisabled=false){
- if(!MVP_INFRASTRUCTURE_ENABLED&&INFRA_KEYS.has(key))return false;
+ if(INFRA_KEYS.has(key)&&!infrastructureRolloutEnabled(key))return false;
  if(!state.layerEnabled[key]&&!force&&!allowDisabled)return false;
  const result=await runInfrastructurePrefetch([key]);
  return !result.failedCurrent?.some(x=>x.startsWith(key+':'));
 }
 function refreshInfrastructureVisibility(key){
- if(!MVP_INFRASTRUCTURE_ENABLED&&INFRA_KEYS.has(key)){const map=state.map.instance,sourceId='infra-'+key;if(map?.isStyleLoaded())for(const suffix of['line','point','fill','symbol','clusters','cluster-count']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');}return;}
+ if(INFRA_KEYS.has(key)&&!infrastructureRolloutEnabled(key)){const map=state.map.instance,sourceId='infra-'+key;if(map?.isStyleLoaded())for(const suffix of['line','point','fill','symbol','clusters','cluster-count']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');}return;}
  const map=state.map.instance;
  if(map?.isStyleLoaded()){
   const sourceId='infra-'+key;
@@ -1156,7 +1158,7 @@ function updateSyncProgress(done,total,stage,startedAt,detail,stats){
 }
 async function runInfrastructurePrefetchOnce(requestedLayers){
  if(!MVP_INFRASTRUCTURE_ENABLED)return{total:0,checked:0,success:0,failed:[],failedCurrent:[],tiles:0,categories:0,retained:0,cooldown:0,deferred:true};
- const active=[...new Set((requestedLayers||[]).filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key]))];
+ const active=[...new Set((requestedLayers||[]).filter(key=>INFRA_KEYS.has(key)&&infrastructureRolloutEnabled(key)&&state.layerEnabled[key]))];
  const tiles=infrastructureTilesForViewport(),records=await cacheAll(),recordMap=new Map(records.filter(x=>String(x.key||'').startsWith('infra:')).map(x=>[x.key,x]));
  const startedAt=Date.now();LOCAL.setItem('context.cacheLastAttempt',String(startedAt));
  const stats={},history={},retryState=safeParse('context.cacheSyncRetryState',{}),tasks=[];
@@ -1233,8 +1235,7 @@ async function runInfrastructurePrefetchOnce(requestedLayers){
 let infrastructureSyncPromise=null;
 const pendingInfrastructureLayers=new Set();
 async function runInfrastructurePrefetch(requestedLayers=null){
- if(!MVP_INFRASTRUCTURE_ENABLED){const tiles=infrastructureTilesForViewport();updateSyncProgress(0,0,'Infrastructure deferred in core MVP',Date.now(),'Infrastructure layers are retained but inactive. No Overpass requests were sent.',{});if($('cache-sync-eta'))$('cache-sync-eta').textContent='Deferred until core MVP acceptance';await updateCacheStatus();return{total:0,checked:0,success:0,failed:[],failedCurrent:[],tiles:tiles.length,categories:0,retained:0,cooldown:0,deferred:true};}
- const requested=requestedLayers===null?[...INFRA_KEYS].filter(key=>state.layerEnabled[key]):requestedLayers.filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key]);
+ const requested=requestedLayers===null?[...INFRA_KEYS].filter(key=>infrastructureRolloutEnabled(key)&&state.layerEnabled[key]):requestedLayers.filter(key=>INFRA_KEYS.has(key)&&infrastructureRolloutEnabled(key)&&state.layerEnabled[key]);
  if(infrastructureSyncPromise){requested.forEach(key=>pendingInfrastructureLayers.add(key));return infrastructureSyncPromise;}
  infrastructureSyncPromise=(async()=>{
   let layers=requested,result=null;
@@ -1247,7 +1248,7 @@ async function runInfrastructurePrefetch(requestedLayers=null){
  return infrastructureSyncPromise;
 }
 async function refreshDataCache(){
- const btn=$('refresh-data-cache');if(!MVP_INFRASTRUCTURE_ENABLED){notify('Infrastructure acquisition is disabled in this build. Existing infrastructure cache records are retained.');await updateCacheStatus();return;}if(btn)btn.disabled=true;
+ const btn=$('refresh-data-cache');if(btn)btn.disabled=true;
  try{const result=await runInfrastructurePrefetch();const message=result.viewportTooBroad?'Synchronisation not started: '+result.requiredTasks+' tile requests exceed the safe limit of '+result.maxTasks+'. Zoom in or select fewer layers.':'Visible map: '+result.tiles+' geographic tiles · '+result.success+'/'+result.total+' successful/retained · '+result.retained+' cached without redownload.';
   notify(result.failed.length?message+' '+result.failed.length+' incomplete checks remain.':message);
  }catch(error){notify('Synchronisation interrupted: '+error.message+'. Existing cached data was retained.');}
@@ -1256,8 +1257,7 @@ async function refreshDataCache(){
 let infraMoveTimer=null,infrastructureSyncTimer=null;let conflictRefreshTimer=null;
 function scheduleConflictRefresh(){if(conflictRefreshTimer)clearInterval(conflictRefreshTimer);conflictRefreshTimer=setInterval(()=>{if(state.loaded.conflicts)loadConflicts(true);},900000);}
 function scheduleInfrastructurePrefetch(layers=null){
- if(!MVP_INFRASTRUCTURE_ENABLED)return;
- const selected=layers===null?[...INFRA_KEYS].filter(key=>state.layerEnabled[key]):layers.filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key]);
+ const selected=layers===null?[...INFRA_KEYS].filter(key=>infrastructureRolloutEnabled(key)&&state.layerEnabled[key]):layers.filter(key=>INFRA_KEYS.has(key)&&infrastructureRolloutEnabled(key)&&state.layerEnabled[key]);
  selected.forEach(key=>pendingInfrastructureLayers.add(key));
  if(infraMoveTimer)clearTimeout(infraMoveTimer);
  infraMoveTimer=setTimeout(()=>{
@@ -1268,7 +1268,6 @@ function scheduleInfrastructurePrefetch(layers=null){
 function scheduleInfrastructureSync(){
  if(infrastructureSyncTimer)clearTimeout(infrastructureSyncTimer);
  infrastructureSyncTimer=null;
- if(!MVP_INFRASTRUCTURE_ENABLED)return;
  infrastructureSyncTimer=setTimeout(async()=>{try{await runInfrastructurePrefetch();}catch(error){console.warn('Scheduled geographic cache check failed',error);}scheduleInfrastructureSync();},24*60*60*1000);
 }
 function initMap(){installPersistentMapTileCache();if(!window.WebGLRenderingContext||(typeof maplibregl.supported==='function'&&!maplibregl.supported())){$('map-loading').classList.remove('hidden');$('map-loading').textContent='Map rendering is unavailable: this browser could not create a supported WebGL 2 context. Check Edge graphics acceleration and GPU availability.';return;}const storedStyle=LOCAL.getItem('context.mapStyle')||'dark';const style=MAP_STYLES[storedStyle]?storedStyle:'dark';state.map.style=style;window.__contextStylePerformance?.visited?.add(style);state.map.language=LOCAL.getItem('context.mapLanguage')||'en';$('map-style').value=style;$('map-language').value=state.map.language;$('map-overlay').value=state.map.terrain?'terrain':state.map.bathymetry?'bathymetry':'none';$('map-orientation').value=state.map.viewMode;const styleDefinition=MAP_STYLES[style]||MAP_STYLES.dark;let map;try{map=new maplibregl.Map({container:'maplibre-map',style:styleDefinition,center:[18,5],zoom:2,pitch:state.map.viewMode==='buildings'?55:0,attributionControl:false,renderWorldCopies:true,maxPitch:70,transformRequest:mapResourceTransform});}catch(error){$('map-loading').classList.remove('hidden');$('map-loading').textContent='Map initialisation failed: '+(error?.message||String(error));console.error('MapLibre initialisation failed',error);return;}state.map.instance=map;window.__contextMapErrors=[];
