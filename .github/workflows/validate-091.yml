@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   edge-browser:
-    runs-on: windows-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -31,14 +31,14 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false maplibre-gl@6.23.0 satellite.js@7.2.0 esbuild@0.25.0 playwright@1.56.0
       - name: Stage local runtime
-        shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force Source/App/vendor | Out-Null
-          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl.mjs Source/App/vendor/maplibre-gl.mjs
-          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs Source/App/vendor/maplibre-gl-worker.mjs
-          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl.css Source/App/vendor/maplibre-gl.css
-          Copy-Item node_modules/maplibre-gl/LICENSE.txt Source/App/vendor/LICENSE.txt
+          mkdir -p Source/App/vendor
+          cp node_modules/maplibre-gl/dist/maplibre-gl.mjs Source/App/vendor/maplibre-gl.mjs
+          cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs Source/App/vendor/maplibre-gl-worker.mjs
+          cp node_modules/maplibre-gl/dist/maplibre-gl.css Source/App/vendor/maplibre-gl.css
+          cp node_modules/maplibre-gl/LICENSE.txt Source/App/vendor/LICENSE.txt
           npx esbuild node_modules/satellite.js/dist/index.js --bundle --format=esm --platform=browser --outfile=Source/App/vendor/satellite-js.js --loader:.wasm=dataurl --external:node:*
+          cp node_modules/satellite.js/LICENSE.md Source/App/vendor/satellite-js-LICENSE.md
       - name: Syntax and focused checks
         run: |
           node --check Source/App/app.js
@@ -49,10 +49,10 @@ jobs:
           python Tests/test_context_086.py
           python Tests/test_context_090.py
           python Tests/test_context_091.py
+      - name: Install Microsoft Edge
+        run: npx playwright install --with-deps msedge
       - name: Edge browser acceptance
-        run: |
-          node Tests/context_090_browser_acceptance.mjs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        run: node Tests/context_090_browser_acceptance.mjs
         env:
           CONTEXT_BROWSER_CHANNEL: msedge
   validate-package:
