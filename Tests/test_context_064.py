@@ -59,7 +59,7 @@ class Context064MapDisplayTests(unittest.TestCase):
         self.assertIn("fallbackFor:remote", self.js)
         self.assertIn("prefetchOpenFreeMapArea", self.js)
         self.assertIn("runInfrastructurePrefetch(selectedInfra)", self.js)
-        self.assertIn("coreSyncProgressState.stageIndex=mapReady?9:5", self.js)
+        self.assertIn("coreSyncProgressState.stageIndex=9", self.js)
         self.assertIn("progress reflects the five completed feed stages", self.js)
 
     def test_map_resource_protocol_caches_style_dependencies(self):
