@@ -571,3 +571,5 @@
 .layer-group-parent-control .layer-setting-name{font-weight:750}
 .layer-opacity{max-width:100px;flex:0 1 100px;margin:0 0 0 auto}
 @media(max-width:520px){.map-top-controls{left:8px;right:8px;max-width:none}.map-control-popover{width:100%;max-width:100%}.layer-setting-name{grid-template-columns:18px 28px minmax(0,1fr);gap:7px}.layer-approved-icon{width:28px;height:28px;flex-basis:28px;background-size:140px 336px}}
+
+.map-controls-panel #map-control-popover{width:100%;max-width:none;min-width:0;box-sizing:border-box}
