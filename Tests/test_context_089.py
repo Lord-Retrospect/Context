@@ -34,7 +34,7 @@ class Context089Acceptance(unittest.TestCase):
   logo=(APP/"assets"/"context-logo-new.webp").read_bytes()
   self.assertTrue(logo.startswith(b"RIFF") and logo[8:12]==b"WEBP")
   atlas=(APP/"assets"/"context-map-icons.png").read_bytes()
-  self.assertEqual(atlas[:8],b"\\x89PNG\\r\\n\\x1a\\n")
+  self.assertEqual(atlas[:8],b"\x89PNG\r\n\x1a\n")
   self.assertEqual(struct.unpack(">II",atlas[16:24]),(160,384))
   offset=8;idat=bytearray()
   while offset<len(atlas):
