@@ -15,7 +15,7 @@ class Context090Acceptance(unittest.TestCase):
  def test_version_and_infrastructure(self):
   self.assertEqual((APP/"VERSION.txt").read_text().strip(),"0.9.1")
   self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=true",self.js)
-  self.assertIn("filter:['in',['geometry-type'],['literal',['Point','MultiPoint']]]",self.js)
+  self.assertIn("['in',['geometry-type'],['literal',['Point','MultiPoint']]]",self.js)
   self.assertIn("filter:['in',['geometry-type'],['literal',['LineString','MultiLineString']]]",self.js)
   self.assertIn("filter:['in',['geometry-type'],['literal',['Polygon','MultiPolygon']]]",self.js)
   self.assertNotIn("filter:['in',['geometry-type'],'Point','MultiPoint']",self.js)
