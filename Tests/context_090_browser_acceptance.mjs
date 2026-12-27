@@ -17,10 +17,10 @@ try {
  await page.waitForSelector("#view-events",{state:"attached",timeout:30000});
  assert.equal(await page.locator("#map-language").inputValue(),"en");
  await page.waitForFunction(()=>window.__contextMap?.isStyleLoaded()===true,{timeout:30000});
- const beforeActive=Number((await page.locator("#enabled-layers").textContent()).match(/\\d+/)?.[0]||0);
+ const beforeActive=Number((await page.locator("#enabled-layers").textContent()).match(/\d+/)?.[0]||0);
  await page.locator("#map-layer-groups input[data-layer-key='ports-airports']").check({force:true});
  await page.waitForFunction(()=>window.__contextMap?.getLayer("infra-ports-airports-line")&&window.__contextMap?.getLayer("infra-ports-airports-point")&&window.__contextMap?.getLayer("infra-ports-airports-fill"),{timeout:15000});
- const afterActive=Number((await page.locator("#enabled-layers").textContent()).match(/\\d+/)?.[0]||0);assert.equal(afterActive,beforeActive+1,"Enabled infrastructure layers must be included in the active count.");
+ const afterActive=Number((await page.locator("#enabled-layers").textContent()).match(/\d+/)?.[0]||0);assert.equal(afterActive,beforeActive+1,"Enabled infrastructure layers must be included in the active count.");
  assert.equal(await page.locator("#map-layer-groups label[data-layer-key='ports-airports'] .layer-approved-icon").count(),1);
  const widgetSpans=await page.locator("#dashboard-workspace > .dashboard-widget").evaluateAll(items=>Object.fromEntries(items.map(el=>[el.dataset.widgetId,Number(el.style.getPropertyValue("--widget-span"))])));
  assert.equal(widgetSpans.map,7);assert.equal(widgetSpans["map-controls"],5);
