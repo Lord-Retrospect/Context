@@ -114,10 +114,10 @@ SOURCES = [
     {"name": "NASA GIBS", "category": "Satellite imagery", "access": "Public WMTS; no key", "coverage": "Global imagery products", "url": "https://nasa-gibs.github.io/gibs-api-docs/", "licence": "NASA ESDIS acknowledgement retained; product-specific temporal and resolution limits; Context uses a 24-hour local revalidation window."},
     {"name": "Terrain Tiles (Mapzen / AWS Open Data)", "category": "Terrain elevation", "access": "Public S3 tiles; no key", "coverage": "Global bare-earth terrain tiles", "url": "https://registry.opendata.aws/terrain-tiles/", "licence": "Mapzen dataset credits and underlying-source attribution required; Context uses a 30-day local revalidation window; see Tilezen attribution guidance."},
     {"name": "GEBCO 2026 WMS", "category": "Bathymetry and elevation", "access": "Public WMS; no key", "coverage": "Global ocean depth and land elevation visualisation", "url": "https://www.gebco.net/data-products/gebco-web-services/web-map-service", "licence": "GEBCO_2026 Grid is public domain; acknowledge GEBCO Bathymetric Compilation Group 2026 (2026), DOI 10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa. Context uses a 30-day local revalidation window. Not for navigation or safety at sea."},
-    {"name": "OpenStreetMap / Geofabrik downloads", "category": "Ports, energy and communications infrastructure", "access": "Free downloadable regional extracts; no runtime API for 0.8.7 layers", "coverage": "Global; regional coverage and mapping completeness vary", "url": "https://download.geofabrik.de/", "licence": "ODbL 1.0; attribution and share-alike obligations apply."},
+    {"name": "OpenStreetMap / Geofabrik downloads", "category": "Ports, energy and communications infrastructure", "access": "Free downloadable regional extracts; no runtime API for 0.8.8 layers", "coverage": "Global; regional coverage and mapping completeness vary", "url": "https://download.geofabrik.de/", "licence": "ODbL 1.0; attribution and share-alike obligations apply."},
     {"name": "Global Energy Monitor", "category": "Energy infrastructure", "access": "Free public CSV/XLSX downloads; no paid subscription", "coverage": "Global tracker coverage; inclusion thresholds and dataset-specific limitations apply", "url": "https://globalenergymonitor.org/download-data", "licence": "Generally CC BY 4.0; check each tracker and underlying dataset for exceptions before redistribution."},
     {"name": "OurAirports", "category": "Airports and airfields", "access": "Free public CSV downloads; no key", "coverage": "Global airport and airfield records; community-maintained", "url": "https://ourairports.com/data/", "licence": "Public-domain data; source credit appreciated."},
-    {"name": "PeeringDB", "category": "Existing network enrichment only (not 0.8.7 Comms layers)", "access": "Public guest read API; no key (existing feature only)", "coverage": "Not used by new Comms infrastructure layers; IXP layer uses downloadable OpenStreetMap extracts", "url": "https://www.peeringdb.com/apidocs/", "licence": "Existing guest-query feature; query limits apply; source attribution displayed."},
+    {"name": "PeeringDB", "category": "Existing network enrichment only (not 0.8.8 Comms layers)", "access": "Public guest read API; no key (existing feature only)", "coverage": "Not used by new Comms infrastructure layers; IXP layer uses downloadable OpenStreetMap extracts", "url": "https://www.peeringdb.com/apidocs/", "licence": "Existing guest-query feature; query limits apply; source attribution displayed."},
 
 
 ]
@@ -2101,7 +2101,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     print("=" * 58)
-    print(" CONTEXT 0.8.7 — LOCAL OSINT DASHBOARD")
+    print(" CONTEXT 0.8.8 — LOCAL OSINT DASHBOARD")
     print(f" Local address: http://{HOST}:{PORT}")
     print(" Stop with Ctrl+C. The server is bound to this computer only.")
     print("=" * 58)
