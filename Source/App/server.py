@@ -1597,7 +1597,7 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
         props = {k: tags.get(k) for k in ("name", "operator", "brand", "owner", "owners", "network", "ref", "manufacturer", "voltage", "frequency", "cables", "usage", "substance", "content", "resource", "storage", "location", "wikidata", "website", "route", "telecom", "communication", "communication:line", "telecom:medium", "submarine", "seamark:type", "power", "generator:source", "plant:source", "industrial", "amenity", "aeroway", "railway", "highway", "man_made", "building", "internet_exchange", "status", "operational_status", "pipeline:status", "disused", "abandoned", "construction", "start", "end", "from", "to", "destination", "origin", "length", "capacity", "feedstock", "feedstock_source", "source_of_supply", "product", "start_date", "end_date", "description", "border_type", "crossing") if tags.get(k)}
         status = tags.get("operational_status") or tags.get("pipeline:status") or tags.get("status")
         if not status:
-            if tags.get("construction") == "yes" or tags.get("construction:state"):
+            if tags.get("construction") or tags.get("construction:state"):
                 status = "under_construction"
             elif tags.get("disused") == "yes" or tags.get("abandoned") == "yes":
                 status = "disused"
