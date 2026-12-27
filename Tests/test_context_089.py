@@ -28,6 +28,8 @@ class Context089Acceptance(unittest.TestCase):
   self.assertIn("conflict-type-filter",self.html)
   self.assertIn("conflict-time-filter",self.html)
   self.assertIn('option value="floods"',self.html)
+  self.assertIn('option value="temperature-hot"',self.html)
+  self.assertIn('option value="temperature-cold"',self.html)
  def test_layout_and_preservation(self):
   self.assertIn("applyMapLanguageWhenReady",self.js)
   self.assertIn("context-logo-new.webp",self.html)
