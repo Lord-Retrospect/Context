@@ -2,6 +2,7 @@ from pathlib import Path
 import unittest
 import struct
 import zlib
+from PIL import Image
 ROOT=Path(__file__).resolve().parents[1]
 APP=ROOT/"Source"/"App"
 class Context090Acceptance(unittest.TestCase):
@@ -44,9 +45,25 @@ class Context090Acceptance(unittest.TestCase):
   self.assertIn('option value="temperature-cold"',self.html)
  def test_layout_and_preservation(self):
   self.assertIn("applyMapLanguageWhenReady",self.js)
-  self.assertIn("context-logo-new.webp",self.html)
-  logo=(APP/"assets"/"context-logo-new.webp").read_bytes()
-  self.assertTrue(logo.startswith(b"RIFF") and logo[8:12]==b"WEBP")
+  self.assertIn("context-logo-outline.png",self.html)
+  logo=APP/"assets"/"context-logo-outline.png"
+  self.assertTrue(logo.is_file())
+  with Image.open(logo) as rendered:
+   self.assertEqual(rendered.format,"PNG")
+   self.assertGreater(rendered.width,0);self.assertGreater(rendered.height,0)
+   self.assertEqual(rendered.mode,"RGBA")
+   self.assertLess(sum(1 for alpha in rendered.getchannel("A").getdata() if alpha==0),rendered.width*rendered.height)
+   self.assertGreater(sum(1 for alpha in rendered.getchannel("A").getdata() if alpha==0),0)
+  self.assertTrue((APP/"assets"/"brand-palette.css").is_file())
+  palette=(APP/"assets"/"brand-palette.css").read_text(encoding="utf-8")
+  self.assertIn("--brand-black:",palette)
+  self.assertIn("--bg:",palette)
+  self.assertIn("assets/brand-palette.css",self.html)
+  self.assertIn("width:76px;height:76px",self.css)
+  self.assertIn("width:68px;height:68px",self.css)
+  self.assertIn("function applyMapLanguageWhenReady",self.js)
+  self.assertIn("setTimeout(apply,50)",self.js)
+  self.assertIn("applyMapLanguageWhenReady(m)",self.js)
   atlas=(APP/"assets"/"context-map-icons.png").read_bytes()
   self.assertEqual(atlas[:8],b"\x89PNG\r\n\x1a\n")
   self.assertEqual(struct.unpack(">II",atlas[16:24]),(120,288))
