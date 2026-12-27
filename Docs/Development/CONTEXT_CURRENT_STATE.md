@@ -1,8 +1,8 @@
 # Context --- Current State and Source Baseline
 
 **As of:** 26 December 2026\
-**Current development candidate:** 0.8.7 (development in progress)\
-**Latest validated baseline:** 0.8.6 (validation candidate; user acceptance pending)\
+**Current development candidate:** 0.8.8 (validation in progress)\
+**Latest validated baseline:** 0.8.7 (validation candidate; user acceptance pending)\
 **Next milestone:** 0.8.7 development validation and user acceptance
 
 ## Current development snapshot — 26 December 2026
@@ -180,3 +180,11 @@ against bytes. - A proposed change would clear or replace user
 cache/data. - A live provider failure is being mistaken for a valid
 empty result. - A proposed "fix" merely suppresses an exception without
 understanding the lifecycle.
+
+
+## Context 0.8.8 development
+
+- Development branch: `context-0.8.8-dev`.
+- Scope: infrastructure acquisition restoration and server query mapping, map label lifecycle, map-control layout, unified Events workspace, conflict sorting/grouping/notifications, and dark selection details.
+- Replacement logo and icon catalogue binaries are not yet in the repository; the existing packaged assets are retained to avoid broken references. Asset integration remains outstanding.
+- Automated validation is in progress; user acceptance has not begun.
