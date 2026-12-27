@@ -29,4 +29,19 @@ A legacy Open Undersea Cable Map dataset is available, but its CC BY-NC-SA 3.0 t
 OSM completeness varies. A valid empty response does not prove an asset is absent. GEM downloads require the dataset access/download process and local import with provenance/licence; no automatic GEM download or live full-world sync is claimed. The historic cable archive is not used because its licence is non-commercial. TeleGeography detailed route data requires a commercial licence. Full geographic live-provider coverage must be demonstrated through region-based retrieval and user testing, not fixtures.
 
 ## Validation status
-Updated as 0.9.1 implementation and CI evidence become available. Automated tests, live-provider tests, package integrity and independent user acceptance are reported separately.
+## Release identity and CI corrections
+- Updated the local server's module banner, HTTP server identity, User-Agent and /api/health version to 0.9.1. The Windows launcher title now also reports 0.9.1.
+- The inherited 0.8.6 regression test had pinned the current release identity to 0.9.0. It now validates the 0.9.1 identity while retaining its historical feature assertions.
+- Browser acceptance now reads the expected version from Source/App/VERSION.txt rather than hard-coding 0.9.0.
+- The Edge acceptance job was moved from windows-latest to ubuntu-24.04 and now installs Microsoft Edge through Playwright. The separate package job still runs Chromium acceptance. This change retains both browser-engine checks while avoiding dependence on a Windows runner.
+
+## CI execution blocker — 2026-12-27
+- 0.9.1 workflow run 52103132098 failed twice (attempts 1 and 2); run 52103309849 also failed.
+- The failed edge-browser jobs were marked complete within approximately 2–3 seconds, with runner_id=0, no runner name, and an empty steps array. The package job was skipped.
+- The same immediate failure occurred after changing the Edge job from Windows to Ubuntu. This rules out a Windows-only runner label as the explanation.
+- GitHub's available connector does not expose the failure annotation or a job log for these pre-runner failures. The exact GitHub-side cause therefore remains unverified; no application test is shown as having run in these attempts.
+- The known-good 0.9.0 workflow run 52097691658 did execute both jobs and completed successfully. This is evidence that the repository's prior Actions pipeline worked, not evidence that 0.9.1 has passed.
+- No 0.9.1 Python, Node, Edge, Chromium, live-provider, package-integrity or extracted-launch result is claimed from the failed runs. The package job has not started and no 0.9.1 artifact exists.
+
+## Current disposition
+Implementation and source-level corrections are committed on the version-specific development branch. Release-candidate packaging is blocked by GitHub Actions job startup failure before any runner executes. Do not distribute or treat this branch as a validated build until Actions can schedule the workflow and the full validation/package pipeline passes. Main remains unchanged; no merge, deployment or release has occurred.
