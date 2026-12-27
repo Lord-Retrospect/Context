@@ -8,7 +8,7 @@
 5. Keep the terminal open while using Context.
 6. Stop the local server with Ctrl+C.
 
-The application continues to use http://127.0.0.1:8787. Keep the same Edge browser profile and origin.
+The application continues to use http://127.0.0.1:8787. Keep the same Edge browser profile and origin. The transparent Context logo is generated from the supplied source artwork during the build; its sampled background colour is emitted into `assets/brand-palette.css` and used for the application base background.
 
 ## 0.9.0 workspaces
 Navigation order: Situation Map, Domain Query, Commodities, Currency, Statistics, Events, News, Data. Workspace numbering has been removed. Events contains earthquake, natural-event and weather-alert reports. Conflict reports, event markers and map layers remain in Situation Map.
@@ -23,7 +23,7 @@ Infrastructure layers can be populated in two ways: (1) bounded, viewport-based 
 The import path itself makes no third-party runtime requests; live viewport synchronisation uses public Overpass infrastructure. Existing unrelated Context connectors remain unchanged. Public downloads: [Global Energy Monitor](https://globalenergymonitor.org/download-data), [Geofabrik](https://download.geofabrik.de/) and [OurAirports](https://ourairports.com/data/). Check each dataset's licence and attribution before importing. Pipeline and submarine-cable routes require line geometry; point-only records are not converted into routes.
 
 ## Tracking and map language
-The active tracked aircraft or orbital object is shown in the map header with a stop-tracking control. Reset View clears the active tracking target. English is the default map-label language; a saved language selection is retained.
+The active tracked aircraft or orbital object is shown in the map header with a stop-tracking control. Reset View clears the active tracking target. English is the default map-label language; a saved language selection is retained and reapplied after every map-style reload. Label restoration does not depend on changing the language selector.
 
 ## Accessibility and responsive layout
 Layer-group summaries contain disclosure headings only. Parent checkboxes are separate controls outside `<summary>`. Panel headers use compact horizontal layouts where space permits; responsive layouts may wrap controls on narrow screens.
