@@ -1931,7 +1931,7 @@ class Handler(BaseHTTPRequestHandler):
                 key = "rdap-" + domain.lower()
                 self.send_json(cached(key, 21600, lambda: load_rdap(domain))); return
             if path == "/api/conflicts":
-                self.send_json(cached("ucdp-candidate", 86400, cached_special_file)); return
+                self.send_json(cached("ucdp-candidate", 900, cached_special_file)); return
             if path == "/" or path == "/index.html":
                 path = "/index.html"
             target = (ROOT / path.lstrip("/")).resolve()
