@@ -794,8 +794,10 @@ async function loadImportedInfrastructure(layer,quiet=false){
  try{
   const data=await getJSON('/api/infrastructure-import?layer='+encodeURIComponent(layer));
   if(data.status!=='ok'||!data.geojson?.features?.length){if(!quiet){const status=$('infra-import-status');if(status)status.textContent='No imported dataset is available for '+(INFRA_LABELS[layer]||layer)+'.';}return false;}
-  state.infrastructure[layer]=data.geojson;
-  if(state.map.loaded&&mapStyleReady(state.map.instance))addInfrastructureLayers(layer,data.geojson);
+  const metadata=data.metadata||{};
+  const enriched={...data.geojson,features:data.geojson.features.map(feature=>({...feature,properties:{...(feature.properties||{}),source:(feature.properties||{}).source||metadata.source||'Local imported dataset',licence:(feature.properties||{}).licence||metadata.licence||'',dataset_date:(feature.properties||{}).dataset_date||metadata.dataset_date||'',dataset:(feature.properties||{}).dataset||metadata.dataset||metadata.source||''}}))};
+  state.infrastructure[layer]=enriched;
+  if(state.map.loaded&&mapStyleReady(state.map.instance))addInfrastructureLayers(layer,enriched);
   if(!quiet){const status=$('infra-import-status');if(status)status.textContent='Loaded '+fmt(data.geojson.features.length)+' '+(INFRA_LABELS[layer]||layer)+' features from '+(data.metadata?.source||'local dataset')+'.';}
   return true;
  }catch(error){if(!quiet)console.warn('Local infrastructure import could not be loaded',layer,error);return false;}
