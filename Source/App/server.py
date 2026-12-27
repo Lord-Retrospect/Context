@@ -1205,12 +1205,12 @@ INFRA_LAYER_TAGS = {
     "ports-seaports": ('nwr', '"landuse"="port"'), "ports-border-crossings": ('nwr', '"barrier"="border_control"'),
     "energy-wind": ('nwr', '"generator:source"="wind"'), "energy-solar": ('nwr', '"generator:source"="solar"'),
     "energy-hydro": ('nwr', '"generator:source"="hydro"'), "energy-bioenergy": ('nwr', '"generator:source"~"^(biomass|biogas)$"'),
-    "energy-geothermal": ('nwr', '"generator:source"="geothermal"'), "energy-marine": ('nwr', '"generator:source"~"^(tidal|wave)$"'),
+    "energy-geothermal": ('nwr', '"generator:source"="geothermal"'),
     "energy-oil": ('nwr', '"man_made"="petroleum_well"'), "energy-gas": ('nwr', '"man_made"="petroleum_well"'),
     "energy-coal": ('nwr', '"resource"="coal"'), "energy-nuclear": ('nwr', '"plant:source"="nuclear"'),
-    "energy-pipelines": ('way', '"man_made"="pipeline"'), "energy-refineries": ('nwr', '"industrial"="refinery"'),
+    "energy-pipelines": ('way', '"man_made"="pipeline"["substance"~"^(gas|natural_gas)$"]'), "energy-refineries": ('nwr', '"industrial"="refinery"'),
     "energy-substations": ('nwr', '"power"="substation"'), "energy-lng-terminals": ('nwr', '"industrial"="lng_terminal"'),
-    "energy-storage-facilities": ('nwr', '"man_made"="storage_tank"'),
+    "energy-storage-facilities": ('nwr', '"man_made"="storage_tank"["content"~"."]'),
     "comms-data-centres": ('nwr', '"telecom"="data_center"'), "comms-telecom-towers": ('nwr', '"man_made"="communications_tower"'),
     "comms-submarine-cables": ('way', '"communication:line"~".+"'),
     "comms-cable-landing-stations": ('nwr', '"telecom"="cable_landing_station"'),
@@ -1500,11 +1500,11 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     element_type, selector = INFRA_LAYER_TAGS[layer]
     bbox_text = f"{south:.5f},{west:.5f},{north:.5f},{east:.5f}"
     if layer in {"submarine-cables", "comms-submarine-cables"}:
-        selectors = f'way["communication:line"]["location"~"^(underwater|undersea)$"]({bbox_text});way["seamark:type"="cable_submarine"]({bbox_text});'
+        selectors = f'way["communication"="line"]["submarine"="yes"]({bbox_text});way["communication"="line"]["location"~"^(underwater|undersea)$"]({bbox_text});way["communication:line"]["location"~"^(underwater|undersea)$"]({bbox_text});way["seamark:type"="cable_submarine"]({bbox_text});'
     elif layer in {"seaports", "ports-seaports"}:
-        selectors = f'nwr["landuse"="port"]({bbox_text});nwr["harbour"~"."]({bbox_text});nwr["seamark:type"="harbour"]({bbox_text});'
+        selectors = f'nwr["industrial"="port"]({bbox_text});nwr["landuse"="port"]({bbox_text});nwr["harbour"~"."]({bbox_text});nwr["seamark:type"="harbour"]({bbox_text});'
     elif layer == "ports-border-crossings":
-        selectors = f'nwr["barrier"="border_control"]({bbox_text});nwr["highway"="border_control"]({bbox_text});'
+        selectors = f'nwr["barrier"="border_control"]({bbox_text});'
     elif layer in {"energy-wind","energy-solar","energy-hydro","energy-bioenergy","energy-geothermal","energy-marine"}:
         source = {"energy-wind":"wind","energy-solar":"solar","energy-hydro":"hydro","energy-bioenergy":"biomass|biogas","energy-geothermal":"geothermal","energy-marine":"tidal|wave"}[layer]
         selectors = f'nwr["power"~"^(plant|generator)$"]["generator:source"~"^({source})$"]({bbox_text});nwr["power"="plant"]["plant:source"~"^({source})$"]({bbox_text});'
@@ -1521,13 +1521,13 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     elif layer == "energy-lng-terminals":
         selectors = f'nwr["industrial"="lng_terminal"]({bbox_text});nwr["man_made"="storage_tank"]["content"~"^(LNG|liquefied natural gas)$"]({bbox_text});'
     elif layer == "energy-storage-facilities":
-        selectors = f'nwr["man_made"="storage_tank"]({bbox_text});nwr["industrial"="storage"]({bbox_text});nwr["storage"="oil"]({bbox_text});nwr["storage"="gas"]({bbox_text});nwr["storage"="LNG"]({bbox_text});nwr["industrial"="tank_farm"]({bbox_text});'
+        selectors = f'nwr["man_made"="storage_tank"]["content"~"."]({bbox_text});nwr["man_made"="storage_tank"]["substance"~"."]({bbox_text});nwr["storage"~"^(oil|gas|LNG|crude_oil|natural_gas)$"]({bbox_text});nwr["industrial"="tank_farm"]["content"~"."]({bbox_text});nwr["industrial"="tank_farm"]["substance"~"."]({bbox_text});'
     elif layer == "comms-data-centres":
         selectors = f'nwr["telecom"="data_center"]({bbox_text});nwr["building"="data_center"]({bbox_text});nwr["man_made"="data_centre"]({bbox_text});'
     elif layer == "comms-telecom-towers":
         selectors = f'nwr["man_made"="communications_tower"]({bbox_text});nwr["man_made"="mast"]["communication:mobile_phone"]({bbox_text});'
     elif layer == "comms-internet-exchanges":
-        selectors = f'nwr["telecom"="exchange"]({bbox_text});nwr["internet_exchange"="yes"]({bbox_text});'
+        selectors = f'nwr["telecom"="internet_exchange"]({bbox_text});nwr["internet_exchange"="yes"]({bbox_text});'
     elif layer == "comms-cable-landing-stations":
         selectors = f'nwr["telecom"="cable_landing_station"]({bbox_text});'
     else:
@@ -1592,8 +1592,19 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     features = []
     for element in elements:
         tags = element.get("tags") or {}
-        props = {k: tags.get(k) for k in ("name", "operator", "brand", "owner", "network", "ref", "manufacturer", "voltage", "frequency", "cables", "usage", "substance", "content", "resource", "storage", "location", "wikidata", "website", "route", "telecom", "communication:line", "power", "generator:source", "plant:source", "industrial", "amenity", "aeroway", "railway", "highway", "man_made", "building", "internet_exchange") if tags.get(k)}
-        props.update({"osm_type": element.get("type"), "osm_id": element.get("id"), "layer": layer})
+        props = {k: tags.get(k) for k in ("name", "operator", "brand", "owner", "owners", "network", "ref", "manufacturer", "voltage", "frequency", "cables", "usage", "substance", "content", "resource", "storage", "location", "wikidata", "website", "route", "telecom", "communication", "communication:line", "telecom:medium", "submarine", "seamark:type", "power", "generator:source", "plant:source", "industrial", "amenity", "aeroway", "railway", "highway", "man_made", "building", "internet_exchange", "status", "operational_status", "pipeline:status", "disused", "abandoned", "construction", "start", "end", "from", "to", "destination", "origin", "length", "capacity", "feedstock", "feedstock_source", "source_of_supply", "product", "start_date", "end_date", "description", "border_type", "crossing") if tags.get(k)}
+        status = tags.get("operational_status") or tags.get("pipeline:status") or tags.get("status")
+        if not status:
+            if tags.get("construction") == "yes" or tags.get("construction:state"):
+                status = "under_construction"
+            elif tags.get("disused") == "yes" or tags.get("abandoned") == "yes":
+                status = "disused"
+            elif tags.get("operational") == "yes":
+                status = "operational"
+            else:
+                status = "unknown"
+        props["asset_status"] = str(status).strip().lower().replace(" ", "_")
+        props.update({"osm_type": element.get("type"), "osm_id": element.get("id"), "layer": layer, "source": "OpenStreetMap via Overpass", "geometry_type": "Point" if element.get("type") == "node" else "LineString"})
         if element.get("type") == "node" and "lat" in element and "lon" in element:
             geom = {"type": "Point", "coordinates": [element["lon"], element["lat"]]}
         elif element.get("geometry"):
@@ -1844,7 +1855,7 @@ class Handler(BaseHTTPRequestHandler):
                 layer = (qs.get("layer") or [""])[0]
                 allowed = {
                     "ports-airports", "ports-seaports", "ports-border-crossings",
-                    "energy-wind", "energy-solar", "energy-hydro", "energy-bioenergy", "energy-geothermal", "energy-marine",
+                    "energy-wind", "energy-solar", "energy-hydro", "energy-bioenergy", "energy-geothermal",
                     "energy-oil", "energy-gas", "energy-coal", "energy-nuclear",
                     "energy-pipelines", "energy-refineries", "energy-substations", "energy-lng-terminals", "energy-storage-facilities",
                     "comms-data-centres", "comms-telecom-towers", "comms-submarine-cables", "comms-cable-landing-stations", "comms-internet-exchanges"
@@ -1975,7 +1986,7 @@ class Handler(BaseHTTPRequestHandler):
                 layer = str(payload.get("layer", "")).strip()
                 allowed = {
                     "ports-airports", "ports-seaports", "ports-border-crossings",
-                    "energy-wind", "energy-solar", "energy-hydro", "energy-bioenergy", "energy-geothermal", "energy-marine",
+                    "energy-wind", "energy-solar", "energy-hydro", "energy-bioenergy", "energy-geothermal",
                     "energy-oil", "energy-gas", "energy-coal", "energy-nuclear",
                     "energy-pipelines", "energy-refineries", "energy-substations", "energy-lng-terminals", "energy-storage-facilities",
                     "comms-data-centres", "comms-telecom-towers", "comms-submarine-cables", "comms-cable-landing-stations", "comms-internet-exchanges"
