@@ -58,7 +58,7 @@ class Context064MapDisplayTests(unittest.TestCase):
         self.assertIn("state.map.gibsAvailableDates", self.js)
         self.assertIn("fallbackFor:remote", self.js)
         self.assertIn("prefetchOpenFreeMapArea", self.js)
-        self.assertIn("Map resources were NOT synchronised", self.js)
+        self.assertIn("runInfrastructurePrefetch(selectedInfra)", self.js)
         self.assertIn("coreSyncProgressState.stageIndex=mapReady?9:5", self.js)
         self.assertIn("progress reflects the five completed feed stages", self.js)
 
