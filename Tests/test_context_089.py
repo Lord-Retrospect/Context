@@ -12,7 +12,7 @@ class Context089Acceptance(unittest.TestCase):
   cls.css=(APP/"styles.css").read_text(encoding="utf-8")
   cls.server=(APP/"server.py").read_text(encoding="utf-8")
  def test_version_and_infrastructure(self):
-  self.assertEqual((APP/"VERSION.txt").read_text().strip(),"0.8.9")
+  self.assertEqual((APP/"VERSION.txt").read_text().strip(),"0.9.0")
   self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=true",self.js)
   self.assertIn("runInfrastructurePrefetch(selectedInfra)",self.js)
   self.assertNotIn("Infrastructure remains excluded.",self.js)
