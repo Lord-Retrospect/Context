@@ -896,7 +896,7 @@ function renderLayerControls(){
   makeLabel(parentRow,{key,label:'All '+title,checked,indeterminate,role:'parent',onChange:onChange||(()=>{})});
   wrapper.append(parentRow,details);host.append(wrapper);return details;
  };
- const conflict=document.createElement('div');conflict.className='layer-group layer-group-standalone';makeRow(conflict,{key:'conflict-event',label:'Conflict Records',icon:'conflict-event',checked:!!state.layerEnabled['conflict-event'],role:'leaf',onChange:value=>{state.layerEnabled['conflict-event']=value;if(value&&!state.loaded.conflicts)loadConflicts();scheduleConflictRefresh();}});host.append(conflict);
+ const conflict=document.createElement('div');conflict.className='layer-group layer-group-standalone';makeRow(conflict,{key:'conflict-event',label:'Conflict Records',icon:'conflict-event',checked:!!state.layerEnabled['conflict-event'],role:'leaf',onChange:value=>{state.layerEnabled['conflict-event']=value;if(value&&!state.loaded.conflicts)loadConflicts();}});host.append(conflict);
  const terrestrialState=parentState(TERRESTRIAL_KEYS.map(key=>!!state.layerEnabled[key]));
  const terrestrial=makeDetails('Terrestrial Events','terrestrial-events',terrestrialState.checked,terrestrialState.indeterminate,value=>{for(const key of TERRESTRIAL_KEYS)state.layerEnabled[key]=value;});
  for(const layer of TERRESTRIAL_LAYERS){
@@ -2159,7 +2159,7 @@ $('refresh-bitcoin-blocks')?.addEventListener('click',loadRecentBitcoinBlocks);
   setupSidebar();setupDashboardWorkspace();$('refresh-data-cache')?.addEventListener('click',refreshDataCache);updateCacheStatus();bindMapControls();renderLayerControls();initMap();updateTrackingControl();$('test-infrastructure-connections').addEventListener('click',testInfrastructureConnections);
   try{await getJSON('/api/health');}catch{notify('Context local server is not responding. Restart START.bat.');}
   await loadSources();await loadCountries();await loadSpaceStations();if(state.layerEnabled.satellite)await loadSatellites();loadSavedDomainQueries();
-  loadCoreFeeds();loadConflicts();if(state.layerEnabled.aircraft)loadAircraft();
+  loadCoreFeeds();loadConflicts();scheduleConflictRefresh();if(state.layerEnabled.aircraft)loadAircraft();
   setInterval(loadCoreFeeds,5*60*1000);setInterval(()=>{if(state.layerEnabled.aircraft&&!state.aircraftRefreshInFlight&&Date.now()>=(state.aircraftNextRefreshAt||0))loadAircraft({silent:true,auto:true});},5000);setInterval(()=>{if(state.loaded.satellites){const now=new Date();state.feeds.satellite=state.feeds.satellite.map(x=>x._tle?{...x,...orbitalPosition(x._tle,now)}:x);if(state.layerEnabled.satellite)renderMap();else updateTrackingControl();const tracked=state.trackedAssetKey?state.feeds.satellite.find(x=>assetKey(x)===state.trackedAssetKey):null;if(tracked&&state.map.instance&&document.getElementById('view-overview')?.classList.contains('active'))state.map.instance.easeTo({center:[tracked.lon,tracked.lat],duration:500});}},7000);
   setMapMode('pan');
 })();
