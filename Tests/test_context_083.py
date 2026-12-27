@@ -13,11 +13,11 @@ class Context083OrbitalAndDefaultsTests(unittest.TestCase):
         cls.css = (APP / "styles.css").read_text(encoding="utf-8")
 
     def test_release_identity(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.8")
-        self.assertIn("<title>Context 0.8.8 — OSINT</title>", self.html)
-        self.assertIn('"version": "0.8.8"', self.server)
-        self.assertIn("ContextLocal/0.8.8", self.server)
-        self.assertIn("title Context 0.8.8 OSINT", (APP / "START.bat").read_text(encoding="utf-8"))
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.9")
+        self.assertIn("<title>Context 0.8.9 — OSINT</title>", self.html)
+        self.assertIn('"version": "0.8.9"', self.server)
+        self.assertIn("ContextLocal/0.8.9", self.server)
+        self.assertIn("title Context 0.8.9 OSINT", (APP / "START.bat").read_text(encoding="utf-8"))
 
     def test_requested_fresh_install_defaults_preserve_saved_choices(self):
         self.assertIn("LOCAL.getItem('context.mapStyle')||'liberty'", self.js)
@@ -61,21 +61,18 @@ class Context083OrbitalAndDefaultsTests(unittest.TestCase):
         self.assertIn("'other-comm':60", self.js)
         self.assertIn("merged.set(key,item)", self.js)
 
-    def test_station_spacecraft_and_satellite_clusters_are_distinct(self):
-        for group in ("space-station", "spacecraft", "satellite-communications", "satellite-weather", "satellite-navigation", "satellite-science", "satellite-military", "satellite-other"):
-            self.assertIn('"id":"' + group + '"', self.js)
-        self.assertIn("ctx-orbital-spacecraft", self.js)
-        self.assertIn("ctx-orbital-communications", self.js)
-        self.assertIn("ctx-orbital-weather", self.js)
-        self.assertIn("ctx-orbital-navigation", self.js)
-        self.assertIn("ctx-orbital-science", self.js)
-        self.assertIn("ctx-orbital-military", self.js)
+    def test_station_spacecraft_and_satellite_categories_are_distinct(self):
+        self.assertIn("function classifyOrbitalObject(item)", self.js)
+        for category in ("stations", "spacecraft", "navigation", "weather", "communications", "military"):
+            self.assertIn("return'" + category + "'", self.js)
+        self.assertIn("state.orbitalTypes[classifyOrbitalObject(item)]", self.js)
 
     def test_satellite_icons_keep_base_satellite_and_add_small_category_accent(self):
         self.assertIn("m.getImage('ctx-approved-satellite')", self.js)
-        self.assertIn("ctx-approved-space-station", self.js)
-        self.assertIn("satellite-communications", self.js)
-        self.assertIn("ctx-orbital-spacecraft", self.js)
+        self.assertIn("kind==='satellite-other'", self.js)
+        for category in ("satellite-communications", "satellite-weather", "satellite-navigation", "satellite-science", "satellite-military"):
+            self.assertIn(category, self.js)
+        self.assertIn("m.addImage(id,canvas,{pixelRatio:1})", self.js)
 
     def test_duplex_description_uses_primary_nasa_source(self):
         self.assertIn("Dual Propulsion Experiment (DUPLEX), a 6U CubeSat", self.js)
