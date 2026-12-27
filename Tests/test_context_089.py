@@ -49,7 +49,7 @@ class Context089Acceptance(unittest.TestCase):
   self.assertIn("ports-airports",self.js)
   self.assertIn("comms-data-centres",self.js)
   self.assertIn(".maplibregl-popup-content{background:#0d110c!important",self.css)
-  self.assertIn("48 Overpass tile requests",self.js)
+  self.assertIn("safe per-run limit is 48",self.js)
   self.assertIn("head.querySelectorAll('.panel-drag-handle,.widget-drag-handle,.subwidget-drag-handle')",self.js)
   self.assertIn("dashboard-widget[data-widget-id=\"map-controls\"]",self.css)
   self.assertNotIn("indexedDB.deleteDatabase",self.js)
