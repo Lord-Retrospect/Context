@@ -2,15 +2,17 @@ import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {setTimeout as delay} from "node:timers/promises";
 import {chromium} from "playwright";
+import {readFileSync} from "node:fs";
+const version=readFileSync("Source/App/VERSION.txt","utf8").trim();
 const port=8791,base="http://127.0.0.1:"+port;
 const server=spawn("python",["Source/App/server.py"],{cwd:process.cwd(),env:{...process.env,CONTEXT_HOST:"127.0.0.1",CONTEXT_PORT:String(port)},stdio:"ignore"});
 let browser;
 try {
- let health=null;for(let i=0;i<80;i++){try{const r=await fetch(base+"/api/health");if(r.ok)health=await r.json();if(health&&health.version==="0.9.0")break;}catch{}await delay(250);}
- assert.equal(health&&health.version,"0.9.0");
+ let health=null;for(let i=0;i<80;i++){try{const r=await fetch(base+"/api/health");if(r.ok)health=await r.json();if(health&&health.version===version)break;}catch{}await delay(250);}
+ assert.equal(health&&health.version,version);
  browser=await chromium.launch(process.env.CONTEXT_BROWSER_CHANNEL?{headless:true,channel:process.env.CONTEXT_BROWSER_CHANNEL,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]}:{headless:true,args:["--no-sandbox","--use-gl=swiftshader","--enable-unsafe-swiftshader"]});
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on("pageerror",e=>errors.push(e.message));
- await page.route("**/api/**",async route=>{const p=new URL(route.request().url()).pathname;const body=p==="/api/health"?{status:"ok",version:"0.9.0"}:{status:"live",count:0,items:[]};await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(body)});});
+ await page.route("**/api/**",async route=>{const p=new URL(route.request().url()).pathname;const body=p==="/api/health"?{status:"ok",version}:{status:"live",count:0,items:[]};await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(body)});});
  await page.route("https://tiles.openfreemap.org/styles/**",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({version:8,name:"fixture",sources:{fixture:{type:"geojson",data:{type:"FeatureCollection",features:[{type:"Feature",properties:{name:"Testland","name:en":"Testland","name:fr":"PaysTest"},geometry:{type:"Point",coordinates:[0,0]}}]}}},layers:[{id:"background",type:"background",paint:{"background-color":"#10140f"}},{id:"country-label",type:"symbol",source:"fixture",layout:{"text-field":["get","name:en"],"text-size":12}}]})}));
  await page.route("**/api/infrastructure-import?*",async route=>{const point={type:"Feature",properties:{osm_type:"node",osm_id:9001,name:"Context test infrastructure"},geometry:{type:"Point",coordinates:[32.58,0.32]}};await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({status:"ok",geojson:{type:"FeatureCollection",features:[point]},metadata:{source:"Browser fixture"}})});});
  await page.goto(base,{waitUntil:"domcontentloaded",timeout:60000});
