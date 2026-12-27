@@ -24,5 +24,5 @@ check("bounded map tile retry is implemented","fetchMapResourceWithRetry" in APP
 check("retry restricted to transient HTTP statuses","[408,429,500,502,503,504]" in APP)
 check("map diagnostics identify provider/source","provider,resourceUrl:resourceUrl||null,sourceId:e?.sourceId||null" in APP)
 check("persistent cache schema unchanged","const CACHE_DB='context-local-cache-v1', CACHE_STORE='datasets'" in APP)
-check("deferred infrastructure remains disabled","if(!MVP_INFRASTRUCTURE_ENABLED)return" in APP and "Deferred infrastructure cache records preserved" in APP)
+check("viewport infrastructure acquisition is enabled","const MVP_INFRASTRUCTURE_ENABLED=true" in APP and "function scheduleInfrastructurePrefetch" in APP and "loadInfrastructureTile" in APP)
 print("Context 0.8.8 focused static acceptance checks passed.")
