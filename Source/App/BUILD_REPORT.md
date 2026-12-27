@@ -1,8 +1,8 @@
-# Context 0.9.0 — application build notes
+# Context 0.9.1 — application build notes
 
 **Status:** Validation candidate; automated validation in progress; independent user acceptance testing pending.
 
-- **Branch:** `context-0.9.0-dev`
+- **Branch:** `context-0.9.1-dev`
 - **Baseline:** `context-0.8.9-dev` at `cdee460c50d3a7bc7f9a923e2fc633955d977586`
 - **Scope:** Map controls layout, layer catalogue icons, map marker legibility and infrastructure rendering.
 - **Main branch:** unchanged. No merge, deployment or final release has been performed.
@@ -24,7 +24,7 @@ The application continues to synchronise enabled infrastructure layers using bou
 
 ## Validation
 
-The dedicated 0.9.0 GitHub Actions workflow runs syntax/regression tests, Edge browser acceptance, package checks and extracted-package launch tests. The final run ID, job results, package checksum and remaining limitations will be recorded after successful completion.
+The dedicated 0.9.1 GitHub Actions workflow runs syntax/regression tests, Edge browser acceptance, package checks and extracted-package launch tests. The final run ID, job results, package checksum and remaining limitations will be recorded after successful completion.
 
 ## User acceptance
 
