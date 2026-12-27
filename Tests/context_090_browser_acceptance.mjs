@@ -18,8 +18,8 @@ try {
  assert.equal(await page.locator("#map-language").inputValue(),"en");
  await page.waitForFunction(()=>window.__contextMap?.isStyleLoaded()===true,{timeout:30000});
  await page.waitForFunction(()=>window.__contextMap?.getLayer("country-label")&&JSON.stringify(window.__contextMap.getLayoutProperty("country-label","text-field")).includes("name:en"),{timeout:10000});
- const logoState=await page.locator(".header-logo").evaluate(el=>({src:el.getAttribute("src"),width:getComputedStyle(el).width,height:getComputedStyle(el).height,loaded:el.complete&&el.naturalWidth>0,background:getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(),brand:getComputedStyle(document.documentElement).getPropertyValue("--brand-black").trim()}));
- assert.ok(logoState.src.includes("context-logo-outline.png"));assert.equal(logoState.width,"76px");assert.equal(logoState.height,"76px");assert.equal(logoState.loaded,true);assert.equal(logoState.background,logoState.brand);
+ const logoState=await page.locator(".header-logo").evaluate(el=>({src:el.getAttribute("src"),width:getComputedStyle(el).width,height:getComputedStyle(el).height,loaded:el.complete&&el.naturalWidth>0,background:getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(),brand:getComputedStyle(document.documentElement).getPropertyValue("--brand-black").trim(),theme:document.querySelector('meta[name="theme-color"]').content}));
+ assert.ok(logoState.src.includes("context-logo-outline.png"));assert.equal(logoState.width,"76px");assert.equal(logoState.height,"76px");assert.equal(logoState.loaded,true);assert.equal(logoState.background,logoState.brand);assert.equal(logoState.theme,logoState.brand);
  const sidebarLogo=await page.locator(".sidebar-logo").evaluate(el=>({width:getComputedStyle(el).width,height:getComputedStyle(el).height,loaded:el.complete&&el.naturalWidth>0}));
  assert.equal(sidebarLogo.width,"68px");assert.equal(sidebarLogo.height,"68px");assert.equal(sidebarLogo.loaded,true);
  await page.locator("#map-language").selectOption("fr");
