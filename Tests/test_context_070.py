@@ -46,7 +46,7 @@ class Context070MapControlAndLayerTests(unittest.TestCase):
 
     def test_event_individual_markers_are_visible_and_clickable_after_cluster_zoom(self):
         self.assertIn("clusterMaxZoom:group.kind==='aircraft'||group.kind==='satellite'?7:6", self.js)
-        self.assertIn("'icon-size':['interpolate',['linear'],['zoom'],1,.50,3,.62,6,.76,10,.94,15,1.10]", self.js)
+        self.assertIn("'icon-size':['interpolate',['linear'],['zoom'],1,.68,4,.82,8,.96,12,1.10,16,1.22]", self.js)
         self.assertIn("'icon-allow-overlap':true,'icon-ignore-placement':true", self.js)
         self.assertIn("group.source+'-count'", self.js)
         self.assertIn("context-asset-cluster-commercial", self.js)
