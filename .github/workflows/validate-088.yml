@@ -1,0 +1,217 @@
+name: Context 0.8.8 validation
+on:
+  push:
+    branches: [context-0.8.8-dev]
+    paths: ['Source/App/**','Docs/**','Tests/**','.github/workflows/validate-088.yml']
+  pull_request:
+    branches: [context-0.8.8-dev]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: context-088-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  edge-browser:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false maplibre-gl@6.23.0 satellite.js@7.2.0 esbuild@0.25.0 playwright@1.56.0
+      - name: Stage local runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force Source/App/vendor | Out-Null
+          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl.mjs Source/App/vendor/maplibre-gl.mjs
+          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs Source/App/vendor/maplibre-gl-worker.mjs
+          Copy-Item node_modules/maplibre-gl/dist/maplibre-gl.css Source/App/vendor/maplibre-gl.css
+          Copy-Item node_modules/maplibre-gl/LICENSE.txt Source/App/vendor/LICENSE.txt
+          npx esbuild node_modules/satellite.js/dist/index.js --bundle --format=esm --platform=browser --outfile=Source/App/vendor/satellite-js.js --loader:.wasm=dataurl --external:node:*
+      - name: Syntax and focused checks
+        run: |
+          node --check Source/App/app.js
+          node --check Tests/terrestrial_event_classification.mjs
+          node --check Tests/context_086_clustering.mjs
+          node Tests/context_086_clustering.mjs
+          node --check Tests/layer_controls_acceptance.mjs
+          python Tests/test_context_086.py
+          python Tests/test_context_087.py
+          python Tests/test_context_088.py
+      - name: Edge browser acceptance
+        run: |
+          node Tests/context_088_browser_acceptance.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node Tests/context_088_browser_acceptance.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        env:
+          CONTEXT_BROWSER_CHANNEL: msedge
+  validate-package:
+    needs: edge-browser
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false maplibre-gl@6.23.0 satellite.js@7.2.0 esbuild@0.25.0 playwright@1.56.0
+      - name: Stage local runtime
+        run: |
+          mkdir -p Source/App/vendor
+          cp node_modules/maplibre-gl/dist/maplibre-gl.mjs Source/App/vendor/maplibre-gl.mjs
+          cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs Source/App/vendor/maplibre-gl-worker.mjs
+          cp node_modules/maplibre-gl/dist/maplibre-gl.css Source/App/vendor/maplibre-gl.css
+          cp node_modules/maplibre-gl/LICENSE.txt Source/App/vendor/LICENSE.txt
+          npx esbuild node_modules/satellite.js/dist/index.js --bundle --format=esm --platform=browser --outfile=Source/App/vendor/satellite-js.js --loader:.wasm=dataurl --external:node:*
+          cp node_modules/satellite.js/LICENSE.md Source/App/vendor/satellite-js-LICENSE.md
+      - name: Syntax, regression and propagation tests
+        run: |
+          node --check Source/App/app.js
+          python -m py_compile Source/App/server.py
+          python Tests/test_context_086.py
+          node Tests/terrestrial_event_classification.mjs
+          python Tests/test_context_083.py
+          python Tests/test_context_082.py
+          python Tests/test_context_081.py
+          python Tests/test_context_080.py
+          node Tests/test_satellite_omm.mjs
+      - name: Chromium map acceptance
+        run: |
+          npx playwright install --with-deps chromium
+          node Tests/map_display_acceptance.mjs
+          node Tests/layer_controls_acceptance.mjs
+      - name: Python regression suite
+        run: python -m unittest discover -s Tests -v
+      - name: Live public-provider smoke checks
+        continue-on-error: true
+        run: python Tests/live_provider_smoke.py
+      - name: Package candidate
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          import hashlib
+          root=Path.cwd(); app=root/'Source'/'App'; dist=root/'dist'; stage=dist/'Context_0.8.8'
+          stage.mkdir(parents=True,exist_ok=True)
+          for p in app.rglob('*'):
+              if p.is_file() and 'data' not in p.relative_to(app).parts and '__pycache__' not in p.parts and p.suffix not in {'.pyc','.db','.sqlite','.sqlite3'}:
+                  q=stage/p.relative_to(app);q.parent.mkdir(parents=True,exist_ok=True);q.write_bytes(p.read_bytes())
+          docs=stage/'Docs'/'Development';docs.mkdir(parents=True,exist_ok=True)
+          for name in ('CONTEXT_0.8.8_BUILD_SPEC.md','CONTEXT_0.8.8_ACCEPTANCE_REGISTER.md','CONTEXT_0.8.8_BUILD_REPORT.md','CONTEXT_0.8.8_DATA_SOURCE_ASSESSMENT.md','CONTEXT_0.8.6_ICON_REGISTER.md'):
+              (docs/name).write_bytes((root/'Docs'/'Development'/name).read_bytes())
+          tests=stage/'Tests';tests.mkdir(parents=True,exist_ok=True)
+          for name in ('test_context_086.py','test_context_087.py','test_context_088.py','context_088_browser_acceptance.mjs','context_086_clustering.mjs','terrestrial_event_classification.mjs','test_satellite_omm.mjs'):
+              (tests/name).write_bytes((root/'Tests'/name).read_bytes())
+          live_report=dist/'live-provider-checks.json'
+          if live_report.is_file():
+              validation=stage/'Validation';validation.mkdir(parents=True,exist_ok=True);(validation/'live-provider-checks.json').write_bytes(live_report.read_bytes())
+          required=['index.html','app.js','server.py','VERSION.txt','START.bat','assets/context-map-icons.png','vendor/maplibre-gl.mjs','vendor/maplibre-gl-worker.mjs','vendor/satellite-js.js','README.md','BUILD_REPORT.md']
+          missing=[x for x in required if not (stage/x).is_file()]
+          if missing: raise SystemExit('Missing package files: '+', '.join(missing))
+          if (stage/'data').exists(): raise SystemExit('Local data directory must not be packaged.')
+          archive=dist/'Context-0.8.8.zip'
+          with ZipFile(archive,'w',ZIP_DEFLATED,compresslevel=9) as z:
+              for p in sorted(stage.rglob('*')):
+                  if p.is_file(): z.write(p,Path('Context_0.8.8')/p.relative_to(stage))
+          with ZipFile(archive) as z:
+              if z.testzip(): raise SystemExit('ZIP integrity check failed')
+              names=z.namelist()
+              if any('/data/' in x or x.endswith(('.db','.sqlite','.sqlite3','.pyc')) for x in names): raise SystemExit('Archive contains user data/runtime debris')
+          digest=hashlib.sha256(archive.read_bytes()).hexdigest()
+          (dist/'Context-0.8.8.sha256').write_text(f'{digest}  {archive.name}\\n',encoding='utf-8')
+          print('Archive bytes:',archive.stat().st_size);print('SHA-256:',digest)
+          PY
+      - name: Extract and launch package smoke test
+        run: |
+          python - <<'PY'
+          import json, subprocess, sys, tempfile, time, urllib.error, urllib.request
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive=Path('dist/Context-0.8.8.zip')
+          with tempfile.TemporaryDirectory(prefix='context-087-extract-') as temp:
+              with ZipFile(archive) as z:
+                  z.extractall(temp)
+              app=Path(temp)/'Context_0.8.8'
+              required=['index.html','app.js','server.py','VERSION.txt','START.bat','vendor/maplibre-gl.mjs','vendor/satellite-js.js']
+              missing=[name for name in required if not (app/name).is_file()]
+              if missing: raise SystemExit('Extracted package missing: '+', '.join(missing))
+              if (app/'data').exists(): raise SystemExit('Extracted package unexpectedly contains a data directory.')
+              if (app/'VERSION.txt').read_text(encoding='utf-8').strip()!='0.8.8': raise SystemExit('Extracted package version mismatch.')
+              process=subprocess.Popen([sys.executable,'server.py'],cwd=app,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+              try:
+                  deadline=time.time()+20
+                  health=None
+                  while time.time()<deadline:
+                      if process.poll() is not None:
+                          output=process.stdout.read().decode('utf-8','replace')
+                          raise SystemExit('Extracted server exited before health check: '+output[-4000:])
+                      try:
+                          with urllib.request.urlopen('http://127.0.0.1:8787/api/health',timeout=2) as response:
+                              health=json.loads(response.read().decode('utf-8'))
+                          break
+                      except Exception:
+                          time.sleep(.25)
+                  if not health or health.get('version')!='0.8.8':
+                      raise SystemExit('Extracted package did not return the expected 0.8.8 health response.')
+                  base='http://127.0.0.1:8787'
+                  def post_import(payload):
+                      request=urllib.request.Request(base+'/api/infrastructure-import',data=json.dumps(payload).encode('utf-8'),headers={'Content-Type':'application/json'},method='POST')
+                      try:
+                          with urllib.request.urlopen(request,timeout=5) as response:
+                              return response.status,json.loads(response.read().decode('utf-8'))
+                      except urllib.error.HTTPError as error:
+                          return error.code,json.loads(error.read().decode('utf-8'))
+                  def feature(identifier,name,resource,geometry):
+                      return {'type':'Feature','id':identifier,'properties':{'name':name,'content':resource},'geometry':geometry}
+                  common={'source':'CI fixture','licence':'CC BY 4.0','dataset_date':'2026-12-27'}
+                  storage1=feature('storage-1','Fixture Storage','crude oil',{'type':'Point','coordinates':[32.5,0.3]})
+                  status,first=post_import({**common,'layer':'energy-storage-facilities','geojson':{'type':'FeatureCollection','features':[storage1]}})
+                  if status!=201 or first.get('item',{}).get('feature_count')!=1 or first.get('item',{}).get('resource_tagged_count')!=1:
+                      raise SystemExit('Local infrastructure import smoke test failed on initial storage import: '+str(first))
+                  storage_update=feature('storage-1','Updated Fixture Storage','LNG',{'type':'Point','coordinates':[32.5,0.3]})
+                  status,second=post_import({**common,'layer':'energy-storage-facilities','geojson':{'type':'FeatureCollection','features':[storage_update]}})
+                  if status!=201 or second.get('item',{}).get('feature_count')!=1 or second.get('item',{}).get('updated_count')!=1:
+                      raise SystemExit('Local infrastructure merge did not update a matching ID: '+str(second))
+                  storage2=feature('storage-2','Second Fixture Storage','natural gas',{'type':'Point','coordinates':[32.6,0.4]})
+                  status,third=post_import({**common,'layer':'energy-storage-facilities','geojson':{'type':'FeatureCollection','features':[storage2]}})
+                  if status!=201 or third.get('item',{}).get('feature_count')!=2 or third.get('item',{}).get('added_count')!=1:
+                      raise SystemExit('Local infrastructure merge did not preserve and append records: '+str(third))
+                  with urllib.request.urlopen(base+'/api/infrastructure-import?layer=energy-storage-facilities',timeout=5) as response:
+                      stored=json.loads(response.read().decode('utf-8'))
+                  if len(stored.get('geojson',{}).get('features',[]))!=2 or stored['geojson']['features'][0].get('properties',{}).get('name')!='Updated Fixture Storage':
+                      raise SystemExit('Local infrastructure GET verification failed.')
+                  point_pipeline={**common,'layer':'energy-pipelines','geojson':{'type':'FeatureCollection','features':[feature('bad-pipeline','Point Pipeline','oil',{'type':'Point','coordinates':[32.5,0.3]})]}}
+                  status,rejected=post_import(point_pipeline)
+                  if status!=400:
+                      raise SystemExit('Pipeline layer accepted point geometry; expected rejection: '+str(rejected))
+                  line_pipeline={**common,'layer':'energy-pipelines','geojson':{'type':'FeatureCollection','features':[feature('pipeline-1','Fixture Pipeline','crude oil',{'type':'LineString','coordinates':[[32.5,0.3],[32.6,0.4]]})]}}
+                  status,accepted=post_import(line_pipeline)
+                  if status!=201 or accepted.get('item',{}).get('feature_count')!=1:
+                      raise SystemExit('Pipeline line-geometry import failed: '+str(accepted))
+                  print('Extracted package launched; health, local import, merge, storage-resource and line-only pipeline checks passed.')
+
+              finally:
+                  process.terminate()
+                  try: process.wait(timeout=5)
+                  except subprocess.TimeoutExpired: process.kill(); process.wait(timeout=5)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Context-0.8.8-release-candidate
+          path: |
+            dist/Context-0.8.8.zip
+            dist/Context-0.8.8.sha256
+            dist/Context_0.8.8/**
+          if-no-files-found: error
