@@ -873,7 +873,7 @@ function renderLayerControls(){
   check.addEventListener('change',()=>{onChange(check.checked);saveAndRefresh();});
   const glyph=document.createElement('span');glyph.className='layer-approved-icon';glyph.setAttribute('aria-hidden','true');if(key.startsWith('orbital-')&&icon==='satellite')glyph.classList.add('orbital-type-'+key.slice(8));
   const spriteId=approvedIconId(icon||key),spriteName=spriteId?.startsWith('ctx-approved-')?spriteId.slice('ctx-approved-'.length):'',spriteIndex=APPROVED_MAP_ICON_INDEX[spriteName];
-  if(Number.isInteger(spriteIndex))glyph.style.backgroundPosition='-'+(spriteIndex%5)*18+'px -'+Math.floor(spriteIndex/5)*18+'px';
+  if(Number.isInteger(spriteIndex))glyph.style.backgroundPosition='-'+(spriteIndex%5)*30+'px -'+Math.floor(spriteIndex/5)*30+'px';
   else if(icon&&icon.startsWith('terrestrial-')){const uri=terrestrialIconDataUri(icon);if(uri){glyph.style.backgroundImage='url("'+uri+'")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';}else glyph.hidden=true;}
   else if(icon==='spacecraft'){glyph.style.backgroundImage='url("'+spacecraftIconDataUri()+'")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';}
   else glyph.hidden=true;
