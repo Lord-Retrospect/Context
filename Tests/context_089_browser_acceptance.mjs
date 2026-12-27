@@ -22,7 +22,10 @@ try {
  assert.deepEqual(await page.locator("#events-time-filter option").allTextContents(),["One week","One month","One year"]);
  await page.locator("#events-time-filter").selectOption("365");assert.equal(await page.locator("#events-time-filter").inputValue(),"365");
  await page.locator('[data-view="overview"]').click();
- assert.equal(await page.locator("#conflict-group-mode").count(),1);\n assert.equal(await page.locator("#conflict-location-filter").count(),1);\n assert.equal(await page.locator("#conflict-type-filter").count(),1);\n assert.equal(await page.locator("#conflict-time-filter").count(),1);
+ assert.equal(await page.locator("#conflict-group-mode").count(),1);
+ assert.equal(await page.locator("#conflict-location-filter").count(),1);
+ assert.equal(await page.locator("#conflict-type-filter").count(),1);
+ assert.equal(await page.locator("#conflict-time-filter").count(),1);
  assert.equal(await page.locator("#map-control-popover").count(),1);
  assert.equal(await page.locator("#stream-conflicts").count(),1);
  assert.deepEqual(errors,[]);console.log(JSON.stringify({status:"passed",events:"unified workspace and filter controls",conflicts:"grouping control present",map:"English default and controls present",pageErrors:errors}));
