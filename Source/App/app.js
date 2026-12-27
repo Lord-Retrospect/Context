@@ -2162,7 +2162,7 @@ $('refresh-bitcoin-blocks')?.addEventListener('click',loadRecentBitcoinBlocks);
 
 (function startClock(){const update=()=>$('utc-clock').textContent='UTC '+new Date().toISOString().slice(11,19);update();setInterval(update,1000);setInterval(()=>{if(document.getElementById('view-finances')?.classList.contains('active'))loadRecentBitcoinBlocks();},90000);setInterval(()=>{if(document.getElementById('view-finances')?.classList.contains('active'))updateCryptoStatus();},5000);})();
 (async function init(){
-  setupSidebar();setupDashboardWorkspace();$('refresh-data-cache')?.addEventListener('click',refreshDataCache);updateCacheStatus();bindMapControls();renderLayerControls();initMap();updateTrackingControl();$('test-infrastructure-connections').addEventListener('click',testInfrastructureConnections);
+  setupSidebar();setupDashboardWorkspace();setupMapTabs();$('refresh-data-cache')?.addEventListener('click',refreshDataCache);updateCacheStatus();bindMapControls();renderLayerControls();initMap();updateTrackingControl();$('test-infrastructure-connections').addEventListener('click',testInfrastructureConnections);
   try{await getJSON('/api/health');}catch{notify('Context local server is not responding. Restart START.bat.');}
   await loadSources();await loadCountries();await loadSpaceStations();if(state.layerEnabled.satellite)await loadSatellites();loadSavedDomainQueries();
   loadCoreFeeds();loadConflicts();scheduleConflictRefresh();if(state.layerEnabled.aircraft)loadAircraft();
