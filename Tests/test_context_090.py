@@ -13,7 +13,7 @@ class Context090Acceptance(unittest.TestCase):
   cls.css=(APP/"styles.css").read_text(encoding="utf-8")
   cls.server=(APP/"server.py").read_text(encoding="utf-8")
  def test_version_and_infrastructure(self):
-  self.assertEqual((APP/"VERSION.txt").read_text().strip(),"0.9.0")
+  self.assertEqual((APP/"VERSION.txt").read_text().strip(),"0.9.1")
   self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=true",self.js)
   self.assertIn("filter:['in',['geometry-type'],['literal',['Point','MultiPoint']]]",self.js)
   self.assertIn("filter:['in',['geometry-type'],['literal',['LineString','MultiLineString']]]",self.js)
@@ -32,6 +32,21 @@ class Context090Acceptance(unittest.TestCase):
   self.assertIn('path == "/api/infrastructure"',self.server)
   keys=["ports-airports","ports-seaports","ports-border-crossings","energy-wind","energy-solar","energy-hydro","energy-bioenergy","energy-geothermal","energy-marine","energy-oil","energy-gas","energy-coal","energy-nuclear","energy-pipelines","energy-refineries","energy-substations","energy-lng-terminals","energy-storage-facilities","comms-data-centres","comms-telecom-towers","comms-submarine-cables","comms-cable-landing-stations","comms-internet-exchanges"]
   for key in keys:self.assertIn('"'+key+'"',self.server)
+ def test_infrastructure_091_routes_clustering_and_metadata(self):
+  self.assertIn('function infrastructureLineColorExpression',self.js)
+  self.assertIn("if(key==='comms-submarine-cables')return '#c8a64b'",self.js)
+  self.assertIn("'#36bd73'",self.js)
+  self.assertIn("'#ed9b42'",self.js)
+  self.assertIn('cluster:true,clusterRadius:54,clusterMaxZoom:8',self.js)
+  self.assertIn('getClusterExpansionZoom',self.js)
+  self.assertIn('function bindInfrastructureClicks()',self.js)
+  self.assertIn('Feedstock source',self.js)
+  self.assertIn('Connects',self.js)
+  self.assertIn('"submarine"="yes"',self.server)
+  self.assertIn('"telecom"="internet_exchange"',self.server)
+  self.assertIn('"industrial"="port"',self.server)
+  self.assertIn('"content"~"."',self.server)
+  self.assertNotIn('"telecom"="exchange"',self.server)
  def test_events_and_conflicts(self):
   self.assertIn('id="events-unified-stream"',self.html)
   for key in ["events-category-filter","events-time-filter","conflict-group-mode"]:self.assertIn('id="'+key+'"',self.html)
