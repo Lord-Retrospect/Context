@@ -50,6 +50,14 @@ PALETTE.write_text(
     f":root{{--brand-black:{brand_black};--bg:{brand_black}}}\n",
     encoding="utf-8"
 )
+index_path = ROOT / "index.html"
+index_html = index_path.read_text(encoding="utf-8")
+old_theme = '<meta name="theme-color" content="#080a08">'
+new_theme = f'<meta name="theme-color" content="{brand_black}">'
+if index_html.count(old_theme) == 1:
+    index_path.write_text(index_html.replace(old_theme, new_theme), encoding="utf-8")
+elif new_theme not in index_html:
+    raise SystemExit("Could not align the browser theme colour with the logo background.")
 with Image.open(OUTPUT) as result:
     alpha = result.getchannel("A")
     transparent = sum(1 for value in alpha.getdata() if value == 0)
