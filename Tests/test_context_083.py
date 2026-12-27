@@ -13,7 +13,7 @@ class Context083OrbitalAndDefaultsTests(unittest.TestCase):
         cls.css = (APP / "styles.css").read_text(encoding="utf-8")
 
     def test_release_identity(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.7")
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.8")
         self.assertIn("<title>Context 0.8.7 — OSINT</title>", self.html)
         self.assertIn('"version": "0.8.7"', self.server)
         self.assertIn("ContextLocal/0.8.7", self.server)
