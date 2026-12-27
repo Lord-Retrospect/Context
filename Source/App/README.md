@@ -1,8 +1,8 @@
-# Context 0.8.7 — OSINT
+# Context 0.8.8 — OSINT
 
 ## Windows launch
 1. Stop any running Context server before upgrading.
-2. Extract the complete Context_0.8.7 folder to a new directory.
+2. Extract the complete Context_0.8.8 folder to a new directory.
 3. Copy your existing installation's data directory into the new folder. Do not overwrite your existing SQLite database or other user data with package contents.
 4. Run START.bat.
 5. Keep the terminal open while using Context.
@@ -10,7 +10,7 @@
 
 The application continues to use http://127.0.0.1:8787. Keep the same Edge browser profile and origin.
 
-## 0.8.7 workspaces
+## 0.8.8 workspaces
 Navigation order: Situation Map, Domain Query, Commodities, Currency, Statistics, Events, News, Data. Workspace numbering has been removed. Events contains earthquake, natural-event and weather-alert reports. Conflict reports, event markers and map layers remain in Situation Map.
 
 ## Infrastructure layers and offline imports
@@ -32,4 +32,4 @@ Layer-group summaries contain disclosure headings only. Parent checkboxes are se
 Existing SQLite data, browser profile, localStorage, IndexedDB, saved layouts, map preferences, geographic caches, NASA imagery, terrain, bathymetry/depth/elevation and legacy deferred infrastructure records must be preserved. Do not clear site data or reset the database during an upgrade. Imported infrastructure files are local user data and must be copied forward with the installation's `data` directory.
 
 ## Validation
-See `Docs/Development/CONTEXT_0.8.7_BUILD_REPORT.md` for branch, commit, CI results, package checksum, limitations and user-acceptance status.
+See `Docs/Development/CONTEXT_0.8.8_BUILD_REPORT.md` for branch, commit, CI results, package checksum, limitations and user-acceptance status.
