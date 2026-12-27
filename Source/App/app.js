@@ -270,7 +270,7 @@ const LAYER_GROUPS=[
 const INFRA_GROUPS=[
  {title:'Ports',keys:['ports-airports','ports-seaports','ports-border-crossings']},
  {title:'Energy Infrastructure',groups:[
-  {title:'Renewable Energy',keys:['energy-wind','energy-solar','energy-hydro','energy-bioenergy','energy-geothermal','energy-marine']},
+  {title:'Renewable Energy',keys:['energy-wind','energy-solar','energy-hydro','energy-bioenergy','energy-geothermal']},
   {title:'Non-renewable Energy',keys:['energy-oil','energy-gas','energy-coal','energy-nuclear']},
   {title:'Energy Transfer Infrastructure',keys:['energy-pipelines','energy-refineries','energy-substations','energy-lng-terminals','energy-storage-facilities']}
  ]},
@@ -280,7 +280,7 @@ const INFRA_KEYS=new Set(INFRA_GROUPS.flatMap(group=>group.groups?group.groups.f
 const MVP_INFRASTRUCTURE_ENABLED=true;
 const INFRA_LABELS=Object.fromEntries([
  ['ports-airports','Airports'],['ports-seaports','Seaports'],['ports-border-crossings','Land Border Crossings'],
- ['energy-wind','Wind'],['energy-solar','Solar'],['energy-hydro','Hydro'],['energy-bioenergy','Bioenergy'],['energy-geothermal','Geothermal'],['energy-marine','Marine Energy'],
+ ['energy-wind','Wind'],['energy-solar','Solar'],['energy-hydro','Hydro'],['energy-bioenergy','Bioenergy'],['energy-geothermal','Geothermal'],
  ['energy-oil','Oil'],['energy-gas','Gas'],['energy-coal','Coal'],['energy-nuclear','Nuclear'],
  ['energy-pipelines','Pipelines'],['energy-refineries','Refineries'],['energy-substations','Substations'],['energy-lng-terminals','LNG Terminals'],['energy-storage-facilities','Storage Facilities'],
  ['comms-data-centres','Data Centers'],['comms-telecom-towers','Telecom Towers'],['comms-submarine-cables','Submarine Cables'],['comms-cable-landing-stations','Cable Landing Stations'],['comms-internet-exchanges','Internet Exchange Points']
@@ -721,8 +721,44 @@ function setMapOverlay(overlay){
  notify(overlay==='none'?'Map overlays disabled.':overlay==='terrain'?'Terrain shading overlay enabled.':'GEBCO depth/elevation overlay enabled.');
 }
 const INFRA_GLYPHS={airports:'✈',seaports:'⚓','power-plants':'⚡','power-lines':'⌁',substations:'▦',renewables:'☼',pipelines:'◆','oil-facilities':'▤','fuel-stations':'⛽','submarine-cables':'≋','cable-landings':'⚓','fibre-networks':'⌁','internet-exchanges':'⇄','data-centres':'▣','telecom-sites':'⌖','ports-airports':'✈','ports-seaports':'⚓','ports-border-crossings':'⇄','energy-wind':'✦','energy-solar':'☼','energy-hydro':'≈','energy-bioenergy':'♻','energy-geothermal':'♨','energy-marine':'≋','energy-oil':'▤','energy-gas':'◉','energy-coal':'◆','energy-nuclear':'☢','energy-refineries':'⚗','energy-substations':'▦','energy-lng-terminals':'◈','energy-storage-facilities':'▣','comms-data-centres':'▣','comms-telecom-towers':'⌖','comms-cable-landing-stations':'⚓','comms-internet-exchanges':'⇄'};
-function ensureInfraGlyph(key,color){const m=state.map.instance;if(!mapStyleReady(m))return;const aliases={'energy-oil':'energy-oil-fields','energy-gas':'energy-gas-fields','energy-coal':'energy-coal-mines'};const sprite=aliases[key]||key,id='ctx-approved-'+sprite,source=`infra-${key}`,layer=`${source}-symbol`;registerApprovedMapIcons().then(()=>{if(!m||!mapStyleReady(m)||!m.hasImage(id)||!m.getSource(source))return;if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:['in',['geometry-type'],['literal',['Point','MultiPoint']]],layout:{'icon-image':id,'icon-size':['interpolate',['linear'],['zoom'],1,.78,5,1.0,10,1.35,16,1.7],'icon-allow-overlap':true,'icon-ignore-placement':true}});m.setLayoutProperty(layer,'visibility',state.layerEnabled[key]?'visible':'none');const point=`${source}-point`;if(m.getLayer(point))m.setLayoutProperty(point,'visibility','none');}).catch(error=>console.warn('Infrastructure catalogue icon registration failed',key,error));}
-function addInfrastructureLayers(key,fc,replace=true){const m=state.map.instance;if(!mapStyleReady(m))return;state.infrastructure[key]=fc;const sourceId=`infra-${key}`;if(m.getSource(sourceId)){if(replace)m.getSource(sourceId).setData(fc);}else m.addSource(sourceId,{type:'geojson',data:fc,cluster:false});const color=state.layerColors[key]||'#c8a64b',opacity=Number(state.layerOpacity[key]??.85);const lineId=`${sourceId}-line`,pointId=`${sourceId}-point`,fillId=`${sourceId}-fill`;if(!m.getLayer(lineId))m.addLayer({id:lineId,type:'line',source:sourceId,filter:['in',['geometry-type'],['literal',['LineString','MultiLineString']]],paint:{'line-color':color,'line-opacity':opacity,'line-width':['interpolate',['linear'],['zoom'],4,1.2,10,3.5,16,5.5]}});else{m.setPaintProperty(lineId,'line-color',color);m.setPaintProperty(lineId,'line-opacity',opacity);}if(!m.getLayer(fillId))m.addLayer({id:fillId,type:'fill',source:sourceId,filter:['in',['geometry-type'],['literal',['Polygon','MultiPolygon']]],paint:{'fill-color':color,'fill-opacity':opacity*.28,'fill-outline-color':color}});else{m.setPaintProperty(fillId,'fill-color',color);m.setPaintProperty(fillId,'fill-opacity',opacity*.28);}if(!m.getLayer(pointId))m.addLayer({id:pointId,type:'circle',source:sourceId,filter:['in',['geometry-type'],['literal',['Point','MultiPoint']]],paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,3,12,6,16,9],'circle-color':color,'circle-stroke-color':'#10150f','circle-stroke-width':1.5,'circle-opacity':opacity}});else{m.setPaintProperty(pointId,'circle-color',color);m.setPaintProperty(pointId,'circle-opacity',opacity);}const visibility=state.layerEnabled[key]?'visible':'none';for(const id of[lineId,pointId,fillId])if(m.getLayer(id))m.setLayoutProperty(id,'visibility',visibility);ensureInfraGlyph(key,color);const symbolId=`${sourceId}-symbol`;if(m.getLayer(symbolId))m.setLayoutProperty(symbolId,'visibility',visibility);}
+function ensureInfraGlyph(key,color){
+ const m=state.map.instance;if(!mapStyleReady(m))return;
+ const aliases={'energy-oil':'energy-oil-fields','energy-gas':'energy-gas-fields','energy-coal':'energy-coal-mines'};
+ const sprite=aliases[key]||key,id='ctx-approved-'+sprite,source=`infra-${key}`,layer=`${source}-symbol`;
+ registerApprovedMapIcons().then(()=>{
+  if(!m||!mapStyleReady(m)||!m.hasImage(id)||!m.getSource(source))return;
+  if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']]],layout:{'icon-image':id,'icon-size':['interpolate',['linear'],['zoom'],1,1.014,5,1.30,10,1.755,16,2.21],'icon-allow-overlap':true,'icon-ignore-placement':true}});
+  m.setLayoutProperty(layer,'visibility',state.layerEnabled[key]?'visible':'none');
+  const point=`${source}-point`;if(m.getLayer(point))m.setLayoutProperty(point,'visibility','none');
+ }).catch(error=>console.warn('Infrastructure catalogue icon registration failed',key,error));
+}
+function infrastructureLineColorExpression(key){
+ if(key==='comms-submarine-cables')return '#c8a64b';
+ if(key!=='energy-pipelines')return state.layerColors[key]||'#c8a64b';
+ const status=['downcase',['to-string',['coalesce',['get','asset_status'],['get','operational_status'],['get','pipeline_status'],['get','status'],'']]];
+ return ['case',
+  ['in',status,['literal',['operational','active','in_service','in service','functional','open']]],'#36bd73',
+  ['any',['in',status,['literal',['damaged','out_of_service','out of service','disused','abandoned','under_construction','under construction','construction','inactive','proposed','planned']]],['==',['get','disused'],'yes'],['==',['get','abandoned'],'yes'],['==',['get','construction'],'yes']],'#ed9b42',
+  '#a7aa9e'
+ ];
+}
+function addInfrastructureLayers(key,fc,replace=true){
+ const m=state.map.instance;if(!mapStyleReady(m))return;state.infrastructure[key]=fc;
+ const sourceId=`infra-${key}`,color=state.layerColors[key]||'#c8a64b',opacity=Number(state.layerOpacity[key]??.85);
+ if(m.getSource(sourceId)){if(replace)m.getSource(sourceId).setData(fc);}
+ else m.addSource(sourceId,{type:'geojson',data:fc,cluster:true,clusterRadius:54,clusterMaxZoom:8});
+ const lineId=`${sourceId}-line`,pointId=`${sourceId}-point`,fillId=`${sourceId}-fill`,clusterId=`${sourceId}-clusters`,clusterCountId=`${sourceId}-cluster-count`;
+ if(!m.getLayer(lineId))m.addLayer({id:lineId,type:'line',source:sourceId,filter:['in',['geometry-type'],['literal',['LineString','MultiLineString']]],paint:{'line-color':infrastructureLineColorExpression(key),'line-opacity':opacity,'line-width':['interpolate',['linear'],['zoom'],2,1.8,6,2.8,10,4.5,16,6.5]}});
+ else{m.setPaintProperty(lineId,'line-color',infrastructureLineColorExpression(key));m.setPaintProperty(lineId,'line-opacity',opacity);}
+ if(!m.getLayer(fillId))m.addLayer({id:fillId,type:'fill',source:sourceId,filter:['in',['geometry-type'],['literal',['Polygon','MultiPolygon']]],paint:{'fill-color':color,'fill-opacity':opacity*.28,'fill-outline-color':color}});
+ else{m.setPaintProperty(fillId,'fill-color',color);m.setPaintProperty(fillId,'fill-opacity',opacity*.28);}
+ if(!m.getLayer(pointId))m.addLayer({id:pointId,type:'circle',source:sourceId,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']]],paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,4,12,8,16,11],'circle-color':color,'circle-stroke-color':'#10150f','circle-stroke-width':1.8,'circle-opacity':opacity}});
+ if(!m.getLayer(clusterId))m.addLayer({id:clusterId,type:'circle',source:sourceId,filter:['has','point_count'],paint:{'circle-color':'#c8a64b','circle-opacity':.94,'circle-stroke-color':'#11150f','circle-stroke-width':2,'circle-radius':['step',['get','point_count'],15,10,19,50,24,200,30]}});
+ if(!m.getLayer(clusterCountId))m.addLayer({id:clusterCountId,type:'symbol',source:sourceId,filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':12,'text-allow-overlap':true},paint:{'text-color':'#11150f'}});
+ const visibility=state.layerEnabled[key]?'visible':'none';for(const id of[lineId,pointId,fillId,clusterId,clusterCountId])if(m.getLayer(id))m.setLayoutProperty(id,'visibility',visibility);
+ ensureInfraGlyph(key,color);
+ const symbolId=`${sourceId}-symbol`;if(m.getLayer(symbolId))m.setLayoutProperty(symbolId,'visibility',visibility);
+}
 function infrastructureTileFor(center){
  const lonStep=18,latStep=12;const west=Math.floor((center.lon+180)/lonStep)*lonStep-180;const south=Math.floor((center.lat+90)/latStep)*latStep-90;
  return {west,south,east:Math.min(180,west+lonStep),north:Math.min(85,south+latStep)};
@@ -852,11 +888,11 @@ async function loadInfrastructure(key,force=false,allowDisabled=false){
  return !result.failedCurrent?.some(x=>x.startsWith(key+':'));
 }
 function refreshInfrastructureVisibility(key){
- if(!MVP_INFRASTRUCTURE_ENABLED&&INFRA_KEYS.has(key)){const map=state.map.instance,sourceId='infra-'+key;if(map?.isStyleLoaded())for(const suffix of['line','point','fill','symbol']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');}return;}
+ if(!MVP_INFRASTRUCTURE_ENABLED&&INFRA_KEYS.has(key)){const map=state.map.instance,sourceId='infra-'+key;if(map?.isStyleLoaded())for(const suffix of['line','point','fill','symbol','clusters','cluster-count']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');}return;}
  const map=state.map.instance;
  if(map?.isStyleLoaded()){
   const sourceId='infra-'+key;
-  for(const suffix of['line','point','fill','symbol']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');}
+  for(const suffix of['line','point','fill','symbol','clusters','cluster-count']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');}
  }
  // Data acquisition is independent of style readiness. A user may enable a layer
  // while MapLibre is still applying a style; the bounded scheduler must still queue it.
@@ -1439,9 +1475,31 @@ function bindMapControls(){
  $('refresh-events').addEventListener('click',async()=>{await loadCoreFeeds();await loadConflicts(true);renderEventStream();});$('refresh-events-page')?.addEventListener('click',async()=>{await loadCoreFeeds();renderEventStream();});$('events-category-filter')?.addEventListener('change',renderEventsWorkspace);$('events-time-filter')?.addEventListener('change',renderEventsWorkspace);$('conflict-group-mode')?.addEventListener('change',renderConflictRecords);$('infra-import-submit')?.addEventListener('click',importInfrastructureDataset);$('weather-at-centre').addEventListener('click',loadWeatherAtCenter);
 }
 function toggleTerrain(force){setMapOverlay(force===false?'none':'terrain');}
-function renderLayerPopup(props,layer){const storedResource=props.content||props.storage_resource||props.resource||props.commodity||props.product||(layer==='energy-storage-facilities'?props.substance:null);const lines=[['Name',props.name],['Operator',props.operator],['Owner',props.owner],['Brand',props.brand],['Network',props.network],['Voltage',props.voltage],['Substance',props.substance],['Stored resource',storedResource],['Reference',props.ref]].filter(x=>x[1]);const legacyLookup=!String(layer||'').startsWith('comms-')&&!String(layer||'').startsWith('energy-')&&!String(layer||'').startsWith('ports-');const html=`<div class="infra-popup"><b>${escapeHTML(props.name||layer)}</b>${lines.map(([k,v])=>`<div><span>${k}</span><b>${escapeHTML(v)}</b></div>`).join('')}<small>Source: ${escapeHTML(props.source||'Imported public dataset')} · ${escapeHTML(props.osm_type||'feature')} ${escapeHTML(props.osm_id||'')}</small>${legacyLookup&&props.name?`<button class="peeringdb-popup-search" data-facility="${escapeAttr(props.name)}">LOOK UP NETWORK PRESENCE</button>`:''}</div>`;const popup=new maplibregl.Popup({closeButton:true,maxWidth:'320px'}).setLngLat(state.map.lastPopupLngLat||[state.map.lon,state.map.lat]).setHTML(html).addTo(state.map.instance);popup.on('open',()=>{popup.getElement().querySelector('.peeringdb-popup-search')?.addEventListener('click',()=>searchPeeringDb(props.name));});}
-async function searchPeeringDb(name){notify(`Searching PeeringDB for ${name}…`);try{const d=await getJSON(`/api/peeringdb?name=${encodeURIComponent(name)}`);if(!d.items?.length){notify('No public PeeringDB facility record matched this name.');return;}const text=d.items.map(x=>`${x.name} · ${x.city||''}, ${x.country||''}\n${(x.networks||[]).map(n=>`${n.name||'Network'} (AS${n.asn||'?'})`).join(', ')||'No public network presences listed'}`).join('\n\n');alert(text);}catch(e){notify(`PeeringDB lookup unavailable: ${e.message}`);}}
-function bindInfrastructureClicks(){const m=state.map.instance;if(!m)return;m.on('click',e=>{const ids=[...INFRA_KEYS].flatMap(k=>[`infra-${k}-line`,`infra-${k}-point`,`infra-${k}-fill`]).filter(id=>m.getLayer(id));if(!ids.length)return;const f=m.queryRenderedFeatures(e.point,{layers:ids})[0];if(!f)return;state.map.lastPopupLngLat=e.lngLat.toArray();renderLayerPopup(f.properties||{},f.properties?.layer||'Infrastructure feature');});}
+function renderLayerPopup(props,layer){
+ const fields=[
+  ['Asset / cable / pipeline',props.name],['Category',props.layer||layer],['Operator',props.operator],['Owner',props.owner],['Co-owners',props.owners],
+  ['Status',props.asset_status||props.operational_status||props.pipeline_status||props.status],
+  ['Stored resource',props.content||props.storage_resource||props.resource||props.commodity||props.product||props.substance],
+  ['Feedstock source',props.feedstock_source||props.feedstock||props.source_of_supply],['Substance',props.substance],
+  ['Connects',props.connects||props.endpoints||props.landing_points],['From',props.from||props.start||props.origin],['To',props.to||props.end||props.destination],
+  ['Length',props.length||props.length_km],['Capacity',props.capacity],['Ready for service',props.rfs||props.ready_for_service],
+  ['Start year',props.start_year],['Voltage',props.voltage],['Reference',props.ref],['Website',props.website],
+  ['Dataset',props.dataset],['Dataset date',props.dataset_date],['Licence',props.licence],['Source',props.source||'OpenStreetMap']
+ ].filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1]).trim()!=='');
+ const html=`<div class="infra-popup"><b>${escapeHTML(props.name||props.ref||INFRA_LABELS[layer]||layer||'Infrastructure asset')}</b>${fields.map(([k,v])=>`<div><span>${escapeHTML(k)}</span><b>${escapeHTML(v)}</b></div>`).join('')}<small>Geometry: ${escapeHTML(props.geometry_type||'map feature')} · ${escapeHTML(props.osm_type||'dataset')} ${escapeHTML(props.osm_id||props.id||'')}</small></div>`;
+ new maplibregl.Popup({closeButton:true,maxWidth:'360px'}).setLngLat(state.map.lastPopupLngLat||[state.map.lon,state.map.lat]).setHTML(html).addTo(state.map.instance);
+}
+function bindInfrastructureClicks(){
+ const m=state.map.instance;if(!m||m.__contextInfrastructureClicksBound)return;m.__contextInfrastructureClicksBound=true;
+ m.on('click',e=>{
+  const clusterLayers=[...INFRA_KEYS].map(k=>`infra-${k}-clusters`).filter(id=>m.getLayer(id));
+  const cluster=m.queryRenderedFeatures(e.point,{layers:clusterLayers})[0];
+  if(cluster){const source=m.getSource(cluster.layer.source);if(source?.getClusterExpansionZoom){source.getClusterExpansionZoom(cluster.properties.cluster_id,(error,zoom)=>{if(!error)m.easeTo({center:cluster.geometry.coordinates,zoom:Math.min(zoom,15)});});}return;}
+  const ids=[...INFRA_KEYS].flatMap(k=>[`infra-${k}-line`,`infra-${k}-point`,`infra-${k}-fill`,`infra-${k}-symbol`]).filter(id=>m.getLayer(id));
+  if(!ids.length)return;const f=m.queryRenderedFeatures(e.point,{layers:ids})[0];if(!f)return;
+  state.map.lastPopupLngLat=e.lngLat.toArray();renderLayerPopup({...f.properties,geometry_type:f.geometry?.type},f.properties?.layer||String(f.layer?.source||'').replace(/^infra-/,''));
+ });
+}
 // ---------- Data feeds ----------
 function normalise(kind, result) { state.feeds[kind] = Array.isArray(result.items) ? result.items : []; return result; }
 function eventTitle(item) {
