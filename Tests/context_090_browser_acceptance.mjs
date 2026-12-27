@@ -20,6 +20,7 @@ try {
  await page.locator("#map-layer-groups input[data-layer-key='ports-airports']").check({force:true});
  await page.waitForFunction(()=>window.__contextMap?.getLayer("infra-ports-airports-line")&&window.__contextMap?.getLayer("infra-ports-airports-point")&&window.__contextMap?.getLayer("infra-ports-airports-fill"),{timeout:15000});
  assert.equal(await page.locator("#map-layer-groups label[data-layer-key='ports-airports'] .layer-approved-icon").count(),1);
+ await page.locator("#toggle-map-controls").click();
  const controlStyle=await page.locator("#map-control-popover").evaluate(el=>({overflowX:getComputedStyle(el).overflowX,width:el.getBoundingClientRect().width,scrollWidth:el.scrollWidth}));
  assert.equal(controlStyle.overflowX,"hidden");assert.ok(controlStyle.width>=360);assert.ok(controlStyle.scrollWidth<=controlStyle.width+2);
  const markerStyle=await page.locator("#map-layer-groups label[data-layer-key='ports-airports'] .layer-approved-icon").evaluate(el=>({width:getComputedStyle(el).width,height:getComputedStyle(el).height}));
