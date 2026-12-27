@@ -97,10 +97,11 @@ class Context086AcceptanceTests(unittest.TestCase):
         self.assertIn('"id":"space-station"', self.js)
         self.assertIn('"id":"spacecraft"', self.js)
 
-    def test_infrastructure_acquisition_remains_disabled_and_cache_preserved(self):
-        self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=false", self.js)
-        self.assertIn("Preserve legacy deferred cache records; 0.8.8 layers use local file imports only.", self.js)
+    def test_infrastructure_acquisition_is_enabled_and_cache_preserved(self):
+        self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=true", self.js)
         self.assertIn("preserveDeferredInfrastructureCache", self.js)
+        self.assertIn("function scheduleInfrastructurePrefetch", self.js)
+        self.assertIn("function loadInfrastructureTile", self.js)
         self.assertNotIn("indexedDB.deleteDatabase", self.js)
         self.assertNotIn("localStorage.clear(", self.js)
         self.assertNotIn("LOCAL.clear(", self.js)

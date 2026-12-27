@@ -124,7 +124,7 @@ class Context060AcceptanceTests(unittest.TestCase):
         infra_block = self.js[infra_start:infra_end]
         self.assertIn("Energy Infrastructure", infra_block)
         self.assertIn("Comms Infrastructure", infra_block)
-        self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=false", self.js)
+        self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=true", self.js)
         self.assertIn("async function preserveDeferredInfrastructureCache()", self.js)
         self.assertNotIn("store.delete(key)", self.js)
         self.assertIn("context.0.7.1.infrastructure-cache-preserved", self.js)
