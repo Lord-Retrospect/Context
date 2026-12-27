@@ -39,6 +39,6 @@ const cases = [
 for (const [item, expected] of cases) {
   assert.equal(classify(item), expected, JSON.stringify(item));
 }
-assert.ok(source.includes("ctx-terrestrial-sea-lake-ice"));
+assert.ok(source.includes("ctx-approved-event-sea-lake-ice"));
 assert.ok(source.includes('fill="#ed4b55"'));
 console.log(JSON.stringify({status:"passed",cases:cases.length,categoryOrder:"14 canonical categories"}));
