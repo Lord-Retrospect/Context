@@ -1214,7 +1214,7 @@ INFRA_LAYER_TAGS = {
     "comms-data-centres": ('nwr', '"telecom"="data_center"'), "comms-telecom-towers": ('nwr', '"man_made"="communications_tower"'),
     "comms-submarine-cables": ('way', '"communication:line"~".+"'),
     "comms-cable-landing-stations": ('nwr', '"telecom"="cable_landing_station"'),
-    "comms-internet-exchanges": ('nwr', '"telecom"="exchange"'),
+    "comms-internet-exchanges": ('nwr', '"telecom"="internet_exchange"'),
 }
 
 
