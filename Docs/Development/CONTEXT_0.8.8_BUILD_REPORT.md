@@ -20,8 +20,6 @@
 - Added an independent orbital icon fallback if the existing icon atlas cannot be used.
 
 ## Automated validation evidence
-GitHub Actions run: [52064370755](https://github.com/Lord-Retrospect/Context/actions/runs/52064370755)
-
 - Edge browser acceptance: passed.
 - Chromium browser acceptance: passed.
 - JavaScript syntax and focused checks: passed.
@@ -34,9 +32,7 @@ GitHub Actions run: [52064370755](https://github.com/Lord-Retrospect/Context/act
 The live-provider checks were small availability/schema checks only. They did not perform a global geographic infrastructure sync or inspect the user's cache. The four archived checks are World Bank indicators that the provider reports as deleted or archived; they are not counted as successful.
 
 ## Candidate package
-- Archive: `Context-0.8.8.zip`
-- Size: 1,244,823 bytes
-- SHA-256: `aaf659f53429f05f627976e42e8bc582d382baaa78c8697c61811fa1d65e93cd`
+The validation workflow produces `Context-0.8.8.zip` and a matching `.sha256` sidecar. The authoritative archive size and checksum are supplied alongside the downloadable artifact rather than embedded here, avoiding a self-referential archive digest.
 
 ## Known limitations and outstanding work
 - The replacement logo and new icon catalogue were supplied in the conversation but their binary files have not been committed to the repository. Existing packaged assets are retained to avoid broken references. The logo/icon replacement is **not included** in this candidate.
