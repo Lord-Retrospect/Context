@@ -1521,7 +1521,13 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     elif layer == "energy-lng-terminals":
         selectors = f'nwr["industrial"="lng_terminal"]({bbox_text});nwr["man_made"="storage_tank"]["content"~"^(LNG|liquefied natural gas)$"]({bbox_text});'
     elif layer == "energy-storage-facilities":
-        selectors = f'nwr["man_made"="storage_tank"]({bbox_text});nwr["industrial"="storage"]({bbox_text});'
+        selectors = f'nwr["man_made"="storage_tank"]({bbox_text});nwr["industrial"="storage"]({bbox_text});nwr["storage"="oil"]({bbox_text});nwr["storage"="gas"]({bbox_text});nwr["storage"="LNG"]({bbox_text});nwr["industrial"="tank_farm"]({bbox_text});'
+    elif layer == "comms-data-centres":
+        selectors = f'nwr["telecom"="data_center"]({bbox_text});nwr["building"="data_center"]({bbox_text});nwr["man_made"="data_centre"]({bbox_text});'
+    elif layer == "comms-telecom-towers":
+        selectors = f'nwr["man_made"="communications_tower"]({bbox_text});nwr["man_made"="mast"]["communication:mobile_phone"]({bbox_text});'
+    elif layer == "comms-internet-exchanges":
+        selectors = f'nwr["telecom"="exchange"]({bbox_text});nwr["internet_exchange"="yes"]({bbox_text});'
     elif layer == "comms-cable-landing-stations":
         selectors = f'nwr["telecom"="cable_landing_station"]({bbox_text});'
     else:
@@ -1586,7 +1592,7 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     features = []
     for element in elements:
         tags = element.get("tags") or {}
-        props = {k: tags.get(k) for k in ("name", "operator", "brand", "owner", "network", "ref", "manufacturer", "voltage", "frequency", "cables", "usage", "substance", "location", "wikidata", "website", "route", "telecom", "communication:line", "power", "generator:source", "industrial", "amenity", "aeroway", "railway", "highway") if tags.get(k)}
+        props = {k: tags.get(k) for k in ("name", "operator", "brand", "owner", "network", "ref", "manufacturer", "voltage", "frequency", "cables", "usage", "substance", "content", "resource", "storage", "location", "wikidata", "website", "route", "telecom", "communication:line", "power", "generator:source", "plant:source", "industrial", "amenity", "aeroway", "railway", "highway", "man_made", "building", "internet_exchange") if tags.get(k)}
         props.update({"osm_type": element.get("type"), "osm_id": element.get("id"), "layer": layer})
         if element.get("type") == "node" and "lat" in element and "lon" in element:
             geom = {"type": "Point", "coordinates": [element["lon"], element["lat"]]}
