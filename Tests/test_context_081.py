@@ -12,7 +12,7 @@ def check(name, condition):
 check("server reports Context 0.8.9", '"version": "0.8.9"' in SERVER)
 check("page title identifies Context 0.8.9", "Context 0.8.9" in HTML)
 check("approved icon atlas is retained", ASSET.exists() and ASSET.stat().st_size > 1000)
-check("event layer controls map to approved icon atlas", "layer-approved-icon" in APP and "earthquake:7" in APP and "'natural-event':11" in APP and "'conflict-event':6" in APP and "'weather-alert':12" in APP)
+check("event and infrastructure categories map to approved icon atlas", "layer-approved-icon" in APP and "const APPROVED_MAP_ICON_NAMES=" in APP and all(name in APP for name in ["earthquake","flood","wildfire","conflict","event-snow","energy-storage-facilities","ports-seaports","comms-data-centres"]))
 check("aircraft classes expose individual icon controls", "['commercial','Commercial','commercial']" in APP and "['private','Private','private']" in APP and "key:'aircraft-military'" in APP and "key:'aircraft-unknown'" in APP)
 check("orbital subtypes expose nested independent categories", "key:'orbital-stations'" in APP and "key:'orbital-spacecraft'" in APP and "key:'orbital-satellites'" in APP and "SATELLITE_TYPE_ROWS" in APP and "Weather / Earth Observation" in APP)
 check("icon sprite uses exact project asset", "background-image:url('/assets/context-map-icons.png')" in CSS)
