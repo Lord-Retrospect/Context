@@ -265,9 +265,8 @@ const LAYER_GROUPS=[
  {title:'Terrestrial Events',items:TERRESTRIAL_LAYERS.map(x=>[x.key,x.label])},
  {title:'Aerospace',items:[['aircraft','Aircraft'],['satellite','Tracked Orbital Objects']]}
 ];
-// The 0.8.7 infrastructure catalogue is exposed through local file imports only.
-// 0.8.7 infrastructure layers are populated only from user-imported public files.
-// Runtime third-party infrastructure APIs remain disabled.
+// Context 0.8.8 infrastructure layers use bounded public Overpass acquisition and local imports.
+// Provider limits and geographic coverage remain variable; no paid API is required.
 const INFRA_GROUPS=[
  {title:'Ports',keys:['ports-airports','ports-seaports','ports-border-crossings']},
  {title:'Energy Infrastructure',groups:[
@@ -783,8 +782,8 @@ async function loadInfrastructureImports(){
 }
 async function restoreInfrastructureCache(){
  await loadInfrastructureImports();
- // Preserve legacy deferred cache records; 0.8.7 layers use local file imports only.
- if(!MVP_INFRASTRUCTURE_ENABLED){try{await preserveDeferredInfrastructureCache();console.info('Deferred infrastructure cache records preserved; acquisition remains disabled.');}catch(error){console.error('Deferred infrastructure cache preservation failed:',error);notify('Could not preserve deferred infrastructure cache state. See diagnostics.');}await updateCacheStatus();return;}
+ // Rehydrate previously deferred infrastructure caches; do not discard cached records.
+ if(!MVP_INFRASTRUCTURE_ENABLED){try{await preserveDeferredInfrastructureCache();console.info('Infrastructure acquisition is disabled; existing cache records remain preserved.');}catch(error){console.error('Deferred infrastructure cache preservation failed:',error);notify('Could not preserve deferred infrastructure cache state. See diagnostics.');}await updateCacheStatus();return;}
  const records=await cacheAll(),groups={};for(const record of records){if(!String(record.key||'').startsWith('infra:')||!record.value?.geojson)continue;const parts=record.key.split(':');const key=parts[1],tileKey=parts.slice(2).join(':');if(!INFRA_KEYS.has(key))continue;(groups[key]??=[]).push({tileKey,fc:record.value.geojson,savedAt:record.savedAt||0});}
  for(const [key,rows] of Object.entries(groups)){state.infraTileCache[key]={};for(const row of rows)state.infraTileCache[key][row.tileKey]=row.fc;const byId=new Map();for(const row of rows)for(const f of row.fc.features||[]){const p=f.properties||{};byId.set(`${p.osm_type||''}:${p.osm_id||JSON.stringify(f.geometry).slice(0,120)}`,f);}state.infrastructure[key]={type:'FeatureCollection',features:[...byId.values()]};if(state.layerEnabled[key]&&state.map.loaded)addInfrastructureLayers(key,state.infrastructure[key]);}
  await updateCacheStatus();
