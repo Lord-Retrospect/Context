@@ -1198,7 +1198,7 @@ INFRA_LAYER_TAGS = {
     "pipelines": ('way', '"man_made"="pipeline"'), "oil-facilities": ('nwr', '"industrial"~"^(oil|petroleum|gas)$"'),
     "fuel-stations": ('nwr', '"amenity"="fuel"'), "submarine-cables": ('way', '"communication:line"~".+"'),
     "cable-landings": ('nwr', '"telecom"="cable_landing_station"'), "fibre-networks": ('way', '"telecom"="line"'),
-    "internet-exchanges": ('nwr', '"telecom"="exchange"'), "data-centres": ('nwr', '"telecom"="data_center"'),
+    "internet-exchanges": ('nwr', '"telecom"="internet_exchange"'), "data-centres": ('nwr', '"telecom"="data_center"'),
     "telecom-sites": ('nwr', '"man_made"="communications_tower"'),
     # 0.9.0 taxonomy.
     "ports-airports": ('nwr', '"aeroway"~"^(aerodrome|heliport|airstrip)$"'),
