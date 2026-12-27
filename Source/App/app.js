@@ -282,10 +282,10 @@ const INFRA_LABELS=Object.fromEntries([
  ['ports-airports','Airports'],['ports-seaports','Seaports'],['ports-border-crossings','Land Border Crossings'],
  ['energy-wind','Wind'],['energy-solar','Solar'],['energy-hydro','Hydro'],['energy-bioenergy','Bioenergy'],['energy-geothermal','Geothermal'],
  ['energy-oil','Oil'],['energy-gas','Gas'],['energy-coal','Coal'],['energy-nuclear','Nuclear'],
- ['energy-pipelines','Pipelines'],['energy-refineries','Refineries'],['energy-substations','Substations'],['energy-lng-terminals','LNG Terminals'],['energy-storage-facilities','Storage Facilities'],
+ ['energy-pipelines','Gas Pipelines'],['energy-refineries','Refineries'],['energy-substations','Substations'],['energy-lng-terminals','LNG Terminals'],['energy-storage-facilities','Storage Facilities'],
  ['comms-data-centres','Data Centers'],['comms-telecom-towers','Telecom Towers'],['comms-submarine-cables','Submarine Cables'],['comms-cable-landing-stations','Cable Landing Stations'],['comms-internet-exchanges','Internet Exchange Points']
 ]);
-for(const key of INFRA_KEYS){if(state.layerEnabled[key]===undefined)state.layerEnabled[key]=savedLayerEnabled[key]??false;}
+for(const key of INFRA_KEYS){if(state.layerEnabled[key]===undefined)state.layerEnabled[key]=savedLayerEnabled[key]??false;}state.layerEnabled['energy-marine']=false;
 const LAYER_LABELS={...INFRA_LABELS,...Object.fromEntries(LAYER_GROUPS.flatMap(g=>g.items))};
 const MAP_ATTR='© OpenStreetMap contributors · OpenFreeMap · NASA GIBS · GEBCO 2026';
 function persistMapSettings(){LOCAL.setItem('context.layerEnabled',JSON.stringify(state.layerEnabled));LOCAL.setItem('context.layerColors',JSON.stringify(state.layerColors));LOCAL.setItem('context.layerOpacity',JSON.stringify(state.layerOpacity));LOCAL.setItem('context.circles',JSON.stringify(state.circles));}
@@ -1197,7 +1197,7 @@ async function runInfrastructurePrefetchOnce(requestedLayers){
  }
  let total=tasks.length,done=0,success=0,cursor=0;const queue=tasks.slice(),failed=[],attemptedKeys=new Set();
  updateSyncProgress(0,total,'Preparing selected-layer synchronisation',startedAt,retained+' cached checks retained · '+cooldown+' checks deferred · '+total+' requests queued across '+active.length+' enabled layers.',stats);
- const workers=Array.from({length:2},async()=>{
+ const workers=Array.from({length:1},async()=>{
   while(cursor<queue.length){
    const task=queue[cursor++],key=task.key,tile=task.tile,tileKey=task.tileKey,id=key+':'+tileKey;
    if(!state.layerEnabled[key]){done++;stats[key].done++;attemptedKeys.add(id);updateSyncProgress(done,total,'Layer disabled',startedAt,'Skipped '+id+' because the layer was disabled during synchronisation.',stats);continue;}
