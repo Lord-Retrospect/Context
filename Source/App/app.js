@@ -397,7 +397,7 @@ function registerApprovedMapIcons(){
    try{
     const canvas=document.createElement('canvas');canvas.width=120;canvas.height=288;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
     const names=APPROVED_MAP_ICON_NAMES;
-    names.forEach((name,index)=>{const pixels=ctx.getImageData((index%5)*32,Math.floor(index/5)*32,32,32);const id='ctx-approved-'+name;if(!m.hasImage(id))m.addImage(id,{width:32,height:32,data:pixels.data},{pixelRatio:1});window.__contextIconDiagnostics.added.push(id);});window.__contextIconDiagnostics.status='individual-icons-added';
+    names.forEach((name,index)=>{const pixels=ctx.getImageData((index%5)*24,Math.floor(index/5)*24,24,24);const id='ctx-approved-'+name;if(!m.hasImage(id))m.addImage(id,{width:24,height:24,data:pixels.data},{pixelRatio:1});window.__contextIconDiagnostics.added.push(id);});window.__contextIconDiagnostics.status='individual-icons-added';
     window.__contextIconDiagnostics.status='complete';resolve(true);
    }catch(error){window.__contextIconDiagnostics.status='failed';window.__contextIconDiagnostics.error=error?.stack||String(error);console.warn('Approved icon atlas registration failed',error);resolve(false);}
   };image.onerror=event=>{window.__contextIconDiagnostics.status='image-error';approvedMapIconAtlasPromise=null;const detail={asset:'/assets/context-map-icons.png',stage:'atlas-image-load',error:event?.message||'Atlas image failed to load'};(window.__contextIconDiagnostics.failures||(window.__contextIconDiagnostics.failures=[])).push(detail);console.warn('Approved icon atlas could not be loaded; fallback markers remain active.',detail);resolve(false);};image.src='/assets/context-map-icons.png';
