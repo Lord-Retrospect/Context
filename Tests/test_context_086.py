@@ -52,7 +52,7 @@ class Context086AcceptanceTests(unittest.TestCase):
         self.assertNotIn("aircraftMilitaryBomber:2", atlas)
         self.assertNotIn("aircraftMilitaryFighter:2", atlas)
         self.assertNotIn("aircraftMilitaryDrone:2", atlas)
-        self.assertIn("return'ctx-'+kind", self.js)
+        self.assertIn("function approvedIconId(kind)", self.js)
         self.assertIn("registerSvgMarkerIcon(id,kind,svgIcon(kind,color,0))", self.js)
         self.assertIn('"id":"aircraft-military"', self.js)
         self.assertIn('"icon":"ctx-approved-military"', self.js)
