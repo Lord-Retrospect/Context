@@ -15,11 +15,11 @@ class Context086AcceptanceTests(unittest.TestCase):
         cls.start = (APP / "START.bat").read_text(encoding="utf-8")
 
     def test_release_identity(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.7")
-        self.assertIn("<title>Context 0.8.7 — OSINT</title>", self.html)
-        self.assertIn('"version": "0.8.7"', self.server)
-        self.assertIn("ContextLocal/0.8.7", self.server)
-        self.assertIn("Context 0.8.7 OSINT", self.start)
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.8")
+        self.assertIn("<title>Context 0.8.8 — OSINT</title>", self.html)
+        self.assertIn('"version": "0.8.8"', self.server)
+        self.assertIn("ContextLocal/0.8.8", self.server)
+        self.assertIn("Context 0.8.8 OSINT", self.start)
 
     def test_global_activity_default_is_dominant_and_preserves_custom_layout(self):
         self.assertIn("<h2>Global Activity</h2>", self.html)
@@ -99,7 +99,7 @@ class Context086AcceptanceTests(unittest.TestCase):
 
     def test_infrastructure_acquisition_remains_disabled_and_cache_preserved(self):
         self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=false", self.js)
-        self.assertIn("Preserve legacy deferred cache records; 0.8.7 layers use local file imports only.", self.js)
+        self.assertIn("Preserve legacy deferred cache records; 0.8.8 layers use local file imports only.", self.js)
         self.assertIn("preserveDeferredInfrastructureCache", self.js)
         self.assertNotIn("indexedDB.deleteDatabase", self.js)
         self.assertNotIn("localStorage.clear(", self.js)
