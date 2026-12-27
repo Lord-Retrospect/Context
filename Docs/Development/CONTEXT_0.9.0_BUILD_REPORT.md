@@ -98,4 +98,40 @@ Version 0.9.0 is a validation candidate only. The development branch is `context
 - Python acceptance checks verify the generated PNG is RGBA with transparent pixels, the generated palette exists and the logo sizing rules are present.
 - Browser acceptance checks verify both logo images load at the expected dimensions and the CSS brand-black and base background values match.
 - The new image-generation step requires Pillow in CI and runs before both browser validation and packaging.
-- Results for this supplemental scope remain pending until the new workflow run completes. No claim of final validation is made in this report.
+- ## Validation results — completed
+
+The following validation completed successfully in GitHub Actions run [52097195072](https://github.com/Lord-Retrospect/Context/actions/runs/52097195072), against implementation commit `3e9ea176c2f02c50fb72f2c5a490884bca91f1c1`.
+
+| Validation | Result |
+|---|---|
+| Edge browser acceptance | Passed |
+| Chromium browser acceptance | Passed |
+| Python regression suite | 131 passed |
+| Focused static acceptance | Passed |
+| JavaScript syntax checks | Passed |
+| MapLibre infrastructure layer fixture | Passed |
+| Logo transparency and palette checks | Passed |
+| Language persistence across map-style changes | Passed |
+| Package ZIP integrity | Passed |
+| Extracted package launch and health check | Passed |
+| Infrastructure import/merge and line-only pipeline checks | Passed |
+
+### Live-provider smoke checks
+- 38 checks passed.
+- 4 World Bank indicator checks were classified as archived/unavailable, not passed:
+  - `WLD EN.ATM.CO2E.PC`
+  - `WLD EG.USE.COMM.KT.OE`
+  - `UGA EN.ATM.CO2E.PC`
+  - `UGA EG.USE.COMM.KT.OE`
+- Scope was limited to small provider availability/schema checks. No full geographic infrastructure sync and no user cache access were performed.
+
+### Candidate package
+- Archive: `Context-0.9.0.zip`
+- Size: 1,291,804 bytes
+- SHA-256: `df34d1981d7d77e4a09bb8ed9982bc74deeb430d4399807dd48db14040cf9be0`
+- Archive test: passed; 47 entries; expected root folder and required assets present; no user data directory included.
+- The workflow extracted the package, launched the local server, verified the 0.9.0 health response, and passed local infrastructure import, merge, storage-resource and line-only pipeline checks.
+
+The validation evidence establishes the automated candidate checks. It does not establish live geographic coverage for every port, energy or communications layer. Provider coverage and OSM tagging vary. User acceptance remains pending.
+
+The final documentation update is being included in the packaged candidate; its own workflow run will provide the final branch-head validation record.
