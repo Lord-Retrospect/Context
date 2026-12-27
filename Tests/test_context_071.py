@@ -12,9 +12,9 @@ class Context071CorrectiveBuildTests(unittest.TestCase):
         cls.server = (APP / "server.py").read_text(encoding="utf-8")
 
     def test_release_identity_and_approved_asset(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.7")
-        self.assertIn("<title>Context 0.8.7 — OSINT</title>", self.html)
-        self.assertIn('"version": "0.8.7"', self.server)
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.8")
+        self.assertIn("<title>Context 0.8.8 — OSINT</title>", self.html)
+        self.assertIn('"version": "0.8.8"', self.server)
         self.assertTrue((APP / "assets" / "context-map-icons.png").is_file())
 
     def test_approved_icon_artwork_and_icon_only_individual_markers(self):
