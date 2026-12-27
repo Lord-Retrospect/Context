@@ -20,6 +20,8 @@ class Context090Acceptance(unittest.TestCase):
   self.assertNotIn("filter:['in',['geometry-type'],'Point','MultiPoint']",self.js)
   self.assertIn("icon:key,checked:!!state.layerEnabled[key]",self.js)
   self.assertIn("[...INFRA_KEYS].filter(k=>state.layerEnabled[k]).length",self.js)
+  self.assertIn("1,.72,3,.88,6,1.08,10,1.32,15,1.55",self.js)
+  self.assertIn("1,.68,4,.82,8,.96,12,1.10,16,1.22",self.js)
   self.assertIn("(spriteIndex%5)*30",self.js)
   self.assertIn("backgroundSize='30px 30px'",self.js)
   self.assertIn("grid-template-columns:minmax(0,1fr)",self.css)
