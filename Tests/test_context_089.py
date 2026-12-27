@@ -32,9 +32,12 @@ class Context089Acceptance(unittest.TestCase):
   self.assertIn('option value="temperature-cold"',self.html)
  def test_layout_and_preservation(self):
   self.assertIn("applyMapLanguageWhenReady",self.js)
-  self.assertIn("context-logo-new.webp",self.html)
+  self.assertIn("context-logo-outline.png",self.html)
+  self.assertIn("context-logo-new.webp",(APP/"tools"/"prepare_brand_assets.py").read_text(encoding="utf-8"))
   logo=(APP/"assets"/"context-logo-new.webp").read_bytes()
   self.assertTrue(logo.startswith(b"RIFF") and logo[8:12]==b"WEBP")
+  self.assertTrue((APP/"assets"/"brand-palette.css").is_file())
+  self.assertTrue((APP/"assets"/"context-logo-outline.png").is_file())
   atlas=(APP/"assets"/"context-map-icons.png").read_bytes()
   self.assertEqual(atlas[:8],b"\x89PNG\r\n\x1a\n")
   self.assertEqual(struct.unpack(">II",atlas[16:24]),(120,288))
