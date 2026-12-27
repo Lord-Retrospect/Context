@@ -149,4 +149,4 @@ Preserve all accepted existing functionality.
 - Consolidated Events into one filtered stream and added newest-first conflict records, location grouping and first-seen notifications.
 - Unified dark Context styling for selection detail panels.
 - Replacement logo and map icon catalogue remain pending binary asset integration; existing assets are retained in this candidate.
-- Validation and user acceptance pending.
+- Automated validation passed in run 52064370755; user acceptance pending. Replacement logo and icon catalogue remain outstanding.
