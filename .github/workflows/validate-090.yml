@@ -22,6 +22,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Prepare transparent brand assets
+        run: |
+          python -m pip install Pillow
+          python Source/App/tools/prepare_brand_assets.py
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -60,6 +64,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Prepare transparent brand assets
+        run: |
+          python -m pip install Pillow
+          python Source/App/tools/prepare_brand_assets.py
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -115,7 +123,7 @@ jobs:
           live_report=dist/'live-provider-checks.json'
           if live_report.is_file():
               validation=stage/'Validation';validation.mkdir(parents=True,exist_ok=True);(validation/'live-provider-checks.json').write_bytes(live_report.read_bytes())
-          required=['index.html','app.js','server.py','VERSION.txt','START.bat','assets/context-map-icons.png','assets/context-logo-new.webp','vendor/maplibre-gl.mjs','vendor/maplibre-gl-worker.mjs','vendor/satellite-js.js','README.md','BUILD_REPORT.md']
+          required=['index.html','app.js','server.py','VERSION.txt','START.bat','assets/context-map-icons.png','assets/context-logo-new.webp','assets/context-logo-outline.png','assets/brand-palette.css','vendor/maplibre-gl.mjs','vendor/maplibre-gl-worker.mjs','vendor/satellite-js.js','README.md','BUILD_REPORT.md']
           missing=[x for x in required if not (stage/x).is_file()]
           if missing: raise SystemExit('Missing package files: '+', '.join(missing))
           if (stage/'data').exists(): raise SystemExit('Local data directory must not be packaged.')
