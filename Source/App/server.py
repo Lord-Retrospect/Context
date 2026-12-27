@@ -1208,9 +1208,9 @@ INFRA_LAYER_TAGS = {
     "energy-geothermal": ('nwr', '"generator:source"="geothermal"'),
     "energy-oil": ('nwr', '"man_made"="petroleum_well"'), "energy-gas": ('nwr', '"man_made"="petroleum_well"'),
     "energy-coal": ('nwr', '"resource"="coal"'), "energy-nuclear": ('nwr', '"plant:source"="nuclear"'),
-    "energy-pipelines": ('way', '"man_made"="pipeline"["substance"~"^(gas|natural_gas)$"]'), "energy-refineries": ('nwr', '"industrial"="refinery"'),
+    "energy-pipelines": ('way', '"man_made"="pipeline"'), "energy-refineries": ('nwr', '"industrial"="refinery"'),
     "energy-substations": ('nwr', '"power"="substation"'), "energy-lng-terminals": ('nwr', '"industrial"="lng_terminal"'),
-    "energy-storage-facilities": ('nwr', '"man_made"="storage_tank"["content"~"."]'),
+    "energy-storage-facilities": ('nwr', '"man_made"="storage_tank"'),
     "comms-data-centres": ('nwr', '"telecom"="data_center"'), "comms-telecom-towers": ('nwr', '"man_made"="communications_tower"'),
     "comms-submarine-cables": ('way', '"communication:line"~".+"'),
     "comms-cable-landing-stations": ('nwr', '"telecom"="cable_landing_station"'),
@@ -1505,8 +1505,8 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
         selectors = f'nwr["industrial"="port"]({bbox_text});nwr["landuse"="port"]({bbox_text});nwr["harbour"~"."]({bbox_text});nwr["seamark:type"="harbour"]({bbox_text});'
     elif layer == "ports-border-crossings":
         selectors = f'nwr["barrier"="border_control"]({bbox_text});'
-    elif layer in {"energy-wind","energy-solar","energy-hydro","energy-bioenergy","energy-geothermal","energy-marine"}:
-        source = {"energy-wind":"wind","energy-solar":"solar","energy-hydro":"hydro","energy-bioenergy":"biomass|biogas","energy-geothermal":"geothermal","energy-marine":"tidal|wave"}[layer]
+    elif layer in {"energy-wind","energy-solar","energy-hydro","energy-bioenergy","energy-geothermal"}:
+        source = {"energy-wind":"wind","energy-solar":"solar","energy-hydro":"hydro","energy-bioenergy":"biomass|biogas","energy-geothermal":"geothermal"}[layer]
         selectors = f'nwr["power"~"^(plant|generator)$"]["generator:source"~"^({source})$"]({bbox_text});nwr["power"="plant"]["plant:source"~"^({source})$"]({bbox_text});'
     elif layer == "energy-oil":
         selectors = f'nwr["man_made"="petroleum_well"]["resource"="oil"]({bbox_text});nwr["industrial"="oil"]({bbox_text});'
@@ -1516,6 +1516,8 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
         selectors = f'nwr["resource"="coal"]({bbox_text});nwr["landuse"="quarry"]["resource"="coal"]({bbox_text});'
     elif layer == "energy-nuclear":
         selectors = f'nwr["power"="plant"]["plant:source"="nuclear"]({bbox_text});nwr["power"="generator"]["generator:source"="nuclear"]({bbox_text});'
+    elif layer == "energy-pipelines":
+        selectors = f'way["man_made"="pipeline"]["substance"~"^(gas|natural_gas)$"]({bbox_text});way["man_made"="pipeline"]["content"~"^(gas|natural gas)$"]({bbox_text});'
     elif layer == "energy-refineries":
         selectors = f'nwr["industrial"="refinery"]({bbox_text});nwr["man_made"="works"]["product"~"petroleum|oil"]({bbox_text});'
     elif layer == "energy-lng-terminals":
