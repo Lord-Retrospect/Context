@@ -1208,7 +1208,7 @@ async function runInfrastructurePrefetch(requestedLayers=null){
  return infrastructureSyncPromise;
 }
 async function refreshDataCache(){
- const btn=$('refresh-data-cache');if(!MVP_INFRASTRUCTURE_ENABLED){notify('Infrastructure acquisition is excluded from the 0.6 core MVP. Non-infrastructure caches are retained; no Overpass requests were sent.');await updateCacheStatus();return;}if(btn)btn.disabled=true;
+ const btn=$('refresh-data-cache');if(!MVP_INFRASTRUCTURE_ENABLED){notify('Infrastructure acquisition is disabled in this build. Existing infrastructure cache records are retained.');await updateCacheStatus();return;}if(btn)btn.disabled=true;
  try{const result=await runInfrastructurePrefetch();const message='Visible map: '+result.tiles+' geographic tiles · '+result.success+'/'+result.total+' successful/retained · '+result.retained+' cached without redownload.';
   notify(result.failed.length?message+' '+result.failed.length+' incomplete checks remain.':message);
  }catch(error){notify('Synchronisation interrupted: '+error.message+'. Existing cached data was retained.');}
