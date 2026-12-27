@@ -11,9 +11,9 @@ Context is a locally operated OSINT (Open-Source Intelligence) and situational-a
 - Statistics: Country-level and global indicators presented through charts and summaries.
 - Events: Earthquake, natural-event and weather-alert reporting.
 - News: Aggregated news for monitoring and situational awareness.
-- Data: Access to collected datasets, local-cache diagnostics and offline infrastructure imports.
+- Data: Access to collected datasets, local-cache diagnostics, infrastructure synchronisation and local imports.
 
-Ports, Energy Infrastructure and Comms Infrastructure layers are available through locally imported public datasets. The 0.8.7 infrastructure import path does not call third-party runtime APIs; downloaded files remain local and are not bundled with the application.
+Ports, Energy Infrastructure and Comms Infrastructure layers support bounded public OpenStreetMap/Overpass acquisition for the visible map viewport, as well as local GeoJSON/CSV imports. No paid API key or subscription is required. Public-provider rate limits, OSM tagging quality and geographic coverage vary; the application does not download a complete global infrastructure inventory.
 
 ## Operating principles
 

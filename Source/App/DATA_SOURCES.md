@@ -1,4 +1,4 @@
-# Context 0.8.7 — data-source register
+# Context 0.8.8 — data-source register
 
 | Source | Use | Access and conditions |
 |---|---|---|
@@ -22,8 +22,8 @@
 | Blockstream Esplora | Recent confirmed Bitcoin blocks and block details | Public endpoints; no key; fair-use limits and source attribution. |
 | Frankfurter v2 | FX and precious-metal reference rates | Public, no key; retain attribution and per-observation date. |
 | EIA bulk downloads | Daily energy commodity data | No API key; only explicitly daily, monetary price series whose EIA metadata do not identify third-party copyright are included. |
-| Overpass public instances | Legacy infrastructure retrieval retained in code for compatibility | Disabled for the 0.8.7 infrastructure layers. No new infrastructure-layer requests are sent to Overpass. |
-| PeeringDB / RIPE RIS Live | Existing network/BGP enrichment features | Public services and APIs; these are not used to populate the new 0.8.7 Comms Infrastructure layers. |
+| Overpass public instances | Legacy infrastructure retrieval retained in code for compatibility | Bounded visible-viewport acquisition for the approved 0.8.8 infrastructure layers. Shared public instances impose rate limits; OSM attribution and ODbL obligations apply. |
+| PeeringDB / RIPE RIS Live | Existing network/BGP enrichment features | Public services and APIs; these are not the configured primary source for the 0.8.8 Comms Infrastructure layers. |
 | IANA RDAP bootstrap / authoritative registry RDAP | Domain registration | Public domain registration data; query appropriate authoritative registry. |
 | IPWho | Approximate IP/network geolocation | Public free-use limits; an IP location is not confirmed physical location. |
 
@@ -75,31 +75,38 @@ Infrastructure data remains keyed by category and geographic tile. A synchronisa
 - **Frankfurter:** Currency catalogue responses are validated for ISO currency codes and measured by response bytes. Provider errors include status and a bounded response excerpt; a built-in currency list remains available if the catalogue is unavailable. Exchange/reference-rate requests remain read-only.
 
 
-## 0.8.7 infrastructure layers — offline file import
+## 0.8.8 infrastructure layers — bounded public acquisition and local imports
 
-The 0.8.7 Ports, Energy Infrastructure and Comms Infrastructure layers are populated only from files imported locally by the user. The new import path does not call third-party infrastructure APIs, does not require API keys, and does not use paid data subscriptions. Existing unrelated Context APIs and feeds are unchanged.
+The 0.8.8 Ports, Energy Infrastructure and Comms Infrastructure layers use bounded OpenStreetMap/Overpass queries for the visible map viewport. Sync Now requests only enabled layers and the geographic tiles intersecting the current viewport. It does not issue a world-scale query or download a complete global inventory. Public Overpass instances are shared community resources; rate limits, cooldowns, provider outages and incomplete mapping are expected constraints.
 
-| Source | Intended layers | Download/access | Conditions |
-|---|---|---|---|
-| Global Energy Monitor | Wind, Solar, Hydro, Bioenergy, Geothermal, Oil, Gas, Coal, Nuclear, Pipelines, LNG Terminals | Public CSV/XLSX tracker downloads: https://globalenergymonitor.org/download-data | Generally CC BY 4.0; inspect each tracker and underlying dataset. Some solar data carries CC BY-NC terms. |
-| Geofabrik / OpenStreetMap | Airports, seaports, land border crossings, refineries, substations, storage facilities, data centres, telecom towers, submarine cables, cable landing stations, internet exchange points | Free regional OSM extracts: https://download.geofabrik.de/ | ODbL 1.0; attribution and share-alike obligations. Coverage varies by region and feature type. |
-| OurAirports | Airports and airfields | Public CSV downloads: https://ourairports.com/data/ | Public-domain data; credit appreciated. |
+The approved categories are:
+- Ports: Airports/Airfields, Seaports/Harbours, Land Border Crossings.
+- Renewable Energy: Wind, Solar, Hydro, Bioenergy, Geothermal and Marine Energy.
+- Non-renewable Energy: Oil, Gas, Coal and Nuclear.
+- Energy Transfer: Pipelines, Refineries, Substations, LNG Terminals and Storage Facilities.
+- Comms: Data Centres, Telecom Towers, Submarine Cables, Cable Landing Stations and Internet Exchange Points.
 
-Import accepts GeoJSON FeatureCollection/Feature and CSV with recognised latitude/longitude columns or WKT Point/LineString geometry. Source and licence are mandatory import metadata; dataset date is optional. Invalid coordinates, unsupported geometries and oversized uploads are rejected. Point-only CSV data is not rendered as a pipeline or submarine-cable route. The import system records the feature count and geometry types but does not certify source accuracy, completeness or licensing.
+The server maps these 23 layer identifiers to explicit OSM tag selectors. The queries distinguish energy extraction assets from power-generation facilities where OSM tagging permits. Pipelines and submarine cables require line geometry; they must not be rendered as point-only records. Submarine cable selection is restricted to underwater/undersea or submarine-cable classifications to avoid treating ordinary terrestrial fibre as submarine routes.
 
-Imported datasets are stored under `Source/App/data/infrastructure-imports`. This directory is local user data and is excluded from distributable ZIP files. Copy the installation's data directory during upgrades to preserve imported datasets. No imported dataset is bundled with the application, and an empty layer remains empty until data is imported.
+OpenStreetMap coverage is not uniform. Some energy facilities are sparsely tagged or lack reliable resource/source attributes. A zero-result response means no matching records were returned for the requested viewport and query; it does not prove that no facility exists. Data Centres, telecom towers, cable landing stations and Internet Exchange Points are also incomplete and country-dependent.
 
-## 0.8.7 coverage and classification caveats
+Global Energy Monitor, Geofabrik/OSM extracts and OurAirports remain suitable free supplementary datasets for local import. GEM tracker licensing is dataset-specific; some sources may carry non-commercial restrictions. OSM extracts are ODbL. OurAirports data is public domain. Users must check each dataset's licence and retain source attribution before import. No paid API, API key or subscription is introduced.
 
-- Airport and airfield records may include different classes of aerodrome; airstrips are included only when explicitly classified by the source.
-- Seaport records must not treat every pier as a seaport or major harbour.
-- Border-control facilities must be checked to avoid classifying airport immigration controls as land border crossings.
+The import path accepts GeoJSON FeatureCollection/Feature and CSV with recognised latitude/longitude columns or WKT Point/LineString geometry. Source and licence are mandatory import metadata; dataset date is optional. Invalid coordinates, unsupported geometries and oversized uploads are rejected. Point-only CSV data is not rendered as a pipeline or submarine-cable route. The import system records feature counts and geometry types but does not certify source accuracy, completeness or licensing.
+
+Imported datasets are stored under `Source/App/data/infrastructure-imports`. This directory is local user data and is excluded from distributable ZIP files. Copy the installation's data directory during upgrades to preserve imported datasets. No imported dataset is bundled with the application.
+
+## 0.8.8 coverage and classification caveats
+
+- Airports and airfields include aerodrome, heliport and airstrip classifications where explicitly tagged.
+- Seaport selection excludes generic piers; harbour/port tags are used as the qualifying signal.
+- Land border crossings use border-control classifications; airport immigration controls should not be assumed to be land crossings.
 - Energy extraction facilities and generation plants are distinct asset types.
-- Storage resource is displayed only where the source explicitly records it.
-- Pipeline and submarine cable geometry must be a line geometry. Cable routes must be identified as submarine rather than terrestrial fibre.
-- Data Center, Telecom Tower and Internet Exchange Point coverage in OSM is incomplete and country-dependent.
-- Marine energy currently has no complete global public tracker identified; imported records may be sparse.
-- The import UI is a local file-ingestion mechanism, not a data downloader. Users must retrieve the file from the source and verify its licence before importing.
+- Oil and gas wells are classified by explicit resource tagging where available; ambiguous wells should not be silently assigned to oil.
+- Storage resource type is displayed only where the source records it.
+- Pipelines and submarine cables are line features. Cable routes must be identified as submarine rather than terrestrial fibre.
+- Marine energy and some specialist energy categories may be sparse in OSM; local public datasets can supplement them.
+- The import UI remains available when a public provider is unavailable or has insufficient coverage.
 
 
 ### Local import merging and validation
