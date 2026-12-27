@@ -1509,7 +1509,7 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
         source = {"energy-wind":"wind","energy-solar":"solar","energy-hydro":"hydro","energy-bioenergy":"biomass|biogas","energy-geothermal":"geothermal","energy-marine":"tidal|wave"}[layer]
         selectors = f'nwr["power"~"^(plant|generator)$"]["generator:source"~"^({source})$"]({bbox_text});nwr["power"="plant"]["plant:source"~"^({source})$"]({bbox_text});'
     elif layer == "energy-oil":
-        selectors = f'nwr["man_made"="petroleum_well"]({bbox_text});nwr["industrial"="oil"]({bbox_text});'
+        selectors = f'nwr["man_made"="petroleum_well"]["resource"="oil"]({bbox_text});nwr["industrial"="oil"]({bbox_text});'
     elif layer == "energy-gas":
         selectors = f'nwr["man_made"="petroleum_well"]["resource"="gas"]({bbox_text});nwr["industrial"="gas"]({bbox_text});'
     elif layer == "energy-coal":
