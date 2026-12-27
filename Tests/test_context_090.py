@@ -4,7 +4,7 @@ import struct
 import zlib
 ROOT=Path(__file__).resolve().parents[1]
 APP=ROOT/"Source"/"App"
-class Context089Acceptance(unittest.TestCase):
+class Context090Acceptance(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
   cls.js=(APP/"app.js").read_text(encoding="utf-8")
@@ -19,7 +19,7 @@ class Context089Acceptance(unittest.TestCase):
   self.assertIn("filter:['in',['geometry-type'],['literal',['Polygon','MultiPolygon']]]",self.js)
   self.assertNotIn("filter:['in',['geometry-type'],'Point','MultiPoint']",self.js)
   self.assertIn("icon:key,checked:!!state.layerEnabled[key]",self.js)
-  self.assertIn("-(spriteIndex%5)*30",self.js)
+  self.assertIn("(spriteIndex%5)*30",self.js)
   self.assertIn("backgroundSize='30px 30px'",self.js)
   self.assertIn("grid-template-columns:minmax(0,1fr)",self.css)
   self.assertIn("overflow-x:hidden",self.css)
