@@ -36,9 +36,9 @@ OSM completeness varies. A valid empty response does not prove an asset is absen
 - The Edge acceptance job was moved from windows-latest to ubuntu-24.04 and now installs Microsoft Edge through Playwright. The separate package job still runs Chromium acceptance. This change retains both browser-engine checks while avoiding dependence on a Windows runner.
 
 ## CI execution blocker — 2026-12-27
-- 0.9.1 workflow run 52103132098 failed twice (attempts 1 and 2); run 52103309849 also failed.
+- 0.9.1 workflow run 52103132098 failed twice (attempts 1 and 2); runs 52103309849, 52103378894 and 52103415271 also failed before executing steps.
 - The failed edge-browser jobs were marked complete within approximately 2–3 seconds, with runner_id=0, no runner name, and an empty steps array. The package job was skipped.
-- The same immediate failure occurred after changing the Edge job from Windows to Ubuntu. This rules out a Windows-only runner label as the explanation.
+- The same immediate failure occurred after changing the Edge job from Windows to Ubuntu; the latest run 52103415271 also had runner_id=0 and no steps. This rules out a Windows-only runner label as the explanation.
 - GitHub's available connector does not expose the failure annotation or a job log for these pre-runner failures. The exact GitHub-side cause therefore remains unverified; no application test is shown as having run in these attempts.
 - The known-good 0.9.0 workflow run 52097691658 did execute both jobs and completed successfully. This is evidence that the repository's prior Actions pipeline worked, not evidence that 0.9.1 has passed.
 - No 0.9.1 Python, Node, Edge, Chromium, live-provider, package-integrity or extracted-launch result is claimed from the failed runs. The package job has not started and no 0.9.1 artifact exists.
