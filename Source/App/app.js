@@ -1491,6 +1491,7 @@ function renderLayerPopup(props,layer){
  const html=`<div class="infra-popup"><b>${escapeHTML(props.name||props.ref||INFRA_LABELS[layer]||layer||'Infrastructure asset')}</b>${fields.map(([k,v])=>`<div><span>${escapeHTML(k)}</span><b>${escapeHTML(v)}</b></div>`).join('')}<small>Geometry: ${escapeHTML(props.geometry_type||'map feature')} · ${escapeHTML(props.osm_type||'dataset')} ${escapeHTML(props.osm_id||props.id||'')}</small></div>`;
  new maplibregl.Popup({closeButton:true,maxWidth:'360px'}).setLngLat(state.map.lastPopupLngLat||[state.map.lon,state.map.lat]).setHTML(html).addTo(state.map.instance);
 }
+async function searchPeeringDb(name){notify(`Searching PeeringDB for ${name}…`);try{const d=await getJSON(`/api/peeringdb?name=${encodeURIComponent(name)}`);if(!d.items?.length){notify('No public PeeringDB facility record matched this name.');return;}const text=d.items.map(x=>`${x.name} · ${x.city||''}, ${x.country||''}\\n${(x.networks||[]).map(n=>`${n.name||'Network'} (AS${n.asn||'?'})`).join(', ')||'No public network presences listed'}`).join('\\n\\n');alert(text);}catch(e){notify(`PeeringDB lookup unavailable: ${e.message}`);}}
 function bindInfrastructureClicks(){
  const m=state.map.instance;if(!m||m.__contextInfrastructureClicksBound)return;m.__contextInfrastructureClicksBound=true;
  m.on('click',e=>{
