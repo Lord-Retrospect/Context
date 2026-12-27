@@ -737,8 +737,8 @@ function infrastructureLineColorExpression(key){
  if(key!=='energy-pipelines')return state.layerColors[key]||'#c8a64b';
  const status=['downcase',['to-string',['coalesce',['get','asset_status'],['get','operational_status'],['get','pipeline_status'],['get','status'],'']]];
  return ['case',
-  ['in',status,['literal',['operational','active','in_service','in service','functional','open']]],'#36bd73',
-  ['any',['in',status,['literal',['damaged','out_of_service','out of service','disused','abandoned','under_construction','under construction','construction','inactive','proposed','planned']]],['==',['get','disused'],'yes'],['==',['get','abandoned'],'yes'],['==',['get','construction'],'yes']],'#ed9b42',
+  ['in',status,['literal',['operational','operating','active','in_service','in service','functional','open']]],'#36bd73',
+  ['any',['in',status,['literal',['damaged','out_of_service','out of service','disused','abandoned','under_construction','under construction','construction','inactive','proposed','planned','cancelled','shelved','mothballed','retired']]],['==',['get','disused'],'yes'],['==',['get','abandoned'],'yes'],['==',['get','construction'],'yes']],'#ed9b42',
   '#a7aa9e'
  ];
 }
