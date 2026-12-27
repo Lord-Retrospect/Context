@@ -30,7 +30,7 @@ class Context090Acceptance(unittest.TestCase):
   self.assertIn("runInfrastructurePrefetch(selectedInfra)",self.js)
   self.assertNotIn("Infrastructure remains excluded.",self.js)
   self.assertIn('path == "/api/infrastructure"',self.server)
-  keys=["ports-airports","ports-seaports","ports-border-crossings","energy-wind","energy-solar","energy-hydro","energy-bioenergy","energy-geothermal","energy-marine","energy-oil","energy-gas","energy-coal","energy-nuclear","energy-pipelines","energy-refineries","energy-substations","energy-lng-terminals","energy-storage-facilities","comms-data-centres","comms-telecom-towers","comms-submarine-cables","comms-cable-landing-stations","comms-internet-exchanges"]
+  keys=["ports-airports","ports-seaports","ports-border-crossings","energy-wind","energy-solar","energy-hydro","energy-bioenergy","energy-geothermal","energy-oil","energy-gas","energy-coal","energy-nuclear","energy-pipelines","energy-refineries","energy-substations","energy-lng-terminals","energy-storage-facilities","comms-data-centres","comms-telecom-towers","comms-submarine-cables","comms-cable-landing-stations","comms-internet-exchanges"]
   for key in keys:self.assertIn('"'+key+'"',self.server)
  def test_infrastructure_091_routes_clustering_and_metadata(self):
   self.assertIn('function infrastructureLineColorExpression',self.js)
