@@ -49,8 +49,6 @@ jobs:
         run: |
           node Tests/context_088_browser_acceptance.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node Tests/context_088_browser_acceptance.mjs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         env:
           CONTEXT_BROWSER_CHANNEL: msedge
   validate-package:
