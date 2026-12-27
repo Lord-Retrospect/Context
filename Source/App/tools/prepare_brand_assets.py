@@ -1,7 +1,6 @@
 from pathlib import Path
 from statistics import median
 from PIL import Image
-import math
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets"
@@ -48,7 +47,7 @@ image = image.crop(bounds)
 image.save(OUTPUT, format="PNG", optimize=True)
 brand_black = "#{:02x}{:02x}{:02x}".format(*background)
 PALETTE.write_text(
-    f":root{{--brand-black:{brand_black};--bg:{brand_black}}}\\n",
+    f":root{{--brand-black:{brand_black};--bg:{brand_black}}}\n",
     encoding="utf-8"
 )
 with Image.open(OUTPUT) as result:
