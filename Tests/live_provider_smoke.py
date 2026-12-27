@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "dist" / "live-provider-checks.json"
-USER_AGENT = "ContextLocal/0.8.7 (provider smoke test; no user data)"
+USER_AGENT = "ContextLocal/0.8.8 (provider smoke test; no user data)"
 
 
 def get_bytes(url: str, accept: str = "application/json", timeout: int = 25) -> bytes:
