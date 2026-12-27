@@ -22,7 +22,7 @@ class Context089Acceptance(unittest.TestCase):
   self.assertIn("raw<1e12?raw*1000:raw",self.js)
  def test_layout_and_preservation(self):
   self.assertIn("applyMapLanguageWhenReady",self.js)
-  self.assertIn("head.querySelectorAll('.panel-drag-handle,.widget-drag-handle')",self.js)
+  self.assertIn("head.querySelectorAll('.panel-drag-handle,.widget-drag-handle,.subwidget-drag-handle')",self.js)
   self.assertIn("dashboard-widget[data-widget-id=\"map-controls\"]",self.css)
   self.assertNotIn("indexedDB.deleteDatabase",self.js)
   self.assertNotIn("localStorage.clear(",self.js)
