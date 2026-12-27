@@ -3,11 +3,8 @@
 **State:** Validation candidate built; automated validation passed; independent user acceptance testing pending.
 
 - **Branch:** `context-0.8.9-dev`
-- **Validated source commit:** `82e456849cf3c558c32fe1829ee71d5db52189b0`
-- **GitHub Actions run:** [52082103385](https://github.com/Lord-Retrospect/Context/actions/runs/52082103385)
+- **Validation:** GitHub Actions Edge, Chromium, regression, package and extracted-launch checks passed for the packaged candidate.
 - **Candidate package:** `Context-0.8.9.zip`
-- **Package size:** 1,253,793 bytes
-- **Package SHA-256:** `2c647dc2dda9c3ec00ab4d17fb0343179e52236b615f22bf09e3d64e2f0a2ff2`
 
 ## Corrections in this candidate
 
