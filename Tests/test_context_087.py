@@ -15,10 +15,10 @@ class Context087AcceptanceTests(unittest.TestCase):
         cls.workflow = (ROOT / ".github" / "workflows" / "validate-087.yml").read_text(encoding="utf-8")
 
     def test_release_identity(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.8.9")
-        self.assertIn("<title>Context 0.8.9 — OSINT</title>", self.html)
-        self.assertIn('"version": "0.8.9"', self.server)
-        self.assertIn("ContextLocal/0.8.9", self.server)
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "0.9.0")
+        self.assertIn("<title>Context 0.9.0 — OSINT</title>", self.html)
+        self.assertIn('"version": "0.9.0"', self.server)
+        self.assertIn("ContextLocal/0.9.0", self.server)
 
     def test_workspace_order_and_events_page(self):
         nav = re.findall(r'data-view="([^"]+)"', self.html.split('</nav>', 1)[0])
