@@ -1,5 +1,7 @@
 from pathlib import Path
 import unittest
+import struct
+import zlib
 ROOT=Path(__file__).resolve().parents[1]
 APP=ROOT/"Source"/"App"
 class Context089Acceptance(unittest.TestCase):
@@ -29,8 +31,25 @@ class Context089Acceptance(unittest.TestCase):
  def test_layout_and_preservation(self):
   self.assertIn("applyMapLanguageWhenReady",self.js)
   self.assertIn("context-logo-new.webp",self.html)
-  self.assertIn("context-logo-new.webp",self.html)
+  logo=(APP/"assets"/"context-logo-new.webp").read_bytes()
+  self.assertTrue(logo.startswith(b"RIFF") and logo[8:12]==b"WEBP")
+  atlas=(APP/"assets"/"context-map-icons.png").read_bytes()
+  self.assertEqual(atlas[:8],b"\\x89PNG\\r\\n\\x1a\\n")
+  self.assertEqual(struct.unpack(">II",atlas[16:24]),(160,384))
+  offset=8;idat=bytearray()
+  while offset<len(atlas):
+   length=struct.unpack(">I",atlas[offset:offset+4])[0];kind=atlas[offset+4:offset+8];chunk=atlas[offset+8:offset+8+length];crc=struct.unpack(">I",atlas[offset+8+length:offset+12+length])[0]
+   self.assertEqual(zlib.crc32(kind+chunk)&0xffffffff,crc)
+   if kind==b"IDAT":idat.extend(chunk)
+   offset+=12+length
+   if kind==b"IEND":break
+  self.assertGreater(len(zlib.decompress(bytes(idat))),0)
+  self.assertIn("setupMapTabs();",self.js)
+  self.assertIn("energy-storage-facilities",self.js)
+  self.assertIn("ports-airports",self.js)
+  self.assertIn("comms-data-centres",self.js)
   self.assertIn(".maplibregl-popup-content{background:#0d110c!important",self.css)
+  self.assertIn("48 Overpass tile requests",self.js)
   self.assertIn("head.querySelectorAll('.panel-drag-handle,.widget-drag-handle,.subwidget-drag-handle')",self.js)
   self.assertIn("dashboard-widget[data-widget-id=\"map-controls\"]",self.css)
   self.assertNotIn("indexedDB.deleteDatabase",self.js)
