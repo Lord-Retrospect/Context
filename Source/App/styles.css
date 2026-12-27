@@ -546,3 +546,8 @@
 .conflict-toolbar input,.conflict-toolbar select{min-width:140px;max-width:240px}
 .event-reports-heading,.dashboard-widget .panel-head,.dashboard-widget .map-panel-head,.dashboard-widget .sync-panel-head{justify-content:flex-start;text-align:left}
 .event-reports-heading .widget-drag-handle{order:-1}
+
+/* Full-width reports and consistent left-aligned panel headers */
+.panel-head,.map-panel-head,.sync-panel-head{justify-content:flex-start;text-align:left}
+.event-panel-below[data-panel-id="conflict-events"]{grid-column:1/-1;width:100%;max-width:none}
+.events-unified-panel,.events-workspace-panel{grid-column:1/-1;width:100%;max-width:none}
