@@ -187,4 +187,4 @@ understanding the lifecycle.
 - Development branch: `context-0.8.8-dev`.
 - Scope: infrastructure acquisition restoration and server query mapping, map label lifecycle, map-control layout, unified Events workspace, conflict sorting/grouping/notifications, and dark selection details.
 - Replacement logo and icon catalogue binaries are not yet in the repository; the existing packaged assets are retained to avoid broken references. Asset integration remains outstanding.
-- Automated validation is in progress; user acceptance has not begun.
+- Automated validation passed in GitHub Actions run 52064370755; independent user acceptance is pending. Replacement logo and icon catalogue remain outstanding.
