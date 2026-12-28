@@ -32,9 +32,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
 
-ROOT = Path(__file__).resolve().parent
-DATA_DIR = ROOT / "data"
-DATA_DIR.mkdir(exist_ok=True)
+APP_DIR = Path(os.environ.get("CONTEXT_APP_DIR", Path(__file__).resolve().parent)).resolve()
+ROOT = APP_DIR  # Static application root; retained for existing path-safety checks.
+DATA_DIR = Path(os.environ.get("CONTEXT_DATA_DIR", APP_DIR / "data")).resolve()
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 CELESTRAK_CACHE_DIR = DATA_DIR / "celestrak-cache"
 CELESTRAK_CACHE_DIR.mkdir(exist_ok=True)
 CELESTRAK_CACHE_TTL = 2 * 60 * 60 + 5 * 60
@@ -1864,7 +1865,7 @@ init_db()
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ContextLocal/1.0"
+    server_version = "ContextLocal/1.1"
 
     def log_message(self, fmt: str, *args):
         print(f"[{utc_now()}] {self.address_string()} {fmt % args}")
@@ -1894,7 +1895,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/sources":
                 self.send_json({"status": "ok", "count": len(SOURCES), "items": SOURCES}); return
             if path == "/api/infrastructure-imports":
-                folder = ROOT / "data" / "infrastructure-imports"
+                folder = DATA_DIR / "infrastructure-imports"
                 items = []
                 if folder.is_dir():
                     for metadata_path in sorted(folder.glob("*.meta.json")):
@@ -1916,7 +1917,7 @@ class Handler(BaseHTTPRequestHandler):
                 }
                 if layer not in allowed:
                     self.send_json({"status": "error", "error": "Unknown infrastructure layer."}, 400); return
-                folder = ROOT / "data" / "infrastructure-imports"
+                folder = DATA_DIR / "infrastructure-imports"
                 data_path = folder / (layer + ".geojson")
                 metadata_path = folder / (layer + ".meta.json")
                 if not data_path.is_file() or not metadata_path.is_file():
@@ -2047,6 +2048,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             path = urllib.parse.urlparse(self.path).path
+            if path == "/api/shutdown":
+                expected = os.environ.get("CONTEXT_SHUTDOWN_TOKEN", "")
+                supplied = self.headers.get("X-Context-Shutdown-Token", "")
+                client_ip = self.client_address[0]
+                if client_ip not in ("127.0.0.1", "::1") or not expected or not secrets.compare_digest(supplied, expected):
+                    self.send_json({"status": "error", "error": "Shutdown request is not authorised."}, 403); return
+                self.send_json({"status": "ok", "shutdown": True})
+                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                return
             payload = self.read_json()
             if path == "/api/domain-queries":
                 domain = str(payload.get("domain", "")).strip().lower()[:253]
@@ -2070,7 +2080,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     print("=" * 58)
-    print(" CONTEXT 1.0 — LOCAL OSINT DASHBOARD")
+    print(" CONTEXT 1.1 — LOCAL OSINT DASHBOARD")
     print(f" Local address: http://{HOST}:{PORT}")
     print(" Stop with Ctrl+C. The server is bound to this computer only.")
     print("=" * 58)
