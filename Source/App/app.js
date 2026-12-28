@@ -358,7 +358,7 @@ function classifyAircraft(item){
  const category=String(item.category_code||'').toUpperCase();
  if(/^A[1-2]$/.test(category)&&!item.operator)return'aircraftPrivate';
  if(item.operator||/^[A-Z]{3,4}\d{1,5}[A-Z]?$/.test(item.callsign||''))return'aircraftCommercial';
- return'aircraftUnknown;
+ return'aircraftUnknown';
 }
 function aircraftRole(item){
  const type=String(item.aircraft_type||item.typecode||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
