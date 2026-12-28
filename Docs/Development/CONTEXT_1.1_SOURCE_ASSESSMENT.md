@@ -44,7 +44,7 @@ A source is accepted only where the data can be accessed without a paid API, man
 
 | Source | Potential contribution | Reason not integrated in 1.1 |
 |---|---|---|
-| Global Energy Monitor (GEM) | Power stations, mines, steel/cement, oil/gas and other energy infrastructure trackers | Public downloads exist, but each tracker and underlying dataset can have different scope, inclusion thresholds and terms. No dataset has been integrated until its exact licence, source attribution, update cadence and redistribution terms are checked. |
+| Global Energy Monitor (GEM) | Power stations, mines, steel/cement, oil/gas and other energy infrastructure trackers | Public downloads exist, but each tracker and underlying dataset can have different scope, inclusion thresholds and terms. The Global Solar Power Tracker page states CC BY 4.0 applies to qualifying data but explicitly identifies TransitionZero-sourced rows (TZ ID) as CC BY-NC 4.0. No mixed-license dataset has been imported until restricted rows can be reliably excluded and all attribution fields retained. |
 | IEA Africa Electricity Grids Explorer | African grid assets and possibly substations | Public GIS explorer, but underlying dataset availability, exact asset coverage and reuse/redistribution terms were not verified for this build. Not integrated. |
 | Geofabrik OSM regional extracts | Offline or regional OSM infrastructure data | Candidate for future offline acquisition. Current implementation uses live Overpass queries and cache; no extract is downloaded in 1.1. ODbL obligations still apply. |
 | Infrapedia / TeleGeography | Submarine cable routes, landing stations, data centres and connectivity metadata | Not integrated. Public accessibility does not establish free redistribution or commercial reuse rights; licensing, access and redistribution conditions were not verified as compatible. |
@@ -53,6 +53,11 @@ A source is accepted only where the data can be accessed without a paid API, man
 | ADS-B.fi | Alternate live aircraft feed and registration-related search | Removed. Published terms restrict use to personal/non-commercial activity, which is incompatible with assuming unrestricted commercial use of Context. |
 | OpenSky Network aircraft database/API | Aircraft metadata and positions | Not integrated. Access and data reuse conditions have not been established as compatible with the project's no-registration/no-paid-service and intended-use constraints. |
 | FAA civil aircraft registry | US civil registration/manufacturer/model fields | Candidate for a future US-only lookup after a privacy and data-field review. It is not a global registry and does not cover all military/foreign aircraft. Context 1.1 does not claim to query it. |
+
+
+### Global Energy Monitor — specific solar tracker finding
+
+The official Global Solar Power Tracker page reports a February 2026 dataset release and worldwide facility-level solar records. It states that operating utility-scale solar coverage is comprehensive down to 1 MW, while non-operating/prospective coverage has higher inclusion thresholds. The page also distinguishes exact from approximate locations and explicitly states that rows with a TransitionZero `TZ ID` are distributed under CC BY-NC 4.0, while CC BY 4.0 applies where the GEM licence applies. This is a mixed-licence dataset. Context 1.1 does not import it until the download format and a reliable exclusion of all CC BY-NC rows can be verified; the app must not accidentally redistribute non-commercial records. Reference: https://globalenergymonitor.org/projects/global-solar-power-tracker
 
 ## 4. Coverage by requested infrastructure class
 
