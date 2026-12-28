@@ -211,7 +211,15 @@ fn main() {
                 return Err(message.into());
             }
 
-            let (port, attach_existing) = choose_loopback_port(&data_dir)?;
+            let (port, attach_existing) = match choose_loopback_port(&data_dir) {
+                Ok(selection) => selection,
+                Err(error) => {
+                    let message = format!("Context could not use its saved local server port.\\n\\n{}", error);
+                    write_log(&data_dir, &message);
+                    show_startup_error(&message);
+                    return Err(message.into());
+                }
+            };
             let token = Uuid::new_v4().to_string();
             let child_slot: Arc<Mutex<Option<CommandChild>>> = Arc::new(Mutex::new(None));
             let shutting_down = Arc::new(AtomicBool::new(false));
