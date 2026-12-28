@@ -11,7 +11,7 @@ class Context110Acceptance(unittest.TestCase):
   self.assertEqual((APP/'VERSION.txt').read_text().strip(),'1.1')
   self.assertIn('<title>Context 1.1 — OSINT</title>',self.html)
   self.assertIn('const MVP_INFRASTRUCTURE_ENABLED=true',self.js)
-  self.assertIn("makeDetails('Ports'",self.js)
+  self.assertIn("makeDetails('Transport Infrastructure'",self.js)
   self.assertIn("makeDetails('Energy Infrastructure'",self.js)
   self.assertIn("makeDetails('Comms Infrastructure'",self.js)
   self.assertIn("'ports-airports'",self.js)
