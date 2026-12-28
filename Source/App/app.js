@@ -620,7 +620,7 @@ if(!m.getLayer('context-asset-dots'))m.addLayer({id:'context-asset-dots',type:'c
  for(const group of MAP_CLUSTER_GROUPS){
   if(!m.getSource(group.source))m.addSource(group.source,{type:'geojson',data:{type:'FeatureCollection',features:[]},cluster:true,clusterRadius:48,clusterMaxZoom:group.event&&group.kind!=='conflict-event'?10:group.kind==='aircraft'||group.kind==='satellite'?7:6});
   if(!m.getLayer(group.source+'-circles'))m.addLayer({id:group.source+'-circles',type:'circle',source:group.source,filter:['has','point_count'],paint:{'circle-color':group.color,'circle-opacity':0,'circle-stroke-color':group.color,'circle-stroke-opacity':1,'circle-stroke-width':2.5,'circle-radius':['step',['get','point_count'],32,10,36,50,40,200,44]}});
-  const eventCompositeGroups=MAP_CLUSTER_GROUPS.filter(item=>item.event&&item.kind!=='conflict-event');
+  const eventCompositeGroups=MAP_CLUSTER_GROUPS.filter(item=>item.event&&item.kind!=='conflict-event'&&item.kind!=='event-manmade');
   const eventCompositeIndex=eventCompositeGroups.findIndex(item=>item.id===group.id);
   const angle=eventCompositeIndex<0?0:(eventCompositeIndex/eventCompositeGroups.length)*Math.PI*2;
   const eventOffset=eventCompositeIndex<0?[0,-11]:[Math.round(Math.cos(angle)*18),Math.round(Math.sin(angle)*18)-8];
