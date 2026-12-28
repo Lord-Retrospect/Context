@@ -8,9 +8,10 @@ const end=source.indexOf("\nfunction classifyOrbitalObject",start);
 assert.ok(start>=0&&end>start,"Aircraft classifier must exist.");
 const api=new Function("aircraftRegistration",source.slice(start,end)+"\nreturn {classifyAircraft,aircraftRole,aircraftMetadataConfidence};")(item=>String(item?.registration||item?.tail_number||"").trim().toUpperCase());
 const cases=[
- [{military_flag:true,aircraft_type:"F5E",description:"Northrop F-5E Tiger II"},"aircraftMilitaryFighter","Fighter"],
- [{military_flag:true,aircraft_type:"KC135",description:"Boeing KC-135 Stratotanker"},"aircraftMilitaryOther","Aerial refuelling"],
- [{military_flag:true,aircraft_type:"KC46",description:"Pegasus tanker"},"aircraftMilitaryOther","Aerial refuelling"],
+ [{aircraft_type:"F5E",description:"Northrop F-5E Tiger II"},"aircraftMilitaryFighter","Fighter"],
+ [{aircraft_type:"KC135",description:"Boeing KC-135 Stratotanker"},"aircraftMilitaryOther","Aerial refuelling tanker"],
+ [{aircraft_type:"K35R",description:"Boeing KC-135R Stratotanker"},"aircraftMilitaryOther","Aerial refuelling tanker"],
+ [{military_flag:true,aircraft_type:"KC46",description:"Pegasus tanker"},"aircraftMilitaryOther","Aerial refuelling tanker"],
  [{military_flag:true,aircraft_type:"C130",description:"Hercules military transport"},"aircraftMilitaryCargo","Military transport / cargo"],
  [{military_flag:true,aircraft_type:"B52",description:"Strategic bomber"},"aircraftMilitaryBomber","Bomber"],
  [{military_flag:true,aircraft_type:"F16",description:"Fighting Falcon"},"aircraftMilitaryFighter","Fighter"],
@@ -31,7 +32,7 @@ assert.ok(source.includes("if(key==='comms-submarine-cables')return '#9b70d6';")
 assert.ok(source.includes("function countryFlagEmoji(code)"),"Operating-country flag helper must exist.");
 assert.ok(source.includes("operatingCountryCode")&&source.includes("flag_icon"),"Flags must be driven by explicit operating-country metadata.");
 assert.ok(source.includes("function aircraftMetadataConfidence(item)"),"Aircraft provenance confidence must be shown.");
-assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",aircraft_type:"F5E",source:"ADS-B.lol registration lookup"}),"Source-provided by ADS-B.lol; not independently verified");
+assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",aircraft_type:"F5E",source:"ADS-B.lol"}),"Source-provided by ADS-B.lol; not independently verified");
 assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",source:"ADS-B.lol registration lookup"}),"Incomplete source metadata");
 assert.equal(api.aircraftMetadataConfidence({}),"Unidentified");
 const flagStart=source.indexOf("function countryFlagEmoji(code){"),flagEnd=source.indexOf("\nfunction ensureCountryFlagIcon",flagStart);
