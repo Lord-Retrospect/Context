@@ -85,7 +85,7 @@ jobs:
         shell: pwsh
         run: |
           $installer = Get-ChildItem artifacts -Filter "*setup*.exe" | Select-Object -First 1
-          if (!$installer) { $installer = Get-ChildItem artifacts -Filter "*.exe" | Where-Object { $_.Name -ne "Context.exe" } | Select-Object -First 1 }
+          if (!$installer) { $installer = Get-ChildItem artifacts -Filter "*.exe" | Where-Object { $_.Name -ne "Context-1.1.exe" } | Select-Object -First 1 }
           if (!$installer) { throw "No installer executable found for installation smoke test." }
           $install = Start-Process -FilePath $installer.FullName -ArgumentList "/S" -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "NSIS silent installation failed with exit code $($install.ExitCode)." }
@@ -153,9 +153,9 @@ jobs:
           @(
             "# Context 1.1 Windows desktop validation"
             ""
-            "- Source branch: `${{ github.ref_name }}`"
-            "- Source commit: `${{ github.sha }}`"
-            "- Actions run: `${{ github.run_id }}`"
+            "- Source branch: ${{ github.ref_name }}"
+            "- Source commit: ${{ github.sha }}"
+            "- Actions run: ${{ github.run_id }}"
             "- Windows build and installer lifecycle result: $status"
             "- Desktop shortcut, local health and owned-process shutdown are checked in the lifecycle step."
             "- User acceptance: pending."
