@@ -222,7 +222,7 @@ state.layerEnabled={
  ...Object.fromEntries(TERRESTRIAL_LAYERS.map(x=>[x.key,savedLayerEnabled[x.key]??(x.key==='earthquakes'?(savedLayerEnabled.earthquake??legacyTerrestrialDefault):legacyTerrestrialDefault)])),
  aircraft:savedLayerEnabled.aircraft??true,
  satellite:savedLayerEnabled.satellite??true,
-
+ ...Object.fromEntries(INFRA_KEYS.map(key=>[key,savedLayerEnabled[key]??false])),
 };
 if(LOCAL.getItem('context.layerColorsLockedVersion')!=='080'){state.layerColors={...defaultLayerColors};LOCAL.setItem('context.layerColors',JSON.stringify(state.layerColors));LOCAL.setItem('context.layerColorsLockedVersion','080');}
 // 0.7.0 stores map view mode and a single overlay independently from basemap style.
