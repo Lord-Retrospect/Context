@@ -1,0 +1,105 @@
+# Context 1.1 — data-source and licensing assessment
+
+**Assessment status:** Working assessment for the 1.1 development candidate. Public-source terms were checked against the linked provider documentation on 29 December 2026. Terms and availability can change; live provider tests are recorded separately by Actions. No claim of complete global coverage is made.
+
+## 1. Source selection rule
+
+A source is accepted only where the data can be accessed without a paid API, mandatory registration or key, and the applicable licence/terms permit the intended use. Publicly reachable does not automatically mean open, free for commercial reuse or suitable for redistribution.
+
+## 2. Integrated sources
+
+| Source | Current use | Access / licence | Coverage and limitations |
+|---|---|---|---|
+| OpenStreetMap via public Overpass instances | Infrastructure points and actual mapped ways/relations for energy, communications and transport | No key or registration. Open Database License (ODbL) 1.0; attribution and share-alike obligations apply. | Global mapped coverage, but feature completeness varies substantially by country and asset type. Public Overpass instances are best-effort, rate-limited and governed by instance policies. |
+| OurAirports `airports.csv` | Supplemental airport/airfield/heliport/seaplane-base points merged into the OSM airport layer | Daily public CSV, no key or registration; public-domain data. | Worldwide community-maintained records. Completeness and accuracy are not guaranteed. Point records only; it does not provide full runway or airport-boundary geometry. Context caches the CSV for 24 hours and can fall back to a stale local copy if refresh fails. |
+| ADS-B.lol | Live aircraft positions and source-provided aircraft fields for the visible map bounds | Public API, no key. ODbL 1.0 data. Public documentation states a 500-request/day/IP limit; service is best-effort and does not guarantee commercial service levels. | Volunteer receiver network; coverage depends on receiver locations and aircraft transmission. Requests are tiled to provider-supported radii. Context applies 400-request client and 450-request server safety budgets and provider cooldown handling. A large map view may therefore show partial coverage. |
+| FAA aircraft type designator reference (JO 7360.1J) | Static cross-check for known type designators, including F-5 and KC-135 variants | Public FAA reference document; no API or key. | Type-code reference only. It is not a tail-number registry and does not supply live aircraft positions or global registration data. |
+
+### OpenStreetMap / Overpass
+
+- Infrastructure geometry is sourced from actual OSM nodes, ways and relations returned by Overpass. The application does not create straight-line routes to fill missing cable or pipeline geometry.
+- OSM features carry source and ODbL licence metadata. Map attribution includes OpenStreetMap contributors.
+- Current Overpass failover endpoints are Kumi, overpass-api.de and Private.Coffee. These are public community services, not a guaranteed SLA. Endpoint-specific policies and availability may change.
+- The app uses bounded queries, caching and provider failover. Requests may still fail, be throttled or return incomplete data. A live query result is not evidence that the whole region or world is complete.
+- Pipeline colour derives only from source status tags: operational is green; decommissioned/disused/inactive/under-construction variants are orange; unknown is neutral.
+- Submarine cable colour is purple. Only mapped submarine line geometry is drawn.
+
+### OurAirports
+
+- The application downloads the public-domain CSV from the OurAirports data repository and caches it under the configured local data directory.
+- The dataset is used only as a point supplement to the OSM airport/airfield layer. Duplicate records are filtered using available identifiers and name/location matching.
+- The dataset's community-maintained status is displayed. Closed records are marked closed; unknown operational status is not presented as operational.
+- Binary tile data is not included in profile exports. OurAirports' structured feature records are JSON-compatible and can be included in profile transfer.
+
+### ADS-B.lol and aircraft metadata
+
+- Aircraft positions are sourced from ADS-B.lol only. The ADS-B.fi fallback was removed because its published terms restrict the service to personal/non-commercial use.
+- The application no longer calls an unverified `/v2/reg/{registration}` endpoint. Tail-number search refreshes and searches aircraft records returned for the current visible map bounds. It is not a global tail-number registry. No match means only that the current viewport feed did not return that registration; it does not prove the registration is invalid or the aircraft does not exist.
+- The application classifies known F-5 and KC-135/K35R/K35E type designators from the aircraft type/description fields and the FAA type-designator reference. A confirmed F-5 uses the existing fighter icon. A Stratotanker is described as an aerial-refuelling tanker and mapped to the existing military-other/special-mission icon because the approved icon set has no dedicated refuelling-tanker icon.
+- Unknown military aircraft remain Unknown. A missing military flag is not treated as proof that a known military type is civilian.
+- Operating-country flags are shown only when explicit operating-country metadata is available. Registration country is displayed separately. The app does not infer a flag from tail number, callsign or aircraft type.
+- ADS-B.lol data is ODbL 1.0. Attribution is retained. Any redistribution of derived database material must be reviewed against ODbL share-alike obligations.
+
+## 3. Candidate sources not integrated
+
+| Source | Potential contribution | Reason not integrated in 1.1 |
+|---|---|---|
+| Global Energy Monitor (GEM) | Power stations, mines, steel/cement, oil/gas and other energy infrastructure trackers | Public downloads exist, but each tracker and underlying dataset can have different scope, inclusion thresholds and terms. No dataset has been integrated until its exact licence, source attribution, update cadence and redistribution terms are checked. |
+| IEA Africa Electricity Grids Explorer | African grid assets and possibly substations | Public GIS explorer, but underlying dataset availability, exact asset coverage and reuse/redistribution terms were not verified for this build. Not integrated. |
+| Geofabrik OSM regional extracts | Offline or regional OSM infrastructure data | Candidate for future offline acquisition. Current implementation uses live Overpass queries and cache; no extract is downloaded in 1.1. ODbL obligations still apply. |
+| Infrapedia / TeleGeography | Submarine cable routes, landing stations, data centres and connectivity metadata | Not integrated. Public accessibility does not establish free redistribution or commercial reuse rights; licensing, access and redistribution conditions were not verified as compatible. |
+| CAIDA | Internet topology and research datasets | Not integrated. Logical AS/BGP relationships are not physical cable routes, and dataset-specific access/reuse terms require separate review. |
+| PeeringDB | Data-centre and internet-exchange metadata | Removed from the implementation. Its terms are not suitable for assuming unrestricted commercial use. Context uses OSM-mapped physical assets only; coverage is incomplete. |
+| ADS-B.fi | Alternate live aircraft feed and registration-related search | Removed. Published terms restrict use to personal/non-commercial activity, which is incompatible with assuming unrestricted commercial use of Context. |
+| OpenSky Network aircraft database/API | Aircraft metadata and positions | Not integrated. Access and data reuse conditions have not been established as compatible with the project's no-registration/no-paid-service and intended-use constraints. |
+| FAA civil aircraft registry | US civil registration/manufacturer/model fields | Candidate for a future US-only lookup after a privacy and data-field review. It is not a global registry and does not cover all military/foreign aircraft. Context 1.1 does not claim to query it. |
+
+## 4. Coverage by requested infrastructure class
+
+| Class | Context 1.1 source | Current confidence / gap |
+|---|---|---|
+| Airports and airfields | OSM + OurAirports | Wider point coverage than OSM alone; community data is not guaranteed complete or current. |
+| Seaports and major harbours | OSM | Depends on mapped `industrial=port`, `landuse=port`, harbour and related tags. No complete global port dataset integrated. |
+| Land border crossings | OSM | Only explicit mapped border-control/crossing features. Not all physical crossing points are mapped. |
+| Solar, wind, hydro, bioenergy, geothermal | OSM | Coverage depends on local mapping and tags. GEM candidate not integrated. |
+| Oil, gas, coal, nuclear facilities | OSM | Coverage depends on local mapping and tags. GEM candidate not integrated. |
+| Pipelines, refineries, substations, LNG terminals, storage facilities | OSM | Actual mapped features only. Status, resource and capacity metadata are frequently absent. No inferred route or facility link is created. |
+| Data centres, IXPs, telecom towers | OSM | Sparse and uneven coverage. PeeringDB is not used; no complete open global source verified. |
+| Submarine fibre cables and landing stations | OSM | Only actual mapped submarine line geometry and explicit landing-station records. Global route coverage is incomplete; no straight-line substitutes are generated. |
+
+## 5. Access, rate limits and operating assumptions
+
+- No integrated source requires an API key, paid plan or mandatory user registration.
+- Public Overpass services are shared community infrastructure. The application uses bounded queries, cache reuse and endpoint failover, but users may encounter throttling or temporary unavailability.
+- ADS-B.lol documents a public per-IP daily request limit. Context's client/server safety budgets are local safeguards, not a guarantee that multiple users behind the same public IP will remain below the provider's aggregate limit.
+- The application must show partial coverage and provider errors rather than silently treating unavailable data as empty.
+- No source is represented as globally complete. Missing records are a data-coverage gap, not proof that an asset does not exist.
+
+## 6. Licence and attribution obligations
+
+- OSM-derived database material: retain attribution and comply with ODbL 1.0, including share-alike obligations where applicable.
+- OurAirports: public-domain source data; retain source credit.
+- ADS-B.lol: retain attribution and review ODbL 1.0 obligations before redistributing derived database material.
+- Other candidate sources: do not integrate until the exact dataset licence and reuse conditions are verified.
+- The source catalogue in `server.py` and source metadata in map popups are the operational record. This document records why sources were accepted, rejected or deferred.
+
+## 7. Reference links
+
+- OpenStreetMap copyright/licence: https://www.openstreetmap.org/copyright
+- Overpass public instances and policies: https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances
+- OurAirports downloads and data notes: https://ourairports.com/data/
+- OurAirports public dataset repository: https://github.com/davidmegginson/ourairports-data
+- ADS-B.lol open data API: https://www.adsb.lol/docs/open-data/api
+- ADS-B.fi terms: https://www.adsb.fi/terms
+- PeeringDB terms: https://www.peeringdb.com/terms
+- Global Energy Monitor downloads: https://globalenergymonitor.org/download-data
+- IEA Africa Electricity Grids Explorer: https://www.iea.org/data-and-statistics/data-tools/africa-electricity-grids-explorer
+- FAA aircraft type designators: https://www.faa.gov/documentLibrary/media/Order/2024-04-29_FAA_Order_JO_7360.1J_Aircraft_Type_Designators--post.pdf
+
+## 8. Outstanding source gaps
+
+1. No qualifying global tail-number registry is integrated. Current lookup is limited to aircraft returned by ADS-B.lol for the current visible map bounds.
+2. No complete open global dataset for submarine cable routes, data centres, IXPs or telecom towers was verified.
+3. No global completeness claim can be made for energy infrastructure, seaports or land border crossings from OSM.
+4. GEM and IEA GIS remain candidates pending exact dataset licence, coverage and update-cadence verification.
+5. Provider smoke tests must be read alongside these limitations; a successful request validates endpoint access for that run, not global completeness.
