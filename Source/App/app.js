@@ -641,7 +641,7 @@ if(!m.getLayer('context-asset-dots'))m.addLayer({id:'context-asset-dots',type:'c
   if(isEventCluster){
    const eventLayers=MAP_CLUSTER_GROUPS.filter(group=>group.event&&group.kind!=='conflict-event').flatMap(group=>[group.source+'-circles',group.source+'-icon',group.source+'-count']).filter(id=>m.getLayer(id));
    const x=Number(e.point?.x)||0,y=Number(e.point?.y)||0;
-   const nearby=m.queryRenderedFeatures([[x-28,y-28],[x+28,y+28]],{layers:eventLayers});
+   const nearby=m.queryRenderedFeatures([[x-38,y-38],[x+38,y+38]],{layers:eventLayers});
    const unique=new Map();
    for(const item of [...candidates,...nearby]){
     const src=item.layer?.source;if(!src||!item.properties||item.properties.cluster_id===undefined)continue;
