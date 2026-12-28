@@ -247,7 +247,7 @@ const TERRESTRIAL_LAYERS=[
 const TERRESTRIAL_LABELS=Object.fromEntries(TERRESTRIAL_LAYERS.map(x=>[x.key,x.label]));
 const TERRESTRIAL_KEYS=TERRESTRIAL_LAYERS.map(x=>x.key);
 const SATELLITE_TYPE_ROWS=[['navigation','Navigation'],['communications','Communications'],['military','Military / Defence'],['other','Other / Unclassified'],['science','Science / Technology'],['weather','Weather / Earth Observation']];
-const MILITARY_AIRCRAFT_ROWS=[['cargo','Transport'],['bomber','Bomber'],['fighter','Fighter'],['drone','Drone'],['other','Other / Special Mission']];
+const MILITARY_AIRCRAFT_ROWS=[['cargo','Cargo / Transport'],['bomber','Bomber'],['fighter','Fighter'],['drone','Drone'],['other','Other / Special Mission']];
 const defaultLayerColors = {
   earthquake:'#e3a445','natural-event':'#5bc58c','conflict-event':'#e56a57','weather-alert':'#72b5df',snow:'#83cfe8',drought:'#e3a445',manmade:'#d4b36b',tsunamis:'#3d9fe2',landslides:'#b88a58','water-color':'#ed4b55','dust-haze':'#c5c6b9','sea-lake-ice':'#7ccfe8','temperature-extremes':'#e46a4d',
   aircraftCommercial:'#38c977',aircraftPrivate:'#a78bfa',aircraftMilitary:'#ef625d',aircraftUnknown:'#e6d8a1',
@@ -1695,7 +1695,7 @@ async function openEventReport(item){
 }
 $('close-conflict-report').addEventListener('click',()=>$('conflict-report-dialog').close());
 function aircraftClassName(kind) {
-  return ({aircraftCommercial:'Commercial',aircraftPrivate:'Private',aircraftMilitary:'Military',aircraftMilitaryCargo:'Military · transport',aircraftMilitaryBomber:'Military · bomber',aircraftMilitaryFighter:'Military · fighter',aircraftMilitaryDrone:'Military · drone',aircraftMilitaryOther:'Military · other role',aircraftUnknown:'Unknown'})[kind] || 'Unknown';
+  return ({aircraftCommercial:'Commercial',aircraftPrivate:'Private',aircraftMilitary:'Military',aircraftMilitaryCargo:'Military · cargo / transport',aircraftMilitaryBomber:'Military · bomber',aircraftMilitaryFighter:'Military · fighter',aircraftMilitaryDrone:'Military · drone',aircraftMilitaryOther:'Military · other role',aircraftUnknown:'Unknown'})[kind] || 'Unknown';
 }
 function renderStream() { renderEventStream(); }
 async function loadCoreFeeds() {
