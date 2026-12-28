@@ -1,0 +1,36 @@
+CONTEXT 1.1 — DEVELOPMENT / VALIDATION CANDIDATE MANIFEST
+Status: NOT A RELEASE. USER ACCEPTANCE PENDING.
+
+Repository: Lord-Retrospect/Context
+Development branch: context-1.1-dev
+Stable baseline branch: main (unchanged by 1.1 work)
+Stable baseline version: Context 1.0
+Stable baseline commit: 6e665c8bdd101ac531bac97af608b988169f37f1
+Baseline archive: Source/Releases/Context-1.0.zip
+Baseline SHA-256: fed0b50a6d3d54ad93195bb062ace952679b995c1b327c8937e078cecb909172
+
+Candidate version: Context 1.1
+Candidate source directory: Source/App
+Candidate source ZIP: To be generated and verified by validate-11.yml.
+Windows executable: To be generated and verified by desktop-11.yml.
+Windows NSIS installer: To be generated and verified by desktop-11.yml.
+Windows package ZIP: Context-1.1-Windows-x64.zip (workflow output; verification pending).
+SHA-256: Must be copied from the successful Actions artefact; do not pre-populate or infer.
+Validation report: Must record exact source commit, workflow run IDs, test outcomes and limitations.
+Actions artefacts: Must be retrieved and verified before candidate delivery.
+
+Required workflow evidence:
+- validate-11.yml: Python tests, Node regression tests, browser tests, live-provider smoke results, source ZIP integrity and local server health.
+- desktop-11.yml: Windows Tauri build, sidecar packaging, NSIS installer, shortcut creation, app launch, /api/health, graceful WM_CLOSE, owned server shutdown and uninstall.
+
+Source limitations recorded:
+- ADS-B.lol receiver coverage is partial and rate-limited; no global coverage guarantee.
+- Tail-number lookup searches only live aircraft records returned for current visible map bounds; no global registry integrated.
+- OSM infrastructure coverage is uneven; no global completeness guarantee.
+- GEM and IEA GIS remain unintegrated candidates pending dataset-specific licence review.
+- Profile migration transfers localStorage settings and JSON-compatible IndexedDB records; binary cache payloads are excluded.
+
+User acceptance: NOT STARTED.
+Release approval: NOT GRANTED.
+Merge to main: NOT AUTHORIZED.
+Publication/deployment: NOT AUTHORIZED.
