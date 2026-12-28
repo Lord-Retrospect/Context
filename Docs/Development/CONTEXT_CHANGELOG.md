@@ -91,3 +91,19 @@ retry/backoff/cooldown and diagnostics. - Maintain raster cache and data
 preservation. - Commodity ETA on every applicable progress bar. - Fix
 Currency FX HTTP 400 and investigate WebSocket BFCache lifecycle. -
 Preserve all accepted existing functionality.
+
+## 1.1 — development candidate (not yet released)
+
+- Recovered and recorded the full 1.1 mandate, acceptance criteria, source assessment and correction register.
+- Restored the verified Context 1.0 release source into `Source/App` on the dedicated `context-1.1-dev` branch.
+- Added the requested energy, communications and transport infrastructure hierarchy, with OSM source/licence metadata and public-domain OurAirports airport/airfield supplementation.
+- Removed the PeeringDB and ADS-B.fi integrations where the published terms do not support assuming unrestricted commercial use. Removed the unverified ADS-B.lol registration endpoint; tail-number search is explicitly limited to live aircraft records returned for the current visible map bounds.
+- Added cable/pipeline source metadata fields, storage resource type handling, source-provided facility-connection labels and pipeline status styling.
+- Extended terrestrial event composites to split into independently selectable geographic clusters at closer zoom while excluding conflict records.
+- Improved aircraft classification for F-5 and KC-135/K35R/K35E type codes, source-confidence states and explicit operating-country flags.
+- Updated dropdown ordering and map attribution; retained sync payload-size and remaining-time estimates.
+- Added browser/desktop profile export and import for Context localStorage settings and JSON-compatible IndexedDB records.
+- Added Tauri 2 Windows desktop shell source, packaged Python sidecar, stable per-user loopback origin, single-instance handling, authenticated graceful shutdown, process-group cleanup, diagnostics, NSIS installer hooks and WebView2 configuration.
+- Added Linux validation and Windows desktop build/lifecycle Actions workflows, plus regression tests and candidate packaging.
+- **Validation status:** earlier Actions runs exposed source-test and packaging-script defects; corrections were committed. The current validation and Windows desktop workflows are still required to pass before a candidate artefact can be declared ready.
+- **User acceptance:** pending. No 1.1 release, merge, publication or deployment is authorised.
