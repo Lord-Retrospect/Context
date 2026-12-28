@@ -1604,7 +1604,7 @@ function bindMapControls(){
 function toggleTerrain(force){setMapOverlay(force===false?'none':'terrain');}
 function renderLayerPopup(props,layer){
  const fields=[
-  ['Asset / cable / pipeline',props.name],['Category',props.layer||layer],['Operator',props.operator],['Owner',props.owner],['Co-owners',props.owners],['Consortium',props.consortium],['Construction company',props.construction_company||props['construction:company']||props.contractor],
+  ['Asset / cable / pipeline',props.name],['Category',props.layer||layer],['Airport type',props.airport_type],['Identifier',props.identifier],['IATA code',props.iata_code],['GPS code',props.gps_code],['Local code',props.local_code],['Municipality',props.municipality],['Scheduled service',props.scheduled_service],['Elevation',props.elevation_ft?props.elevation_ft+' ft':null],['Dataset file refreshed',props.dataset_date],['Source data freshness',props.source_status],['Operator',props.operator],['Owner',props.owner],['Co-owners',props.owners],['Consortium',props.consortium],['Construction company',props.construction_company||props['construction:company']||props.contractor],
   ['Network / users',props.network||props.users],['Countries',props.countries||props.country],
   ['Status',props.asset_status||props.operational_status||props.pipeline_status||props.status],
   ['Stored resource',props.content||props.storage||props.storage_resource||props.resource||props.commodity||props.product||props.substance],
