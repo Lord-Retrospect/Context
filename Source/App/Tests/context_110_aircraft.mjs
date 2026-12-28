@@ -35,6 +35,9 @@ assert.ok(source.includes("function aircraftMetadataConfidence(item)"),"Aircraft
 assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",aircraft_type:"F5E",source:"ADS-B.lol"}),"Source-provided by ADS-B.lol; not independently verified");
 assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",source:"ADS-B.lol"}),"Incomplete source metadata");
 assert.equal(api.aircraftMetadataConfidence({}),"Unidentified");
+assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",aircraft_type:"F5E",public_reference_confirmed:true}),"Public-reference-confirmed");
+assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",aircraft_type:"F5E",metadata_sources:["source-a","source-b"],metadata_consistent:true}),"Multiple consistent public sources");
+assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",aircraft_type:"F5E",metadata_conflict:true}),"Incomplete / conflicting metadata");
 const flagStart=source.indexOf("function countryFlagEmoji(code){"),flagEnd=source.indexOf("\nfunction ensureCountryFlagIcon",flagStart);
 const flagFn=new Function(source.slice(flagStart,flagEnd)+"\nreturn countryFlagEmoji;")();
 assert.equal(flagFn("US"),"🇺🇸");assert.equal(flagFn("USA"),"");
