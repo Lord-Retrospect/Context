@@ -46,6 +46,9 @@ assert.ok(server.includes("AIRCRAFT_PROVIDER_DAILY_LIMIT = 450"),"Server-side pr
 assert.ok(source.includes("dailyLimit=400"),"Client-side daily aircraft request budget must be active.");
 assert.ok(source.includes("PARTIAL VIEWPORT COVERAGE"),"Incomplete aircraft viewport coverage must be explicit.");
 assert.ok(source.includes("Composite terrestrial cluster"),"Terrestrial composite cluster inspector must exist.");
+assert.ok(source.includes("eventCompositeGroups=MAP_CLUSTER_GROUPS.filter(item=>item.event&&item.kind!=='conflict-event')"),"Conflict records must remain outside terrestrial composites.");
+assert.ok(source.includes("clusterMaxZoom:group.event&&group.kind!=='conflict-event'?10"),"Terrestrial clusters must continue splitting by geography at closer zoom.");
+assert.ok(source.includes("const eventOffset=")&&source.includes("const eventCountOffset="),"Composite clusters must display the represented event-type icons and counts together.");
 assert.ok(source.includes("queryRenderedFeatures([[x-28,y-28],[x+28,y+28]]"),"Nearby terrestrial category clusters must be gathered for composite selection.");
 assert.ok(!server.toLowerCase().includes("peeringdb"),"PeeringDB must not be a Context 1.1 dependency.");
 console.log(JSON.stringify({status:"passed",aircraftCases:cases.length,checks:["F-5 fighter","Stratotanker role","unknown military remains unknown","aircraft role labels","chart clearance","infrastructure enabled"]}));
