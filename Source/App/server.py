@@ -117,7 +117,6 @@ SOURCES = [
     {"name": "CelesTrak", "category": "Orbital elements", "access": "Public GP/OMM data; no key", "coverage": "Space stations and 100-or-so brightest satellites", "url": "https://celestrak.org/NORAD/elements/", "licence": "Public orbital element data; source credit and responsible request rates."},
     {"name": "satellite.js", "category": "Orbital propagation", "access": "Open-source JavaScript library; no key", "coverage": "SGP4/SDP4 propagation for available orbital elements", "url": "https://github.com/shashwatak/satellite-js", "licence": "MIT License."},
     {"name": "ADS-B.lol", "category": "Aircraft positions", "access": "Public API; no key", "coverage": "Community receiver coverage; local query radius up to 250 NM", "url": "https://www.adsb.lol/docs/open-data/api", "licence": "ODbL 1.0; attribution displayed; public request limits respected."},
-    {"name": "adsb.fi", "category": "Aircraft positions", "access": "Public API; no key", "coverage": "Community receiver coverage; used as alternate provider", "url": "https://www.adsb.fi/", "licence": "Personal/non-commercial use and request limits; source attribution retained."},
     {"name": "RDAP.org / ICANN RDAP", "category": "Domain research", "access": "Public lookup; no key", "coverage": "Supported domain registries", "url": "https://rdap.org/", "licence": "Public registration data; source and registrar references retained."},
     {"name": "Coinbase Exchange", "category": "Cryptocurrency markets", "access": "Public REST and WebSocket market-data feeds; no key", "coverage": "Supported USD crypto pairs", "url": "https://docs.cdp.coinbase.com/exchange/docs/websocket-overview", "licence": "Exchange public market data; rate limits and exchange terms apply."},
     {"name": "Kraken", "category": "Cryptocurrency markets", "access": "Public WebSocket ticker feed; no key", "coverage": "Supported crypto pairs", "url": "https://docs.kraken.com/api/docs/websocket-v2/ticker", "licence": "Exchange public market data; rate limits and exchange terms apply."},
@@ -809,7 +808,7 @@ def load_aircraft(lat: float, lon: float, radius: int) -> dict[str, Any]:
     errors = []
     for source, url in providers:
         try:
-            data = fetch_adsb_lol_json(url, timeout=35) if source == "ADS-B.lol" else fetch_json(url, timeout=35)
+            data = fetch_adsb_lol_json(url, timeout=35)
             rows = data.get("ac") or data.get("aircraft") or data.get("ac_list") or []
             items = _normalize_aircraft(rows, source)
             if items:
@@ -819,7 +818,7 @@ def load_aircraft(lat: float, lon: float, radius: int) -> dict[str, Any]:
             errors.append(f"{source}: {exc}")
     # Empty data is distinct from an upstream failure.
     if any("no aircraft positions" in e for e in errors):
-        return {"status": "empty", "source": "ADS-B community networks", "retrieved_at": utc_now(), "count": 0, "items": [], "coverage": f"No receiver positions returned within {radius} NM of {lat:.2f}, {lon:.2f}.", "provider_errors": errors}
+        return {"status": "empty", "source": "ADS-B.lol", "retrieved_at": utc_now(), "count": 0, "items": [], "coverage": f"No receiver positions returned within {radius} NM of {lat:.2f}, {lon:.2f}.", "provider_errors": errors}
     raise RuntimeError("All public aircraft sources failed: " + " | ".join(errors))
 
 
