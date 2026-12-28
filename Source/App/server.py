@@ -805,7 +805,6 @@ def load_aircraft(lat: float, lon: float, radius: int) -> dict[str, Any]:
     radius = max(10, min(250, int(radius)))
     providers = [
         ("ADS-B.lol", f"https://api.adsb.lol/v2/point/{lat:.4f}/{lon:.4f}/{radius}"),
-        ("adsb.fi", f"https://opendata.adsb.fi/api/v3/lat/{lat:.4f}/lon/{lon:.4f}/dist/{radius}"),
     ]
     errors = []
     for source, url in providers:
