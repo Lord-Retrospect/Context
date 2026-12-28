@@ -21,7 +21,7 @@ class Context090Acceptance(unittest.TestCase):
   self.assertNotIn("filter:['in',['geometry-type'],'Point','MultiPoint']",self.js)
   self.assertIn("makeDetails('Transport Infrastructure'",self.js)
   self.assertIn("makeDetails('Energy Infrastructure'",self.js)
-  self.assertIn("makeDetails('Comms Infrastructure'",self.js)
+  self.assertIn("makeDetails('Communications Infrastructure'",self.js)
   self.assertNotIn("refresh-data-cache",self.html)
   self.assertIn("1,.72,3,.88,6,1.08,10,1.32,15,1.55",self.js)
   self.assertIn("1,.74,8,.78,16,.82",self.js)
