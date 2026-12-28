@@ -27,7 +27,7 @@ This checklist is the testable interpretation of `CONTEXT_1.1_MANDATE.md`. A che
 - [ ] Different terrestrial event types with overlapping geographic clusters are visually represented together.
 - [ ] Composite selection lists all represented types and preserves access to individual records.
 - [ ] Zooming in separates composite groups into independently selectable geographic clusters.
-- [ ] Conflict, aircraft, satellite and infrastructure clusters are never included in natural-event composites.
+- [ ] Conflict, manmade-event, aircraft, satellite and infrastructure clusters are never included in natural-event composites.
 - [ ] Original record IDs, timestamps, coordinates, source links and metadata remain intact.
 
 ## Aircraft
