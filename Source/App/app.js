@@ -274,13 +274,13 @@ const LAYER_GROUPS=[
 // Context 0.8.8 infrastructure layers use bounded public Overpass acquisition and local imports.
 // Provider limits and geographic coverage remain variable; no paid API is required.
 const INFRA_GROUPS=[
- {title:'Ports',keys:['ports-airports','ports-seaports','ports-border-crossings']},
  {title:'Energy Infrastructure',groups:[
   {title:'Renewable Energy',keys:['energy-wind','energy-solar','energy-hydro','energy-bioenergy','energy-geothermal']},
   {title:'Non-renewable Energy',keys:['energy-oil','energy-gas','energy-coal','energy-nuclear']},
   {title:'Energy Transfer Infrastructure',keys:['energy-pipelines','energy-refineries','energy-substations','energy-lng-terminals','energy-storage-facilities']}
  ]},
- {title:'Comms Infrastructure',keys:['comms-data-centres','comms-telecom-towers','comms-submarine-cables','comms-cable-landing-stations','comms-internet-exchanges']}
+ {title:'Comms Infrastructure',keys:['comms-data-centres','comms-telecom-towers','comms-submarine-cables','comms-cable-landing-stations','comms-internet-exchanges']},
+ {title:'Transport Infrastructure',keys:['ports-airports','ports-seaports','ports-border-crossings']}
 ];
 const INFRA_KEYS=new Set(INFRA_GROUPS.flatMap(group=>group.groups?group.groups.flatMap(x=>x.keys):group.keys));
 const MVP_INFRASTRUCTURE_ENABLED=true;
@@ -1000,13 +1000,13 @@ function renderLayerControls(){
   makeLabel(row,{key:groupKey,label:'All '+title,checked:groupState.checked,indeterminate:groupState.indeterminate,role:'parent',onChange:value=>{for(const key of keys)state.layerEnabled[key]=value;if(value)scheduleInfrastructurePrefetch(keys);}});
   parent.append(row,details);addInfraRows(details,keys);
  };
- const portsKeys=INFRA_GROUPS[0].keys,portsState=parentState(portsKeys.map(key=>!!state.layerEnabled[key]));
- const ports=makeDetails('Ports','ports',portsState.checked,portsState.indeterminate,value=>{for(const key of portsKeys)state.layerEnabled[key]=value;if(value)scheduleInfrastructurePrefetch(portsKeys);},'ports-seaports');addInfraRows(ports,portsKeys);
- const energyKeys=INFRA_GROUPS[1].groups.flatMap(group=>group.keys),energyState=parentState(energyKeys.map(key=>!!state.layerEnabled[key]));
+ const energyKeys=INFRA_GROUPS[0].groups.flatMap(group=>group.keys),energyState=parentState(energyKeys.map(key=>!!state.layerEnabled[key]));
  const energy=makeDetails('Energy Infrastructure','energy-infrastructure',energyState.checked,energyState.indeterminate,value=>{for(const key of energyKeys)state.layerEnabled[key]=value;if(value)scheduleInfrastructurePrefetch(energyKeys);},'energy-substations');
- for(const group of INFRA_GROUPS[1].groups)addInfraSubgroup(energy,group.title,group.keys,'energy-'+group.title.toLowerCase().replace(/[^a-z0-9]+/g,'-'));
- const commsKeys=INFRA_GROUPS[2].keys,commsState=parentState(commsKeys.map(key=>!!state.layerEnabled[key]));
+ for(const group of INFRA_GROUPS[0].groups)addInfraSubgroup(energy,group.title,group.keys,'energy-'+group.title.toLowerCase().replace(/[^a-z0-9]+/g,'-'));
+ const commsKeys=INFRA_GROUPS[1].keys,commsState=parentState(commsKeys.map(key=>!!state.layerEnabled[key]));
  const comms=makeDetails('Comms Infrastructure','comms-infrastructure',commsState.checked,commsState.indeterminate,value=>{for(const key of commsKeys)state.layerEnabled[key]=value;if(value)scheduleInfrastructurePrefetch(commsKeys);},'comms-data-centres');addInfraRows(comms,commsKeys);
+ const portsKeys=INFRA_GROUPS[2].keys,portsState=parentState(portsKeys.map(key=>!!state.layerEnabled[key]));
+ const ports=makeDetails('Transport Infrastructure','transport-infrastructure',portsState.checked,portsState.indeterminate,value=>{for(const key of portsKeys)state.layerEnabled[key]=value;if(value)scheduleInfrastructurePrefetch(portsKeys);},'ports-seaports');addInfraRows(ports,portsKeys);
  const activeCount=(state.layerEnabled['conflict-event']?1:0)+TERRESTRIAL_KEYS.filter(k=>state.layerEnabled[k]).length+aircraftValues.filter(Boolean).length+orbitalValues.filter(Boolean).length+[...INFRA_KEYS].filter(k=>state.layerEnabled[k]).length;
  $('enabled-layers').textContent=activeCount+' ACTIVE';
  let pinBar=$('asset-pin-filter');if(!pinBar){pinBar=document.createElement('div');pinBar.id='asset-pin-filter';pinBar.className='asset-pin-filter';$('map-layer-groups').after(pinBar);}
