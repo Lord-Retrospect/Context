@@ -30,7 +30,7 @@ assert.ok(server.includes('way["communication"="line"]["submarine"="yes"]'),"Sub
 assert.ok(server.includes('out body geom'),"Infrastructure routes must retain provider geometry.");
 assert.ok(app.includes("if(key==='comms-submarine-cables')return '#9b70d6';"),"Submarine cables must render purple.");
 assert.ok(app.includes("'#36bd73'")&&app.includes("'#ed9b42'")&&app.includes("'#a7aa9e'"),"Pipeline colours must distinguish active, inactive/construction and unknown status.");
-for(const field of ["Consortium","Construction company","Linked production / refinery / storage facilities","Diameter","Pressure","Direction","Fibre pairs","Repairs","Outages","Stored resource"]){
+for(const field of ["Consortium","Construction company","Linked facilities (source-provided)","Connection evidence","Diameter","Pressure","Direction","Fibre pairs","Repairs","Outages","Stored resource type"]){
  assert.ok(app.includes(field),"Infrastructure popup missing field: "+field);
 }
 assert.ok(app.includes("['Source',props.source||'OpenStreetMap']"),"OSM provenance must be retained.");
