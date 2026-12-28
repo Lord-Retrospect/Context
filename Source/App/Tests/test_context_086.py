@@ -15,11 +15,11 @@ class Context086AcceptanceTests(unittest.TestCase):
         cls.start = (APP / "START.bat").read_text(encoding="utf-8")
 
     def test_release_identity(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "1.0")
-        self.assertIn("<title>Context 1.0 — OSINT</title>", self.html)
-        self.assertIn('"version": "1.0"', self.server)
-        self.assertIn("ContextLocal/1.0", self.server)
-        self.assertIn("Context 1.0 OSINT", self.start)
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "1.1")
+        self.assertIn("<title>Context 1.1 — OSINT</title>", self.html)
+        self.assertIn('"version": "1.1"', self.server)
+        self.assertIn("ContextLocal/1.1", self.server)
+        self.assertIn("Context 1.1 OSINT", self.start)
 
     def test_global_activity_default_is_dominant_and_preserves_custom_layout(self):
         self.assertIn("<h2>Global Activity</h2>", self.html)
@@ -98,7 +98,7 @@ class Context086AcceptanceTests(unittest.TestCase):
         self.assertIn('"id":"satellite-unknown"', self.js)
 
     def test_infrastructure_acquisition_is_enabled_and_cache_preserved(self):
-        self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=false", self.js)
+        self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=true", self.js)
         self.assertIn("preserveDeferredInfrastructureCache", self.js)
         self.assertIn("function scheduleInfrastructurePrefetch", self.js)
         self.assertIn("function loadInfrastructureTile", self.js)
