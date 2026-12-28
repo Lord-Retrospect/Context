@@ -2372,6 +2372,13 @@ async function showBlockDetails(hash){const host=$('bitcoin-blocks-status');host
 $('refresh-bitcoin-blocks')?.addEventListener('click',loadRecentBitcoinBlocks);
 
 (function startClock(){const update=()=>$('utc-clock').textContent='UTC '+new Date().toISOString().slice(11,19);update();setInterval(update,1000);setInterval(()=>{if(document.getElementById('view-finances')?.classList.contains('active'))loadRecentBitcoinBlocks();},90000);setInterval(()=>{if(document.getElementById('view-finances')?.classList.contains('active'))updateCryptoStatus();},5000);})();
+if(window.__TAURI__?.event?.listen){
+ window.__TAURI__.event.listen('context-server-terminated',event=>{
+  const message=typeof event?.payload==='string'?event.payload:'The Context background server stopped unexpectedly. Close and restart Context. Diagnostic logs are stored in the Context application-data folder.';
+  const detail=$('map-center-detail');if(detail)detail.textContent=message;
+  if(typeof notify==='function')notify(message);
+ }).catch(()=>{});
+}
 (async function init(){
   setupSidebar();setupDashboardWorkspace();setupMapTabs();updateCacheStatus();bindMapControls();renderLayerControls();initMap();updateTrackingControl();
   try{await getJSON('/api/health');}catch{notify('Context local server is not responding. Restart START.bat.');}
