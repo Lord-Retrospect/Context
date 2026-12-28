@@ -1,0 +1,73 @@
+name: Context 1.1 — bootstrap source from verified 1.0 release
+on:
+  push:
+    branches:
+      - context-1.1-dev
+    paths:
+      - .github/workflows/bootstrap-11-source.yml
+permissions:
+  contents: write
+concurrency:
+  group: context-11-bootstrap
+  cancel-in-progress: false
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: context-1.1-dev
+          persist-credentials: true
+      - name: Verify archive and extract baseline into Source/App
+        run: |
+          python - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import hashlib, shutil
+          archive = Path("Source/Releases/Context-1.0.zip")
+          expected = "fed0b50a6d3d54ad93195bb062ace952679b995c1b327c8937e078cecb909172"
+          actual = hashlib.sha256(archive.read_bytes()).hexdigest()
+          if actual != expected:
+              raise SystemExit(f"Context 1.0 archive hash mismatch: {actual}")
+          app = Path("Source/App")
+          if app.exists() and any(app.iterdir()):
+              raise SystemExit("Refusing to overwrite a non-empty Source/App baseline.")
+          app.mkdir(parents=True, exist_ok=True)
+          with ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"ZIP CRC check failed: {bad}")
+              infos = [(i, PurePosixPath(i.filename)) for i in z.infolist() if i.filename]
+              if any(p.is_absolute() or ".." in p.parts for _, p in infos):
+                  raise SystemExit("Unsafe archive path detected.")
+              roots = {p.parts[0] for _, p in infos if p.parts}
+              if len(roots) != 1:
+                  raise SystemExit(f"Unexpected archive roots: {sorted(roots)}")
+              root = next(iter(roots))
+              for info, p in infos:
+                  if info.is_dir():
+                      continue
+                  if (info.external_attr >> 16) & 0o170000 == 0o120000:
+                      raise SystemExit(f"Symlink rejected: {info.filename}")
+                  if len(p.parts) < 2 or p.parts[0] != root:
+                      raise SystemExit(f"Unexpected archive path: {info.filename}")
+                  target = app.joinpath(*p.parts[1:])
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with z.open(info) as src, target.open("wb") as dst:
+                      shutil.copyfileobj(src, dst)
+          files = sorted(p for p in app.rglob("*") if p.is_file())
+          if not files:
+              raise SystemExit("No source files extracted.")
+          inventory = ["Context 1.1 development baseline", "Source: Context 1.0 published release", f"Archive SHA-256: {actual}", f"Extracted files: {len(files)}"]
+          inventory += [f"{p.stat().st_size}\t{p.relative_to(app).as_posix()}" for p in files]
+          Path("Docs/Development/CONTEXT_1.1_BASELINE_INVENTORY.txt").write_text("\n".join(inventory) + "\n", encoding="utf-8")
+          print("\n".join(inventory))
+          PY
+      - name: Commit extracted source baseline
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Source/App Docs/Development/CONTEXT_1.1_BASELINE_INVENTORY.txt
+          git commit -m "Bootstrap Context 1.1 from verified Context 1.0 source"
+          git push origin context-1.1-dev
