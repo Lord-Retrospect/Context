@@ -1271,7 +1271,7 @@ def load_commodities(force: bool = False) -> dict[str, Any]:
 
 INFRA_LAYER_TAGS = {
     # Existing legacy keys retained for cache and compatibility.
-    "airports": ('nwr', '"aeroway"~"^(aerodrome|heliport|helipad|airstrip)$"'),
+    "airports": ('nwr', '"aeroway"~"^(aerodrome|airfield|heliport|helipad|airstrip)$"'),
     "seaports": ('nwr', '"landuse"="port"'), "power-plants": ('nwr', '"power"="plant"'),
     "power-lines": ('way', '"power"="line"'), "substations": ('nwr', '"power"="substation"'),
     "renewables": ('nwr', '"generator:source"~"^(solar|wind|hydro|geothermal)$"'),
@@ -1584,7 +1584,7 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     elif layer in {"seaports", "ports-seaports"}:
         selectors = f'nwr["industrial"="port"]({bbox_text});nwr["landuse"="port"]({bbox_text});nwr["harbour"~"."]({bbox_text});nwr["seamark:type"="harbour"]({bbox_text});'
     elif layer == "ports-border-crossings":
-        selectors = f'nwr["barrier"="border_control"]({bbox_text});'
+        selectors = f'nwr["barrier"="border_control"]({bbox_text});nwr["border_control"="yes"]({bbox_text});'
     elif layer in {"energy-wind","energy-solar","energy-hydro","energy-bioenergy","energy-geothermal"}:
         source = {"energy-wind":"wind","energy-solar":"solar","energy-hydro":"hydro","energy-bioenergy":"biomass|biogas","energy-geothermal":"geothermal"}[layer]
         selectors = f'nwr["power"~"^(plant|generator)$"]["generator:source"~"^({source})$"]({bbox_text});nwr["power"="plant"]["plant:source"~"^({source})$"]({bbox_text});'
@@ -1674,7 +1674,7 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     features = []
     for element in elements:
         tags = element.get("tags") or {}
-        props = {k: tags.get(k) for k in ("name", "operator", "brand", "owner", "owners", "consortium", "network", "users", "ref", "manufacturer", "construction_company", "construction:company", "contractor", "voltage", "frequency", "cables", "usage", "services", "service", "substance", "content", "resource", "storage", "location", "wikidata", "website", "route", "telecom", "communication", "communication:line", "telecom:medium", "submarine", "seamark:type", "power", "generator:source", "plant:source", "industrial", "amenity", "aeroway", "railway", "highway", "man_made", "building", "internet_exchange", "status", "operational_status", "pipeline:status", "disused", "abandoned", "construction", "start", "end", "from", "to", "destination", "origin", "connects", "endpoints", "landing_points", "length", "length_km", "capacity", "diameter", "pressure", "direction", "flow_direction", "fibre_pairs", "fiber_pairs", "technology", "country", "countries", "commissioning_date", "commissioned", "rfs", "ready_for_service", "start_year", "pipeline_status", "feedstock", "feedstock_source", "source_of_supply", "product", "start_date", "end_date", "description", "border_type", "crossing") if tags.get(k)}
+        props = {k: tags.get(k) for k in ("name", "operator", "brand", "owner", "owners", "consortium", "network", "users", "ref", "manufacturer", "design", "cable_design", "cable_type", "construction_company", "construction:company", "contractor", "voltage", "frequency", "cables", "usage", "services", "service", "substance", "content", "resource", "storage", "location", "wikidata", "website", "route", "telecom", "communication", "communication:line", "telecom:medium", "submarine", "seamark:type", "power", "generator:source", "plant:source", "industrial", "amenity", "aeroway", "railway", "highway", "man_made", "building", "internet_exchange", "status", "operational_status", "pipeline:status", "disused", "abandoned", "construction", "start", "end", "from", "to", "destination", "origin", "connects", "endpoints", "landing_points", "linked_facilities", "connected_facilities", "facility", "production_site", "refinery", "storage_facility", "power_station", "length", "length_km", "capacity", "diameter", "pressure", "direction", "flow_direction", "fibre_pairs", "fiber_pairs", "technology", "country", "countries", "repairs", "repair", "repair_status", "repair_date", "outage", "outage_status", "services_carried", "commissioning_date", "commissioned", "rfs", "ready_for_service", "start_year", "pipeline_status", "feedstock", "feedstock_source", "source_of_supply", "product", "start_date", "end_date", "description", "border_type", "crossing") if tags.get(k)}
         status = tags.get("operational_status") or tags.get("pipeline:status") or tags.get("status")
         if not status:
             if tags.get("construction") or tags.get("construction:state"):
