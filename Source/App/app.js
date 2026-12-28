@@ -1894,59 +1894,114 @@ async function loadSatellites(force=false){
  }
 }
 function buildAircraftViewportPlan(bounds,center,zoom){
- const z=Number(zoom)||0,grid=z<2.8?3:z<5?2:1,points=[];
- let north=center.lat+5,south=center.lat-5,west=center.lon-5,east=center.lon+5;
- try{if(bounds){const ne=bounds.getNorthEast(),sw=bounds.getSouthWest();north=ne.lat;south=sw.lat;west=sw.lng;east=ne.lng;if(east<west)east+=360;}}catch{}
- for(let row=0;row<grid;row++)for(let col=0;col<grid;col++){
-  const fx=(col+.5)/grid,fy=(row+.5)/grid,lat=clamp(north+(south-north)*fy,-80,80),lon=normalizeLon(west+(east-west)*fx),key=lat.toFixed(2)+','+lon.toFixed(2);
-  if(!points.some(p=>p.key===key))points.push({lat,lon,key,radius:250});
+ const radiusNm=250,radiusKm=radiusNm*1.852,spacingKm=radiusKm*1.25,latStep=spacingKm/111.32,points=[],seen=new Set();
+ let north=Number(center.lat)+5,south=Number(center.lat)-5,west=Number(center.lon)-5,east=Number(center.lon)+5;
+ try{if(bounds){const ne=bounds.getNorthEast(),sw=bounds.getSouthWest();north=Number(ne.lat);south=Number(sw.lat);west=Number(sw.lng);east=Number(ne.lng);if(east<west)east+=360;}}catch{}
+ if(!Number.isFinite(north)||!Number.isFinite(south)||!Number.isFinite(west)||!Number.isFinite(east)){north=10;south=0;west=10;east=20;}
+ if(east-west>=359.999){west=-180;east=180;}else if(east-west>360){east=west+360;}
+ north=clamp(north,-85,85);south=clamp(south,-85,85);
+ const firstRow=Math.floor((south+90)/latStep)-1,lastRow=Math.ceil((north+90)/latStep)+1;
+ for(let row=firstRow;row<=lastRow;row++){
+  const rowLat=-90+(row+.5)*latStep;if(rowLat<-85||rowLat>85)continue;
+  const cosLat=Math.max(.0871557,Math.cos(rowLat*Math.PI/180)),lonStep=Math.min(360,spacingKm/(111.32*cosLat));
+  const firstCol=Math.floor((west+180)/lonStep)-1,lastCol=Math.ceil((east+180)/lonStep)+1;
+  for(let col=firstCol;col<=lastCol;col++){
+   const rawLon=-180+(col+.5)*lonStep;
+   if(rawLon<west-lonStep*.5-1e-8||rawLon>east+lonStep*.5+1e-8)continue;
+   const lat=clamp(rowLat,-85,85),lon=normalizeLon(rawLon),key=lat.toFixed(3)+','+lon.toFixed(3);
+   if(seen.has(key))continue;seen.add(key);points.push({lat,lon,key,radius:radiusNm});
+  }
  }
+ if(!points.length){const lat=clamp(Number(center.lat)||0,-85,85),lon=normalizeLon(Number(center.lon)||0);points.push({lat,lon,key:lat.toFixed(3)+','+lon.toFixed(3),radius:radiusNm});}
  return points;
 }
 window.__contextAircraftViewportPlan=(bounds,center,zoom)=>buildAircraftViewportPlan(bounds,center,zoom);
 window.__contextClusterGroupKey=(item)=>mapClusterGroupKey(item,markerKind(item));
 window.__contextIconTest={markerKind,approvedIconId,ensureMapIcon,terrestrialEventLayer,temperatureExtremeKind,mapClusterGroupKey};
-async function loadAircraft(options={}) {
-  if(state.aircraftRefreshInFlight){state.aircraftRefreshPending=true;return;}
-  state.aircraftRefreshInFlight=true;
-  const host=$('aircraft-list');if(!options.silent){$('aircraft-results-panel')?.setAttribute('open','');if(!state.loaded.aircraft||!state.feeds.aircraft.length)host.innerHTML='<div class="empty-state">Querying ADS-B receiver coverage for the visible map area…</div>';}
-  const scheduleNext=()=>{const failures=Number(state.aircraftRefreshFailures)||0;state.aircraftNextRefreshAt=Date.now()+(failures?Math.min(300000,30000*Math.pow(2,Math.min(failures,4))):30000);};
-  const {lat,lon}=state.map;
-  const radius=250;
-  try {
-    const plan=buildAircraftViewportPlan(state.map.instance?.getBounds?.(),{lat,lon},state.map.instance?.getZoom?.()??state.map.zoom);
-    const queryResults=[],providerErrors=[];
-    for(let offset=0;offset<plan.length;offset+=4){
-      const batch=await Promise.allSettled(plan.slice(offset,offset+4).map(point=>getJSON(`/api/aircraft?lat=${encodeURIComponent(point.lat)}&lon=${encodeURIComponent(point.lon)}&radius=250`)));
-      for(const result of batch){if(result.status==='fulfilled'){queryResults.push(result.value);providerErrors.push(...(result.value.provider_errors||[]));}else providerErrors.push(String(result.reason?.message||result.reason));}
-    }
-    const returnedItems=queryResults.flatMap(result=>Array.isArray(result.items)?result.items:[]);
-    const now=Date.now(),freshByKey=new Map();
-    for(const item of returnedItems){const normalized={...item,title:item.callsign||item.registration||'Aircraft',_contextSeenAt:now};freshByKey.set(assetKey(normalized),normalized);}
-    const retainedByKey=new Map();
-    for(const item of state.feeds.aircraft||[]){const seen=Number(item._contextSeenAt)||Number(state.aircraftLastUpdated)||0;if(now-seen<=180000&&!freshByKey.has(assetKey(item)))retainedByKey.set(assetKey(item),{...item,_contextSeenAt:seen});}
-    for(const [key,item] of freshByKey)retainedByKey.set(key,item);
-    state.feeds.aircraft=[...retainedByKey.values()].slice(0,15000);
-    state.aircraftLastAttemptAt=now;
-    if(!freshByKey.size&&providerErrors.length&&state.loaded.aircraft&&state.feeds.aircraft.length){
-      state.aircraftLastReturnedCount=0;state.aircraftRefreshFailures=(Number(state.aircraftRefreshFailures)||0)+1;scheduleNext();
-      if($('aircraft-live-status'))$('aircraft-live-status').textContent=`ADS-B providers returned no new positions across ${plan.length} viewport areas. Retaining ${state.feeds.aircraft.length} recent aircraft positions; last successful update ${state.aircraftLastUpdated?new Date(state.aircraftLastUpdated).toLocaleTimeString():'not available'}.`;
-      renderMap();return;
-    }
-    state.loaded.aircraft=true;state.aircraftLastReturnedCount=freshByKey.size;state.aircraftRefreshFailures=0;state.aircraftLastUpdated=freshByKey.size?now:(state.aircraftLastUpdated||now);state.aircraftLastQuery={lat,lon,radius,areas:plan.map(point=>point.key)};state.aircraftLastQueryZoom=state.map.instance?.getZoom?.()??state.map.zoom;scheduleNext();
-    if($('aircraft-live-status'))$('aircraft-live-status').textContent=`${freshByKey.size} new aircraft positions returned across ${plan.length} viewport areas · ${state.feeds.aircraft.length} recent positions retained · ADS-B community networks · updated ${new Date(now).toLocaleTimeString()} · next refresh in approximately 30 seconds`;
-    const followed=state.trackedAssetKey?state.feeds.aircraft.find(x=>assetKey(x)===state.trackedAssetKey):null;if(followed&&state.map.instance&&document.getElementById('view-overview')?.classList.contains('active'))state.map.instance.easeTo({center:[followed.lon,followed.lat],duration:500});
-    const d={items:[...freshByKey.values()],count:freshByKey.size,source:'ADS-B community networks',coverage:`Viewport sampled in ${plan.length} bounded query areas (up to 250 NM each)`,provider_errors:providerErrors};
-    host.dataset.loaded='1'; if(!options.silent)host.replaceChildren();
-    if(!options.silent&&!d.items?.length)host.innerHTML=`<div class="empty-state">No aircraft positions were returned within ${radius} nautical miles of ${lat.toFixed(3)}, ${lon.toFixed(3)}. This is a receiver-coverage result, not evidence that no aircraft are present.<br><small>Provider: ${escapeHTML(d.source||'ADS-B community feeds')} · ${escapeHTML((d.provider_errors||[]).join(' · '))}</small></div>`;
-    if(!options.silent)for(const item of state.feeds.aircraft.slice(0,150)){
-      const row=document.createElement('button');row.type='button';row.className='data-row';const left=document.createElement('div'),b=document.createElement('b'),sm=document.createElement('small');b.textContent=item.callsign||item.registration||item.id;sm.textContent=`${item.aircraft_type||'Type unavailable'} · ${aircraftClassName(classifyAircraft(item))} · ${item.lat.toFixed(2)}, ${item.lon.toFixed(2)}`;left.append(b,sm);const val=document.createElement('span');val.className='data-value';val.textContent=item.altitude_ft==='ground'?'GROUND':`${item.altitude_ft??'—'} ft`;row.append(left,val);row.addEventListener('click',()=>{switchView('overview');setMapCenter(item.lat,item.lon);showItem(item);});host.appendChild(row);
-    }
-    renderLayerControls();renderMap();renderEventStream();
-    $('map-center-detail').textContent=`${d.count} aircraft returned by ${d.source||'ADS-B network'} · query radius ${radius} NM · ${d.coverage||''} · updated ${new Date(state.aircraftLastUpdated).toLocaleTimeString()}`;
-  } catch(e){const message=String(e?.message||e),unreachable=/Failed to fetch|ERR_CONNECTION_REFUSED|NetworkError/i.test(message),detail=unreachable?'The local Context API is unreachable. Keep the START.bat window open; if it has closed, restart it and reload the application.':message;state.aircraftRefreshFailures=(Number(state.aircraftRefreshFailures)||0)+1;scheduleNext();if(!options.silent){$('aircraft-results-panel')?.setAttribute('open','');if(!state.loaded.aircraft||!state.feeds.aircraft.length)host.innerHTML=`<div class="empty-state">Aircraft data unavailable: ${escapeHTML(detail)}</div>`;}$('map-center-detail').textContent=`Aircraft refresh failed at ${lat.toFixed(4)}, ${lon.toFixed(4)}: ${detail}. Next attempt in ${Math.round((state.aircraftNextRefreshAt-Date.now())/1000)} seconds.`;if($('aircraft-live-status'))$('aircraft-live-status').textContent=`Aircraft refresh failed: ${detail}. Previously loaded positions, if any, are retained. Retry in ${Math.round((state.aircraftNextRefreshAt-Date.now())/1000)} seconds`;} finally {state.aircraftRefreshInFlight=false;if(state.aircraftRefreshPending){state.aircraftRefreshPending=false;setTimeout(()=>loadAircraft({silent:true,auto:true,reason:'queued viewport change'}),250);}}
+async function loadAircraft(options={}){
+ if(state.aircraftRefreshInFlight){state.aircraftRefreshPending=true;return;}
+ state.aircraftRefreshInFlight=true;
+ const host=$('aircraft-list');
+ if(!options.silent){$('aircraft-results-panel')?.setAttribute('open','');if(!state.loaded.aircraft||!state.feeds.aircraft.length)host.innerHTML='<div class="empty-state">Planning ADS-B queries across the visible map bounds…</div>';}
+ const scheduleNext=()=>{const failures=Number(state.aircraftRefreshFailures)||0;state.aircraftNextRefreshAt=Date.now()+(failures?Math.min(300000,30000*Math.pow(2,Math.min(failures,4))):30000);};
+ const {lat,lon}=state.map,radius=250,now=Date.now(),cacheTtl=120000,dailyLimit=400;
+ try{
+  const plan=buildAircraftViewportPlan(state.map.instance?.getBounds?.(),{lat,lon},state.map.instance?.getZoom?.()??state.map.zoom);
+  const queryResults=[],providerErrors=[],pending=[];
+  const cacheRows=await Promise.all(plan.map(async point=>({point,cached:await cacheGet('aircraft:'+point.key)})));
+  let cachedCount=0;
+  for(const row of cacheRows){
+   const record=row.cached,payload=record?.value?.payload;
+   if(payload&&now-Number(record.savedAt||0)<cacheTtl){queryResults.push(payload);cachedCount++;}
+   else pending.push(row.point);
+  }
+  const priorBudget=safeParse('context.aircraftRequestBudget',{});
+  const bucket=Math.floor(now/86400000);
+  const budget={bucket,requests:Number(priorBudget.bucket)===bucket?Number(priorBudget.requests)||0:0,cursor:Number(priorBudget.cursor)||0};
+  const remaining=Math.max(0,dailyLimit-budget.requests);
+  const selected=[];
+  if(pending.length&&remaining>0){
+   const start=budget.cursor%pending.length,take=Math.min(remaining,pending.length);
+   for(let i=0;i<take;i++)selected.push(pending[(start+i)%pending.length]);
+   budget.cursor=(start+take)%pending.length;
+  }
+  let queriedCount=0;
+  for(let offset=0;offset<selected.length;offset+=4){
+   const batch=await Promise.allSettled(selected.slice(offset,offset+4).map(async point=>{
+    const result=await getJSON('/api/aircraft?lat='+encodeURIComponent(point.lat)+'&lon='+encodeURIComponent(point.lon)+'&radius='+radius);
+    await cachePut('aircraft:'+point.key,{payload:result,source:result.source||'ADS-B community networks',radius_nm:radius});
+    return result;
+   }));
+   for(let i=0;i<batch.length;i++){
+    const result=batch[i];queriedCount++;
+    if(result.status==='fulfilled'){queryResults.push(result.value);providerErrors.push(...(result.value.provider_errors||[]));}
+    else providerErrors.push(String(result.reason?.message||result.reason));
+   }
+  }
+  budget.requests+=queriedCount;LOCAL.setItem('context.aircraftRequestBudget',JSON.stringify(budget));
+  const deferredCount=Math.max(0,pending.length-selected.length);
+  const returnedItems=queryResults.flatMap(result=>Array.isArray(result.items)?result.items:[]);
+  const freshByKey=new Map();
+  for(const item of returnedItems){const normalized={...item,title:item.callsign||item.registration||'Aircraft',_contextSeenAt:now};freshByKey.set(assetKey(normalized),normalized);}
+  const retainedByKey=new Map();
+  for(const item of state.feeds.aircraft||[]){const seen=Number(item._contextSeenAt)||Number(state.aircraftLastUpdated)||0;if(now-seen<=180000&&!freshByKey.has(assetKey(item)))retainedByKey.set(assetKey(item),{...item,_contextSeenAt:seen});}
+  for(const [key,item] of freshByKey)retainedByKey.set(key,item);
+  state.feeds.aircraft=[...retainedByKey.values()].slice(0,15000);
+  state.aircraftLastAttemptAt=now;
+  if(!freshByKey.size&&providerErrors.length&&state.loaded.aircraft&&state.feeds.aircraft.length){
+   state.aircraftLastReturnedCount=0;state.aircraftRefreshFailures=(Number(state.aircraftRefreshFailures)||0)+1;scheduleNext();
+   if($('aircraft-live-status'))$('aircraft-live-status').textContent='ADS-B refresh failed across '+queriedCount+' queried viewport tiles; '+cachedCount+' cached tiles reused and '+deferredCount+' tiles remain unqueried. Retaining '+state.feeds.aircraft.length+' recent positions.';
+   renderMap();return;
+  }
+  state.loaded.aircraft=true;state.aircraftLastReturnedCount=freshByKey.size;state.aircraftRefreshFailures=0;state.aircraftLastUpdated=freshByKey.size?now:(state.aircraftLastUpdated||now);
+  state.aircraftLastQuery={lat,lon,radius,areas:plan.map(point=>point.key),requestedAreas:plan.length,queriedAreas:queriedCount,cachedAreas:cachedCount,deferredAreas:deferredCount,coverageComplete:deferredCount===0,providerBudgetRemaining:Math.max(0,dailyLimit-budget.requests)};
+  state.aircraftLastQueryZoom=state.map.instance?.getZoom?.()??state.map.zoom;scheduleNext();
+  const coverageMessage=deferredCount?'PARTIAL VIEWPORT COVERAGE — daily no-key provider budget reached; unqueried areas remain queued.':'All visible viewport tiles were queried or served from the local cache; receiver coverage remains uneven.';
+  if($('aircraft-live-status'))$('aircraft-live-status').textContent=freshByKey.size+' aircraft records available · '+queriedCount+' tiles queried · '+cachedCount+' cached tiles reused · '+deferredCount+' tiles unqueried · '+coverageMessage+' · ADS-B community networks · '+Math.max(0,dailyLimit-budget.requests)+' local requests remain in this daily budget.';
+  const followed=state.trackedAssetKey?state.feeds.aircraft.find(x=>assetKey(x)===state.trackedAssetKey):null;
+  if(followed&&state.map.instance&&document.getElementById('view-overview')?.classList.contains('active'))state.map.instance.easeTo({center:[followed.lon,followed.lat],duration:500});
+  const d={items:[...freshByKey.values()],count:freshByKey.size,source:'ADS-B community networks',coverage:'Viewport tile plan: '+plan.length+' areas; queried '+queriedCount+', cached '+cachedCount+', unqueried '+deferredCount+'. Each upstream query is at most 250 NM; receiver coverage is not global.',provider_errors:providerErrors};
+  host.dataset.loaded='1';if(!options.silent)host.replaceChildren();
+  if(!options.silent&&!d.items.length)host.innerHTML='<div class="empty-state">No aircraft positions were returned for the queried viewport tiles. This reflects community receiver coverage and query limits, not proof that no aircraft are present.<br><small>Cached tiles: '+cachedCount+' · Queried tiles: '+queriedCount+' · Unqueried tiles: '+deferredCount+' · Provider: '+escapeHTML(d.source)+' · '+escapeHTML(providerErrors.join(' · '))+'</small></div>';
+  if(!options.silent)for(const item of state.feeds.aircraft.slice(0,150)){
+   const row=document.createElement('button');row.type='button';row.className='data-row';const left=document.createElement('div'),b=document.createElement('b'),sm=document.createElement('small');
+   b.textContent=item.callsign||item.registration||item.id;sm.textContent=(item.aircraft_type||'Type unavailable')+' · '+aircraftClassName(classifyAircraft(item))+' · '+aircraftRole(item)+' · '+item.lat.toFixed(2)+', '+item.lon.toFixed(2);
+   left.append(b,sm);const val=document.createElement('span');val.className='data-value';val.textContent=item.altitude_ft==='ground'?'GROUND':(item.altitude_ft??'—')+' ft';row.append(left,val);
+   row.addEventListener('click',()=>{switchView('overview');setMapCenter(item.lat,item.lon);showItem(item);});host.appendChild(row);
+  }
+  renderLayerControls();renderMap();renderEventStream();
+  $('map-center-detail').textContent=d.count+' aircraft records · '+d.coverage+' · updated '+new Date(state.aircraftLastUpdated).toLocaleTimeString();
+ }catch(e){
+  const message=String(e?.message||e),unreachable=/Failed to fetch|ERR_CONNECTION_REFUSED|NetworkError/i.test(message),detail=unreachable?'The local Context API is unreachable. Keep the START.bat window open; if it has closed, restart it and reload the application.':message;
+  state.aircraftRefreshFailures=(Number(state.aircraftRefreshFailures)||0)+1;scheduleNext();
+  if(!options.silent){$('aircraft-results-panel')?.setAttribute('open','');if(!state.loaded.aircraft||!state.feeds.aircraft.length)host.innerHTML='<div class="empty-state">Aircraft data unavailable: '+escapeHTML(detail)+'</div>';}
+  $('map-center-detail').textContent='Aircraft refresh failed at '+lat.toFixed(4)+', '+lon.toFixed(4)+': '+detail+'. Next attempt in '+Math.round((state.aircraftNextRefreshAt-Date.now())/1000)+' seconds.';
+  if($('aircraft-live-status'))$('aircraft-live-status').textContent='Aircraft refresh failed: '+detail+'. Previously loaded positions, if any, are retained. Retry in '+Math.round((state.aircraftNextRefreshAt-Date.now())/1000)+' seconds.';
+ }finally{
+  state.aircraftRefreshInFlight=false;
+  if(state.aircraftRefreshPending){state.aircraftRefreshPending=false;setTimeout(()=>loadAircraft({silent:true,auto:true,reason:'queued viewport change'}),250);}
+ }
 }
-
 // ---------- Domain Query and Bitcoin block records ----------
 let currentDomainResult=null;
 function renderDomainResult(d){
