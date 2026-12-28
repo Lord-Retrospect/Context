@@ -19,7 +19,7 @@ class Context090Acceptance(unittest.TestCase):
   self.assertIn("filter:['in',['geometry-type'],['literal',['LineString','MultiLineString']]]",self.js)
   self.assertIn("filter:['in',['geometry-type'],['literal',['Polygon','MultiPolygon']]]",self.js)
   self.assertNotIn("filter:['in',['geometry-type'],'Point','MultiPoint']",self.js)
-  self.assertIn("makeDetails('Ports'",self.js)
+  self.assertIn("makeDetails('Transport Infrastructure'",self.js)
   self.assertIn("makeDetails('Energy Infrastructure'",self.js)
   self.assertIn("makeDetails('Comms Infrastructure'",self.js)
   self.assertNotIn("refresh-data-cache",self.html)
