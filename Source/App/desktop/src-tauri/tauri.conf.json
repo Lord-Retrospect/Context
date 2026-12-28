@@ -3,6 +3,7 @@
   "productName": "Context 1.1",
   "version": "1.1.0",
   "identifier": "com.context.osint",
+  "mainBinaryName": "Context",
   "build": {
     "frontendDist": "../resources/app",
     "devUrl": "http://127.0.0.1:8787"
