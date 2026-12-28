@@ -146,6 +146,9 @@ fn wait_for_port_close(port: u16, timeout: Duration) -> bool {
 }
 
 fn show_startup_error(message: &str) {
+    if matches!(std::env::var("CONTEXT_NO_DIALOG").as_deref(), Ok("1")) {
+        return;
+    }
     let _ = rfd::MessageDialog::new()
         .set_title("Context 1.1 could not start")
         .set_description(message)
