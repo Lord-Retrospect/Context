@@ -93,7 +93,7 @@ Do not substitute logical BGP/autonomous-system relationships for physical infra
 - Where different terrestrial event categories have independently overlapping geographic clusters, visually present them as a composite with all represented event-type icons.
 - Selecting a composite must show the represented event types and allow inspection of individual underlying records.
 - As the user zooms in, the composite must separate into independently selectable geographic clusters and eventually individual records.
-- Do not combine conflict records, aircraft, satellites or infrastructure with terrestrial natural-event composites.
+- Do not combine conflict records, manmade-event records, aircraft, satellites or infrastructure with terrestrial natural-event composites.
 - Preserve source identifiers, original timestamps, coordinates, metadata, provenance and individual records. Do not duplicate or incorrectly deduplicate events.
 - Use approved icons only. Keep counts legible and composite markers appropriately sized.
 - Cluster based on geographic/screen proximity, zoom and marker dimensions—not merely common country or region.
