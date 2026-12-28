@@ -6,6 +6,8 @@ Public data sources are proxied with caching and explicit attribution metadata.
 """
 from __future__ import annotations
 
+import sys
+
 import csv
 import io
 import json
