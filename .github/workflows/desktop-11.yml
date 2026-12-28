@@ -111,7 +111,12 @@ jobs:
           if (!$health -or $health.version -ne "1.1") { throw "Packaged server health check did not report Context 1.1." }
           if ($process.HasExited) { throw "Context desktop process exited during startup." }
           Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ContextWin32 { [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam); }'
-          $process.Refresh()
+          $windowDeadline = (Get-Date).AddSeconds(15)
+          do {
+            $process.Refresh()
+            if ($process.MainWindowHandle -ne [IntPtr]::Zero) { break }
+            Start-Sleep -Milliseconds 250
+          } while ((Get-Date) -lt $windowDeadline)
           if ($process.MainWindowHandle -eq [IntPtr]::Zero) { throw "Context desktop window handle was not created." }
           [ContextWin32]::PostMessage($process.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
           $process.WaitForExit(15000) | Out-Null
@@ -139,7 +144,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $status = if ("${{ job.status }}".Replace("${{", "$" + "{{") -eq "success") { "passed" } else { "failed or incomplete" }
+          $status = if ("${{ job.status }}" -eq "success") { "passed" } else { "failed or incomplete" }
           @(
             "# Context 1.1 Windows desktop validation"
             ""
