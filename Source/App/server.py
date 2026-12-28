@@ -1535,7 +1535,7 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     elif layer == "energy-nuclear":
         selectors = f'nwr["power"="plant"]["plant:source"="nuclear"]({bbox_text});nwr["power"="generator"]["generator:source"="nuclear"]({bbox_text});'
     elif layer == "energy-pipelines":
-        selectors = f'way["man_made"="pipeline"]["substance"~"^(gas|natural_gas)$"]({bbox_text});way["man_made"="pipeline"]["content"~"^(gas|natural gas)$"]({bbox_text});'
+        selectors = f'way["man_made"="pipeline"]["substance"~"^(gas|natural_gas|oil|crude_oil|petroleum)$"]({bbox_text});way["man_made"="pipeline"]["content"~"^(gas|natural gas|oil|crude oil|petroleum)$"]({bbox_text});'
     elif layer == "energy-refineries":
         selectors = f'nwr["industrial"="refinery"]({bbox_text});nwr["man_made"="works"]["product"~"petroleum|oil"]({bbox_text});'
     elif layer == "energy-lng-terminals":
@@ -1856,11 +1856,9 @@ class Handler(BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
         try:
             if path == "/api/health":
-                self.send_json({"status": "ok", "app": "Context", "version": "1.0", "time": utc_now()}); return
+                self.send_json({"status": "ok", "app": "Context", "version": "1.1", "time": utc_now()}); return
             if path == "/api/sources":
                 self.send_json({"status": "ok", "count": len(SOURCES), "items": SOURCES}); return
-            if path.startswith("/api/infrastructure"):
-                self.send_json({"status": "disabled", "message": "Infrastructure acquisition and import workflows are not included in Context 1.0. Existing deferred cache and import files are preserved."}, 410); return
             if path == "/api/infrastructure-imports":
                 folder = ROOT / "data" / "infrastructure-imports"
                 items = []
@@ -2013,8 +2011,6 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             path = urllib.parse.urlparse(self.path).path
-            if path == "/api/infrastructure-import":
-                self.send_json({"status": "disabled", "message": "Infrastructure imports are not included in Context 1.0. Existing import files are preserved."}, 410); return
             payload = self.read_json()
             if path == "/api/domain-queries":
                 domain = str(payload.get("domain", "")).strip().lower()[:253]
