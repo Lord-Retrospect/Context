@@ -51,6 +51,11 @@ CACHE_LOCK = threading.RLock()
 # Avoid repeatedly hitting an unavailable optional CelesTrak group during one server run.
 CELESTRAK_FAILURE_COOLDOWN_SECONDS = 300
 CELESTRAK_FAILURES: dict[str, tuple[float, str]] = {}
+AIRCRAFT_PROVIDER_LOCK = threading.Lock()
+AIRCRAFT_PROVIDER_COOLDOWN_UNTIL = 0.0
+AIRCRAFT_PROVIDER_DAILY_BUCKET = int(time.time() // 86400)
+AIRCRAFT_PROVIDER_DAILY_REQUESTS = 0
+AIRCRAFT_PROVIDER_DAILY_LIMIT = 450
 DB_PATH = DATA_DIR / "context.sqlite3"
 
 INDICATORS = {
@@ -168,7 +173,9 @@ def fetch_bytes(url: str, timeout: int = 25, accept: str = "application/json, te
                 snippet = exc.read(700).decode("utf-8", errors="replace").strip()
             except Exception:
                 pass
-            raise RuntimeError(f"HTTP {exc.code} from {urllib.parse.urlparse(url).netloc}: {snippet[:320] or exc.reason}") from exc
+            retry_after = exc.headers.get("Retry-After") if exc.headers else None
+            retry_note = f"; Retry-After: {retry_after}" if retry_after else ""
+            raise RuntimeError(f"HTTP {exc.code} from {urllib.parse.urlparse(url).netloc}{retry_note}: {snippet[:320] or exc.reason}") from exc
         except urllib.error.URLError as exc:
             last_error = exc
             reason = getattr(exc, "reason", exc)
@@ -751,6 +758,41 @@ def _normalize_aircraft(rows: list[dict[str, Any]], source: str) -> list[dict[st
     return items
 
 
+def fetch_adsb_lol_json(url: str, timeout: int = 25) -> Any:
+    global AIRCRAFT_PROVIDER_COOLDOWN_UNTIL, AIRCRAFT_PROVIDER_DAILY_BUCKET, AIRCRAFT_PROVIDER_DAILY_REQUESTS
+    now = time.time()
+    bucket = int(now // 86400)
+    with AIRCRAFT_PROVIDER_LOCK:
+        if now < AIRCRAFT_PROVIDER_COOLDOWN_UNTIL:
+            wait = max(1, int(AIRCRAFT_PROVIDER_COOLDOWN_UNTIL - now))
+            raise RuntimeError(f"ADS-B.lol is in provider cooldown for approximately {wait} seconds after a rate-limit response.")
+        if bucket != AIRCRAFT_PROVIDER_DAILY_BUCKET:
+            AIRCRAFT_PROVIDER_DAILY_BUCKET = bucket
+            AIRCRAFT_PROVIDER_DAILY_REQUESTS = 0
+        if AIRCRAFT_PROVIDER_DAILY_REQUESTS >= AIRCRAFT_PROVIDER_DAILY_LIMIT:
+            raise RuntimeError("Context server daily safety budget for ADS-B.lol requests has been reached.")
+        AIRCRAFT_PROVIDER_DAILY_REQUESTS += 1
+    try:
+        return fetch_json(url, timeout=timeout)
+    except Exception as exc:
+        message = str(exc)
+        if "HTTP 429" in message:
+            match = re.search(r"Retry-After:\s*([^; ]+)", message, re.IGNORECASE)
+            delay = 300
+            if match:
+                value = match.group(1)
+                try:
+                    delay = max(1, int(value))
+                except ValueError:
+                    try:
+                        delay = max(1, int((parsedate_to_datetime(value).timestamp() - time.time())))
+                    except Exception:
+                        delay = 300
+            with AIRCRAFT_PROVIDER_LOCK:
+                AIRCRAFT_PROVIDER_COOLDOWN_UNTIL = max(AIRCRAFT_PROVIDER_COOLDOWN_UNTIL, time.time() + delay)
+        raise
+
+
 def load_aircraft(lat: float, lon: float, radius: int) -> dict[str, Any]:
     if not (-90 <= lat <= 90 and -180 <= lon <= 180):
         raise ValueError("Coordinates outside valid range.")
@@ -762,7 +804,7 @@ def load_aircraft(lat: float, lon: float, radius: int) -> dict[str, Any]:
     errors = []
     for source, url in providers:
         try:
-            data = fetch_json(url, timeout=35)
+            data = fetch_adsb_lol_json(url, timeout=35) if source == "ADS-B.lol" else fetch_json(url, timeout=35)
             rows = data.get("ac") or data.get("aircraft") or data.get("ac_list") or []
             items = _normalize_aircraft(rows, source)
             if items:
@@ -781,7 +823,7 @@ def load_aircraft_registration(registration: str) -> dict[str, Any]:
     if not re.fullmatch(r"[A-Z0-9-]{2,12}", registration):
         raise ValueError("Enter a valid aircraft registration / tail number.")
     url = "https://api.adsb.lol/v2/reg/" + urllib.parse.quote(registration, safe="")
-    data = fetch_json(url, timeout=25)
+    data = fetch_adsb_lol_json(url, timeout=25)
     rows = data.get("ac") or data.get("aircraft") or data.get("ac_list") or []
     items = _normalize_aircraft(rows, "ADS-B.lol registration lookup")
     return {
