@@ -275,11 +275,11 @@ const LAYER_GROUPS=[
 // Provider limits and geographic coverage remain variable; no paid API is required.
 const INFRA_GROUPS=[
  {title:'Energy Infrastructure',groups:[
-  {title:'Renewable Energy',keys:['energy-wind','energy-solar','energy-hydro','energy-bioenergy','energy-geothermal']},
+  {title:'Renewable Energy',keys:['energy-solar','energy-wind','energy-hydro','energy-bioenergy','energy-geothermal']},
   {title:'Non-renewable Energy',keys:['energy-oil','energy-gas','energy-coal','energy-nuclear']},
   {title:'Energy Transfer Infrastructure',keys:['energy-pipelines','energy-refineries','energy-substations','energy-lng-terminals','energy-storage-facilities']}
  ]},
- {title:'Comms Infrastructure',keys:['comms-data-centres','comms-telecom-towers','comms-submarine-cables','comms-cable-landing-stations','comms-internet-exchanges']},
+ {title:'Comms Infrastructure',keys:['comms-data-centres','comms-internet-exchanges','comms-telecom-towers','comms-submarine-cables','comms-cable-landing-stations']},
  {title:'Transport Infrastructure',keys:['ports-airports','ports-seaports','ports-border-crossings']}
 ];
 const INFRA_KEYS=new Set(INFRA_GROUPS.flatMap(group=>group.groups?group.groups.flatMap(x=>x.keys):group.keys));
@@ -1557,8 +1557,8 @@ function renderLayerPopup(props,layer){
   ['Status',props.asset_status||props.operational_status||props.pipeline_status||props.status],
   ['Stored resource',props.content||props.storage||props.storage_resource||props.resource||props.commodity||props.product||props.substance],
   ['Feedstock source',props.feedstock_source||props.feedstock||props.source_of_supply],['Substance',props.substance],
-  ['Route',props.route],['Connects',props.connects||props.endpoints||props.landing_points],['Landing stations / endpoints',props.landing_points||props.endpoints],['From',props.from||props.start||props.origin],['To',props.to||props.end||props.destination],
-  ['Length',props.length||props.length_km],['Capacity',props.capacity],['Diameter',props.diameter],['Pressure',props.pressure],['Direction',props.direction||props.flow_direction],['Fibre pairs',props.fibre_pairs||props.fiber_pairs],['Technology',props.technology],['Services carried',props.services||props.service||props.usage],
+  ['Route',props.route],['Connects',props.connects||props.endpoints||props.landing_points],['Landing stations / endpoints',props.landing_points||props.endpoints],['Linked production / refinery / storage facilities',props.linked_facilities||props.connected_facilities||props.facility||props.production_site||props.refinery||props.storage_facility||props.power_station],['From',props.from||props.start||props.origin],['To',props.to||props.end||props.destination],
+  ['Length',props.length||props.length_km],['Capacity',props.capacity],['Diameter',props.diameter],['Pressure',props.pressure],['Direction',props.direction||props.flow_direction],['Fibre pairs',props.fibre_pairs||props.fiber_pairs],['Design',props.design||props.cable_design||props.cable_type],['Technology',props.technology],['Services carried',props.services_carried||props.services||props.service||props.usage],['Repairs',props.repairs||props.repair],['Repair status / date',props.repair_status||props.repair_date],['Outages',props.outage||props.outage_status],
   ['Commissioned',props.commissioning_date||props.commissioned||props.rfs||props.ready_for_service],['Start year',props.start_year||props.start_date],['End date',props.end_date],['Voltage',props.voltage],['Reference',props.ref],['Website',props.website],
   ['Dataset',props.dataset],['Dataset date',props.dataset_date],['Licence',props.licence],['Source',props.source||'OpenStreetMap']
  ].filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1]).trim()!=='');
