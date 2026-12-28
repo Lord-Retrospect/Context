@@ -7,7 +7,7 @@ const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 
 assert.ok(app.includes("const MVP_INFRASTRUCTURE_ENABLED=true"));
 const energy=app.indexOf("{title:'Energy Infrastructure'");
-const comms=app.indexOf("{title:'Comms Infrastructure'");
+const comms=app.indexOf("{title:'Communications Infrastructure'");
 const transport=app.indexOf("{title:'Transport Infrastructure'");
 assert.ok(energy>=0&&comms>energy&&transport>comms,"Layer order must be Energy, Comms, Transport.");
 for(const key of [
