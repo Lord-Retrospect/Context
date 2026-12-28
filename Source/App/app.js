@@ -1917,28 +1917,23 @@ async function lookupAircraftRegistration(){
  const input=$('aircraft-registration-search'),status=$('aircraft-finder-status'),host=$('aircraft-finder-results');
  const registration=String(input?.value||'').replace(/\s+/g,'').toUpperCase();
  if(!/^[A-Z0-9-]{2,12}$/.test(registration)){status.textContent='Enter a valid aircraft registration / tail number.';return;}
- const existing=(state.feeds.aircraft||[]).find(item=>aircraftRegistration(item)===registration);
- if(existing){selectAircraftFromFinder(assetKey(existing));return;}
- const now=Date.now(),bucket=Math.floor(now/86400000),budget=safeParse('context.aircraftRequestBudget',{});
- if(Number(budget.bucket)!==bucket){budget.bucket=bucket;budget.requests=0;}
- if((Number(budget.requests)||0)>=400){status.textContent='The local no-key aircraft lookup budget has been reached for this 24-hour window. Try again after the provider quota window resets or use an aircraft record already in the map cache.';return;}
- budget.requests=(Number(budget.requests)||0)+1;LOCAL.setItem('context.aircraftRequestBudget',JSON.stringify(budget));
- const button=$('lookup-aircraft-registration');if(button){button.disabled=true;button.textContent='LOOKING UP…';}
- status.textContent='Searching the ADS-B.lol public registration endpoint for '+registration+'…';
+ const selectMatch=()=>{
+  const match=(state.feeds.aircraft||[]).find(item=>aircraftRegistration(item)===registration);
+  if(match){selectAircraftFromFinder(assetKey(match));return true;}
+  return false;
+ };
+ if(selectMatch())return;
+ if(state.aircraftRefreshInFlight){status.textContent='Aircraft viewport refresh is already running. Wait for it to finish, then search this registration again.';return;}
+ const button=$('lookup-aircraft-registration');if(button){button.disabled=true;button.textContent='SEARCHING…';}
+ status.textContent='Refreshing ADS-B.lol aircraft records for the current visible map bounds…';
  try{
-  const result=await getJSON('/api/aircraft/registration?registration='+encodeURIComponent(registration));
-  const records=(Array.isArray(result.items)?result.items:[]).filter(item=>aircraftRegistration(item)===registration);
-  if(!records.length){
-   host.replaceChildren();const empty=document.createElement('div');empty.className='aircraft-finder-empty';empty.textContent='No currently tracked ADS-B aircraft record was returned for '+registration+'. This does not prove the registration is invalid or that the aircraft is absent; it may not be transmitting or may be outside receiver coverage.';
-   host.append(empty);host.hidden=false;input.setAttribute('aria-expanded','true');
-   status.textContent='No live registration match · Source: ADS-B.lol · '+(result.retrieved_at||'retrieval time unavailable');return;
-  }
-  const merged=new Map((state.feeds.aircraft||[]).map(item=>[assetKey(item),item]));
-  for(const item of records){const normalized={...item,_contextSeenAt:now};merged.set(assetKey(normalized),normalized);}
-  state.feeds.aircraft=[...merged.values()].slice(0,15000);state.loaded.aircraft=true;state.aircraftLastUpdated=now;
-  const selected=records[0];renderMap();selectAircraftFromFinder(assetKey({...selected,_contextSeenAt:now}));
-  status.textContent='Registration match returned by ADS-B.lol · source-provided aircraft metadata only. Missing manufacturer, model or country fields remain unverified.';
- }catch(error){status.textContent='Registration lookup failed: '+String(error?.message||error)+'. Existing map aircraft and cached records have been retained.';}
+  await loadAircraft({silent:true});
+  renderAircraftFinderMatches();
+  if(selectMatch())return;
+  host.replaceChildren();const empty=document.createElement('div');empty.className='aircraft-finder-empty';empty.textContent='No matching registration was returned in the current visible map bounds by the ADS-B.lol receiver network. This is not a global registry lookup and does not prove that the registration is invalid or that the aircraft is absent. Pan to the relevant area or zoom out, then search again.';
+  host.append(empty);host.hidden=false;input.setAttribute('aria-expanded','true');
+  status.textContent='No current viewport match · Source: ADS-B.lol · coverage depends on volunteer receiver locations.';
+ }catch(error){status.textContent='Aircraft search failed: '+String(error?.message||error)+'. Existing map aircraft and cached records have been retained.';}
  finally{if(button){button.disabled=false;button.textContent='LOOK UP TAIL NUMBER';}}
 }
 function renderAircraftFinderMatches(){
