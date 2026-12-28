@@ -1695,7 +1695,7 @@ async function openEventReport(item){
 }
 $('close-conflict-report').addEventListener('click',()=>$('conflict-report-dialog').close());
 function aircraftClassName(kind) {
-  return ({aircraftCommercial:'Commercial',aircraftPrivate:'Private',aircraftMilitary:'Military',aircraftMilitaryCargo:'Military · transport',aircraftMilitaryBomber:'Military · bomber',aircraftMilitaryFighter:'Military · fighter',aircraftMilitaryDrone:'Military · drone',aircraftMilitaryOther:'Military · other / special mission',aircraftUnknown:'Unknown'})[kind] || 'Unknown';
+  return ({aircraftCommercial:'Commercial',aircraftPrivate:'Private',aircraftMilitary:'Military',aircraftMilitaryCargo:'Military · transport',aircraftMilitaryBomber:'Military · bomber',aircraftMilitaryFighter:'Military · fighter',aircraftMilitaryDrone:'Military · drone',aircraftMilitaryOther:'Military · other role',aircraftUnknown:'Unknown'})[kind] || 'Unknown';
 }
 function renderStream() { renderEventStream(); }
 async function loadCoreFeeds() {
