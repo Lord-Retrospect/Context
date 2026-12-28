@@ -7,6 +7,13 @@ This checklist is the testable interpretation of `CONTEXT_1.1_MANDATE.md`. A che
 - [ ] Existing features, approved assets, theme and architecture are retained.
 - [ ] Visible title, UI branding, desktop title, version metadata and candidate artefact names identify Context 1.1.
 - [ ] No changes are made to `main` or a protected release branch.
+- [ ] Established page order is Situation Map, Domain Query, Commodities, Currency, Statistics, News and Data.
+- [ ] Global Activity Map occupies at least 80% of the default main-window layout without dead space; map controls remain on the right.
+- [ ] Existing panels/windows remain draggable and resizable.
+- [ ] Default map style is Standard, orientation Flat, overlay Terrain Shading and labels use native/local names first.
+- [ ] Individual markers retain their icon without a circle; clusters use an outlined circle and count without an obscuring fill; no layer colour pickers appear.
+- [ ] Radius controls contain only paste address, Add Address and one Clear action; no GeoJSON/KML export controls appear.
+- [ ] Map popups do not navigate away from Context.
 
 ## Infrastructure
 - [ ] Layer order is Conflict Records, Terrestrial Events, Aerospace, Energy, Communications, Transport.
