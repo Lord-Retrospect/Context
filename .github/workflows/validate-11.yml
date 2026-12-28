@@ -57,6 +57,7 @@ jobs:
           node Tests/context_110_aircraft.mjs
           node Tests/context_110_infrastructure.mjs
           node Tests/context_110_desktop.mjs
+          node Tests/context_110_ui.mjs
           node Tests/terrestrial_event_classification.mjs
           node Tests/test_satellite_omm.mjs
 
