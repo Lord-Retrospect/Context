@@ -1544,13 +1544,14 @@ function bindMapControls(){
 function toggleTerrain(force){setMapOverlay(force===false?'none':'terrain');}
 function renderLayerPopup(props,layer){
  const fields=[
-  ['Asset / cable / pipeline',props.name],['Category',props.layer||layer],['Operator',props.operator],['Owner',props.owner],['Co-owners',props.owners],
+  ['Asset / cable / pipeline',props.name],['Category',props.layer||layer],['Operator',props.operator],['Owner',props.owner],['Co-owners',props.owners],['Consortium',props.consortium],['Construction company',props.construction_company||props['construction:company']||props.contractor],
+  ['Network / users',props.network||props.users],['Countries',props.countries||props.country],
   ['Status',props.asset_status||props.operational_status||props.pipeline_status||props.status],
-  ['Stored resource',props.content||props.storage_resource||props.resource||props.commodity||props.product||props.substance],
+  ['Stored resource',props.content||props.storage||props.storage_resource||props.resource||props.commodity||props.product||props.substance],
   ['Feedstock source',props.feedstock_source||props.feedstock||props.source_of_supply],['Substance',props.substance],
-  ['Connects',props.connects||props.endpoints||props.landing_points],['From',props.from||props.start||props.origin],['To',props.to||props.end||props.destination],
-  ['Length',props.length||props.length_km],['Capacity',props.capacity],['Ready for service',props.rfs||props.ready_for_service],
-  ['Start year',props.start_year],['Voltage',props.voltage],['Reference',props.ref],['Website',props.website],
+  ['Route',props.route],['Connects',props.connects||props.endpoints||props.landing_points],['Landing stations / endpoints',props.landing_points||props.endpoints],['From',props.from||props.start||props.origin],['To',props.to||props.end||props.destination],
+  ['Length',props.length||props.length_km],['Capacity',props.capacity],['Diameter',props.diameter],['Pressure',props.pressure],['Direction',props.direction||props.flow_direction],['Fibre pairs',props.fibre_pairs||props.fiber_pairs],['Technology',props.technology],['Services carried',props.services||props.service||props.usage],
+  ['Commissioned',props.commissioning_date||props.commissioned||props.rfs||props.ready_for_service],['Start year',props.start_year||props.start_date],['End date',props.end_date],['Voltage',props.voltage],['Reference',props.ref],['Website',props.website],
   ['Dataset',props.dataset],['Dataset date',props.dataset_date],['Licence',props.licence],['Source',props.source||'OpenStreetMap']
  ].filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1]).trim()!=='');
  const html=`<div class="infra-popup"><b>${escapeHTML(props.name||props.ref||INFRA_LABELS[layer]||layer||'Infrastructure asset')}</b>${fields.map(([k,v])=>`<div><span>${escapeHTML(k)}</span><b>${escapeHTML(v)}</b></div>`).join('')}<small>Geometry: ${escapeHTML(props.geometry_type||'map feature')} · ${escapeHTML(props.osm_type||'dataset')} ${escapeHTML(props.osm_id||props.id||'')}</small></div>`;
