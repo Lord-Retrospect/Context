@@ -1507,7 +1507,7 @@ function bindMapControls(){
  $('map-style').addEventListener('change',e=>setMapStyle(e.target.value));$('map-language').addEventListener('change',e=>changeMapLanguage(e.target.value));$('open-non-terrestrial-finder').addEventListener('click',async()=>{const panel=$('station-finder-window');panel.hidden=!panel.hidden;$('open-non-terrestrial-finder').setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden){if(state.aircraftFinderMode==='space'){if(!state.loaded.satellites)await loadSpaceStations();$('space-station-select').focus();}else{if(!state.loaded.aircraft)await loadAircraft();$('aircraft-registration-search').focus();renderAircraftFinderMatches();}}});
  $('close-station-finder')?.addEventListener('click',()=>{$('station-finder-window').hidden=true;$('open-non-terrestrial-finder').setAttribute('aria-expanded','false');});$('refresh-space-station-list').addEventListener('click',()=>loadSpaceStations(true));
  document.querySelectorAll('[data-asset-finder-mode]').forEach(button=>button.addEventListener('click',async()=>{state.aircraftFinderMode=button.dataset.assetFinderMode;document.querySelectorAll('[data-asset-finder-mode]').forEach(tab=>{const active=tab===button;tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active));});$('space-station-search-panel').hidden=state.aircraftFinderMode!=='space';$('aircraft-search-panel').hidden=state.aircraftFinderMode!=='aircraft';if(state.aircraftFinderMode==='space'){if(!state.loaded.satellites)await loadSpaceStations();$('space-station-select').focus();}else{if(!state.loaded.aircraft)await loadAircraft();$('aircraft-registration-search').focus();renderAircraftFinderMatches();}}));
- $('aircraft-registration-search').addEventListener('input',renderAircraftFinderMatches);$('aircraft-registration-search').addEventListener('keydown',event=>{if(event.key==='Escape'){$('aircraft-finder-results').hidden=true;$('aircraft-registration-search').setAttribute('aria-expanded','false');}else if(event.key==='ArrowDown')$('aircraft-finder-results').querySelector('.aircraft-finder-option')?.focus();});$('refresh-aircraft-finder').addEventListener('click',async()=>{await loadAircraft();renderAircraftFinderMatches();});
+ $('aircraft-registration-search').addEventListener('input',renderAircraftFinderMatches);$('aircraft-registration-search').addEventListener('keydown',event=>{if(event.key==='Escape'){$('aircraft-finder-results').hidden=true;$('aircraft-registration-search').setAttribute('aria-expanded','false');}else if(event.key==='ArrowDown')$('aircraft-finder-results').querySelector('.aircraft-finder-option')?.focus();else if(event.key==='Enter'){event.preventDefault();lookupAircraftRegistration();}});$('lookup-aircraft-registration').addEventListener('click',lookupAircraftRegistration);$('refresh-aircraft-finder').addEventListener('click',async()=>{await loadAircraft();renderAircraftFinderMatches();});
  $('map-fullscreen').addEventListener('click',async()=>{const panel=$('global-activity-panel');try{if(document.fullscreenElement===panel)await document.exitFullscreen();else await panel.requestFullscreen();syncMapFullscreenButton();}catch(error){notify('Full-screen mode is unavailable: '+(error?.message||String(error)));}});
  document.addEventListener('fullscreenchange',syncMapFullscreenButton);document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.fullscreenElement===$('global-activity-panel')){document.exitFullscreen().then(syncMapFullscreenButton).catch(error=>console.warn('Could not exit map full-screen mode',error));}});
  $('tool-pan').addEventListener('click',()=>setMapMode('pan'));$('tool-radius').addEventListener('click',()=>setMapMode('radius'));
@@ -1831,6 +1831,34 @@ function selectAircraftFromFinder(key){
  state.layerEnabled.aircraft=true;const category=classifyAircraft(item);const filter=category==='aircraftCommercial'?'commercial':category==='aircraftPrivate'?'private':category.startsWith('aircraftMilitary')?'military':'unknown';state.aircraftFilters[filter]=true;LOCAL.setItem('context.aircraftFilters',JSON.stringify(state.aircraftFilters));
  renderLayerControls();renderMap();navigateMapTo(Number(item.lat),Number(item.lon),Math.max(7,Number(state.map.instance?.getZoom?.())||7),registration||item.callsign||'Selected aircraft');showItem(item);renderMap();
  $('aircraft-finder-status').textContent='Selected '+(registration||item.callsign||'aircraft')+' · '+(item._contextSeenAt?'position observed '+new Date(item._contextSeenAt).toLocaleTimeString():'available aircraft record');
+}
+async function lookupAircraftRegistration(){
+ const input=$('aircraft-registration-search'),status=$('aircraft-finder-status'),host=$('aircraft-finder-results');
+ const registration=String(input?.value||'').replace(/\s+/g,'').toUpperCase();
+ if(!/^[A-Z0-9-]{2,12}$/.test(registration)){status.textContent='Enter a valid aircraft registration / tail number.';return;}
+ const existing=(state.feeds.aircraft||[]).find(item=>aircraftRegistration(item)===registration);
+ if(existing){selectAircraftFromFinder(assetKey(existing));return;}
+ const now=Date.now(),bucket=Math.floor(now/86400000),budget=safeParse('context.aircraftRequestBudget',{});
+ if(Number(budget.bucket)!==bucket){budget.bucket=bucket;budget.requests=0;}
+ if((Number(budget.requests)||0)>=400){status.textContent='The local no-key aircraft lookup budget has been reached for this 24-hour window. Try again after the provider quota window resets or use an aircraft record already in the map cache.';return;}
+ budget.requests=(Number(budget.requests)||0)+1;LOCAL.setItem('context.aircraftRequestBudget',JSON.stringify(budget));
+ const button=$('lookup-aircraft-registration');if(button){button.disabled=true;button.textContent='LOOKING UP…';}
+ status.textContent='Searching the ADS-B.lol public registration endpoint for '+registration+'…';
+ try{
+  const result=await getJSON('/api/aircraft/registration?registration='+encodeURIComponent(registration));
+  const records=(Array.isArray(result.items)?result.items:[]).filter(item=>aircraftRegistration(item)===registration);
+  if(!records.length){
+   host.replaceChildren();const empty=document.createElement('div');empty.className='aircraft-finder-empty';empty.textContent='No currently tracked ADS-B aircraft record was returned for '+registration+'. This does not prove the registration is invalid or that the aircraft is absent; it may not be transmitting or may be outside receiver coverage.';
+   host.append(empty);host.hidden=false;input.setAttribute('aria-expanded','true');
+   status.textContent='No live registration match · Source: ADS-B.lol · '+(result.retrieved_at||'retrieval time unavailable');return;
+  }
+  const merged=new Map((state.feeds.aircraft||[]).map(item=>[assetKey(item),item]));
+  for(const item of records){const normalized={...item,_contextSeenAt:now};merged.set(assetKey(normalized),normalized);}
+  state.feeds.aircraft=[...merged.values()].slice(0,15000);state.loaded.aircraft=true;state.aircraftLastUpdated=now;
+  const selected=records[0];renderMap();selectAircraftFromFinder(assetKey({...selected,_contextSeenAt:now}));
+  status.textContent='Registration match returned by ADS-B.lol · source-provided aircraft metadata only. Missing manufacturer, model or country fields remain unverified.';
+ }catch(error){status.textContent='Registration lookup failed: '+String(error?.message||error)+'. Existing map aircraft and cached records have been retained.';}
+ finally{if(button){button.disabled=false;button.textContent='LOOK UP TAIL NUMBER';}}
 }
 function renderAircraftFinderMatches(){
  const input=$('aircraft-registration-search'),host=$('aircraft-finder-results'),status=$('aircraft-finder-status');if(!input||!host||!status)return;
