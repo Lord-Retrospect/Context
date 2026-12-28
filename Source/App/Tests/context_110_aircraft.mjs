@@ -32,6 +32,8 @@ assert.ok(source.includes("if(key==='comms-submarine-cables')return '#9b70d6';")
 assert.ok(source.includes("function countryFlagEmoji(code)"),"Operating-country flag helper must exist.");
 assert.ok(source.includes("operatingCountryCode")&&source.includes("flag_icon"),"Flags must be driven by explicit operating-country metadata.");
 assert.ok(source.includes("function aircraftMetadataConfidence(item)"),"Aircraft provenance confidence must be shown.");
+assert.ok(source.includes("makeDetails('Aircraft'")&&source.includes("makeDetails('Military'"),"Aircraft and its Military subgroup must be independently expandable.");
+assert.ok(source.includes("makeDetails('Tracked Orbital Objects'")&&source.includes("makeDetails('Satellites'"),"Tracked Orbital Objects and its Satellites subgroup must be independently expandable.");
 assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",aircraft_type:"F5E",source:"ADS-B.lol"}),"Source-provided by ADS-B.lol; not independently verified");
 assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",source:"ADS-B.lol"}),"Incomplete source metadata");
 assert.equal(api.aircraftMetadataConfidence({}),"Unidentified");
