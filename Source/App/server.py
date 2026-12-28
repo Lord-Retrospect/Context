@@ -1671,7 +1671,7 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
             else:
                 status = "unknown"
         props["asset_status"] = str(status).strip().lower().replace(" ", "_")
-        props.update({"osm_type": element.get("type"), "osm_id": element.get("id"), "layer": layer, "source": "OpenStreetMap via Overpass", "geometry_type": "Point" if element.get("type") == "node" else "LineString"})
+        props.update({"osm_type": element.get("type"), "osm_id": element.get("id"), "layer": layer, "source": "OpenStreetMap via Overpass", "source_url": "https://www.openstreetmap.org/copyright", "dataset": "OpenStreetMap", "licence": "Open Database License (ODbL) 1.0", "geometry_type": "Point" if element.get("type") == "node" else "LineString"})
         if element.get("type") == "node" and "lat" in element and "lon" in element:
             geom = {"type": "Point", "coordinates": [element["lon"], element["lat"]]}
         elif element.get("geometry"):
