@@ -26,7 +26,7 @@ assert.ok(rust.includes("tauri_plugin_single_instance::init"),"Single-instance g
 assert.ok(rust.includes(".set_process_group(true)")&&rust.includes(".kill_on_drop(true)"),"Owned sidecar process tree must be tied to the desktop process.");
 assert.ok(rust.includes("choose_loopback_port")&&rust.includes("port.txt"),"Desktop origin port must remain stable across restarts.");
 assert.ok(rust.includes("health_check(port)")&&rust.includes("attach_existing"),"Existing Context servers must be detected and never terminated by this app.");
-assert.ok(rust.includes("request_graceful_shutdown")&&rust.includes("X-Context-Shutdown-Token")===false,"Desktop must request shutdown only through its authenticated server endpoint.");
+assert.ok(rust.includes("request_graceful_shutdown")&&rust.includes("X-Context-Shutdown-Token"),"Desktop must request shutdown only through its authenticated server endpoint.");
 assert.ok(rust.includes("data_directory(webview_dir)"),"WebView2 profile must persist in the per-user application-data directory.");
 assert.ok(rust.includes("context-server-terminated"),"Unexpected server termination must be surfaced.");
 assert.ok(rust.includes("desktop.log")&&rust.includes("context-server.log"),"Diagnostics must be written without a terminal.");
