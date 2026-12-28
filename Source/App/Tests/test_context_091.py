@@ -69,7 +69,7 @@ class Context110Acceptance(unittest.TestCase):
   self.assertIn("'F5E'",self.js)
   self.assertIn("'KC135'",self.js)
   self.assertIn("return'aircraftUnknown'",self.js)
-  self.assertIn("return'Aerial refuelling'",self.js)
+  self.assertIn("return'Aerial refuelling tanker'",self.js)
  def test_currency_chart_bottom_spacing(self):
   self.assertIn('const w=1100,h=390',self.js)
   self.assertIn('TIME</text>',self.js)
