@@ -23,6 +23,56 @@ async function cacheGet(key){try{const db=await openCacheDB();return await new P
 async function cachePut(key,value){try{const db=await openCacheDB();await new Promise((resolve,reject)=>{const tx=db.transaction(CACHE_STORE,'readwrite');tx.objectStore(CACHE_STORE).put({key,value,savedAt:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}catch(e){console.warn('Cache write failed',e);}}
 async function cacheCount(){try{const db=await openCacheDB();return await new Promise((resolve,reject)=>{const r=db.transaction(CACHE_STORE).objectStore(CACHE_STORE).count();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}catch{return 0;}}
 async function cacheAll(){try{const db=await openCacheDB();return await new Promise((resolve,reject)=>{const r=db.transaction(CACHE_STORE).objectStore(CACHE_STORE).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error);});}catch(e){console.warn('Cache enumeration failed',e);return [];}}
+function containsBinaryPayload(value,seen=new Set()){
+ if(value===null||value===undefined)return false;
+ if(typeof Blob!=='undefined'&&value instanceof Blob)return true;
+ if(value instanceof ArrayBuffer||ArrayBuffer.isView(value))return true;
+ if(typeof value!=='object')return false;
+ if(seen.has(value))return false;seen.add(value);
+ if(Array.isArray(value))return value.some(item=>containsBinaryPayload(item,seen));
+ return Object.values(value).some(item=>containsBinaryPayload(item,seen));
+}
+async function exportContextProfile(){
+ const status=$('profile-transfer-status');if(status)status.textContent='Preparing local profile export…';
+ try{
+  const localStorageEntries={};
+  for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key&&key.startsWith('context.'))localStorageEntries[key]=localStorage.getItem(key);}
+  const allRows=await cacheAll(),rows=[];let skippedBinary=0;
+  for(const row of allRows){
+   if(!row||typeof row.key!=='string')continue;
+   if(containsBinaryPayload(row.value)){skippedBinary++;continue;}
+   try{rows.push(JSON.parse(JSON.stringify(row)));}catch{skippedBinary++;}
+  }
+  const payload={schema:'context-profile-transfer',format_version:1,app_version:'1.1',exported_at:new Date().toISOString(),localStorage:localStorageEntries,indexedDb:{database:CACHE_DB,store:CACHE_STORE,rows},skipped_binary_records:skippedBinary};
+  const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),anchor=document.createElement('a');
+  anchor.href=url;anchor.download='Context-1.1-profile-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+  document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
+  if(status)status.textContent='Exported '+Object.keys(localStorageEntries).length+' settings and '+rows.length+' JSON-compatible cache records. '+skippedBinary+' binary cache records were excluded (map tiles may be re-downloaded). Source profile was not changed.';
+ }catch(error){if(status)status.textContent='Profile export failed: '+String(error?.message||error);}
+}
+async function importContextProfile(file){
+ const status=$('profile-transfer-status');if(!file)return;
+ if(status)status.textContent='Validating profile file…';
+ try{
+  const payload=JSON.parse(await file.text());
+  if(payload.schema!=='context-profile-transfer'||payload.format_version!==1)throw new Error('Unsupported profile transfer format.');
+  if(!['1.0','1.1'].includes(String(payload.app_version)))throw new Error('Only Context 1.0 and 1.1 profile exports can be imported.');
+  const entries=Object.entries(payload.localStorage||{}).filter(([key,value])=>key.startsWith('context.')&&typeof value==='string');
+  const rows=Array.isArray(payload.indexedDb?.rows)?payload.indexedDb.rows:[];
+  if(rows.length>100000)throw new Error('Profile contains an unexpectedly large number of cache records.');
+  const db=await openCacheDB();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(CACHE_STORE,'readwrite'),store=tx.objectStore(CACHE_STORE);
+   for(const row of rows){if(row&&typeof row.key==='string'&&!containsBinaryPayload(row.value))store.put(row);}
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Cache import was aborted.'));
+  });
+  for(const [key,value] of entries)localStorage.setItem(key,value);
+  if(status)status.textContent='Imported '+entries.length+' settings and '+rows.length+' cache records from Context '+payload.app_version+'. Reloading this profile to apply the imported settings…';
+  setTimeout(()=>location.reload(),900);
+ }catch(error){if(status)status.textContent='Profile import failed: '+String(error?.message||error)+'. Existing settings and cache have been retained where the import transaction did not complete.';}
+}
+
 
 const MAP_STYLE_CACHE_TTL=60*60*1000;
 const MAP_TILE_CACHE_POLICY={
@@ -2201,6 +2251,8 @@ $('toggle-commodity-picker').addEventListener('click',()=>{const panel=$('commod
 // ---------- Source register and navigation ----------
 
 $('refresh-cache-diagnostics')?.addEventListener('click',updateCacheStatus);
+$('export-context-profile')?.addEventListener('click',exportContextProfile);
+$('import-context-profile-file')?.addEventListener('change',event=>{const file=event.target.files?.[0];importContextProfile(file);event.target.value='';});
 
 
 function parseInfrastructureCsv(text){
