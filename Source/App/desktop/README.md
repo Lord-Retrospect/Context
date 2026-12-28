@@ -1,0 +1,24 @@
+# Context 1.1 Windows desktop package
+
+This folder contains the Tauri 2 desktop shell. The existing Python application server remains the application backend; the WebView2 window loads the existing local web UI from the packaged resources.
+
+## Build outline
+
+1. Run `python scripts/prepare_desktop.py` from this folder to stage the existing application files and convert the approved Context logo to Windows icon formats without changing the artwork.
+2. Build `context-server.exe` from `../server.py` with PyInstaller and place it at `src-tauri/binaries/context-server-x86_64-pc-windows-msvc.exe`.
+3. Install the stable Rust toolchain and Tauri CLI 2.
+4. Run `cargo tauri build --bundles nsis` from this folder.
+
+The Windows GitHub Actions workflow performs these steps and retains the executable, NSIS installer, SHA-256 checksum and validation evidence.
+
+## Runtime lifecycle
+
+- A single-instance guard prevents duplicate desktop windows.
+- The desktop process chooses an available loopback port and starts only its own Python sidecar.
+- The sidecar receives an explicit read-only application resource path and a writable per-user application-data path.
+- A random shutdown token authorises the desktop shell to request graceful shutdown from its own server process.
+- The sidecar process handle is retained; if graceful shutdown does not complete, only that owned child process is terminated.
+- Startup failures and server output are written beneath the user's Context application-data directory. Unexpected server termination is surfaced in the app window.
+- WebView2 data is stored in the Context per-user local application-data directory and persists across desktop app updates.
+
+The existing `START.bat` browser launch path remains available in the source distribution for development and troubleshooting. This desktop shell does not change the application UI or replace its data sources.
