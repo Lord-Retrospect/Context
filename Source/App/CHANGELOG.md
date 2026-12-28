@@ -1,0 +1,40 @@
+# Context changelog
+
+## 1.0 — approved icon catalogue (28 December 2026, candidate)
+- Replaced all map, cluster, legend and layer-control icons with the user's approved Nano Banana artwork (white background removed).
+- Added a dedicated crew-capsule spacecraft icon and spacecraft cluster group; removed the unused generic natural-event cell.
+- New designs for drone (MQ-9 style), water-colour anomaly (red droplet) and ice (iceberg).
+- Cluster rings recoloured to match icons; icon and count repositioned inside the transparent ring.
+- Aircraft icons are top-down and rotate with heading; UFO, satellites and spacecraft do not rotate.
+- Fixed legend icons being clipped to 8 px by a generic legend style.
+- Renamed the military "Cargo / Transport" label to "Transport".
+
+## 1.0
+- Retained the accepted 0.9.1 interface, workspaces and core data features.
+- Removed active ports, energy and communications infrastructure layers, imports, diagnostics and acquisition workflows. Deferred cache/import records are preserved.
+- Improved approved atlas icon registration by validating the 120 × 288 px atlas, 56 icon cells and non-empty artwork; artwork is cropped to its visible bounds and enlarged with nearest-neighbour rendering without replacing the source atlas.
+- Increased cluster icon display scale.
+- Canonicalised terrestrial event icon identifiers and removed generic natural-event marker fallback.
+- Split high-temperature and low-temperature event markers and cluster sources.
+- Mapped spacecraft and unclassified orbital objects to the approved unknown-satellite artwork.
+- Updated the application, launcher, health endpoint and package identity to 1.0.
+
+## 0.9.1
+See `Docs/Development/CONTEXT_0.9.1_BUILD_REPORT.md`.
+
+## 1.0 — icon legibility correction
+- Corrected MapLibre icon pixel ratio so 48 × 48 approved icon images render at 48 CSS pixels, not 24.
+- Standardised terrestrial SVG, orbital and fallback icon bases at 48 × 48 CSS pixels.
+- Enlarged cluster circles and count labels to accommodate the larger approved icons.
+- Browser zoom-level visual acceptance remains pending.
+## 1.0 — console resilience correction (28 December 2026)
+- CelesTrak specialist-group failures are isolated and reported as structured unavailable results rather than HTTP 502 responses.
+- Failed CelesTrak groups enter a five-minute in-process cooldown; previously cached and already loaded orbital records are retained.
+- OpenFreeMap interstate-shield styles receive a narrowly scoped correction when the layer filter contains a null numeric operand.
+
+## 1.0 — unified map icon replacement (28 December 2026)
+- Replaced the defective low-resolution raster atlas with a 56-category high-resolution outlined pictogram atlas.
+- Updated MapLibre registration to crop 120 × 120 cells and downsample with smoothing into 48 × 48 registered images.
+- Corrected map legend and layer-control sprite sizing/coordinates and made category icons consistent across controls, individual markers and clusters.
+- Added distinct layer-control icons for aircraft classes, military subtypes, orbital subtypes and terrestrial event categories.
+- Visual browser acceptance remains pending.

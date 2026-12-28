@@ -1,0 +1,493 @@
+{
+  "checked_at": "2026-12-27T10:55:02.585610+00:00",
+  "scope": "Small live-provider availability/schema checks only; no geographic sync or user cache access.",
+  "checks": [
+    {
+      "name": "World Bank WLD EN.ATM.CO2E.PC",
+      "status": "archived",
+      "error": "RuntimeError: World Bank API error: [{'id': '175', 'key': 'Invalid format', 'value': 'The indicator was not found. It may have been deleted or archived.'}]"
+    },
+    {
+      "name": "World Bank WLD EG.USE.COMM.KT.OE",
+      "status": "archived",
+      "error": "RuntimeError: World Bank API error: [{'id': '175', 'key': 'Invalid format', 'value': 'The indicator was not found. It may have been deleted or archived.'}]"
+    },
+    {
+      "name": "World Bank WLD EG.USE.PCAP.KG.OE",
+      "status": "passed",
+      "detail": {
+        "country": "WLD",
+        "indicator": "EG.USE.PCAP.KG.OE",
+        "indicator_name": "Energy use per capita",
+        "source_mode": "WDI source 2",
+        "primary_source_error": null,
+        "rows_returned": 5,
+        "non_empty_observations": 4,
+        "latest_year": "2024",
+        "latest_value": 1891.87569042337,
+        "valid_empty": false,
+        "url": "https://api.worldbank.org/v2/country/WLD/indicator/EG.USE.PCAP.KG.OE?format=json&source=2&per_page=5"
+      }
+    },
+    {
+      "name": "World Bank UGA EN.ATM.CO2E.PC",
+      "status": "archived",
+      "error": "RuntimeError: World Bank API error: [{'id': '175', 'key': 'Invalid format', 'value': 'The indicator was not found. It may have been deleted or archived.'}]"
+    },
+    {
+      "name": "World Bank UGA EG.USE.COMM.KT.OE",
+      "status": "archived",
+      "error": "RuntimeError: World Bank API error: [{'id': '175', 'key': 'Invalid format', 'value': 'The indicator was not found. It may have been deleted or archived.'}]"
+    },
+    {
+      "name": "World Bank UGA EG.USE.PCAP.KG.OE",
+      "status": "passed",
+      "detail": {
+        "country": "UGA",
+        "indicator": "EG.USE.PCAP.KG.OE",
+        "indicator_name": "Energy use per capita",
+        "source_mode": "WDI source 2",
+        "primary_source_error": null,
+        "rows_returned": 5,
+        "non_empty_observations": 4,
+        "latest_year": "2024",
+        "latest_value": 503.233028189785,
+        "valid_empty": false,
+        "url": "https://api.worldbank.org/v2/country/UGA/indicator/EG.USE.PCAP.KG.OE?format=json&source=2&per_page=5"
+      }
+    },
+    {
+      "name": "World Bank population WLD",
+      "status": "passed",
+      "detail": {
+        "country": "WLD",
+        "rows_returned": 5,
+        "latest_year": "2025",
+        "latest_population": 8216360214,
+        "url": "https://api.worldbank.org/v2/country/WLD/indicator/SP.POP.TOTL?format=json&source=2&per_page=5"
+      }
+    },
+    {
+      "name": "World Bank population UGA",
+      "status": "passed",
+      "detail": {
+        "country": "UGA",
+        "rows_returned": 5,
+        "latest_year": "2025",
+        "latest_population": 51384894,
+        "url": "https://api.worldbank.org/v2/country/UGA/indicator/SP.POP.TOTL?format=json&source=2&per_page=5"
+      }
+    },
+    {
+      "name": "Derived total energy use (same-year IEA per-capita × World Bank population)",
+      "status": "passed",
+      "detail": {
+        "WLD": {
+          "year": 2024,
+          "value_kt_oil_equivalent": 15403805.890918912
+        },
+        "UGA": {
+          "year": 2024,
+          "value_kt_oil_equivalent": 25169.24620235069
+        }
+      }
+    },
+    {
+      "name": "Our World in Data CO2 emissions per capita",
+      "status": "passed",
+      "detail": {
+        "source_bytes": 823234,
+        "rows": 27238,
+        "value_field": "CO₂ emissions per capita",
+        "world": {
+          "year": 2025,
+          "value": 4.737237
+        },
+        "uganda": {
+          "year": 2025,
+          "value": 0.13686897
+        },
+        "source": "Global Carbon Budget 2026; Our World in Data processing",
+        "url": "https://ourworldindata.org/grapher/co2.csv?v=1&csvType=full&useColumnShortNames=false&gas=co2&accounting=territorial&fuel=all_fossil&count=per_capita&relative_to_world=total"
+      }
+    },
+    {
+      "name": "Frankfurter v2 currency catalogue",
+      "status": "passed",
+      "detail": {
+        "currency_count": 189,
+        "contains_UGX": true,
+        "url": "https://api.frankfurter.dev/v2/currencies"
+      }
+    },
+    {
+      "name": "Frankfurter v2 USD reference rates",
+      "status": "passed",
+      "detail": {
+        "rate_count": 200,
+        "USD_UGX_available": true,
+        "UGX_date": "2026-12-27",
+        "url": "https://api.frankfurter.dev/v2/rates?base=USD"
+      }
+    },
+    {
+      "name": "CelesTrak stations OMM CSV",
+      "status": "passed",
+      "detail": {
+        "source_bytes": 2796,
+        "rows_returned": 17,
+        "valid_omm_rows": 17,
+        "sample_station": "ISS (ZARYA)",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=STATIONS&FORMAT=CSV"
+      }
+    },
+    {
+      "name": "CelesTrak visual OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "visual",
+        "source_bytes": 64899,
+        "rows_returned": 156,
+        "valid_omm_rows": 156,
+        "sample_object": "ATLAS CENTAUR 2",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=VISUAL&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak geo OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "geo",
+        "source_bytes": 222453,
+        "rows_returned": 551,
+        "valid_omm_rows": 551,
+        "sample_object": "TDRS 3",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=GEO&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak starlink OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "starlink",
+        "source_bytes": 4699585,
+        "rows_returned": 11154,
+        "valid_omm_rows": 11154,
+        "sample_object": "STARLINK-1008",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=STARLINK&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak oneweb OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "oneweb",
+        "source_bytes": 284660,
+        "rows_returned": 683,
+        "valid_omm_rows": 683,
+        "sample_object": "ONEWEB-0012",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=ONEWEB&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak kuiper OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "kuiper",
+        "source_bytes": 188235,
+        "rows_returned": 451,
+        "valid_omm_rows": 451,
+        "sample_object": "KUIPER-00008",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=KUIPER&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak qianfan OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "qianfan",
+        "source_bytes": 114178,
+        "rows_returned": 275,
+        "valid_omm_rows": 275,
+        "sample_object": "QIANFAN-1",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=QIANFAN&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak hulianwang OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "hulianwang",
+        "source_bytes": 112918,
+        "rows_returned": 266,
+        "valid_omm_rows": 266,
+        "sample_object": "HULIANWANG DIGUI-01",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=HULIANWANG&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak iridium-next OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "iridium-next",
+        "source_bytes": 33216,
+        "rows_returned": 80,
+        "valid_omm_rows": 80,
+        "sample_object": "IRIDIUM 106",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=IRIDIUM-NEXT&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak orbcomm OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "orbcomm",
+        "source_bytes": 5869,
+        "rows_returned": 14,
+        "valid_omm_rows": 14,
+        "sample_object": "ORBCOMM FM06",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=ORBCOMM&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak globalstar OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "globalstar",
+        "source_bytes": 15131,
+        "rows_returned": 36,
+        "valid_omm_rows": 36,
+        "sample_object": "GLOBALSTAR M069",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=GLOBALSTAR&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak intelsat OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "intelsat",
+        "source_bytes": 22013,
+        "rows_returned": 54,
+        "valid_omm_rows": 54,
+        "sample_object": "INTELSAT 902 (IS-902)",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=INTELSAT&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak ses OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "ses",
+        "source_bytes": 28509,
+        "rows_returned": 71,
+        "valid_omm_rows": 71,
+        "sample_object": "NSS-11",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=SES&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak eutelsat OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "eutelsat",
+        "source_bytes": 11800,
+        "rows_returned": 29,
+        "valid_omm_rows": 29,
+        "sample_object": "EUTELSAT 174A",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=EUTELSAT&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak telesat OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "telesat",
+        "source_bytes": 6839,
+        "rows_returned": 17,
+        "valid_omm_rows": 17,
+        "sample_object": "NIMIQ 2",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=TELESAT&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak other-comm OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "other-comm",
+        "source_bytes": 12537,
+        "rows_returned": 31,
+        "valid_omm_rows": 31,
+        "sample_object": "O3B FM5",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=OTHER-COMM&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak gnss OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "gnss",
+        "source_bytes": 63597,
+        "rows_returned": 154,
+        "valid_omm_rows": 154,
+        "sample_object": "GPS BIIR-5  (PRN 22)",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=GNSS&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak weather OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "weather",
+        "source_bytes": 30558,
+        "rows_returned": 74,
+        "valid_omm_rows": 74,
+        "sample_object": "DMSP 5D-3 F16 (USA 172)",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=WEATHER&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak resource OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "resource",
+        "source_bytes": 68839,
+        "rows_returned": 166,
+        "valid_omm_rows": 166,
+        "sample_object": "SCD 1",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=RESOURCE&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak sar OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "sar",
+        "source_bytes": 57638,
+        "rows_returned": 138,
+        "valid_omm_rows": 138,
+        "sample_object": "COSMO-SKYMED 1",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=SAR&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak sarsat OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "sarsat",
+        "source_bytes": 35567,
+        "rows_returned": 87,
+        "valid_omm_rows": 87,
+        "sample_object": "GPS BIIR-08",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=SARSAT&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak argos OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "argos",
+        "source_bytes": 12366,
+        "rows_returned": 30,
+        "valid_omm_rows": 30,
+        "sample_object": "METOP-B",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=ARGOS&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak planet OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "planet",
+        "source_bytes": 54311,
+        "rows_returned": 130,
+        "valid_omm_rows": 130,
+        "sample_object": "SKYSAT-A",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=PLANET&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak spire OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "spire",
+        "source_bytes": 30602,
+        "rows_returned": 72,
+        "valid_omm_rows": 72,
+        "sample_object": "LEMUR-1",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=SPIRE&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak tdrss OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "tdrss",
+        "source_bytes": 9728,
+        "rows_returned": 24,
+        "valid_omm_rows": 24,
+        "sample_object": "TDRS 3",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=TDRSS&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak geodetic OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "geodetic",
+        "source_bytes": 4113,
+        "rows_returned": 10,
+        "valid_omm_rows": 10,
+        "sample_object": "STARLETTE",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=GEODETIC&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak education OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "education",
+        "source_bytes": 2492,
+        "rows_returned": 6,
+        "valid_omm_rows": 6,
+        "sample_object": "SAUDISAT 1C (SO-50)",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=EDUCATION&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak science OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "science",
+        "source_bytes": 18153,
+        "rows_returned": 44,
+        "valid_omm_rows": 44,
+        "sample_object": "HST",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=SCIENCE&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak military OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "military",
+        "source_bytes": 39844,
+        "rows_returned": 96,
+        "valid_omm_rows": 96,
+        "sample_object": "FLTSATCOM 8 (USA 46)",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=MILITARY&FORMAT=JSON"
+      }
+    },
+    {
+      "name": "CelesTrak cubesat OMM JSON",
+      "status": "passed",
+      "detail": {
+        "group": "cubesat",
+        "source_bytes": 35236,
+        "rows_returned": 84,
+        "valid_omm_rows": 84,
+        "sample_object": "CUTE-1 (CO-55)",
+        "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=CUBESAT&FORMAT=JSON"
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+Context 1.0 — internal validation candidate
+Version: 1.0
+Baseline: user-supplied Context 0.9.1 archive
+Package root: Context_1.0/
+Primary application: app.js / index.html / styles.css / server.py
+Build: approved icon catalogue candidate (28 December 2026)
+Baseline: Context-1.0-icon-system-repair.zip, SHA-256 1e271c35735a6c0a72bf4dfdfce0d0b134e9bbe97ed49dd0235dce9c5e7642c3
+Icon atlas: assets/context-map-icons.png (640 x 1536 px; 5 x 12 cells of 128 px)
+Active map groups: Conflict Records; Terrestrial Events; Aerospace
+Deferred: Ports, Energy Infrastructure, Communications Infrastructure (cache/import records preserved)
+Validation report: Docs/Development/CONTEXT_1.0_ICON_CATALOGUE_VALIDATION.md
+Archive: Context-1.0-icon-catalogue-candidate.zip; checksum in the adjacent .sha256 file.
+Release status: candidate only; user visual acceptance pending.

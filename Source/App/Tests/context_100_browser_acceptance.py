@@ -1,0 +1,126 @@
+from pathlib import Path
+import json, os, subprocess, time, urllib.request, urllib.error, socket, shutil
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+PORT = 18789
+BASE = f"http://127.0.0.1:{PORT}"
+env = os.environ.copy()
+env["CONTEXT_HOST"] = "127.0.0.1"
+env["CONTEXT_PORT"] = str(PORT)
+server = subprocess.Popen(["/usr/bin/python3", "-u", "server.py"], cwd=ROOT, env=env,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+browser = None
+try:
+    health = None
+    for _ in range(40):
+        try:
+            with urllib.request.urlopen(BASE + "/api/health", timeout=1) as response:
+                health = json.loads(response.read())
+            break
+        except Exception:
+            time.sleep(0.25)
+    assert health and health.get("version") == "1.0", f"server health/version mismatch: {health}"
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path="/usr/bin/chromium", headless=True,
+                                    args=["--no-sandbox", "--disable-dev-shm-usage",
+                                          "--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
+        page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+
+        fixture_style = {
+            "version": 8, "name": "Context 1.0 browser fixture",
+            "sources": {"fixture": {"type": "geojson", "data": {
+                "type": "FeatureCollection", "features": [{
+                    "type": "Feature", "properties": {"name": "Fixture"},
+                    "geometry": {"type": "Point", "coordinates": [25, 5]}
+                }]
+            }}},
+            "layers": [
+                {"id": "background", "type": "background", "paint": {"background-color": "#10140f"}},
+                {"id": "fixture-label", "type": "symbol", "source": "fixture",
+                 "layout": {"text-field": ["get", "name"], "text-size": 12}}
+            ]
+        }
+        page.route("https://tiles.openfreemap.org/styles/**",
+                   lambda route: route.fulfill(status=200, content_type="application/json",
+                                               body=json.dumps(fixture_style)))
+        page.goto(BASE, wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded()", timeout=30000)
+        page.wait_for_function("window.__contextIconDiagnostics && window.__contextIconDiagnostics.status==='complete'",
+                               timeout=30000)
+
+        assert page.title() == "Context 1.0 — OSINT"
+        assert page.locator("#infrastructure-import-panel").count() == 0
+        assert page.locator("#infrastructure-diagnostics-results").count() == 0
+        for key in ["ports-airports", "energy-solar", "comms-data-centres"]:
+            assert page.locator(f"#map-layer-groups [data-layer-key='{key}']").count() == 0
+        assert page.locator("#map-layer-groups label[data-layer-key='conflict-event'] .layer-approved-icon").count() == 1
+        assert page.locator("#map-layer-groups .layer-setting:has([data-layer-key='temperature-extremes']) .layer-approved-icon").count() == 2
+
+        diagnostics = page.evaluate("window.__contextIconDiagnostics")
+        assert diagnostics["status"] == "complete"
+        assert len(diagnostics["added"]) == 56
+        icon_meta = page.evaluate("""() => {
+          const im = window.__contextMap.getImage('ctx-approved-commercial');
+          return {width: im && im.data && im.data.width, height: im && im.data && im.data.height,
+                  hasHot: window.__contextMap.hasImage('ctx-approved-event-temperature-hot'),
+                  hasCold: window.__contextMap.hasImage('ctx-approved-event-temperature-cold')};
+        }""")
+        assert icon_meta["hasHot"] and icon_meta["hasCold"], icon_meta
+
+        # Populate real MapLibre cluster sources with synthetic points using approved icon IDs.
+        page.evaluate("""() => {
+          const map=window.__contextMap;
+          const put=(sourceId,icon,lon,lat)=>{
+            const features=[];
+            for(let i=0;i<12;i++){
+              const a=i*Math.PI/6, r=.16;
+              features.push({type:'Feature',properties:{key:sourceId+'-'+i,kind:'natural-event',
+                icon:'ctx-approved-'+icon,heading:0,iconKind:icon},
+                geometry:{type:'Point',coordinates:[lon+Math.cos(a)*r,lat+Math.sin(a)*r]}});
+            }
+            map.getSource(sourceId).setData({type:'FeatureCollection',features});
+          };
+          put('context-event-cluster-temperature-hot','event-temperature-hot',10,4);
+          put('context-event-cluster-temperature-cold','event-temperature-cold',40,4);
+          put('context-event-cluster-conflict','conflict',25,4);
+          map.jumpTo({center:[25,4],zoom:2});
+        }""")
+        page.wait_for_timeout(1200)
+
+        layers = {
+            "hot": "context-event-cluster-temperature-hot",
+            "cold": "context-event-cluster-temperature-cold",
+            "conflict": "context-event-cluster-conflict"
+        }
+        for name, source in layers.items():
+            assert page.evaluate(f"!!window.__contextMap.getLayer('{source}-circles')"), name
+            assert page.evaluate(f"!!window.__contextMap.getLayer('{source}-icon')"), name
+            assert page.evaluate(f"!!window.__contextMap.getLayer('{source}-count')"), name
+
+        screenshots = Path("/mnt/data")
+        for zoom in [2, 6, 10, 14]:
+            page.evaluate(f"window.__contextMap.jumpTo({{center:[25,4],zoom:{zoom}}})")
+            page.wait_for_timeout(600)
+            page.locator("#map-stage").screenshot(path=str(screenshots / f"context_1_0_zoom_{zoom}.png"))
+        assert not errors, errors
+        print(json.dumps({"status": "passed", "version": health["version"],
+                          "atlas_icons_registered": len(diagnostics["added"]),
+                          "hot_cold_cluster_sources": "present and distinct",
+                          "zoom_screenshots": [2,6,10,14], "page_errors": errors}))
+        browser.close()
+        browser = None
+finally:
+    if browser:
+        try:
+            browser.close()
+        except Exception:
+            pass
+    server.terminate()
+    try:
+        server.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        server.kill()

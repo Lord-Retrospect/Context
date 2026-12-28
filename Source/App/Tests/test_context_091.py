@@ -1,0 +1,62 @@
+from pathlib import Path
+import unittest
+from PIL import Image
+ROOT=Path(__file__).resolve().parents[1]
+APP=ROOT
+class Context100Acceptance(unittest.TestCase):
+ @classmethod
+ def setUpClass(cls):
+  cls.js=(APP/'app.js').read_text(encoding='utf-8'); cls.server=(APP/'server.py').read_text(encoding='utf-8'); cls.html=(APP/'index.html').read_text(encoding='utf-8')
+ def test_version_and_active_layer_catalogue(self):
+  self.assertEqual((APP/'VERSION.txt').read_text().strip(),'1.0')
+  self.assertIn('<title>Context 1.0 — OSINT</title>',self.html)
+  self.assertIn('const MVP_INFRASTRUCTURE_ENABLED=false',self.js)
+  self.assertNotIn('infrastructure-import-panel',self.html)
+  self.assertNotIn('refresh-data-cache',self.html)
+  self.assertIn('CONTEXT 1.0',self.html)
+ def test_category_specific_icons_and_no_generic_fallback(self):
+  self.assertIn("'event-severe-storms':'weather'",self.js)
+  self.assertIn("'natural-event':null",self.js)
+  self.assertIn("if(kind==='natural-event')return null",self.js)
+  self.assertIn("if(!mk){window.__contextUnmappedTerrestrialEvents",self.js)
+  for key in ['earthquake','wildfire','volcano','flood','event-snow','event-drought','event-tsunami','event-landslide','event-manmade','event-water-colour','event-dust-haze','event-sea-lake-ice','event-temperature-hot','event-temperature-cold']:
+   self.assertIn(key,self.js)
+ def test_hot_and_cold_are_disjoint_cluster_sources(self):
+  self.assertIn('"id":"temperature-hot","source":"context-event-cluster-temperature-hot"',self.js)
+  self.assertIn('"id":"temperature-cold","source":"context-event-cluster-temperature-cold"',self.js)
+  self.assertIn("iconKind==='event-temperature-hot'?'temperature-hot'",self.js)
+  self.assertIn("iconKind==='event-temperature-cold'?'temperature-cold'",self.js)
+ def test_orbital_unknown_and_spacecraft_mapping(self):
+  self.assertIn("c==='spacecraft'?'spacecraft'",self.js)
+  self.assertIn("'spacecraft':'spacecraft'",self.js)
+  self.assertIn('"id":"satellite-unknown"',self.js)
+  self.assertIn('"id":"spacecraft"',self.js)
+ def test_cluster_icon_scale_and_atlas_validation(self):
+  self.assertIn("1,.74,8,.78,16,.82",self.js)
+  self.assertIn("image.naturalWidth!==640||image.naturalHeight!==1536",self.js)
+  self.assertIn("APPROVED_MAP_ICON_NAMES.length!==56",self.js)
+  self.assertIn("iconCanvas.width=96;iconCanvas.height=96",self.js)
+  self.assertIn("m.addImage(id,{width:96,height:96,data:output.data},{pixelRatio:2})",self.js)
+  self.assertIn("const size=48,canvas=document.createElement('canvas')",self.js)
+  self.assertIn("'circle-radius':['step',['get','point_count'],32,10,36,50,40,200,44]",self.js)
+  self.assertIn("'text-size':['interpolate',['linear'],['zoom'],1,11,10,13,16,15]",self.js)
+ def test_replacement_icon_atlas_and_control_mappings(self):
+  atlas=APP/'assets'/'context-map-icons.png'
+  with Image.open(atlas) as image:
+   self.assertEqual(image.size,(640,1536))
+   rgba=image.convert('RGBA')
+   for i in range(56):
+    x=(i%5)*128; y=(i//5)*128
+    self.assertIsNotNone(rgba.crop((x,y,x+128,y+128)).getbbox(),f'empty icon cell {i}')
+  for name in ['commercial','private','military','cargo','bomber','fighter','drone','special-mission','satellite-navigation','satellite-communications','satellite-military','satellite-science','satellite-weather','satellite-unknown','conflict','event-snow','event-drought','event-tsunami','event-landslide','event-manmade','event-water-colour','event-dust-haze','event-sea-lake-ice','event-temperature-hot','event-temperature-cold','energy-solar','energy-wind','energy-hydro','ports-airports','ports-seaports','ports-border-crossings','comms-data-centres','comms-telecom-towers']:
+   self.assertIn('"'+name+'"',self.js)
+  self.assertIn("(spriteIndex%5)*30",self.js)
+  self.assertIn("background-position:-'+(i%5)*18",self.js)
+  self.assertIn("icon:'commercial'",self.js)
+  self.assertIn("icon:'satellite'",self.js)
+  self.assertIn("key:'orbital-satellites',label:'Satellites',icon:'satellite'",self.js)
+ def test_backend_preserves_but_disables_infrastructure(self):
+  self.assertIn('path.startswith("/api/infrastructure")',self.server)
+  self.assertIn('"status": "disabled"',self.server)
+  self.assertIn("preserveDeferredInfrastructureCache",self.js)
+if __name__=='__main__': unittest.main()
