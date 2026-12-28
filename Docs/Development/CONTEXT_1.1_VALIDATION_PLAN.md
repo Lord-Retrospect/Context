@@ -11,6 +11,7 @@
 ## Browser checks
 
 - Chromium and Edge/Chromium acceptance at supported desktop window sizes.
+- Verify page order, map workspace size, right-side controls, draggable/resizable panels, default map settings, marker/cluster styling and radius-tool controls.
 - Map viewport aircraft planner: local, regional, continental and global views; pan/zoom; cache reuse; request-budget partial state.
 - Infrastructure layers: airport supplement, seaports, border crossings, energy, pipelines, communications, submarine cables and popup provenance.
 - Pipeline status colours and actual route geometry.
