@@ -414,8 +414,11 @@ function classifyAircraft(item){
 }
 function aircraftMetadataConfidence(item){
  const registration=aircraftRegistration(item),type=item.aircraft_type||item.icao_designator||item.description||item.model;
+ if(item.metadata_conflict===true)return'Incomplete / conflicting metadata';
+ if(item.public_reference_confirmed===true)return'Public-reference-confirmed';
+ if(item.metadata_consistent===true&&Array.isArray(item.metadata_sources)&&item.metadata_sources.length>1)return'Multiple consistent public sources';
+ if(item.metadata_confidence)return String(item.metadata_confidence);
  if(!registration&&!type)return'Unidentified';
- if(Array.isArray(item.metadata_sources)&&item.metadata_sources.length>1)return'Multiple public sources supplied; consistency not independently validated';
  if(String(item.source||'').toLowerCase().includes('ads-b.lol'))return type?'Source-provided by ADS-B.lol; not independently verified':'Incomplete source metadata';
  if(String(item.source||'').toLowerCase().includes('faa'))return'Official FAA registry source; United States registrations only';
  return'Incomplete / source not independently confirmed';
