@@ -1,0 +1,284 @@
+use std::{
+    fs::{self, OpenOptions},
+    io::{Read, Write},
+    net::{TcpListener, TcpStream},
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_shell::{
+    process::{CommandChild, CommandEvent},
+    ShellExt,
+};
+use uuid::Uuid;
+
+fn write_log(data_dir: &PathBuf, message: &str) {
+    let directory = data_dir.join("logs");
+    let _ = fs::create_dir_all(&directory);
+    if let Ok(mut file) = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(directory.join("desktop.log"))
+    {
+        let _ = writeln!(file, "{}", message);
+    }
+}
+
+fn append_server_log(path: &PathBuf, bytes: &[u8]) {
+    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
+        let _ = file.write_all(bytes);
+        let _ = file.flush();
+    }
+}
+
+fn available_loopback_port() -> std::io::Result<u16> {
+    let listener = TcpListener::bind(("127.0.0.1", 0))?;
+    let port = listener.local_addr()?.port();
+    drop(listener);
+    Ok(port)
+}
+
+fn health_check(port: u16) -> bool {
+    let address = format!("127.0.0.1:{}", port);
+    let Ok(mut stream) = TcpStream::connect_timeout(
+        &address.parse().unwrap(),
+        Duration::from_millis(400),
+    ) else {
+        return false;
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    let request = format!(
+        "GET /api/health HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
+        port
+    );
+    if stream.write_all(request.as_bytes()).is_err() {
+        return false;
+    }
+    let mut response = String::new();
+    if stream.read_to_string(&mut response).is_err() {
+        return false;
+    }
+    response.contains("\"app\": \"Context\"")
+        && response.contains("\"version\": \"1.1\"")
+        || response.contains("\"app\":\"Context\"")
+            && response.contains("\"version\":\"1.1\"")
+}
+
+fn wait_for_health(port: u16, timeout: Duration) -> bool {
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline {
+        if health_check(port) {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(250));
+    }
+    false
+}
+
+fn request_graceful_shutdown(port: u16, token: &str) -> bool {
+    let address = format!("127.0.0.1:{}", port);
+    let Ok(mut stream) = TcpStream::connect_timeout(
+        &address.parse().unwrap(),
+        Duration::from_secs(2),
+    ) else {
+        return false;
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    let request = format!(
+        "POST /api/shutdown HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-Context-Shutdown-Token: {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        port, token
+    );
+    if stream.write_all(request.as_bytes()).is_err() {
+        return false;
+    }
+    let mut response = String::new();
+    let _ = stream.read_to_string(&mut response);
+    response.contains("200") && response.contains("\"shutdown\"")
+}
+
+fn wait_for_port_close(port: u16, timeout: Duration) -> bool {
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline {
+        if TcpStream::connect(("127.0.0.1", port)).is_err() {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(150));
+    }
+    false
+}
+
+fn show_startup_error(message: &str) {
+    let _ = rfd::MessageDialog::new()
+        .set_title("Context 1.1 could not start")
+        .set_description(message)
+        .set_level(rfd::MessageLevel::Error)
+        .set_buttons(rfd::MessageButtons::Ok)
+        .show();
+}
+
+fn main() {
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_focus();
+            }
+        }))
+        .setup(|app| {
+            let resource_dir = app.path().resource_dir()?;
+            let nested_app_dir = resource_dir.join("app");
+            let app_dir = if nested_app_dir.join("index.html").is_file() {
+                nested_app_dir
+            } else {
+                resource_dir.clone()
+            };
+            let data_dir = app.path().app_data_dir()?;
+            let webview_dir = app.path().app_local_data_dir()?.join("webview");
+            fs::create_dir_all(&data_dir)?;
+            fs::create_dir_all(&webview_dir)?;
+
+            for required in ["index.html", "app.js", "server.py", "VERSION.txt"] {
+                if !app_dir.join(required).is_file() {
+                    let message = format!(
+                        "The packaged application resource is missing '{}'.\n\nResource directory: {}\n\nReinstall Context 1.1. Diagnostic log directory: {}",
+                        required,
+                        app_dir.display(),
+                        data_dir.join("logs").display()
+                    );
+                    write_log(&data_dir, &message);
+                    show_startup_error(&message);
+                    return Err(message.into());
+                }
+            }
+
+            let version = fs::read_to_string(app_dir.join("VERSION.txt"))?;
+            if version.trim() != "1.1" {
+                let message = format!(
+                    "The packaged application version is not Context 1.1 (found '{}').",
+                    version.trim()
+                );
+                write_log(&data_dir, &message);
+                show_startup_error(&message);
+                return Err(message.into());
+            }
+
+            let port = available_loopback_port()?;
+            let token = Uuid::new_v4().to_string();
+            let sidecar = app
+                .shell()
+                .sidecar("context-server")?
+                .env("CONTEXT_APP_DIR", app_dir.to_string_lossy().to_string())
+                .env("CONTEXT_DATA_DIR", data_dir.to_string_lossy().to_string())
+                .env("CONTEXT_HOST", "127.0.0.1")
+                .env("CONTEXT_PORT", port.to_string())
+                .env("CONTEXT_SHUTDOWN_TOKEN", token.clone())
+                .set_process_group(true)
+                .kill_on_drop(true);
+
+            let (mut receiver, child) = sidecar.spawn()?;
+            let child_slot: Arc<Mutex<Option<CommandChild>>> =
+                Arc::new(Mutex::new(Some(child)));
+            let shutting_down = Arc::new(AtomicBool::new(false));
+
+            let server_log = data_dir.join("logs").join("context-server.log");
+            let _ = fs::create_dir_all(server_log.parent().unwrap());
+            let event_app = app.handle().clone();
+            let event_log = server_log.clone();
+            let event_shutdown = shutting_down.clone();
+            tauri::async_runtime::spawn(async move {
+                while let Some(event) = receiver.recv().await {
+                    match event {
+                        CommandEvent::Stdout(bytes) | CommandEvent::Stderr(bytes) => {
+                            append_server_log(&event_log, &bytes);
+                        }
+                        CommandEvent::Error(error) => {
+                            append_server_log(&event_log, error.as_bytes());
+                            append_server_log(&event_log, b"\n");
+                        }
+                        CommandEvent::Terminated(payload) => {
+                            append_server_log(
+                                &event_log,
+                                format!("Sidecar terminated: {:?}\n", payload).as_bytes(),
+                            );
+                            if !event_shutdown.load(Ordering::SeqCst) {
+                                if let Some(window) = event_app.get_webview_window("main") {
+                                    let _ = window.emit(
+                                        "context-server-terminated",
+                                        "The Context background server stopped unexpectedly. Close and restart Context. Diagnostic logs are in the Context application-data folder.",
+                                    );
+                                }
+                            }
+                            break;
+                        }
+                        _ => {}
+                    }
+                }
+            });
+
+            write_log(
+                &data_dir,
+                &format!(
+                    "Starting Context 1.1 server on 127.0.0.1:{} using resources {}",
+                    port,
+                    app_dir.display()
+                ),
+            );
+
+            if !wait_for_health(port, Duration::from_secs(30)) {
+                let message = format!(
+                    "The Context 1.1 background server did not become ready within 30 seconds.\n\nThe application did not terminate any pre-existing process. Diagnostic logs: {}",
+                    data_dir.join("logs").display()
+                );
+                write_log(&data_dir, &message);
+                if let Some(child) = child_slot.lock().unwrap().take() {
+                    let _ = child.kill();
+                }
+                show_startup_error(&message);
+                return Err(message.into());
+            }
+
+            let local_url = url::Url::parse(&format!("http://127.0.0.1:{}/", port))?;
+            let window = WebviewWindowBuilder::new(
+                app.handle(),
+                "main",
+                WebviewUrl::External(local_url),
+            )
+            .title("Context 1.1")
+            .inner_size(1440.0, 900.0)
+            .min_inner_size(1024.0, 700.0)
+            .resizable(true)
+            .decorations(true)
+            .center()
+            .data_directory(webview_dir)
+            .build()?;
+
+            let close_child = child_slot.clone();
+            let close_shutdown = shutting_down.clone();
+            let close_token = token.clone();
+            window.on_window_event(move |event| {
+                if matches!(event, WindowEvent::CloseRequested { .. }) {
+                    close_shutdown.store(true, Ordering::SeqCst);
+                    let _ = request_graceful_shutdown(port, &close_token);
+                    let stopped = wait_for_port_close(port, Duration::from_secs(3));
+                    if let Some(child) = close_child.lock().unwrap().take() {
+                        if !stopped {
+                            let _ = child.kill();
+                        }
+                    }
+                }
+            });
+
+            write_log(&data_dir, "Context 1.1 desktop window opened successfully.");
+            Ok(())
+        });
+
+    builder
+        .run(tauri::generate_context!())
+        .expect("Context desktop runtime failed");
+}
