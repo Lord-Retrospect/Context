@@ -36,6 +36,12 @@ APP_DIR = Path(os.environ.get("CONTEXT_APP_DIR", Path(__file__).resolve().parent
 ROOT = APP_DIR  # Static application root; retained for existing path-safety checks.
 DATA_DIR = Path(os.environ.get("CONTEXT_DATA_DIR", APP_DIR / "data")).resolve()
 DATA_DIR.mkdir(parents=True, exist_ok=True)
+if getattr(sys, "frozen", False) and (sys.stdout is None or sys.stderr is None):
+    _desktop_log = open(DATA_DIR / "context-server.log", "a", encoding="utf-8", buffering=1)
+    if sys.stdout is None:
+        sys.stdout = _desktop_log
+    if sys.stderr is None:
+        sys.stderr = _desktop_log
 CELESTRAK_CACHE_DIR = DATA_DIR / "celestrak-cache"
 CELESTRAK_CACHE_DIR.mkdir(exist_ok=True)
 CELESTRAK_CACHE_TTL = 2 * 60 * 60 + 5 * 60
