@@ -23,9 +23,10 @@ try:
     assert health and health.get("version") == "1.1", f"server health/version mismatch: {health}"
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True,
-                                    args=["--no-sandbox", "--disable-dev-shm-usage",
-                                          "--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
+        launch_options = {"headless": True, "args": ["--no-sandbox", "--disable-dev-shm-usage", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"]}
+        if os.environ.get("CONTEXT_BROWSER_CHANNEL", "").lower() == "msedge":
+            launch_options["channel"] = "msedge"
+        browser = p.chromium.launch(**launch_options)
         page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
         errors = []
         console_messages = []
