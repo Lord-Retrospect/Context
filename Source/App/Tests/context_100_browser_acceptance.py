@@ -1,5 +1,5 @@
 from pathlib import Path
-import json, os, subprocess, time, urllib.request, urllib.error, socket, shutil
+import json, os, subprocess, time, urllib.request, urllib.error, socket, shutil, sys
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -8,7 +8,7 @@ BASE = f"http://127.0.0.1:{PORT}"
 env = os.environ.copy()
 env["CONTEXT_HOST"] = "127.0.0.1"
 env["CONTEXT_PORT"] = str(PORT)
-server = subprocess.Popen(["/usr/bin/python3", "-u", "server.py"], cwd=ROOT, env=env,
+server = subprocess.Popen([sys.executable, "-u", "server.py"], cwd=ROOT, env=env,
                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
 browser = None
 try:
@@ -23,7 +23,7 @@ try:
     assert health and health.get("version") == "1.1", f"server health/version mismatch: {health}"
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path="/usr/bin/chromium", headless=True,
+        browser = p.chromium.launch(headless=True,
                                     args=["--no-sandbox", "--disable-dev-shm-usage",
                                           "--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
         page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
@@ -101,7 +101,8 @@ try:
             assert page.evaluate(f"!!window.__contextMap.getLayer('{source}-icon')"), name
             assert page.evaluate(f"!!window.__contextMap.getLayer('{source}-count')"), name
 
-        screenshots = Path("/mnt/data")
+        screenshots = Path(os.environ.get("CONTEXT_SCREENSHOT_DIR", "artifacts/screenshots"))
+        screenshots.mkdir(parents=True, exist_ok=True)
         for zoom in [2, 6, 10, 14]:
             page.evaluate(f"window.__contextMap.jumpTo({{center:[25,4],zoom:{zoom}}})")
             page.wait_for_timeout(600)
