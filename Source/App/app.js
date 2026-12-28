@@ -423,7 +423,7 @@ function aircraftMetadataConfidence(item){
 function aircraftRole(item){
  const type=String(item.aircraft_type||item.typecode||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
  const desc=String(item.description||item.model||'').toLowerCase();
- if(['KC10','KC135','KC46','K35R','K35E'].includes(type)||/stratotanker|aerial refuell?ing|air.?to.?air refuell?ing|tanker aircraft/.test(desc))return'Aerial refuelling';
+ if(['KC10','KC135','KC46','K35R','K35E'].includes(type)||/stratotanker|aerial refuell?ing|air.?to.?air refuell?ing|tanker aircraft/.test(desc))return'Aerial refuelling tanker';
  const category=classifyAircraft(item);
  return ({aircraftMilitaryCargo:'Military transport / cargo',aircraftMilitaryBomber:'Bomber',aircraftMilitaryFighter:'Fighter',aircraftMilitaryDrone:'Uncrewed aircraft',aircraftMilitaryOther:'Special mission / support',aircraftCommercial:'Commercial',aircraftPrivate:'Private',aircraftUnknown:'Unknown'})[category]||'Unknown';
 }
