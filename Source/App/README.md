@@ -1,4 +1,4 @@
-# Context 1.0 — Local OSINT application
+# Context 1.1 — Local OSINT application
 
 ## Windows launch
 1. Stop any running Context server before upgrading.
