@@ -36,6 +36,7 @@ for(const field of ["Consortium","Construction company","Linked facilities (sour
 assert.ok(app.includes("['Source',props.source||'OpenStreetMap']"),"OSM provenance must be retained.");
 assert.ok(app.includes("['Licence',props.licence]"),"Licence metadata must be displayable.");
 assert.ok(!server.toLowerCase().includes("peeringdb"),"PeeringDB is excluded because its use policy is not suitable.");
+assert.ok(!server.includes('"power-lines"')&&!app.includes("'power-lines'"),"Transmission lines must not be acquired or exposed as an infrastructure layer.");
 assert.ok(!server.includes("straightLine")&&!server.includes("straight_line"),"No synthetic straight-line infrastructure geometry may be generated.");
 assert.ok(html.includes("CONTEXT 1.1"),"Visible app identity must be Context 1.1.");
 console.log(JSON.stringify({status:"passed",checks:24,coverage:"static source and taxonomy assertions"}));
