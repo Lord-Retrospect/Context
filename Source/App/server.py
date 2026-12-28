@@ -1260,8 +1260,7 @@ def load_commodities(force: bool = False) -> dict[str, Any]:
 INFRA_LAYER_TAGS = {
     # Existing legacy keys retained for cache and compatibility.
     "airports": ('nwr', '"aeroway"~"^(aerodrome|airfield|heliport|helipad|airstrip)$"'),
-    "seaports": ('nwr', '"landuse"="port"'), "power-plants": ('nwr', '"power"="plant"'),
-    "power-lines": ('way', '"power"="line"'), "substations": ('nwr', '"power"="substation"'),
+    "seaports": ('nwr', '"landuse"="port"'), "power-plants": ('nwr', '"power"="plant"'), "substations": ('nwr', '"power"="substation"'),
     "renewables": ('nwr', '"generator:source"~"^(solar|wind|hydro|geothermal)$"'),
     "pipelines": ('way', '"man_made"="pipeline"'), "oil-facilities": ('nwr', '"industrial"~"^(oil|petroleum|gas)$"'),
     "fuel-stations": ('nwr', '"amenity"="fuel"'), "submarine-cables": ('way', '"communication:line"~".+"'),
