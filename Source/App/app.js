@@ -47,7 +47,7 @@ async function exportContextProfile(){
   const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
   const url=URL.createObjectURL(blob),anchor=document.createElement('a');
   anchor.href=url;anchor.download='Context-1.1-profile-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
-  document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
+  document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   if(status)status.textContent='Exported '+Object.keys(localStorageEntries).length+' settings and '+rows.length+' JSON-compatible cache records. '+skippedBinary+' binary cache records were excluded (map tiles may be re-downloaded). Source profile was not changed.';
  }catch(error){if(status)status.textContent='Profile export failed: '+String(error?.message||error);}
 }
@@ -60,15 +60,16 @@ async function importContextProfile(file){
   if(!['1.0','1.1'].includes(String(payload.app_version)))throw new Error('Only Context 1.0 and 1.1 profile exports can be imported.');
   const entries=Object.entries(payload.localStorage||{}).filter(([key,value])=>key.startsWith('context.')&&typeof value==='string');
   const rows=Array.isArray(payload.indexedDb?.rows)?payload.indexedDb.rows:[];
-  if(rows.length>100000)throw new Error('Profile contains an unexpectedly large number of cache records.');
+  const acceptedRows=rows.filter(row=>row&&typeof row.key==='string'&&!containsBinaryPayload(row.value));
+  if(acceptedRows.length>100000)throw new Error('Profile contains an unexpectedly large number of cache records.');
   const db=await openCacheDB();
   await new Promise((resolve,reject)=>{
    const tx=db.transaction(CACHE_STORE,'readwrite'),store=tx.objectStore(CACHE_STORE);
-   for(const row of rows){if(row&&typeof row.key==='string'&&!containsBinaryPayload(row.value))store.put(row);}
+   for(const row of acceptedRows)store.put(row);
    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Cache import was aborted.'));
   });
   for(const [key,value] of entries)localStorage.setItem(key,value);
-  if(status)status.textContent='Imported '+entries.length+' settings and '+rows.length+' cache records from Context '+payload.app_version+'. Reloading this profile to apply the imported settings…';
+  if(status)status.textContent='Imported '+entries.length+' settings and '+acceptedRows.length+' cache records from Context '+payload.app_version+'. Reloading this profile to apply the imported settings…';
   setTimeout(()=>location.reload(),900);
  }catch(error){if(status)status.textContent='Profile import failed: '+String(error?.message||error)+'. Existing settings and cache have been retained where the import transaction did not complete.';}
 }
