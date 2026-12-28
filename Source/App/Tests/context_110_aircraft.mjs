@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source=readFileSync(new URL("../app.js",import.meta.url),"utf8");
+const server=readFileSync(new URL("../server.py",import.meta.url),"utf8");
 const start=source.indexOf("function classifyAircraft(item){");
 const end=source.indexOf("\nfunction classifyOrbitalObject",start);
 assert.ok(start>=0&&end>start,"Aircraft classifier must exist.");
-const api=new Function(source.slice(start,end)+"\nreturn {classifyAircraft,aircraftRole};")();
+const api=new Function("aircraftRegistration",source.slice(start,end)+"\nreturn {classifyAircraft,aircraftRole,aircraftMetadataConfidence};")(item=>String(item?.registration||item?.tail_number||"").trim().toUpperCase());
 const cases=[
  [{military_flag:true,aircraft_type:"F5E",description:"Northrop F-5E Tiger II"},"aircraftMilitaryFighter","Fighter"],
  [{military_flag:true,aircraft_type:"KC135",description:"Boeing KC-135 Stratotanker"},"aircraftMilitaryOther","Aerial refuelling"],
@@ -27,4 +28,20 @@ for(const [item,expected,role] of cases){
 assert.ok(source.includes("const w=1100,h=390"),"Currency chart must reserve additional bottom clearance.");
 assert.ok(source.includes("const MVP_INFRASTRUCTURE_ENABLED=true"),"Infrastructure acquisition must be enabled.");
 assert.ok(source.includes("if(key==='comms-submarine-cables')return '#9b70d6';"),"Submarine cable route colour must be purple.");
+assert.ok(source.includes("function countryFlagEmoji(code)"),"Operating-country flag helper must exist.");
+assert.ok(source.includes("operatingCountryCode")&&source.includes("flag_icon"),"Flags must be driven by explicit operating-country metadata.");
+assert.ok(source.includes("function aircraftMetadataConfidence(item)"),"Aircraft provenance confidence must be shown.");
+assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",aircraft_type:"F5E",source:"ADS-B.lol registration lookup"}),"Source-provided by ADS-B.lol; not independently verified");
+assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",source:"ADS-B.lol registration lookup"}),"Incomplete source metadata");
+assert.equal(api.aircraftMetadataConfidence({}),"Unidentified");
+const flagStart=source.indexOf("function countryFlagEmoji(code){"),flagEnd=source.indexOf("\nfunction ensureCountryFlagIcon",flagStart);
+const flagFn=new Function(source.slice(flagStart,flagEnd)+"\nreturn countryFlagEmoji;")();
+assert.equal(flagFn("US"),"🇺🇸");assert.equal(flagFn("USA"),"");
+assert.ok(server.includes("https://api.adsb.lol/v2/reg/"),"Tail-number lookup must use the public registration endpoint.");
+assert.ok(server.includes("AIRCRAFT_PROVIDER_DAILY_LIMIT = 450"),"Server-side provider safety budget must be active.");
+assert.ok(source.includes("dailyLimit=400"),"Client-side daily aircraft request budget must be active.");
+assert.ok(source.includes("PARTIAL VIEWPORT COVERAGE"),"Incomplete aircraft viewport coverage must be explicit.");
+assert.ok(source.includes("Composite terrestrial cluster"),"Terrestrial composite cluster inspector must exist.");
+assert.ok(source.includes("queryRenderedFeatures([[x-28,y-28],[x+28,y+28]]"),"Nearby terrestrial category clusters must be gathered for composite selection.");
+assert.ok(!server.toLowerCase().includes("peeringdb"),"PeeringDB must not be a Context 1.1 dependency.");
 console.log(JSON.stringify({status:"passed",aircraftCases:cases.length,checks:["F-5 fighter","Stratotanker role","unknown military remains unknown","aircraft role labels","chart clearance","infrastructure enabled"]}));
