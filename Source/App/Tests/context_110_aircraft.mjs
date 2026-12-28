@@ -37,7 +37,7 @@ assert.equal(api.aircraftMetadataConfidence({}),"Unidentified");
 const flagStart=source.indexOf("function countryFlagEmoji(code){"),flagEnd=source.indexOf("\nfunction ensureCountryFlagIcon",flagStart);
 const flagFn=new Function(source.slice(flagStart,flagEnd)+"\nreturn countryFlagEmoji;")();
 assert.equal(flagFn("US"),"🇺🇸");assert.equal(flagFn("USA"),"");
-assert.ok(server.includes("https://api.adsb.lol/v2/reg/"),"Tail-number lookup must use the public registration endpoint.");
+assert.ok(source.includes("async function lookupAircraftRegistration()")&&source.includes("await loadAircraft({silent:true})"),"Tail-number lookup must search refreshed visible-map ADS-B records.");
 assert.ok(server.includes("AIRCRAFT_PROVIDER_DAILY_LIMIT = 450"),"Server-side provider safety budget must be active.");
 assert.ok(source.includes("dailyLimit=400"),"Client-side daily aircraft request budget must be active.");
 assert.ok(source.includes("PARTIAL VIEWPORT COVERAGE"),"Incomplete aircraft viewport coverage must be explicit.");
