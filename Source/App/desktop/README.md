@@ -14,7 +14,7 @@ The Windows GitHub Actions workflow performs these steps and retains the executa
 ## Runtime lifecycle
 
 - A single-instance guard prevents duplicate desktop windows.
-- The desktop process prefers a stable per-user loopback port (saved in application data) so its WebView2 origin and local storage remain stable across restarts. If that port is already serving Context 1.1, the desktop app attaches without claiming ownership; if another process occupies it, the app selects and persists another available port. It starts a Python sidecar only when needed.
+- The desktop process prefers a stable per-user loopback port (saved in application data) so its WebView2 origin and local storage remain stable across restarts. If that port is already serving Context 1.1, the desktop app attaches without claiming ownership. On first launch, it selects and persists an available port. If a different process later occupies the saved port, startup fails with a diagnostic instead of silently changing the WebView2 origin and hiding existing profile data. It starts a Python sidecar only when needed.
 - The sidecar receives an explicit read-only application resource path and a writable per-user application-data path.
 - A random shutdown token authorises the desktop shell to request graceful shutdown from its own server process.
 - The sidecar process handle is retained; if graceful shutdown does not complete, only that owned child process is terminated.
