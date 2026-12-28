@@ -117,6 +117,7 @@ SOURCES = [
     {"name": "CelesTrak", "category": "Orbital elements", "access": "Public GP/OMM data; no key", "coverage": "Space stations and 100-or-so brightest satellites", "url": "https://celestrak.org/NORAD/elements/", "licence": "Public orbital element data; source credit and responsible request rates."},
     {"name": "satellite.js", "category": "Orbital propagation", "access": "Open-source JavaScript library; no key", "coverage": "SGP4/SDP4 propagation for available orbital elements", "url": "https://github.com/shashwatak/satellite-js", "licence": "MIT License."},
     {"name": "ADS-B.lol", "category": "Aircraft positions", "access": "Public API; no key", "coverage": "Community receiver coverage; local query radius up to 250 NM", "url": "https://www.adsb.lol/docs/open-data/api", "licence": "ODbL 1.0; attribution displayed; public request limits respected."},
+    {"name": "OurAirports", "category": "Airport and airfield points", "access": "Daily downloadable CSV; no key or registration", "coverage": "Worldwide community-maintained airport records; completeness and accuracy are not guaranteed", "url": "https://ourairports.com/data/", "licence": "Public domain; supplemental airport points merged with OpenStreetMap."},
     {"name": "RDAP.org / ICANN RDAP", "category": "Domain research", "access": "Public lookup; no key", "coverage": "Supported domain registries", "url": "https://rdap.org/", "licence": "Public registration data; source and registrar references retained."},
     {"name": "Coinbase Exchange", "category": "Cryptocurrency markets", "access": "Public REST and WebSocket market-data feeds; no key", "coverage": "Supported USD crypto pairs", "url": "https://docs.cdp.coinbase.com/exchange/docs/websocket-overview", "licence": "Exchange public market data; rate limits and exchange terms apply."},
     {"name": "Kraken", "category": "Cryptocurrency markets", "access": "Public WebSocket ticker feed; no key", "coverage": "Supported crypto pairs", "url": "https://docs.kraken.com/api/docs/websocket-v2/ticker", "licence": "Exchange public market data; rate limits and exchange terms apply."},
@@ -1658,7 +1659,7 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     features = []
     for element in elements:
         tags = element.get("tags") or {}
-        props = {k: tags.get(k) for k in ("name", "operator", "brand", "owner", "owners", "consortium", "network", "users", "ref", "manufacturer", "design", "cable_design", "cable_type", "construction_company", "construction:company", "contractor", "voltage", "frequency", "cables", "usage", "services", "service", "substance", "content", "resource", "storage", "location", "wikidata", "website", "route", "telecom", "communication", "communication:line", "telecom:medium", "submarine", "seamark:type", "power", "generator:source", "plant:source", "industrial", "amenity", "aeroway", "railway", "highway", "man_made", "building", "internet_exchange", "status", "operational_status", "pipeline:status", "disused", "abandoned", "construction", "start", "end", "from", "to", "destination", "origin", "connects", "endpoints", "landing_points", "linked_facilities", "connected_facilities", "facility", "production_site", "refinery", "storage_facility", "power_station", "length", "length_km", "capacity", "diameter", "pressure", "direction", "flow_direction", "fibre_pairs", "fiber_pairs", "technology", "country", "countries", "repairs", "repair", "repair_status", "repair_date", "outage", "outage_status", "services_carried", "commissioning_date", "commissioned", "rfs", "ready_for_service", "start_year", "pipeline_status", "feedstock", "feedstock_source", "source_of_supply", "product", "start_date", "end_date", "description", "border_type", "crossing") if tags.get(k)}
+        props = {k: tags.get(k) for k in ("name", "operator", "brand", "owner", "owners", "icao", "iata", "icao_code", "iata_code", "gps_code", "local_code", "ref:icao", "ref:iata", "consortium", "network", "users", "ref", "manufacturer", "design", "cable_design", "cable_type", "construction_company", "construction:company", "contractor", "voltage", "frequency", "cables", "usage", "services", "service", "substance", "content", "resource", "storage", "location", "wikidata", "website", "route", "telecom", "communication", "communication:line", "telecom:medium", "submarine", "seamark:type", "power", "generator:source", "plant:source", "industrial", "amenity", "aeroway", "railway", "highway", "man_made", "building", "internet_exchange", "status", "operational_status", "pipeline:status", "disused", "abandoned", "construction", "start", "end", "from", "to", "destination", "origin", "connects", "endpoints", "landing_points", "linked_facilities", "connected_facilities", "facility", "production_site", "refinery", "storage_facility", "power_station", "length", "length_km", "capacity", "diameter", "pressure", "direction", "flow_direction", "fibre_pairs", "fiber_pairs", "technology", "country", "countries", "repairs", "repair", "repair_status", "repair_date", "outage", "outage_status", "services_carried", "commissioning_date", "commissioned", "rfs", "ready_for_service", "start_year", "pipeline_status", "feedstock", "feedstock_source", "source_of_supply", "product", "start_date", "end_date", "description", "border_type", "crossing") if tags.get(k)}
         status = tags.get("operational_status") or tags.get("pipeline:status") or tags.get("status")
         if not status:
             if tags.get("construction") or tags.get("construction:state"):
@@ -1709,6 +1710,166 @@ _INFRA_INFLIGHT_LOCK = threading.Lock()
 _INFRA_INFLIGHT: dict[tuple[str, tuple[float, float, float, float]], Future] = {}
 
 
+OURAIRPORTS_URL = "https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv"
+OURAIRPORTS_CACHE_PATH = DATA_DIR / "ourairports-airports.csv"
+OURAIRPORTS_CACHE_LOCK = threading.Lock()
+OURAIRPORTS_CACHE: dict[str, Any] = {"rows": None, "retrieved_at": None, "stale": False}
+
+
+def _ourairports_rows() -> tuple[list[dict[str, str]], str, bool]:
+    with OURAIRPORTS_CACHE_LOCK:
+        now = time.time()
+        if isinstance(OURAIRPORTS_CACHE.get("rows"), list) and now - float(OURAIRPORTS_CACHE.get("loaded_at") or 0) < 86400:
+            return OURAIRPORTS_CACHE["rows"], str(OURAIRPORTS_CACHE.get("retrieved_at") or ""), bool(OURAIRPORTS_CACHE.get("stale"))
+        raw = None
+        stale = False
+        if OURAIRPORTS_CACHE_PATH.is_file() and now - OURAIRPORTS_CACHE_PATH.stat().st_mtime < 86400:
+            raw = OURAIRPORTS_CACHE_PATH.read_bytes()
+        else:
+            try:
+                raw = fetch_bytes(OURAIRPORTS_URL, timeout=60, accept="text/csv, text/plain;q=0.9, */*;q=0.8", max_bytes=40_000_000)
+                temporary = OURAIRPORTS_CACHE_PATH.with_suffix(".csv.tmp")
+                temporary.write_bytes(raw)
+                temporary.replace(OURAIRPORTS_CACHE_PATH)
+            except Exception:
+                if OURAIRPORTS_CACHE_PATH.is_file() and OURAIRPORTS_CACHE_PATH.stat().st_size > 0:
+                    raw = OURAIRPORTS_CACHE_PATH.read_bytes()
+                    stale = True
+                else:
+                    raise
+        text = raw.decode("utf-8-sig", errors="replace")
+        reader = csv.DictReader(io.StringIO(text))
+        if not reader.fieldnames or not {"ident", "type", "latitude_deg", "longitude_deg"}.issubset(set(reader.fieldnames)):
+            raise RuntimeError("OurAirports CSV did not contain the expected airport columns.")
+        rows = list(reader)
+        if not rows:
+            raise RuntimeError("OurAirports CSV returned no airport records.")
+        retrieved = datetime.fromtimestamp(OURAIRPORTS_CACHE_PATH.stat().st_mtime, timezone.utc).isoformat() if OURAIRPORTS_CACHE_PATH.exists() else utc_now()
+        OURAIRPORTS_CACHE.update(rows=rows, loaded_at=now, retrieved_at=retrieved, stale=stale)
+        return rows, retrieved, stale
+
+
+def load_ourairports_airports(bbox: tuple[float, float, float, float]) -> dict[str, Any]:
+    west, south, east, north = bbox
+    rows, retrieved, stale = _ourairports_rows()
+    allowed_types = {"large_airport", "medium_airport", "small_airport", "heliport", "seaplane_base", "closed", "balloonport", "gliderport", "ultralight"}
+    features = []
+    for row in rows:
+        airport_type = str(row.get("type") or "").strip().lower()
+        if airport_type not in allowed_types:
+            continue
+        try:
+            lat = float(row.get("latitude_deg") or "")
+            lon = float(row.get("longitude_deg") or "")
+        except (TypeError, ValueError):
+            continue
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180) or not (west <= lon <= east and south <= lat <= north):
+            continue
+        ident = str(row.get("ident") or "").strip()
+        airport_id = str(row.get("id") or ident)
+        name = str(row.get("name") or ident or "Unnamed airfield").strip()
+        features.append({
+            "type": "Feature",
+            "id": "ourairports-" + airport_id,
+            "geometry": {"type": "Point", "coordinates": [lon, lat]},
+            "properties": {
+                "key": "ourairports:" + airport_id,
+                "kind": "infrastructure",
+                "layer": "ports-airports",
+                "iconKind": "airport",
+                "name": name,
+                "airport_type": airport_type,
+                "identifier": ident,
+                "iata_code": str(row.get("iata_code") or "").strip(),
+                "gps_code": str(row.get("gps_code") or "").strip(),
+                "local_code": str(row.get("local_code") or "").strip(),
+                "municipality": str(row.get("municipality") or "").strip(),
+                "country": str(row.get("iso_country") or "").strip(),
+                "scheduled_service": str(row.get("scheduled_service") or "").strip(),
+                "elevation_ft": str(row.get("elevation_ft") or "").strip(),
+                "asset_status": "closed" if airport_type == "closed" else "unknown",
+                "source": "OurAirports",
+                "source_url": OURAIRPORTS_URL,
+                "dataset": "OurAirports airports.csv",
+                "dataset_date": retrieved,
+                "licence": "Public domain",
+                "source_status": "stale" if stale else "current",
+            },
+        })
+    return {
+        "status": "live",
+        "source": "OurAirports",
+        "source_url": "https://ourairports.com/data/",
+        "licence": "Public domain",
+        "retrieved_at": retrieved,
+        "count": len(features),
+        "feature_count": len(features),
+        "features": features,
+        "stale": stale,
+        "coverage": "Worldwide airport and airfield points from the OurAirports daily public-domain CSV; records are community-maintained and have no accuracy guarantee.",
+    }
+
+
+def _merge_airport_sources(osm_result: dict[str, Any], bbox: tuple[float, float, float, float]) -> dict[str, Any]:
+    if osm_result.get("status") == "split_required":
+        return osm_result
+    try:
+        supplement = load_ourairports_airports(bbox)
+    except Exception as exc:
+        osm_result.setdefault("supplemental_errors", []).append("OurAirports: " + str(exc))
+        return osm_result
+    geojson = osm_result.get("geojson") if isinstance(osm_result.get("geojson"), dict) else {"type": "FeatureCollection", "features": []}
+    features = list(geojson.get("features") or [])
+    existing_codes = set()
+    existing_names = set()
+    for feature in features:
+        props = feature.get("properties") or {}
+        for key in ("icao", "icao_code", "ref:icao", "iata", "iata_code", "ref:iata", "gps_code", "local_code", "ref"):
+            value = str(props.get(key) or "").strip().upper()
+            if value:
+                existing_codes.add(value)
+        name = re.sub(r"[^a-z0-9]+", "", str(props.get("name") or "").lower())
+        coords = (feature.get("geometry") or {}).get("coordinates") or []
+        if name and len(coords) >= 2:
+            try:
+                existing_names.add((name, round(float(coords[1]), 2), round(float(coords[0]), 2)))
+            except (TypeError, ValueError):
+                pass
+    added = 0
+    for feature in supplement.get("features") or []:
+        props = feature.get("properties") or {}
+        codes = {str(props.get(key) or "").strip().upper() for key in ("identifier", "iata_code", "gps_code", "local_code") if str(props.get(key) or "").strip()}
+        name = re.sub(r"[^a-z0-9]+", "", str(props.get("name") or "").lower())
+        coords = (feature.get("geometry") or {}).get("coordinates") or []
+        try:
+            name_coord = (name, round(float(coords[1]), 2), round(float(coords[0]), 2))
+        except (TypeError, ValueError):
+            name_coord = None
+        if codes.intersection(existing_codes) or (name_coord and name_coord in existing_names):
+            continue
+        features.append(feature)
+        existing_codes.update(codes)
+        if name_coord:
+            existing_names.add(name_coord)
+        added += 1
+    geojson["features"] = features
+    osm_result["geojson"] = geojson
+    osm_result["feature_count"] = len(features)
+    osm_result["count"] = len(features)
+    osm_result["supplemental_source"] = "OurAirports"
+    osm_result["supplemental_count"] = added
+    osm_result["supplemental_retrieved_at"] = supplement.get("retrieved_at")
+    osm_result["supplemental_stale"] = supplement.get("stale", False)
+    if added or not features:
+        osm_result["source"] = "OpenStreetMap via Overpass + OurAirports"
+    if osm_result.get("status") in {"unavailable", "empty"} and supplement.get("features"):
+        osm_result["status"] = "live"
+        osm_result["source"] = "OurAirports (OpenStreetMap unavailable or empty)"
+        osm_result["provider_errors"] = osm_result.get("provider_errors") or []
+    osm_result["coverage"] = (osm_result.get("coverage") or "OpenStreetMap airport features") + " OurAirports public-domain airport points are added where no matching OpenStreetMap record is present."
+    return osm_result
+
+
 def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> dict[str, Any]:
     key = (str(layer), tuple(round(float(value), 5) for value in bbox))
     with _INFRA_INFLIGHT_LOCK:
@@ -1721,6 +1882,8 @@ def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> 
         return future.result()
     try:
         result = _load_infrastructure_uncached(layer, bbox)
+        if layer == "ports-airports":
+            result = _merge_airport_sources(result, bbox)
         future.set_result(result)
         return result
     except BaseException as exc:
