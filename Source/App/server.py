@@ -1749,34 +1749,6 @@ def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> 
                 del _INFRA_INFLIGHT[key]
 
 
-def load_peeringdb_facility(name: str) -> dict[str, Any]:
-    name = (name or "").strip()[:100]
-    if len(name) < 3:
-        raise ValueError("Enter at least three characters for a facility search.")
-    params = urllib.parse.urlencode({"name__contains": name, "status": "ok", "depth": 1})
-    d = fetch_json("https://www.peeringdb.com/api/fac?" + params, timeout=25)
-    facilities = (d.get("data") or [])[:5]
-    result = []
-    for fac in facilities:
-        fid = fac.get("id")
-        if not fid:
-            continue
-        qp = urllib.parse.urlencode({"fac_id": fid, "status": "ok"})
-        nf = fetch_json("https://www.peeringdb.com/api/netfac?" + qp, timeout=20)
-        nets = []
-        for row in (nf.get("data") or [])[:80]:
-            net_id = row.get("net_id")
-            if not net_id:
-                continue
-            try:
-                nd = fetch_json("https://www.peeringdb.com/api/net?" + urllib.parse.urlencode({"id": net_id, "status": "ok"}), timeout=15)
-                for network in (nd.get("data") or [])[:1]:
-                    nets.append({"name": network.get("name"), "asn": network.get("asn"), "network_id": net_id})
-            except Exception:
-                nets.append({"name": None, "asn": None, "network_id": net_id})
-        result.append({"name": fac.get("name"), "city": fac.get("city"), "country": fac.get("country"), "networks": nets})
-    return {"status": "live", "source": "PeeringDB public guest API", "retrieved_at": utc_now(), "count": len(result), "items": result}
-
 def _rdap_service_for_domain(domain: str) -> list[str]:
     labels = domain.lower().split(".")
     try:
@@ -2038,9 +2010,6 @@ class Handler(BaseHTTPRequestHandler):
                 with overpass_task_lock(key):
                     result = cached(key, 21600, lambda: load_infrastructure(layer, bbox))
                 self.send_json(result); return
-            if path == "/api/peeringdb":
-                name = (qs.get("name") or [""])[0]
-                self.send_json(cached("peeringdb-" + re.sub(r"[^a-zA-Z0-9]", "", name.lower())[:40], 86400, lambda: load_peeringdb_facility(name))); return
             if path == "/api/rdap":
                 domain = (qs.get("domain") or [""])[0]
                 key = "rdap-" + domain.lower()
