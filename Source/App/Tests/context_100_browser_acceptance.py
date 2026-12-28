@@ -28,7 +28,12 @@ try:
                                           "--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
         page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
         errors = []
+        console_messages = []
+        failed_requests = []
+        style_routes = []
         page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("console", lambda msg: console_messages.append({"type": msg.type, "text": msg.text}))
+        page.on("requestfailed", lambda req: failed_requests.append({"url": req.url, "failure": req.failure}))
 
         fixture_style = {
             "version": 8, "name": "Context 1.1 browser fixture",
@@ -45,10 +50,15 @@ try:
             ]
         }
         page.route("https://tiles.openfreemap.org/styles/**",
-                   lambda route: route.fulfill(status=200, content_type="application/json",
-                                               body=json.dumps(fixture_style)))
+                   lambda route: (style_routes.append(route.request.url), route.fulfill(status=200, content_type="application/json", body=json.dumps(fixture_style))))
         page.goto(BASE, wait_until="domcontentloaded", timeout=60000)
-        page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded()", timeout=30000)
+        try:
+            page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded()", timeout=30000)
+        except Exception:
+            diagnostic = page.evaluate("""() => { const m=window.__contextMap; const el=document.querySelector('#map-stage'); return {mapExists:!!m,styleLoaded:m?.isStyleLoaded?.()||false,loaded:m?.loaded?.()||false,style:m?.getStyle?.()?.name||null,styleLayers:m?.getStyle?.()?.layers?.length||0,container:el?{width:el.clientWidth,height:el.clientHeight}:null,iconDiagnostics:window.__contextIconDiagnostics||null}; }""")
+            print(json.dumps({"map_startup_diagnostics":diagnostic,"page_errors":errors,"console":console_messages[-40:],"failed_requests":failed_requests[-40:],"intercepted_styles":style_routes},indent=2))
+            page.screenshot(path="artifacts/context_1_1_map_startup_failure.png",full_page=True)
+            raise
         page.wait_for_function("window.__contextIconDiagnostics && window.__contextIconDiagnostics.status==='complete'",
                                timeout=30000)
 
@@ -141,3 +151,8 @@ finally:
         server.wait(timeout=5)
     except subprocess.TimeoutExpired:
         server.kill()
+        server.wait(timeout=5)
+    if server.stderr:
+        server_errors = server.stderr.read()
+        if server_errors:
+            print("Context server stderr:\\n" + server_errors[-12000:])
