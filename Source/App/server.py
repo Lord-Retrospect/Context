@@ -776,6 +776,27 @@ def load_aircraft(lat: float, lon: float, radius: int) -> dict[str, Any]:
     raise RuntimeError("All public aircraft sources failed: " + " | ".join(errors))
 
 
+def load_aircraft_registration(registration: str) -> dict[str, Any]:
+    registration = re.sub(r"\s+", "", str(registration or "")).upper()
+    if not re.fullmatch(r"[A-Z0-9-]{2,12}", registration):
+        raise ValueError("Enter a valid aircraft registration / tail number.")
+    url = "https://api.adsb.lol/v2/reg/" + urllib.parse.quote(registration, safe="")
+    data = fetch_json(url, timeout=25)
+    rows = data.get("ac") or data.get("aircraft") or data.get("ac_list") or []
+    items = _normalize_aircraft(rows, "ADS-B.lol registration lookup")
+    return {
+        "status": "live" if items else "empty",
+        "source": "ADS-B.lol",
+        "source_url": url,
+        "registration": registration,
+        "retrieved_at": utc_now(),
+        "count": len(items),
+        "items": items,
+        "coverage": "Registration lookup against aircraft currently present in the ADS-B.lol network snapshot; a no-result response does not establish that a registration is invalid or that an aircraft is absent.",
+        "provider_errors": [],
+    }
+
+
 def _parse_celestrak_omm_csv(raw: bytes, group: str) -> list[dict[str, Any]]:
     text = raw.decode("utf-8-sig", errors="replace")
     reader = csv.DictReader(io.StringIO(text))
@@ -1919,6 +1940,11 @@ class Handler(BaseHTTPRequestHandler):
                 lat = float((qs.get("lat") or ["0"])[0]); lon = float((qs.get("lon") or ["0"])[0]); radius = int((qs.get("radius") or ["100"])[0])
                 key = f"aircraft-{round(lat,1)}-{round(lon,1)}-{radius}"
                 self.send_json(cached(key, 30, lambda: load_aircraft(lat, lon, radius))); return
+            if path == "/api/aircraft/registration":
+                registration = re.sub(r"\s+", "", (qs.get("registration") or [""])[0]).upper()
+                if not re.fullmatch(r"[A-Z0-9-]{2,12}", registration):
+                    self.send_json({"status": "error", "error": "Enter a valid aircraft registration / tail number.", "items": [], "count": 0}, 400); return
+                self.send_json(cached("aircraft-registration-" + registration, 180, lambda: load_aircraft_registration(registration))); return
             if path == "/api/satellites":
                 group = (qs.get("group") or ["stations"])[0]
                 try:
