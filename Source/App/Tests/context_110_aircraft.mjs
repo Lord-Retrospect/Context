@@ -33,7 +33,7 @@ assert.ok(source.includes("function countryFlagEmoji(code)"),"Operating-country 
 assert.ok(source.includes("operatingCountryCode")&&source.includes("flag_icon"),"Flags must be driven by explicit operating-country metadata.");
 assert.ok(source.includes("function aircraftMetadataConfidence(item)"),"Aircraft provenance confidence must be shown.");
 assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",aircraft_type:"F5E",source:"ADS-B.lol"}),"Source-provided by ADS-B.lol; not independently verified");
-assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",source:"ADS-B.lol registration lookup"}),"Incomplete source metadata");
+assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",source:"ADS-B.lol"}),"Incomplete source metadata");
 assert.equal(api.aircraftMetadataConfidence({}),"Unidentified");
 const flagStart=source.indexOf("function countryFlagEmoji(code){"),flagEnd=source.indexOf("\nfunction ensureCountryFlagIcon",flagStart);
 const flagFn=new Function(source.slice(flagStart,flagEnd)+"\nreturn countryFlagEmoji;")();
