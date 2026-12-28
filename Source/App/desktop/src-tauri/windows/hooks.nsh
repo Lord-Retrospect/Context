@@ -1,5 +1,5 @@
 !macro NSIS_HOOK_POSTINSTALL
-  CreateShortCut "$DESKTOP\Context 1.1.lnk" "$INSTDIR\Context 1.1.exe"
+  CreateShortCut "$DESKTOP\Context 1.1.lnk" "$INSTDIR\Context.exe"
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
