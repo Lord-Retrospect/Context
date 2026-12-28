@@ -76,6 +76,9 @@ jobs:
             $hash = Get-FileHash $_.FullName -Algorithm SHA256
             "$($hash.Hash.ToLower())  $($_.Name)" | Add-Content artifacts/SHA256SUMS.txt
           }
+          Compress-Archive -Path artifacts/*.exe -DestinationPath artifacts/Context-1.1-Windows-x64.zip -Force
+          $zipHash = Get-FileHash artifacts/Context-1.1-Windows-x64.zip -Algorithm SHA256
+          "$($zipHash.Hash.ToLower())  Context-1.1-Windows-x64.zip" | Add-Content artifacts/SHA256SUMS.txt
           Get-ChildItem artifacts | Select-Object Name, Length
 
       - name: Install and test desktop lifecycle
@@ -90,6 +93,7 @@ jobs:
           if (!(Test-Path $shortcut)) { throw "Desktop shortcut was not created by the installer." }
           $exe = Get-ChildItem $env:LOCALAPPDATA -Filter "Context.exe" -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
           if (!$exe) { throw "Installed Context 1.1 executable was not found under the per-user application directory." }
+          $env:CONTEXT_NO_DIALOG = "1"
           $process = Start-Process -FilePath $exe.FullName -PassThru
           $log = $null
           $port = $null
@@ -144,6 +148,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
           $status = if ("${{ job.status }}" -eq "success") { "passed" } else { "failed or incomplete" }
           @(
             "# Context 1.1 Windows desktop validation"
