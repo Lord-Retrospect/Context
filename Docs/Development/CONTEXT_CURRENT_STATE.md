@@ -1,4 +1,63 @@
-# Context --- Current State and Source Baseline
+# Context — Current State and Source Baseline
+
+**As of:** 29 December 2026  
+**Current development version:** Context 1.1  
+**Current development branch:** `context-1.1-dev`  
+**Release status:** Development/validation candidate only; not user-tested or approved for release.
+
+## Verified 1.0 baseline
+
+- Repository: `Lord-Retrospect/Context` (public).
+- Stable release: `v1.0`, published 28 December 2026.
+- Baseline commit: `6e665c8bdd101ac531bac97af608b988169f37f1`.
+- Baseline archive: `Source/Releases/Context-1.0.zip`.
+- Archive size: 6,971,576 bytes.
+- SHA-256: `fed0b50a6d3d54ad93195bb062ace952679b995c1b327c8937e078cecb909172`.
+- Development branch `context-1.1-dev` was created from the 1.0 baseline. `main` has not been changed by 1.1 work.
+- The verified source was extracted into `Source/App` through GitHub Actions; the source inventory is `Docs/Development/CONTEXT_1.1_BASELINE_INVENTORY.txt`.
+
+## 1.1 work completed in source
+
+- Recorded the recovered mandate, acceptance criteria, source assessment and correction register.
+- Added requested energy, communications and transport layer hierarchy.
+- Added OurAirports public-domain airport/airfield supplementation to OSM.
+- Added OSM ODbL and source provenance metadata; removed PeeringDB and ADS-B.fi integrations; removed the unverified ADS-B.lol registration endpoint.
+- Added pipeline/cable popup metadata, explicit facility-link evidence and status styling.
+- Extended terrestrial event composites to split into geographic clusters at closer zoom.
+- Improved F-5 and KC-135/K35R/K35E aircraft classification, metadata confidence and explicit operating-country flags.
+- Restricted tail-number search claims to live aircraft records for current visible map bounds; no global registry is integrated.
+- Updated dropdown ordering and map attribution.
+- Added local profile export/import for browser-to-desktop migration.
+- Added Tauri 2 desktop shell, Python sidecar, stable loopback origin, single-instance guard, token-authenticated graceful shutdown, process cleanup, diagnostics and NSIS packaging configuration.
+- Added Actions workflows for Linux/browser validation and Windows desktop build/lifecycle checks.
+
+## Actions and artefacts
+
+- Verified source retrieval workflow run: `52387225118`, conclusion success.
+- Verified-source artifact ID: `18086634185`, name `Context-1.0-verified-source`.
+- Source bootstrap workflow run: `52387673886`; recheck its final conclusion before relying on it.
+- Earlier 1.1 validation runs identified two test defects (missing `sys` import in the packaged server and an outdated role-label assertion) and the Windows workflow identified a missing asset requirement and PowerShell report quoting. Corrections have been committed.
+- Current 1.1 validation and Windows desktop workflow runs must be checked for final conclusions and logs. Do not describe the build as complete until they succeed.
+- No verified 1.1 executable, installer or source ZIP has yet been accepted as a final release artefact.
+- User acceptance is pending.
+
+## Outstanding source and validation limitations
+
+- No qualifying global tail-number registry is integrated. Tail search is limited to current visible-map ADS-B.lol records.
+- ADS-B.lol receiver coverage and provider daily request limits may result in partial coverage.
+- OSM infrastructure coverage is uneven. Global completeness for cables, data centres, IXPs, towers, pipelines, seaports and border crossings is not claimed.
+- GEM and IEA GIS remain candidates pending dataset-specific licence and coverage verification.
+- Tauri/Rust compilation, Windows installer lifecycle, browser-to-desktop migration and user acceptance remain to be verified.
+
+## Release control
+
+No merge to `main`, GitHub Release publication, deployment or final-release designation is authorised without explicit user approval.
+
+---
+
+## Historical 0.4.5 state (superseded)
+
+The following material is retained as historical context for the early project baseline. It does not describe the current 1.1 development state.
 
 **As of:** 23 December 2026\
 **Current release:** 0.4.5\
