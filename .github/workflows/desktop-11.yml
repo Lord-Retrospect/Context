@@ -132,7 +132,27 @@ jobs:
           } catch {
             if ($_.Exception.Message -like "*remained reachable*") { throw }
           }
-          Write-Output "Installer, desktop shortcut, Context 1.1 health endpoint and owned-server shutdown checks passed."
+          $portFile = Join-Path $env:APPDATA "com.context.osint/port.txt"
+          if (!(Test-Path $portFile)) { throw "Desktop app did not persist its stable loopback port." }
+          $savedPort = [int](Get-Content $portFile -Raw)
+          $dummyCode = "import http.server,sys; http.server.ThreadingHTTPServer(('127.0.0.1',int(sys.argv[1])),http.server.SimpleHTTPRequestHandler).serve_forever()"
+          $dummyArgs = '-c "' + $dummyCode + '" ' + $savedPort
+          $pythonExe = (Get-Command python).Source
+          $dummy = Start-Process -FilePath $pythonExe -ArgumentList $dummyArgs -PassThru -WindowStyle Hidden
+          $dummyReady = $false
+          for ($i=0; $i -lt 20; $i++) {
+            if (Test-NetConnection -ComputerName 127.0.0.1 -Port $savedPort -InformationLevel Quiet -WarningAction SilentlyContinue) { $dummyReady = $true; break }
+            Start-Sleep -Milliseconds 250
+          }
+          if (!$dummyReady) { if (!$dummy.HasExited) { Stop-Process -Id $dummy.Id -Force }; throw "Could not start the unrelated test service on the saved Context port." }
+          $conflictProcess = Start-Process -FilePath $exe.FullName -PassThru
+          Start-Sleep -Seconds 5
+          $conflictProcess.Refresh()
+          if (!$conflictProcess.HasExited) { Stop-Process -Id $conflictProcess.Id -Force; Stop-Process -Id $dummy.Id -Force; throw "Context did not reject a conflicting saved port." }
+          $dummy.Refresh()
+          if ($dummy.HasExited -or !(Test-NetConnection -ComputerName 127.0.0.1 -Port $savedPort -InformationLevel Quiet -WarningAction SilentlyContinue)) { throw "Context terminated or displaced an unrelated service occupying its saved port." }
+          Stop-Process -Id $dummy.Id -Force
+          Write-Output "Installer, shortcut, Context 1.1 health, owned-server shutdown, stable-port conflict and unrelated-process preservation checks passed."
 
       - name: Uninstall desktop application
         shell: pwsh
