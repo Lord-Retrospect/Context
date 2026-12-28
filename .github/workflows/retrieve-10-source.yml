@@ -1,0 +1,70 @@
+name: Context 1.1 — retrieve and verify Context 1.0 source
+on:
+  push:
+    branches:
+      - context-1.1-dev
+    paths:
+      - .github/workflows/retrieve-10-source.yml
+permissions:
+  contents: read
+concurrency:
+  group: context-11-source-retrieval
+  cancel-in-progress: true
+jobs:
+  retrieve-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: context-1.1-dev
+      - name: Verify and safely extract the published 1.0 baseline
+        run: |
+          python - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import hashlib, shutil
+          archive = Path("Source/Releases/Context-1.0.zip")
+          expected = "fed0b50a6d3d54ad93195bb062ace952679b995c1b327c8937e078cecb909172"
+          actual = hashlib.sha256(archive.read_bytes()).hexdigest()
+          if actual != expected:
+              raise SystemExit(f"Baseline SHA-256 mismatch: {actual}")
+          destination = Path("context-source")
+          destination.mkdir()
+          with ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"ZIP CRC failure: {bad}")
+              names = [PurePosixPath(i.filename) for i in z.infolist() if i.filename]
+              if any(p.is_absolute() or ".." in p.parts for p in names):
+                  raise SystemExit("Unsafe archive path detected")
+              roots = {p.parts[0] for p in names if p.parts}
+              if len(roots) != 1:
+                  raise SystemExit(f"Unexpected archive roots: {sorted(roots)}")
+              root = next(iter(roots))
+              for info, p in zip(z.infolist(), names):
+                  if info.is_dir():
+                      continue
+                  if (info.external_attr >> 16) & 0o170000 == 0o120000:
+                      raise SystemExit(f"Symlink rejected: {info.filename}")
+                  if len(p.parts) < 2 or p.parts[0] != root:
+                      raise SystemExit(f"Unexpected path: {info.filename}")
+                  relative = Path(*p.parts[1:])
+                  target = destination / relative
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with z.open(info) as src, target.open("wb") as dst:
+                      shutil.copyfileobj(src, dst)
+          files = sorted(p for p in destination.rglob("*") if p.is_file())
+          inventory = ["Context 1.0 source inventory", f"Archive SHA-256: {actual}", f"Files: {len(files)}"]
+          inventory += [f"{p.stat().st_size}\t{p.relative_to(destination).as_posix()}" for p in files]
+          Path("context-source-inventory.txt").write_text("\n".join(inventory) + "\n", encoding="utf-8")
+          print("\n".join(inventory))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Context-1.0-verified-source
+          path: |
+            context-source/
+            context-source-inventory.txt
+          if-no-files-found: error
+          retention-days: 14
