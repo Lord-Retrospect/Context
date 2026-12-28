@@ -9,6 +9,13 @@
 - Make focused, reviewable changes. No rewrite, unrelated redesign, destructive data reset or silent product-scope expansion.
 - Keep Context local-first and free to use. Do not introduce paid APIs, subscriptions, mandatory registration, API keys or paid licences. Verify actual dataset terms rather than assuming that a public endpoint is commercially reusable.
 - Preserve the black/gold/green design and use only the approved Context logo and map icon assets. Do not regenerate or approximate approved artwork.
+- Preserve the established application page order: Situation Map, Domain Query, Commodities, Currency, Statistics, News and Data.
+- Preserve the Global Activity Map as the primary workspace, occupying at least 80% of the main window by default without dead space; keep map controls on the right.
+- Preserve draggable/resizable application panels and windows.
+- Preserve default map settings: Standard style, Flat orientation, Terrain Shading overlay and native/local place names first.
+- Preserve the approved marker convention: individual assets use their individual icon without a circle; clusters use an outlined circle with a count and no filled colour obscuring the icon. Do not reintroduce layer colour pickers.
+- Preserve the radius tool's compact controls: paste address, Add Address and one Clear action only; do not reintroduce GeoJSON/KML export controls.
+- Map popups must not navigate the user away from Context; source references remain available through the in-app Data/source catalogue.
 - Keep the exact visible product identity **Context 1.1** in the application, desktop window, metadata, documentation and candidate artefacts.
 
 ## 2. Infrastructure layers
