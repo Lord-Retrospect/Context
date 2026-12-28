@@ -40,7 +40,7 @@ jobs:
         run: python -m pip install --upgrade pip pillow playwright
 
       - name: Install Chromium and system dependencies
-        run: python -m playwright install --with-deps chromium
+        run: python -m playwright install --with-deps chromium msedge
 
       - name: Python syntax compilation
         run: python -m compileall -q Source/App
@@ -60,10 +60,17 @@ jobs:
           node Tests/terrestrial_event_classification.mjs
           node Tests/test_satellite_omm.mjs
 
-      - name: Browser acceptance and viewport planner tests
+      - name: Chromium browser acceptance and viewport planner tests
         working-directory: Source/App
         env:
-          CONTEXT_SCREENSHOT_DIR: ${{ github.workspace }}/artifacts/screenshots
+          CONTEXT_SCREENSHOT_DIR: ${{ github.workspace }}/artifacts/screenshots/chromium
+        run: python Tests/context_100_browser_acceptance.py
+
+      - name: Microsoft Edge browser acceptance and viewport planner tests
+        working-directory: Source/App
+        env:
+          CONTEXT_BROWSER_CHANNEL: msedge
+          CONTEXT_SCREENSHOT_DIR: ${{ github.workspace }}/artifacts/screenshots/edge
         run: python Tests/context_100_browser_acceptance.py
 
       - name: Live OpenStreetMap infrastructure smoke test
