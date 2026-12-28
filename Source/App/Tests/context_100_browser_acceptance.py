@@ -60,6 +60,22 @@ try:
         assert page.locator("#map-layer-groups label[data-layer-key='conflict-event'] .layer-approved-icon").count() == 1
         assert page.locator("#map-layer-groups .layer-setting:has([data-layer-key='temperature-extremes']) .layer-approved-icon").count() == 2
 
+        # The aircraft planner must tile the visible bounds; no single centre-radius cutoff.
+        viewport_plan = page.evaluate("""() => {
+          const bounds={getNorthEast:()=>({lat:12,lng:42}),getSouthWest:()=>({lat:-8,lng:28})};
+          const plan=window.__contextAircraftViewportPlan(bounds,{lat:2,lon:35},4);
+          const rad=Math.PI/180;
+          const distance=(a,b)=>{const dLat=(b.lat-a.lat)*rad,dLon=(b.lon-a.lon)*rad,h=Math.sin(dLat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLon/2)**2;return 6371.0088*2*Math.asin(Math.sqrt(h))/1.852;};
+          const corners=[{lat:-8,lon:28},{lat:-8,lon:42},{lat:12,lon:28},{lat:12,lon:42}];
+          return {count:plan.length,maxCornerDistanceNm:Math.max(...corners.map(c=>Math.min(...plan.map(p=>distance(c,p)))))};
+        }""")
+        assert viewport_plan["count"] > 1, viewport_plan
+        assert viewport_plan["maxCornerDistanceNm"] <= 250, viewport_plan
+        global_plan = page.evaluate("""() => window.__contextAircraftViewportPlan(
+          {getNorthEast:()=>({lat:80,lng:180}),getSouthWest:()=>({lat:-80,lng:-180})},
+          {lat:0,lon:0},1).length""")
+        assert global_plan > 100, global_plan
+
         diagnostics = page.evaluate("window.__contextIconDiagnostics")
         assert diagnostics["status"] == "complete"
         assert len(diagnostics["added"]) == 56
