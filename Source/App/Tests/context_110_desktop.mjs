@@ -11,6 +11,7 @@ const config=JSON.parse(read("desktop/src-tauri/tauri.conf.json"));
 const capability=JSON.parse(read("desktop/src-tauri/capabilities/default.json"));
 const prepare=read("desktop/scripts/prepare_desktop.py");
 const hooks=read("desktop/src-tauri/windows/hooks.nsh");
+const desktopWorkflow=read("../../.github/workflows/desktop-11.yml");
 
 assert.equal(config.productName,"Context 1.1");
 assert.equal(config.mainBinaryName,"Context");
@@ -39,4 +40,5 @@ assert.ok(html.includes('id="export-context-profile"')&&html.includes('id="impor
 assert.ok(prepare.includes('context-logo-outline.png'),"Desktop icons must be derived from the approved outline logo.");
 assert.ok(prepare.includes('"data"'),"User data must not be bundled into the read-only application resources.");
 assert.ok(hooks.includes('CreateShortCut "$DESKTOP\\Context 1.1.lnk"')&&hooks.includes('Delete "$DESKTOP\\Context 1.1.lnk"'),"NSIS installer and uninstaller must manage the desktop shortcut.");
+assert.ok(desktopWorkflow.includes("stable-port conflict")&&desktopWorkflow.includes("unrelated service"),"Windows lifecycle validation must prove that an unrelated service is not terminated on a saved-port conflict.");
 console.log(JSON.stringify({status:"passed",checks:30,coverage:"desktop packaging, data migration and process lifecycle source assertions"}));
