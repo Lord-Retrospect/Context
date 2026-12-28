@@ -38,7 +38,6 @@ def copy_application_resources() -> None:
         RESOURCE_APP / "server.py",
         RESOURCE_APP / "VERSION.txt",
         RESOURCE_APP / "assets" / "context-map-icons.png",
-        RESOURCE_APP / "assets" / "context-map-icons.json",
     ]
     missing = [str(path.relative_to(RESOURCE_APP)) for path in required if not path.is_file()]
     if missing:
