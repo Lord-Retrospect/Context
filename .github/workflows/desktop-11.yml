@@ -65,12 +65,12 @@ jobs:
         shell: pwsh
         run: |
           $root = "Source/App/desktop/src-tauri/target/release"
-          $app = Join-Path $root "Context 1.1.exe"
+          $app = Join-Path $root "Context.exe"
           if (!(Test-Path $app)) { throw "Standalone Context executable is missing: $app" }
           $installers = Get-ChildItem (Join-Path $root "bundle/nsis") -Filter "*.exe" -File
           if ($installers.Count -lt 1) { throw "NSIS installer was not generated." }
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
-          Copy-Item $app artifacts/
+          Copy-Item $app (Join-Path "artifacts" "Context-1.1.exe")
           foreach ($installer in $installers) { Copy-Item $installer.FullName artifacts/ }
           Get-ChildItem artifacts -Filter "*.exe" | ForEach-Object {
             $hash = Get-FileHash $_.FullName -Algorithm SHA256
@@ -82,13 +82,13 @@ jobs:
         shell: pwsh
         run: |
           $installer = Get-ChildItem artifacts -Filter "*setup*.exe" | Select-Object -First 1
-          if (!$installer) { $installer = Get-ChildItem artifacts -Filter "*.exe" | Where-Object { $_.Name -ne "Context 1.1.exe" } | Select-Object -First 1 }
+          if (!$installer) { $installer = Get-ChildItem artifacts -Filter "*.exe" | Where-Object { $_.Name -ne "Context.exe" } | Select-Object -First 1 }
           if (!$installer) { throw "No installer executable found for installation smoke test." }
           $install = Start-Process -FilePath $installer.FullName -ArgumentList "/S" -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "NSIS silent installation failed with exit code $($install.ExitCode)." }
           $shortcut = Join-Path $env:USERPROFILE "Desktop/Context 1.1.lnk"
           if (!(Test-Path $shortcut)) { throw "Desktop shortcut was not created by the installer." }
-          $exe = Get-ChildItem $env:LOCALAPPDATA -Filter "Context 1.1.exe" -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
+          $exe = Get-ChildItem $env:LOCALAPPDATA -Filter "Context.exe" -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
           if (!$exe) { throw "Installed Context 1.1 executable was not found under the per-user application directory." }
           $process = Start-Process -FilePath $exe.FullName -PassThru
           $log = $null
@@ -161,7 +161,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Context-1.1-Windows-desktop-${{ github.run_number }}"
+          name: Context-1.1-Windows-desktop-${{ github.run_number }}
           path: artifacts/
           if-no-files-found: warn
           retention-days: 30
