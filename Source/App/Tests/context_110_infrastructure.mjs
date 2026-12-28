@@ -20,6 +20,9 @@ for(const key of [
  assert.ok(app.includes("'"+key+"'")||server.includes('"'+key+'"'),"Missing infrastructure layer "+key);
 }
 assert.ok(server.includes('nwr["industrial"="port"]'),"Seaports must include port/harbour tags.");
+assert.ok(server.includes("OURAIRPORTS_URL")&&server.includes("load_ourairports_airports"),"Airport coverage must be supplemented by the public-domain OurAirports dataset.");
+assert.ok(server.includes('licence": "Public domain'),"OurAirports data must be attributed as public domain.");
+assert.ok(!server.toLowerCase().includes("adsb.fi"),"Non-commercial ADS-B.fi must not be used.");
 assert.ok(server.includes('nwr["barrier"="border_control"]'),"Land border crossings must use explicit border-control tags.");
 assert.ok(server.includes('aerodrome|airfield|heliport|helipad|airstrip'),"Airport query must include airfields and airstrips.");
 assert.ok(server.includes('way["man_made"="pipeline"]["substance"~"^(gas|natural_gas|oil|crude_oil|petroleum)$"]'),"Pipelines must include explicitly tagged oil and gas routes.");
