@@ -51,16 +51,24 @@ fn available_loopback_port() -> std::io::Result<u16> {
 fn choose_loopback_port(data_dir: &PathBuf) -> std::io::Result<(u16, bool)> {
     let saved = fs::read_to_string(data_dir.join("port.txt"))
         .ok()
-        .and_then(|value| value.trim().parse::<u16>().ok());
-    let mut candidates = Vec::new();
+        .and_then(|value| value.trim().parse::<u16>().ok())
+        .filter(|port| (1024..=65535).contains(port));
     if let Some(port) = saved {
-        candidates.push(port);
-    }
-    for port in 8787..=8799 {
-        if !candidates.contains(&port) {
-            candidates.push(port);
+        if health_check(port) {
+            return Ok((port, true));
         }
+        if port_is_available(port) {
+            return Ok((port, false));
+        }
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::AddrInUse,
+            format!(
+                "The saved Context port {} is occupied by another service. Context will not switch ports automatically because that could hide this WebView2 profile's existing local data. Close the conflicting service and restart Context.",
+                port
+            ),
+        ));
     }
+    let candidates: Vec<u16> = (8787..=8799).collect();
     for port in candidates {
         if health_check(port) {
             let _ = fs::write(data_dir.join("port.txt"), port.to_string());
