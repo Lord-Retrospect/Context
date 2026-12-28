@@ -37,11 +37,43 @@ fn append_server_log(path: &PathBuf, bytes: &[u8]) {
     }
 }
 
+fn port_is_available(port: u16) -> bool {
+    TcpListener::bind(("127.0.0.1", port)).is_ok()
+}
+
 fn available_loopback_port() -> std::io::Result<u16> {
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     let port = listener.local_addr()?.port();
     drop(listener);
     Ok(port)
+}
+
+fn choose_loopback_port(data_dir: &PathBuf) -> std::io::Result<(u16, bool)> {
+    let saved = fs::read_to_string(data_dir.join("port.txt"))
+        .ok()
+        .and_then(|value| value.trim().parse::<u16>().ok());
+    let mut candidates = Vec::new();
+    if let Some(port) = saved {
+        candidates.push(port);
+    }
+    for port in 8787..=8799 {
+        if !candidates.contains(&port) {
+            candidates.push(port);
+        }
+    }
+    for port in candidates {
+        if health_check(port) {
+            let _ = fs::write(data_dir.join("port.txt"), port.to_string());
+            return Ok((port, true));
+        }
+        if port_is_available(port) {
+            let _ = fs::write(data_dir.join("port.txt"), port.to_string());
+            return Ok((port, false));
+        }
+    }
+    let port = available_loopback_port()?;
+    let _ = fs::write(data_dir.join("port.txt"), port.to_string());
+    Ok((port, false))
 }
 
 fn health_check(port: u16) -> bool {
@@ -168,79 +200,112 @@ fn main() {
                 return Err(message.into());
             }
 
-            let port = available_loopback_port()?;
+            let (port, attach_existing) = choose_loopback_port(&data_dir)?;
             let token = Uuid::new_v4().to_string();
-            let sidecar = app
-                .shell()
-                .sidecar("context-server")?
-                .env("CONTEXT_APP_DIR", app_dir.to_string_lossy().to_string())
-                .env("CONTEXT_DATA_DIR", data_dir.to_string_lossy().to_string())
-                .env("CONTEXT_HOST", "127.0.0.1")
-                .env("CONTEXT_PORT", port.to_string())
-                .env("CONTEXT_SHUTDOWN_TOKEN", token.clone())
-                .set_process_group(true)
-                .kill_on_drop(true);
-
-            let (mut receiver, child) = sidecar.spawn()?;
-            let child_slot: Arc<Mutex<Option<CommandChild>>> =
-                Arc::new(Mutex::new(Some(child)));
+            let child_slot: Arc<Mutex<Option<CommandChild>>> = Arc::new(Mutex::new(None));
             let shutting_down = Arc::new(AtomicBool::new(false));
-
             let server_log = data_dir.join("logs").join("context-server.log");
             let _ = fs::create_dir_all(server_log.parent().unwrap());
-            let event_app = app.handle().clone();
-            let event_log = server_log.clone();
-            let event_shutdown = shutting_down.clone();
-            tauri::async_runtime::spawn(async move {
-                while let Some(event) = receiver.recv().await {
-                    match event {
-                        CommandEvent::Stdout(bytes) | CommandEvent::Stderr(bytes) => {
-                            append_server_log(&event_log, &bytes);
-                        }
-                        CommandEvent::Error(error) => {
-                            append_server_log(&event_log, error.as_bytes());
-                            append_server_log(&event_log, b"\n");
-                        }
-                        CommandEvent::Terminated(payload) => {
-                            append_server_log(
-                                &event_log,
-                                format!("Sidecar terminated: {:?}\n", payload).as_bytes(),
-                            );
-                            if !event_shutdown.load(Ordering::SeqCst) {
-                                if let Some(window) = event_app.get_webview_window("main") {
-                                    let _ = window.emit(
-                                        "context-server-terminated",
-                                        "The Context background server stopped unexpectedly. Close and restart Context. Diagnostic logs are in the Context application-data folder.",
-                                    );
-                                }
-                            }
-                            break;
-                        }
-                        _ => {}
-                    }
-                }
-            });
 
-            write_log(
-                &data_dir,
-                &format!(
-                    "Starting Context 1.1 server on 127.0.0.1:{} using resources {}",
-                    port,
-                    app_dir.display()
-                ),
-            );
-
-            if !wait_for_health(port, Duration::from_secs(30)) {
-                let message = format!(
-                    "The Context 1.1 background server did not become ready within 30 seconds.\n\nThe application did not terminate any pre-existing process. Diagnostic logs: {}",
-                    data_dir.join("logs").display()
+            if attach_existing {
+                write_log(
+                    &data_dir,
+                    &format!(
+                        "Using an existing Context 1.1 server on 127.0.0.1:{}; this desktop process does not own or stop it.",
+                        port
+                    ),
                 );
-                write_log(&data_dir, &message);
-                if let Some(child) = child_slot.lock().unwrap().take() {
-                    let _ = child.kill();
+            } else {
+                let sidecar = app
+                    .shell()
+                    .sidecar("context-server")?
+                    .env("CONTEXT_APP_DIR", app_dir.to_string_lossy().to_string())
+                    .env("CONTEXT_DATA_DIR", data_dir.to_string_lossy().to_string())
+                    .env("CONTEXT_HOST", "127.0.0.1")
+                    .env("CONTEXT_PORT", port.to_string())
+                    .env("CONTEXT_SHUTDOWN_TOKEN", token.clone())
+                    .set_process_group(true)
+                    .kill_on_drop(true);
+
+                let (mut receiver, child) = sidecar.spawn()?;
+                *child_slot.lock().unwrap() = Some(child);
+
+                let event_app = app.handle().clone();
+                let event_log = server_log.clone();
+                let event_shutdown = shutting_down.clone();
+                tauri::async_runtime::spawn(async move {
+                    while let Some(event) = receiver.recv().await {
+                        match event {
+                            CommandEvent::Stdout(bytes) | CommandEvent::Stderr(bytes) => {
+                                append_server_log(&event_log, &bytes);
+                            }
+                            CommandEvent::Error(error) => {
+                                append_server_log(&event_log, error.as_bytes());
+                                append_server_log(&event_log, b"\n");
+                            }
+                            CommandEvent::Terminated(payload) => {
+                                append_server_log(
+                                    &event_log,
+                                    format!("Sidecar terminated: {:?}\n", payload).as_bytes(),
+                                );
+                                if !event_shutdown.load(Ordering::SeqCst) {
+                                    if let Some(window) = event_app.get_webview_window("main") {
+                                        let _ = window.emit(
+                                            "context-server-terminated",
+                                            "The Context background server stopped unexpectedly. Close and restart Context. Diagnostic logs are in the Context application-data folder.",
+                                        );
+                                    }
+                                }
+                                break;
+                            }
+                            _ => {}
+                        }
+                    }
+                });
+
+                write_log(
+                    &data_dir,
+                    &format!(
+                        "Starting Context 1.1 server on 127.0.0.1:{} using resources {}",
+                        port,
+                        app_dir.display()
+                    ),
+                );
+
+                if !wait_for_health(port, Duration::from_secs(30)) {
+                    let message = format!(
+                        "The Context 1.1 background server did not become ready within 30 seconds.\n\nThe application did not terminate any pre-existing process. Diagnostic logs: {}",
+                        data_dir.join("logs").display()
+                    );
+                    write_log(&data_dir, &message);
+                    if let Some(child) = child_slot.lock().unwrap().take() {
+                        let _ = child.kill();
+                    }
+                    show_startup_error(&message);
+                    return Err(message.into());
                 }
-                show_startup_error(&message);
-                return Err(message.into());
+            }
+
+            if attach_existing {
+                let monitor_app = app.handle().clone();
+                let monitor_shutdown = shutting_down.clone();
+                thread::spawn(move || loop {
+                    thread::sleep(Duration::from_secs(5));
+                    if monitor_shutdown.load(Ordering::SeqCst) {
+                        break;
+                    }
+                    if !health_check(port) {
+                        if !monitor_shutdown.load(Ordering::SeqCst) {
+                            if let Some(window) = monitor_app.get_webview_window("main") {
+                                let _ = window.emit(
+                                    "context-server-terminated",
+                                    "The existing Context server this desktop window was using has stopped. Close and restart Context. This desktop app did not own or terminate that server.",
+                                );
+                            }
+                        }
+                        break;
+                    }
+                });
             }
 
             let local_url = url::Url::parse(&format!("http://127.0.0.1:{}/", port))?;
@@ -264,9 +329,9 @@ fn main() {
             window.on_window_event(move |event| {
                 if matches!(event, WindowEvent::CloseRequested { .. }) {
                     close_shutdown.store(true, Ordering::SeqCst);
-                    let _ = request_graceful_shutdown(port, &close_token);
-                    let stopped = wait_for_port_close(port, Duration::from_secs(3));
                     if let Some(child) = close_child.lock().unwrap().take() {
+                        let _ = request_graceful_shutdown(port, &close_token);
+                        let stopped = wait_for_port_close(port, Duration::from_secs(3));
                         if !stopped {
                             let _ = child.kill();
                         }
