@@ -330,7 +330,7 @@ const INFRA_GROUPS=[
   {title:'Non-renewable Energy',keys:['energy-oil','energy-gas','energy-coal','energy-nuclear']},
   {title:'Energy Transfer Infrastructure',keys:['energy-pipelines','energy-refineries','energy-substations','energy-lng-terminals','energy-storage-facilities']}
  ]},
- {title:'Comms Infrastructure',keys:['comms-data-centres','comms-internet-exchanges','comms-telecom-towers','comms-submarine-cables','comms-cable-landing-stations']},
+ {title:'Communications Infrastructure',keys:['comms-data-centres','comms-internet-exchanges','comms-telecom-towers','comms-submarine-cables','comms-cable-landing-stations']},
  {title:'Transport Infrastructure',keys:['ports-airports','ports-seaports','ports-border-crossings']}
 ];
 const INFRA_KEYS=new Set(INFRA_GROUPS.flatMap(group=>group.groups?group.groups.flatMap(x=>x.keys):group.keys));
@@ -1053,14 +1053,14 @@ function renderLayerControls(){
  };
  const makeRow=(parent,options)=>{const row=document.createElement('div');row.className='layer-setting';if(options.depth)row.dataset.depth=String(options.depth);const label=makeLabel(row,options);parent.append(row);return label;};
  const parentState=values=>({checked:values.length>0&&values.every(Boolean),indeterminate:values.some(Boolean)&&!values.every(Boolean)});
- const makeDetails=(title,key,checked,indeterminate,onChange,icon=null)=>{
+ const makeDetails=(title,key,checked,indeterminate,onChange,icon=null,parent=host,depth=0)=>{
   const wrapper=document.createElement('div');wrapper.className='layer-group';
   const details=document.createElement('details');details.className='layer-group-disclosure';details.open=openState[title]!==undefined?!!openState[title]:true;
   details.addEventListener('toggle',()=>{const current=safeParse('context.layerGroupsOpen',{});current[title]=details.open;LOCAL.setItem('context.layerGroupsOpen',JSON.stringify(current));});
   const summary=document.createElement('summary');summary.textContent=title;details.append(summary);
-  const parentRow=document.createElement('div');parentRow.className='layer-setting layer-group-parent-control';
+  const parentRow=document.createElement('div');parentRow.className='layer-setting layer-group-parent-control';if(depth)parentRow.dataset.depth=String(depth);
   makeLabel(parentRow,{key,label:'All '+title,icon,checked,indeterminate,role:'parent',onChange:onChange||(()=>{})});
-  wrapper.append(parentRow,details);host.append(wrapper);return details;
+  wrapper.append(parentRow,details);parent.append(wrapper);return details;
  };
  const conflict=document.createElement('div');conflict.className='layer-group layer-group-standalone';makeRow(conflict,{key:'conflict-event',label:'Conflict Records',icon:'conflict-event',checked:!!state.layerEnabled['conflict-event'],role:'leaf',onChange:value=>{state.layerEnabled['conflict-event']=value;if(value&&!state.loaded.conflicts)loadConflicts();}});host.append(conflict);
  const terrestrialState=parentState(TERRESTRIAL_KEYS.map(key=>!!state.layerEnabled[key]));
@@ -1077,18 +1077,20 @@ function renderLayerControls(){
  const orbitalState=parentState(orbitalValues);
  const aerospaceFull=aircraftState.checked&&orbitalState.checked,aerospaceSome=aircraftState.checked||aircraftState.indeterminate||orbitalState.checked||orbitalState.indeterminate,aerospaceState={checked:aerospaceFull,indeterminate:aerospaceSome&&!aerospaceFull};
  const aerospace=makeDetails('Aerospace','aerospace',aerospaceState.checked,aerospaceState.indeterminate,value=>{for(const k of aircraftClassKeys)state.aircraftFilters[k]=value;for(const k of militaryKeys)state.militaryAircraftFilters[k]=value;for(const k of Object.keys(state.orbitalTypes))state.orbitalTypes[k]=value;},'commercial');
- const aircraft=makeRow(aerospace,{key:'aircraft',label:'Aircraft',checked:aircraftState.checked,indeterminate:aircraftState.indeterminate,role:'parent',icon:'commercial',onChange:value=>{for(const k of aircraftClassKeys)state.aircraftFilters[k]=value;for(const k of militaryKeys)state.militaryAircraftFilters[k]=value;state.layerEnabled.aircraft=value;}});
- for(const [key,label,icon] of [['commercial','Commercial','commercial'],['private','Private','private']])makeRow(aerospace,{key:'aircraft-'+key,label,icon,depth:1,checked:!!state.aircraftFilters[key],onChange:value=>{state.aircraftFilters[key]=value;state.layerEnabled.aircraft=Object.values(state.aircraftFilters).some(Boolean);}});
+
+ const aircraft=makeDetails('Aircraft','aircraft',aircraftState.checked,aircraftState.indeterminate,value=>{for(const k of aircraftClassKeys)state.aircraftFilters[k]=value;for(const k of militaryKeys)state.militaryAircraftFilters[k]=value;state.layerEnabled.aircraft=value;},'commercial',aerospace,1);
+ for(const [key,label,icon] of [['commercial','Commercial','commercial'],['private','Private','private']])makeRow(aircraft,{key:'aircraft-'+key,label,icon,depth:1,checked:!!state.aircraftFilters[key],onChange:value=>{state.aircraftFilters[key]=value;state.layerEnabled.aircraft=Object.values(state.aircraftFilters).some(Boolean);}});
  const militaryState=parentState(militaryKeys.map(k=>!!state.militaryAircraftFilters[k]));
- makeRow(aerospace,{key:'aircraft-military',label:'Military',icon:'military',depth:1,checked:militaryState.checked,indeterminate:militaryState.indeterminate,role:'parent',onChange:value=>{for(const k of militaryKeys)state.militaryAircraftFilters[k]=value;state.aircraftFilters.military=value;state.layerEnabled.aircraft=Object.values(state.aircraftFilters).some(Boolean);}});
- for(const [key,label] of MILITARY_AIRCRAFT_ROWS)makeRow(aerospace,{key:'aircraft-military-'+key,label,icon:({cargo:'cargo',bomber:'bomber',fighter:'fighter',drone:'drone',other:'special-mission'})[key]||'military',depth:2,checked:!!state.militaryAircraftFilters[key],onChange:value=>{state.militaryAircraftFilters[key]=value;state.aircraftFilters.military=Object.values(state.militaryAircraftFilters).some(Boolean);state.layerEnabled.aircraft=Object.values(state.aircraftFilters).some(Boolean);}});
- makeRow(aerospace,{key:'aircraft-unknown',label:'Unknown',icon:'unknown',depth:1,checked:!!state.aircraftFilters.unknown,onChange:value=>{state.aircraftFilters.unknown=value;state.layerEnabled.aircraft=Object.values(state.aircraftFilters).some(Boolean);}});
- const tracked=makeRow(aerospace,{key:'satellite',label:'Tracked Orbital Objects',checked:orbitalState.checked,indeterminate:orbitalState.indeterminate,role:'parent',icon:'satellite',onChange:value=>{for(const k of Object.keys(state.orbitalTypes))state.orbitalTypes[k]=value;state.layerEnabled.satellite=value;}});
- makeRow(aerospace,{key:'orbital-stations',label:'Space Stations',icon:'space-station',depth:1,checked:!!state.orbitalTypes.stations,onChange:value=>{state.orbitalTypes.stations=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);}});
- makeRow(aerospace,{key:'orbital-spacecraft',label:'Spacecraft',icon:'spacecraft',depth:1,checked:!!state.orbitalTypes.spacecraft,onChange:value=>{state.orbitalTypes.spacecraft=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);}});
+ const military=makeDetails('Military','aircraft-military',militaryState.checked,militaryState.indeterminate,value=>{for(const k of militaryKeys)state.militaryAircraftFilters[k]=value;state.aircraftFilters.military=value;state.layerEnabled.aircraft=Object.values(state.aircraftFilters).some(Boolean);},'military',aircraft,1);
+ for(const [key,label] of MILITARY_AIRCRAFT_ROWS)makeRow(military,{key:'aircraft-military-'+key,label,icon:({cargo:'cargo',bomber:'bomber',fighter:'fighter',drone:'drone',other:'special-mission'})[key]||'military',depth:1,checked:!!state.militaryAircraftFilters[key],onChange:value=>{state.militaryAircraftFilters[key]=value;state.aircraftFilters.military=Object.values(state.militaryAircraftFilters).some(Boolean);state.layerEnabled.aircraft=Object.values(state.aircraftFilters).some(Boolean);}});
+ makeRow(aircraft,{key:'aircraft-unknown',label:'Unknown',icon:'unknown',depth:1,checked:!!state.aircraftFilters.unknown,onChange:value=>{state.aircraftFilters.unknown=value;state.layerEnabled.aircraft=Object.values(state.aircraftFilters).some(Boolean);}});
+
+ const tracked=makeDetails('Tracked Orbital Objects','satellite',orbitalState.checked,orbitalState.indeterminate,value=>{for(const k of Object.keys(state.orbitalTypes))state.orbitalTypes[k]=value;state.layerEnabled.satellite=value;},'satellite',aerospace,1);
+ makeRow(tracked,{key:'orbital-stations',label:'Space Stations',icon:'space-station',depth:1,checked:!!state.orbitalTypes.stations,onChange:value=>{state.orbitalTypes.stations=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);}});
+ makeRow(tracked,{key:'orbital-spacecraft',label:'Spacecraft',icon:'spacecraft',depth:1,checked:!!state.orbitalTypes.spacecraft,onChange:value=>{state.orbitalTypes.spacecraft=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);}});
  const satelliteState=parentState(satelliteKeys.map(k=>!!state.orbitalTypes[k]));
- makeRow(aerospace,{key:'orbital-satellites',label:'Satellites',icon:'satellite',checked:satelliteState.checked,indeterminate:satelliteState.indeterminate,depth:1,role:'parent',onChange:value=>{for(const k of satelliteKeys)state.orbitalTypes[k]=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);}});
- for(const [key,label] of SATELLITE_TYPE_ROWS)makeRow(aerospace,{key:'orbital-'+key,label,icon:({communications:'satellite-communications',weather:'satellite-weather',navigation:'satellite-navigation',science:'satellite-science',military:'satellite-military',other:'satellite-unknown'})[key]||'satellite',depth:2,checked:!!state.orbitalTypes[key],onChange:value=>{state.orbitalTypes[key]=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);}});
+ const satellites=makeDetails('Satellites','orbital-satellites',satelliteState.checked,satelliteState.indeterminate,value=>{for(const k of satelliteKeys)state.orbitalTypes[k]=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);},'satellite',tracked,1);
+ for(const [key,label] of SATELLITE_TYPE_ROWS)makeRow(satellites,{key:'orbital-'+key,label,icon:({communications:'satellite-communications',weather:'satellite-weather',navigation:'satellite-navigation',science:'satellite-science',military:'satellite-military',other:'satellite-unknown'})[key]||'satellite',depth:1,checked:!!state.orbitalTypes[key],onChange:value=>{state.orbitalTypes[key]=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);}});
  const addInfraRows=(parent,keys)=>{for(const key of keys)makeRow(parent,{key,label:INFRA_LABELS[key]||key,icon:key,depth:1,checked:!!state.layerEnabled[key],onChange:value=>{state.layerEnabled[key]=value;if(value)scheduleInfrastructurePrefetch([key]);}});};
  const addInfraSubgroup=(parent,title,keys,groupKey)=>{
   const values=keys.map(key=>!!state.layerEnabled[key]),groupState=parentState(values),details=document.createElement('details');details.className='layer-group-disclosure';details.open=openState[title]!==undefined?!!openState[title]:true;
@@ -1102,7 +1104,7 @@ function renderLayerControls(){
  const energy=makeDetails('Energy Infrastructure','energy-infrastructure',energyState.checked,energyState.indeterminate,value=>{for(const key of energyKeys)state.layerEnabled[key]=value;if(value)scheduleInfrastructurePrefetch(energyKeys);},'energy-substations');
  for(const group of INFRA_GROUPS[0].groups)addInfraSubgroup(energy,group.title,group.keys,'energy-'+group.title.toLowerCase().replace(/[^a-z0-9]+/g,'-'));
  const commsKeys=INFRA_GROUPS[1].keys,commsState=parentState(commsKeys.map(key=>!!state.layerEnabled[key]));
- const comms=makeDetails('Comms Infrastructure','comms-infrastructure',commsState.checked,commsState.indeterminate,value=>{for(const key of commsKeys)state.layerEnabled[key]=value;if(value)scheduleInfrastructurePrefetch(commsKeys);},'comms-data-centres');addInfraRows(comms,commsKeys);
+ const comms=makeDetails('Communications Infrastructure','communications-infrastructure',commsState.checked,commsState.indeterminate,value=>{for(const key of commsKeys)state.layerEnabled[key]=value;if(value)scheduleInfrastructurePrefetch(commsKeys);},'comms-data-centres');addInfraRows(comms,commsKeys);
  const portsKeys=INFRA_GROUPS[2].keys,portsState=parentState(portsKeys.map(key=>!!state.layerEnabled[key]));
  const ports=makeDetails('Transport Infrastructure','transport-infrastructure',portsState.checked,portsState.indeterminate,value=>{for(const key of portsKeys)state.layerEnabled[key]=value;if(value)scheduleInfrastructurePrefetch(portsKeys);},'ports-seaports');addInfraRows(ports,portsKeys);
  const activeCount=(state.layerEnabled['conflict-event']?1:0)+TERRESTRIAL_KEYS.filter(k=>state.layerEnabled[k]).length+aircraftValues.filter(Boolean).length+orbitalValues.filter(Boolean).length+[...INFRA_KEYS].filter(k=>state.layerEnabled[k]).length;
