@@ -252,7 +252,7 @@ const defaultLayerColors = {
   earthquake:'#e3a445','natural-event':'#5bc58c','conflict-event':'#e56a57','weather-alert':'#72b5df',snow:'#83cfe8',drought:'#e3a445',manmade:'#d4b36b',tsunamis:'#3d9fe2',landslides:'#b88a58','water-color':'#ed4b55','dust-haze':'#c5c6b9','sea-lake-ice':'#7ccfe8','temperature-extremes':'#e46a4d',
   aircraftCommercial:'#38c977',aircraftPrivate:'#a78bfa',aircraftMilitary:'#ef625d',aircraftUnknown:'#e6d8a1',
   satellite:'#bfc8d5','space-station':'#e2bd57',spacecraft:'#67c9d0','satellite-communications':'#4da3e8','satellite-weather':'#58bd83','satellite-navigation':'#a78bfa','satellite-science':'#e5b45b','satellite-military':'#d96a6a','satellite-other':'#bfc8d5',airports:'#65b9df',seaports:'#56c6c5',
-  'power-plants':'#8dcf6b','power-lines':'#6fbd78',substations:'#b8d68b',renewables:'#a9d65e',pipelines:'#e18b48','oil-facilities':'#d58b44','fuel-stations':'#c5a36a',
+  'power-plants':'#8dcf6b',substations:'#b8d68b',renewables:'#a9d65e',pipelines:'#e18b48','oil-facilities':'#d58b44','fuel-stations':'#c5a36a',
   'submarine-cables':'#9c82d4','cable-landings':'#b9a1e7','fibre-networks':'#80b8e8','internet-exchanges':'#63d2c0','data-centres':'#68b7c7','telecom-sites':'#b48dd8'
 };
 const state = {
@@ -880,7 +880,7 @@ function setMapOverlay(overlay){
  const select=$('map-overlay');if(select)select.value=overlay;const map=state.map.instance;if(mapStyleReady(map))addRasterOverlays();
  notify(overlay==='none'?'Map overlays disabled.':overlay==='terrain'?'Terrain shading overlay enabled.':'GEBCO depth/elevation overlay enabled.');
 }
-const INFRA_GLYPHS={airports:'✈',seaports:'⚓','power-plants':'⚡','power-lines':'⌁',substations:'▦',renewables:'☼',pipelines:'◆','oil-facilities':'▤','fuel-stations':'⛽','submarine-cables':'≋','cable-landings':'⚓','fibre-networks':'⌁','internet-exchanges':'⇄','data-centres':'▣','telecom-sites':'⌖','ports-airports':'✈','ports-seaports':'⚓','ports-border-crossings':'⇄','energy-wind':'✦','energy-solar':'☼','energy-hydro':'≈','energy-bioenergy':'♻','energy-geothermal':'♨','energy-marine':'≋','energy-oil':'▤','energy-gas':'◉','energy-coal':'◆','energy-nuclear':'☢','energy-refineries':'⚗','energy-substations':'▦','energy-lng-terminals':'◈','energy-storage-facilities':'▣','comms-data-centres':'▣','comms-telecom-towers':'⌖','comms-cable-landing-stations':'⚓','comms-internet-exchanges':'⇄'};
+const INFRA_GLYPHS={airports:'✈',seaports:'⚓','power-plants':'⚡',substations:'▦',renewables:'☼',pipelines:'◆','oil-facilities':'▤','fuel-stations':'⛽','submarine-cables':'≋','cable-landings':'⚓','fibre-networks':'⌁','internet-exchanges':'⇄','data-centres':'▣','telecom-sites':'⌖','ports-airports':'✈','ports-seaports':'⚓','ports-border-crossings':'⇄','energy-wind':'✦','energy-solar':'☼','energy-hydro':'≈','energy-bioenergy':'♻','energy-geothermal':'♨','energy-marine':'≋','energy-oil':'▤','energy-gas':'◉','energy-coal':'◆','energy-nuclear':'☢','energy-refineries':'⚗','energy-substations':'▦','energy-lng-terminals':'◈','energy-storage-facilities':'▣','comms-data-centres':'▣','comms-telecom-towers':'⌖','comms-cable-landing-stations':'⚓','comms-internet-exchanges':'⇄'};
 function ensureInfraGlyph(key,color){
  const m=state.map.instance;if(!mapStyleReady(m))return;
  const aliases={'energy-oil':'energy-oil-fields','energy-gas':'energy-gas-fields','energy-coal':'energy-coal-mines'};
