@@ -53,6 +53,6 @@ assert.ok(source.includes("eventCompositeGroups=MAP_CLUSTER_GROUPS.filter(item=>
 assert.ok(source.includes("clusterMaxZoom:group.event&&group.kind!=='conflict-event'?10"),"Terrestrial clusters must continue splitting by geography at closer zoom.");
 assert.ok(source.includes("const eventOffset=")&&source.includes("const eventCountOffset="),"Composite clusters must display the represented event-type icons and counts together.");
 assert.ok(source.includes("[[x-38,y-38],[x+38,y+38]]"),"Composite selection hit-testing must include the full offset icon group.");
-assert.ok(source.includes("queryRenderedFeatures([[x-28,y-28],[x+28,y+28]]"),"Nearby terrestrial category clusters must be gathered for composite selection.");
+assert.ok(source.includes("queryRenderedFeatures([[x-38,y-38],[x+38,y+38]]"),"Nearby terrestrial category clusters must be gathered for composite selection.");
 assert.ok(!server.toLowerCase().includes("peeringdb"),"PeeringDB must not be a Context 1.1 dependency.");
 console.log(JSON.stringify({status:"passed",aircraftCases:cases.length,checks:["F-5 fighter","Stratotanker role","unknown military remains unknown","aircraft role labels","chart clearance","infrastructure enabled"]}));
