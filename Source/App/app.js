@@ -396,9 +396,10 @@ function classifyAircraft(item){
  const type=String(item.aircraft_type||item.typecode||item.icao_designator||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
  const desc=String(item.description||item.model||item.aircraft_model||'').toLowerCase();
  const matches=codes=>codes.includes(type);
- if(item.military_flag){
+ const knownMilitaryType=matches(['F5','F5E','F5F','F5N','F5T','NF5','KC10','KC135','KC46','K35R','K35E','B1','B1B','B2','B52','TU95','TU160','F15','F16','F18','F22','F35','F4','SU27','SU30','SU35','MIG29','MIG31','RAFALE','TYPHOON','C17','C130','C30J','A400','A124','IL76','C5M','MQ9','MQ1','RQ4','RQ7','TB2','HERO','E3','E7','E8','RC135','P8','P3','U2'])||/\b(?:northrop\s+)?f-?5(?:e|f|n|t)?\b|stratotanker|aerial refuell?ing|air.?to.?air refuell?ing|tanker aircraft/.test(desc);
+ if(item.military_flag||knownMilitaryType){
   if(matches(['F5','F5E','F5F','F5N','F5T','NF5'])||/\b(?:northrop\s+)?f-?5(?:e|f|n|t)?\b/.test(desc))return'aircraftMilitaryFighter';
-  if(matches(['KC10','KC135','KC46'])||/stratotanker|aerial refuell?ing|air.?to.?air refuell?ing|tanker aircraft/.test(desc))return'aircraftMilitaryOther';
+  if(matches(['KC10','KC135','KC46','K35R','K35E'])||/stratotanker|aerial refuell?ing|air.?to.?air refuell?ing|tanker aircraft/.test(desc))return'aircraftMilitaryOther';
   if(matches(['C17','C130','C30J','A400','A124','IL76','C5M'])||/military transport|cargo aircraft|airlift/.test(desc))return'aircraftMilitaryCargo';
   if(matches(['B1','B1B','B2','B52','TU95','TU160'])||/bomber/.test(desc))return'aircraftMilitaryBomber';
   if(matches(['F15','F16','F18','F22','F35','F4','SU27','SU30','SU35','MIG29','MIG31','RAFALE','TYPHOON'])||/fighter|interceptor/.test(desc))return'aircraftMilitaryFighter';
@@ -422,7 +423,7 @@ function aircraftMetadataConfidence(item){
 function aircraftRole(item){
  const type=String(item.aircraft_type||item.typecode||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
  const desc=String(item.description||item.model||'').toLowerCase();
- if(['KC10','KC135','KC46'].includes(type)||/stratotanker|aerial refuell?ing|air.?to.?air refuell?ing|tanker aircraft/.test(desc))return'Aerial refuelling';
+ if(['KC10','KC135','KC46','K35R','K35E'].includes(type)||/stratotanker|aerial refuell?ing|air.?to.?air refuell?ing|tanker aircraft/.test(desc))return'Aerial refuelling';
  const category=classifyAircraft(item);
  return ({aircraftMilitaryCargo:'Military transport / cargo',aircraftMilitaryBomber:'Bomber',aircraftMilitaryFighter:'Fighter',aircraftMilitaryDrone:'Uncrewed aircraft',aircraftMilitaryOther:'Special mission / support',aircraftCommercial:'Commercial',aircraftPrivate:'Private',aircraftUnknown:'Unknown'})[category]||'Unknown';
 }
