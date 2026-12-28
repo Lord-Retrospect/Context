@@ -26,6 +26,7 @@ for(const [item,expected,role] of cases){
  assert.equal(api.classifyAircraft(item),expected,JSON.stringify(item));
  assert.equal(api.aircraftRole(item),role,JSON.stringify(item));
 }
+assert.ok(source.includes("aircraftMilitaryOther:'Military · other role'"),"Aerial-refuelling tankers must not be labelled as a Special Mission role in the detail panel.");
 assert.ok(source.includes("const w=1100,h=430")&&source.includes("bottom=165"),"Currency chart must reserve additional bottom clearance.");
 assert.ok(source.includes("top+plotH+bottom-12"),"Currency chart time-axis title must be offset below the tick labels.");
 assert.ok(source.includes("const MVP_INFRASTRUCTURE_ENABLED=true"),"Infrastructure acquisition must be enabled.");
