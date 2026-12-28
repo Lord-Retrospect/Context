@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Context 1.0 — local-first OSINT dashboard.
+"""Context 1.1 — local-first OSINT dashboard.
 
 Only Python's standard library is required. The server binds to loopback only.
 Public data sources are proxied with caching and explicit attribution metadata.
@@ -45,7 +45,7 @@ OWID_CO2_SOURCE_URL = "https://ourworldindata.org/grapher/co2"
 OWID_CO2_LOCK = threading.Lock()
 HOST = os.environ.get("CONTEXT_HOST", "127.0.0.1")
 PORT = int(os.environ.get("CONTEXT_PORT", "8787"))
-USER_AGENT = "ContextLocal/1.0 (personal research dashboard; local installation)"
+USER_AGENT = "ContextLocal/1.1 (personal research dashboard; local installation)"
 CACHE: dict[str, dict[str, Any]] = {}
 CACHE_LOCK = threading.RLock()
 # Avoid repeatedly hitting an unavailable optional CelesTrak group during one server run.
