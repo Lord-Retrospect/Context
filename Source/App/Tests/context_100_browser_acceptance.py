@@ -64,7 +64,7 @@ try:
         page.on("request", lambda req: bulk_acquisition_requests.append(req.url) if "/api/global-data/start" in req.url or "overpass-api." in req.url else None)
 
         fixture_style = {
-            "version": 8, "name": "Context 1.2 browser fixture",
+            "version": 8, "name": "Context 1.2.1 browser fixture",
             "sources": {"fixture": {"type": "geojson", "data": {
                 "type": "FeatureCollection", "features": [{
                     "type": "Feature", "properties": {"name": "Fixture"},
@@ -149,11 +149,11 @@ try:
         }""")
         assert icon_meta["hasHot"] and icon_meta["hasCold"], icon_meta
 
-        # Context 1.2 must expose preflight and the 1991-default Empire timeline without starting a bulk download.
+        # Context 1.2.1 must expose preflight and the 1991-default Empire timeline without starting a bulk download.
         assert page.locator("#global-data-preflight-run").count() == 1
         assert page.locator("#empire-year").get_attribute("value") == "1991"
         assert page.locator("#empire-year").get_attribute("min") == "-3000"
-        assert not bulk_acquisition_requests, f"Context 1.2 must remain download-free during browser acceptance: {bulk_acquisition_requests}"
+        assert not bulk_acquisition_requests, f"Context 1.2.1 must remain download-free during browser acceptance: {bulk_acquisition_requests}"
 
         # Natural events and orbital assets use separate composite cluster sources.
         page.evaluate("""() => {
