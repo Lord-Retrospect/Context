@@ -341,6 +341,10 @@ def build_preflight(data_dir: Path | None = None, count_fetcher=_fetch_tag_count
         "matched_object_count_lower_bound": None,
         "matched_object_count_upper_bound": None,
         "matched_object_count_known_tag_sum": None,
+        "tag_count_largest_single_tag": None,
+        "tag_count_returned_sum": None,
+        "tag_count_high_overlap_scenario": None,
+        "tag_count_no_overlap_scenario": None,
         "download_size_bytes": None,
         "download_size_label": "Not yet measurable from Taginfo metadata",
         "temporary_processing_bytes": None,
@@ -372,11 +376,14 @@ def build_preflight(data_dir: Path | None = None, count_fetcher=_fetch_tag_count
         result["tag_count_rows_returned"] = len(counts)
         result["tag_counts_complete"] = len(counts) >= expected_pairs
         if present:
-            result["matched_object_count_lower_bound"] = max(present)
-            result["matched_object_count_known_tag_sum"] = sum(present)
+            largest_single_tag = max(present)
+            returned_tag_sum = sum(present)
+            result["matched_object_count_known_tag_sum"] = returned_tag_sum
+            result["tag_count_largest_single_tag"] = largest_single_tag
+            result["tag_count_returned_sum"] = returned_tag_sum
+            result["tag_count_high_overlap_scenario"] = largest_single_tag
             if result["tag_counts_complete"]:
-                # Sum is only an upper bound before deduplication when every requested pair was returned.
-                result["matched_object_count_upper_bound"] = sum(present)
+                result["tag_count_no_overlap_scenario"] = returned_tag_sum
         result["source_freshness"] = metadata.get("data_until")
         result["taginfo_response_bytes"] = metadata.get("response_bytes")
         result["status"] = "measured" if result["tag_counts_complete"] else "partial"
