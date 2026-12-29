@@ -94,6 +94,12 @@ class Context110Acceptance(unittest.TestCase):
   self.assertIn("infrastructure records",self.js)
   self.assertIn("m.on('mouseenter',id",self.js)
   self.assertIn("1,.48,5,.58,9,.72,13,.88,16,1.0",self.js)
+ def test_1111_aircraft_registration_only(self):
+  self.assertIn("def load_aircraft_registration(registration: str)",self.server)
+  self.assertIn("https://api.adsb.lol/v2/reg/{registration}",self.server)
+  self.assertIn('if path == "/api/aircraft/registration":',self.server)
+  self.assertIn("/api/aircraft/registration?registration=",self.js)
+  self.assertNotIn("includeCivil:true",self.js)
  def test_1111_diagnostics_splash_and_chart_axis(self):
   self.assertIn('id="data-diagnostics-panel"',self.html)
   self.assertIn('id="toggle-data-diagnostics"',self.html)

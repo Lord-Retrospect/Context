@@ -105,6 +105,24 @@ try:
         assert page.evaluate("window.__contextAircraftPreviewState()") is None
         assert not aircraft_requests, aircraft_requests
 
+        # Opening Asset Finder must not bulk-load civilian aircraft; lookup is registration-specific.
+        page.route("**/api/aircraft/registration?**", lambda route: route.fulfill(
+            status=200, content_type="application/json",
+            body=json.dumps({"status":"live","source":"ADS-B.lol","registration":"N123AB","count":1,
+              "coverage":"Exact registration lookup; not a global aircraft registry.","provider_errors":[],
+              "items":[{"id":"a0b1c2","hex":"a0b1c2","registration":"N123AB","callsign":"TEST123","lat":4.5,"lon":-1.2,
+                "aircraft_type":"B738","typecode":"B738","altitude_ft":30000,"ground_speed_kt":420,"track":90,
+                "military_flag":False,"kind":"aircraft","source":"ADS-B.lol"}]})
+        ))
+        page.locator("#open-non-terrestrial-finder").click()
+        page.locator('[data-asset-finder-mode="aircraft"]').click()
+        assert not aircraft_requests, aircraft_requests
+        page.locator("#aircraft-registration-search").fill("N123AB")
+        page.locator("#lookup-aircraft-registration").click()
+        page.wait_for_function("document.querySelector('#aircraft-finder-status').textContent.includes('Selected N123AB')", timeout=10000)
+        assert len(aircraft_requests) == 1 and "/api/aircraft/registration?registration=N123AB" in aircraft_requests[0], aircraft_requests
+        assert not any("/api/aircraft?lat=" in url for url in aircraft_requests), aircraft_requests
+
         diagnostics = page.evaluate("window.__contextIconDiagnostics")
         assert diagnostics["status"] == "complete"
         assert len(diagnostics["added"]) == 56
