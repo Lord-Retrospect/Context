@@ -3,10 +3,10 @@
 **Document status:** Working master record, prepared 23 December 2026\
 **Application:** Context (OSINT research and situational-awareness
 desktop web application)\
-**Current recorded release:** 0.4.5\
-**Next authorised release:** 0.5\
-**Source baseline:** `Context_0.4.5.zip` in Project Library; archive
-bytes have not yet been independently re-hashed in this conversation.
+**Current stable release:** Context 1.0 (`v1.0`)\
+**Current development version:** Context 1.1 on `context-1.1-dev`\
+**Source baseline for 1.1:** verified `Source/Releases/Context-1.0.zip`, commit
+`6e665c8bdd101ac531bac97af608b988169f37f1`.
 
 ## 1. Purpose and authority
 
@@ -731,3 +731,8 @@ Preserve accepted functionality. If source inspection reveals a material
 architectural change or a requirement conflict, explain it before taking
 a destructive or irreversible step. Record each accepted change in the
 changelog and release report.
+
+
+## Context 1.1 development addendum — 29 December 2026
+
+The detailed 1.1 implementation mandate and acceptance criteria are maintained in `Docs/Development/CONTEXT_1.1_MANDATE.md` and `CONTEXT_1.1_ACCEPTANCE_CRITERIA.md`. The source baseline is the verified 1.0 release, not the historical 0.4.5 Project Library archive referenced in earlier sections. The current implementation, test evidence, provider limitations, artifact checksums and user handover are maintained in `CONTEXT_1.1_IMPLEMENTATION_STATUS.md`, `CONTEXT_1.1_SOURCE_ASSESSMENT.md`, `CONTEXT_1.1_VALIDATION_PLAN.md` and `Docs/Releases/CONTEXT_1.1_CANDIDATE_MANIFEST.txt`. Context 1.1 is a development/validation candidate; user acceptance and release approval remain pending. Do not merge, publish or deploy without explicit approval.
