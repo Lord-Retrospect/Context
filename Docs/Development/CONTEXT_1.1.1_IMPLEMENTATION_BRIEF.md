@@ -17,6 +17,8 @@ Implement the twelve correction groups C111-01 through C111-12 in the review rep
 - Hidden Windows console plus a Data-page in-app diagnostics panel.
 - Aircraft live-path diagnosis, visible-viewport prioritisation and truthful coverage status.
 - Infrastructure control visibility/acquisition diagnosis and submarine-cable integration.
+- Consistent approved iconography, zoom-responsive sizing, pointer hover, informative selectable clusters and member-level details for every infrastructure layer.
+- A true Save Now local-first acquisition workflow that persists complete available feature metadata across enabled layers, immediately renders cached records on revisits, and reports coverage, freshness, failures and provider limits.
 
 ## Non-goals
 - No rewrite, new architecture, paid data provider, external subscription, API key or mandatory account.
