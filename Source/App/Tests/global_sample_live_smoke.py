@@ -12,6 +12,8 @@ from server import run_global_data_sample_preflight
 
 def main():
     result = run_global_data_sample_preflight()
+    if len(result.get("regions") or []) != 4:
+        raise RuntimeError("Global sample preflight must remain bounded to exactly four approved sample regions.")
     evidence = {
         "status": result.get("status"),
         "confidence": result.get("confidence"),
