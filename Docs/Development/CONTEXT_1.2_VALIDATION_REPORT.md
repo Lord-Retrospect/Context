@@ -19,7 +19,11 @@ Verified from run 52509341961: `python -m compileall -q Source/App` passed. The 
 
 Verified from run 52509341878: resource staging, silent server sidecar build and console-enabled portable server build passed. Tauri packaging failed on invalid semver metadata. The Rust cache action was also configured against the repository root instead of the Tauri Cargo workspace. Both configuration defects have been corrected. The workflow uploaded only a 447-byte failure report; no installer or portable package was produced.
 
-A new CI run is required against the corrected source before any result can be marked passed.
+Corrected-source runs have been created:
+- Validation: `52510288597` (pending at last check).
+- Windows desktop: `52510288736` (pending at last check).
+
+Inspect the latest run attempts, job logs and artifacts before any result is marked passed.
 
 ## Implemented test coverage (not yet executed/verified)
 - Python unit tests: global cache schema and local bbox reads; OSM geometry conversion; Empire date qualifiers/BCE/licence exclusion; spaceport Commons logo/licence handling.
