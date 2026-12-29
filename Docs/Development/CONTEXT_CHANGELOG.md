@@ -134,3 +134,11 @@ Preserve all accepted existing functionality.
 - Windows desktop run `52479407086` passed: release build, NSIS installer, seeded 1.1-to-1.1.1 in-place upgrade, app-data/WebView2/SQLite marker preservation, executable path reuse, 1.1.1 health, owned-server shutdown, stable-port conflict/unrelated-process preservation and uninstall shortcut removal.
 - Validation artifact: `18125924725`; Windows desktop artifact: `18126769722`. Checksums and exact download references are in `CONTEXT_1.1.1_VALIDATION_REPORT.md` and `CONTEXT_RELEASE_MANIFEST.txt`.
 - This is a **user-testing candidate**, not a final release. Detailed UI/cache interaction gaps listed in the acceptance criteria remain to be exercised by the user or subsequent focused validation. User acceptance and release approval remain pending.
+
+
+## Documentation-only validation refresh (29 December 2026)
+- Follow-up documentation commit: `aea134301283824ceb589beee63a1b8e44f4ed56`; application source remains unchanged from the Windows-built code snapshot `011d1b3f707f7a5fecafc60265d40c750307c0d7`.
+- Validation rerun on the documentation-updated branch: [Actions run 52481284059](https://github.com/Lord-Retrospect/Context/actions/runs/52481284059), success. It repeated Python, JS, Node, Chromium, Edge, live OSM/OurAirports, live ADS-B.lol and source-package checks.
+- Latest validation artifact ID: `18127003300`; downloaded artifact ZIP SHA-256: `71002efdf164c24448372542904904c5d7c2de2c0d2d7aaafff751b27e767f96`.
+- Latest source validation ZIP SHA-256: `03958a560c8a309a4eaa37c14567875b00f0d62699f28baef5fff81471aff267`; downloaded ZIP integrity and embedded digest were independently verified.
+- Windows desktop installer/build remains the successful run `52479407086` and artifact `18126769722`, built from the unchanged application source snapshot `011d1b3f707f7a5fecafc60265d40c750307c0d7`.
