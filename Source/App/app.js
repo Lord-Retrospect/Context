@@ -279,7 +279,7 @@ const INFRA_GROUPS=[
   {title:'Land',keys:['ports-border-crossings']},{title:'Space',keys:['ports-spaceports']}
  ]}
 ];
-const INFRA_KEYS=new Set(INFRA_GROUPS.flatMap(group=>group.groups?group.groups.flatMap(x=>x.keys):group.keys));
+const INFRA_KEYS=new Set([...INFRA_GROUPS.flatMap(group=>group.groups?group.groups.flatMap(x=>x.keys):group.keys),'comms-data-centres']);
 const state = {
   feeds:{earthquake:[],'natural-event':[],'conflict-event':[],'weather-alert':[],aircraft:[],satellite:[]},
   layerEnabled:{'conflict-event':true,satellite:true,...safeParse('context.layerEnabled',{}),aircraft:false},
@@ -900,7 +900,7 @@ function setMapOverlay(overlay){
  const select=$('map-overlay');if(select)select.value=overlay;const map=state.map.instance;if(mapStyleReady(map))addRasterOverlays();
  notify(overlay==='none'?'Map overlays disabled.':overlay==='terrain'?'Terrain shading overlay enabled.':'GEBCO depth/elevation overlay enabled.');
 }
-const INFRA_GLYPHS={airports:'✈',seaports:'⚓','power-plants':'⚡',substations:'▦',renewables:'☼',pipelines:'◆','oil-facilities':'▤','fuel-stations':'⛽','submarine-cables':'≋','cable-landings':'⚓','fibre-networks':'⌁','internet-exchanges':'⇄','data-centres':'▣','telecom-sites':'⌖','ports-airports':'✈','ports-seaports':'⚓','ports-border-crossings':'⇄','energy-wind':'✦','energy-solar':'☼','energy-hydro':'≈','energy-bioenergy':'♻','energy-geothermal':'♨','energy-marine':'≋','energy-oil':'▤','energy-gas':'◉','energy-coal':'◆','energy-nuclear':'☢','energy-refineries':'⚗','energy-substations':'▦','energy-lng-terminals':'◈','energy-storage-facilities':'▣','comms-data-centres':'▣'};
+const INFRA_GLYPHS={airports:'✈',seaports:'⚓','power-plants':'⚡',substations:'▦',renewables:'☼',pipelines:'◆','oil-facilities':'▤','fuel-stations':'⛽','submarine-cables':'≋','cable-landings':'⚓','fibre-networks':'⌁','internet-exchanges':'⇄','data-centres':'▣','telecom-sites':'⌖','ports-airports':'✈','ports-seaports':'⚓','ports-border-crossings':'⇄','ports-spaceports':'◇','energy-wind':'✦','energy-solar':'☼','energy-hydro':'≈','energy-bioenergy':'♻','energy-geothermal':'♨','energy-marine':'≋','energy-oil':'▤','energy-gas':'◉','energy-coal':'◆','energy-nuclear':'☢','energy-refineries':'⚗','energy-substations':'▦','energy-lng-terminals':'◈','energy-storage-facilities':'▣','comms-data-centres':'▣'};
 function ensureInfraGlyph(key,color){
  const m=state.map.instance;if(!mapStyleReady(m))return;
  const aliases={'energy-oil':'energy-oil-fields','energy-gas':'energy-gas-fields','energy-coal':'energy-coal-mines'};
