@@ -346,7 +346,7 @@ def load_empire_details(
             "summary_note": "Wikipedia lead extract (CC BY-SA 4.0); it is a short overview, not a complete year-specific history." if (wiki_summary or {}).get("extract") else result["summary_note"],
             "summary_source_url": (wiki_summary or {}).get("url"),
             "summary_source_license": (wiki_summary or {}).get("license"),
-            "summary_attribution": (wiki_summary or {}).get("attribution"),
+            "summary_attribution": (wiki_summary or {}).get("attribution") or ("Wikipedia contributors" if (wiki_summary or {}).get("extract") else None),
             "emblem_url": emblem_check.get("emblem_url") if emblem_check.get("status") == "verified" else None,
             "emblem_license_eligible": bool(emblem_check.get("license_eligible")),
             "emblem_status": emblem_check.get("status"),
