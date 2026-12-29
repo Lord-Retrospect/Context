@@ -690,13 +690,7 @@ if(!m.getLayer('context-asset-dots'))m.addLayer({id:'context-asset-dots',type:'c
   }).catch(error=>{if(window.__contextClusterClickDebug)window.__contextClusterClickDebug.error=String(error);});
  };
 
-  const onLeavesError = error => { if(window.__contextClusterClickDebug)window.__contextClusterClickDebug.error=String(error); };
-  try {
-   const result=source.getClusterLeaves(clusterId,Math.min(count,1000),0);
-   if(result&&typeof result.then==='function')result.then(processLeaves).catch(onLeavesError);
-   else source.getClusterLeaves(clusterId,Math.min(count,1000),0,(error,leaves)=>error?onLeavesError(error):processLeaves(leaves||[]));
-  } catch(error) { onLeavesError(error); }
- };
+
  m.on('click',e=>{const debug=window.__contextClusterClickDebug;if(debug)debug.clicks++;const layers=MAP_CLUSTER_GROUPS.flatMap(group=>[group.source+'-circles',group.source+'-icon',group.source+'-count']).filter(id=>m.getLayer(id));const hits=m.queryRenderedFeatures(e.point,{layers});if(debug)debug.hits=hits.length;const feature=hits.find(f=>f?.properties&&f.properties.cluster_id!==undefined);if(!feature)return;const sourceId=feature.layer?.source;if(debug)debug.layer=feature.layer?.id;inspectCluster(sourceId,feature.layer?.id,{point:e.point,features:[feature]});});
  for(const layer of MAP_CLUSTER_GROUPS.flatMap(group=>[group.source+'-circles',group.source+'-icon',group.source+'-count'])){m.on('mouseenter',layer,()=>{m.getCanvas().style.cursor='pointer';});m.on('mouseleave',layer,()=>{m.getCanvas().style.cursor=state.map.mode==='radius'?'crosshair':'grab';});}
  for(const layer of MAP_CLUSTER_GROUPS.map(group=>group.source+'-individual')){m.on('click',layer,e=>{const f=m.queryRenderedFeatures(e.point,{layers:[layer]})[0];if(!f)return;const item=state.mapItemsByKey.get(f.properties.key);if(!item)return;if(['conflict-event','earthquake','natural-event','weather-alert'].includes(item.kind))openEventReport(item);else showItem(item);});m.on('mouseenter',layer,()=>{m.getCanvas().style.cursor='pointer';});m.on('mouseleave',layer,()=>{m.getCanvas().style.cursor=state.map.mode==='radius'?'crosshair':'grab';});}
