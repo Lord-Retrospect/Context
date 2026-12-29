@@ -105,5 +105,7 @@ Preserve all accepted existing functionality.
 - Added browser/desktop profile export and import for Context localStorage settings and JSON-compatible IndexedDB records.
 - Added Tauri 2 Windows desktop shell source, packaged Python sidecar, stable per-user loopback origin, single-instance handling, authenticated graceful shutdown, process-group cleanup, diagnostics, NSIS installer hooks and WebView2 configuration.
 - Added Linux validation and Windows desktop build/lifecycle Actions workflows, plus regression tests and candidate packaging.
-- **Validation status:** earlier Actions runs exposed source-test and packaging-script defects; corrections were committed. The current validation and Windows desktop workflows are still required to pass before a candidate artefact can be declared ready.
-- **User acceptance:** pending. No 1.1 release, merge, publication or deployment is authorised.
+- **Validation:** GitHub Actions run `52451798507` passed Python, JavaScript, Node, Chromium and Edge checks and produced the 139-file source validation ZIP. The latest Overpass attempt in that run was unavailable because the hosted runner reported `Network is unreachable`; earlier live smoke runs returned HTTP 200 and representative OSM records. OurAirports was live in the latest run.
+- **Windows desktop:** Actions run `52451265184` passed Tauri/Rust build, NSIS installer, launch, health, shortcut, graceful shutdown, stable-port conflict, unrelated-service preservation and uninstall checks.
+- **Artefacts:** Linux validation artifact `18115229998`; Windows desktop artifact `18114414738`. Checksums and package evidence are in `Docs/Releases/CONTEXT_1.1_CANDIDATE_MANIFEST.txt`.
+- **User acceptance:** pending. Context 1.1 remains a development/validation candidate, not a release. No merge, publication or deployment is authorised.
