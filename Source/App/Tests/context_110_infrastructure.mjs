@@ -11,7 +11,9 @@ assert.ok(app.includes("Object.fromEntries([...INFRA_KEYS].map("),"Infrastructur
 const energy=app.indexOf("{title:'Energy Infrastructure'");
 const comms=app.indexOf("{title:'Comms Infrastructure'");
 const transport=app.indexOf("{title:'Ports'");
-assert.ok(energy>=0&&comms>energy&&transport>comms,"Layer order must be Energy, Comms, Transport.");
+assert.ok(energy>=0&&comms>energy&&transport>comms,"Layer order must be Energy, Comms, Ports.");
+assert.ok(app.includes("{title:'Air',keys:['ports-airports']}")&&app.includes("{title:'Sea',keys:['ports-seaports']}")&&app.includes("{title:'Land',keys:['ports-border-crossings']}"),"Ports must contain Air, Sea and Land groups.");
+assert.ok(!app.includes("comms-telecom-towers")&&!app.includes("comms-submarine-cables")&&!app.includes("comms-cable-landing-stations")&&!app.includes("comms-internet-exchanges"),"Removed communications layers must not remain in app source.");
 for(const key of [
  "ports-airports","ports-seaports","ports-border-crossings",
  "energy-wind","energy-solar","energy-hydro","energy-bioenergy","energy-geothermal",

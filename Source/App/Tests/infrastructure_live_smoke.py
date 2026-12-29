@@ -21,6 +21,9 @@ BBOXES = {
     "border_crossings": 'nwr["barrier"="border_control"](-0.5,34.0,0.5,34.7);nwr["border_control"="yes"](-0.5,34.0,0.5,34.7);',
     "gas_pipelines": 'way["man_made"="pipeline"]["substance"~"^(gas|natural_gas)$"](50.8,6.8,51.4,7.4);',
     "energy_storage": 'nwr["man_made"="storage_tank"]["content"~"."](50.8,6.8,51.4,7.4);',
+    "submarine_cables": 'way["communication"="line"]["submarine"="yes"](-5.0,38.0,-3.5,41.0);',
+    "cable_landings": 'nwr["telecom"="cable_landing_station"](-5.0,38.0,-3.5,41.0);',
+    "internet_exchanges": 'nwr["telecom"="internet_exchange"](-1.5,36.6,-1.1,37.0);',
     "data_centres": 'nwr["telecom"="data_center"](50.8,6.8,51.4,7.4);',
 }
 
@@ -56,6 +59,12 @@ def run_overpass() -> dict:
                 counts["gas_pipelines"] += 1
             if tags.get("man_made") == "storage_tank" and (tags.get("content") or tags.get("substance")):
                 counts["energy_storage"] += 1
+            if kind == "way" and (tags.get("communication") == "line" and (tags.get("submarine") == "yes" or tags.get("location") in {"underwater", "undersea"}) or tags.get("seamark:type") == "cable_submarine"):
+                counts["submarine_cables"] += 1
+            if tags.get("telecom") == "cable_landing_station":
+                counts["cable_landings"] += 1
+            if tags.get("telecom") == "internet_exchange":
+                counts["internet_exchanges"] += 1
             if tags.get("telecom") == "data_center":
                 counts["data_centres"] += 1
         return {
