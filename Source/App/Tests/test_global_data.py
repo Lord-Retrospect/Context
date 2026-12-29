@@ -81,6 +81,18 @@ class GlobalDataPreflightTests(unittest.TestCase):
             reread = query_global_features("comms-data-centres", (9.0, 19.0, 11.0, 21.0), data_dir=Path(folder))
             self.assertEqual(reread["features"][0]["properties"]["name"], "Renamed Data Centre")
 
+    def test_failed_incremental_upsert_rolls_back_without_corrupting_cache(self):
+        with tempfile.TemporaryDirectory() as folder:
+            initialize_global_cache(Path(folder))
+            valid = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [1.0, 2.0]}, "properties": {"osm_type": "node", "osm_id": 1}}
+            invalid = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [3.0, 4.0]}, "properties": {"osm_type": "node", "osm_id": 2, "not_json": object()}}
+            with self.assertRaises(TypeError):
+                upsert_global_features("comms-data-centres", {"type": "FeatureCollection", "features": [valid, invalid]}, data_dir=Path(folder))
+            status = global_cache_status(Path(folder))
+            self.assertEqual(status["record_count"], 0)
+            empty = query_global_features("comms-data-centres", (-180, -90, 180, 90), data_dir=Path(folder))
+            self.assertEqual(empty["records"], 0)
+
     def test_global_cache_rejects_unapproved_layer(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(ValueError):
