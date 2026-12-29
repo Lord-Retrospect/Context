@@ -25,7 +25,11 @@ def main():
                 "attribution_present": bool(result.get("attribution")),
                 "logo_url_present": bool(result.get("logo_url")),
             })
-    print(json.dumps({"status": "passed", "live_entities": results, "bulk_download_started": False}, indent=2))
+    evidence = {"status": "passed", "live_entities": results, "bulk_download_started": False}
+    path = Path("Validation/spaceport-live-smoke.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(evidence, indent=2), encoding="utf-8")
+    print(json.dumps(evidence, indent=2))
 
 if __name__ == "__main__":
     main()
