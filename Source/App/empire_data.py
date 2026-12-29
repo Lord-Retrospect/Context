@@ -171,6 +171,12 @@ def load_empire_details(
     tags = relation.get("tags") or {}
     qid_match = re.search(r"Q[1-9][0-9]*", str(tags.get("wikidata") or ""))
     qid = qid_match.group(0) if qid_match else None
+    feature_license = str(tags.get("license") or "").strip()
+    license_lower = feature_license.lower()
+    license_eligible = not feature_license or (
+        not re.search(r"non.?commercial|\\bNC\\b|proprietary|all rights reserved", feature_license, re.I)
+        and bool(re.search(r"cc0|public domain|cc[- ]?by|odbl", license_lower, re.I))
+    )
     result: dict[str, Any] = {
         "status": "partial",
         "osm_id": int(osm_id),
@@ -199,10 +205,18 @@ def load_empire_details(
         "ohm_url": f"https://www.openhistoricalmap.org/relation/{int(osm_id)}",
         "source": "OpenHistoricalMap (CC0 unless the individual feature specifies another licence)",
         "source_license": tags.get("license") or "CC0 default; verify feature-specific licence tags",
-        "license_status": "default-cc0" if not tags.get("license") else "feature-specific",
-        "license_eligible": not bool(re.search(r"non.?commercial|\\bNC\\b|proprietary|all rights reserved", str(tags.get("license") or ""), re.I)),
+        "license_status": "default-cc0" if not feature_license else ("approved-open" if license_eligible else "unverified-or-restricted"),
+        "license_eligible": license_eligible,
         "source_tags": {key: tags[key] for key in ("wikidata", "wikipedia", "source", "source:name", "source:url", "license") if tags.get(key)},
     }
+    if not license_eligible:
+        result["status"] = "excluded"
+        result["excluded_reason"] = "The feature-specific licence is non-commercial, proprietary or not verified as an approved open licence. No Wikidata metadata or heraldry was reused."
+        result["references"] = [url for url in (result.get("ohm_url"), result.get("source_reference_url")) if isinstance(url, str) and url.startswith("https://")]
+        stored = dict(result)
+        stored["_cached_at"] = time.time()
+        _atomic_json(cache_path, stored)
+        return result
     if qid:
         entity_payload = entity_fetcher(qid)
         entity = _entity_item(entity_payload, qid)
