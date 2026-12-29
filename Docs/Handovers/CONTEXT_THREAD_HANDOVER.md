@@ -6,6 +6,11 @@
 **Recorded HEAD at handover update:** pending final verification after this documentation commit.  
 **User authorisation:** development approved; large global download explicitly not approved.
 
+## Version identity
+- Product/runtime version: `1.2`.
+- Tauri/Cargo semver package metadata: `1.2.0`.
+- Main installed application window title and shortcut identity: `Context`, without a version suffix.
+
 ## Immediate operating boundary
 Do not include or start a large global data download. The 1.2 candidate contains a metadata-only preflight and persistent local-cache architecture, but no global feature acquisition. Any future download requires a separate measured preflight and explicit user approval.
 
@@ -31,7 +36,7 @@ Do not include or start a large global data download. The 1.2 candidate contains
 ## Latest Actions runs at time of this handover
 - Validation run `52509341961` failed at module-mode JavaScript syntax due duplicate `source` declaration; fixed in `bab911ce321f920ec59b47b53b15efbe18dc9de0`. Python compile passed; Node/browser tests skipped.
 - Windows run `52509341878` passed resource staging and both server executable builds, then failed at Tauri because version `1.2` was not semver and Rust cache was pointed at repository root. Fixed with `1.2.0` and the Tauri workspace cache path. No package was produced.
-- A new Actions run is required against the corrected source.
+- Corrected-source Actions runs: validation `52510288597` and Windows desktop `52510288736` were pending at the last check. Inspect their jobs and logs before claiming results.
 
 ## Governing documents
 - `Docs/Development/CONTEXT_1.2_IMPLEMENTATION_BRIEF.md`
