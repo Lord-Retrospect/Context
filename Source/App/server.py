@@ -66,6 +66,8 @@ AIRCRAFT_PROVIDER_DAILY_BUCKET = int(time.time() // 86400)
 AIRCRAFT_PROVIDER_DAILY_REQUESTS = 0
 AIRCRAFT_PROVIDER_DAILY_LIMIT = 450
 DB_PATH = DATA_DIR / "context.sqlite3"
+LOG_PATH = DATA_DIR / "context-server.log"
+LOG_LOCK = threading.Lock()
 
 INDICATORS = {
     "SP.POP.TOTL": ("Population", "people", "Demographics"),
@@ -1998,11 +2000,28 @@ def init_db():
 init_db()
 
 
+def redact_diagnostic_text(value: Any) -> str:
+    text = str(value or "")[:3000]
+    text = re.sub(r"(?i)(authorization|access[_-]?token|refresh[_-]?token|api[_-]?key|password|secret)(\s*[:=]\s*)[^\s,;]+", r"\1\2[REDACTED]", text)
+    text = re.sub(r"\?[^\s]+", "?[query redacted]", text)
+    return text
+
+
+def append_local_log(level: str, message: Any, source: str = "server") -> None:
+    line = f"[{utc_now()}] [{str(level).upper()[:12]}] [{source[:24]}] {redact_diagnostic_text(message)}\n"
+    try:
+        with LOG_LOCK:
+            with LOG_PATH.open("a", encoding="utf-8") as handle:
+                handle.write(line)
+    except OSError:
+        pass
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "ContextLocal/1.1.1"
 
     def log_message(self, fmt: str, *args):
-        print(f"[{utc_now()}] {self.address_string()} {fmt % args}")
+        append_local_log("INFO", f"{self.address_string()} {fmt % args}", "http")
 
     def send_json(self, payload: Any, status: int = 200):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -2024,6 +2043,13 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
         try:
+            if path == "/api/diagnostics/logs":
+                limit = min(500, max(1, int(qs.get("limit", ["200"])[0])))
+                try:
+                    lines = LOG_PATH.read_text(encoding="utf-8", errors="replace").splitlines()[-limit:]
+                except OSError:
+                    lines = []
+                self.send_json({"status": "ok", "retrieved_at": utc_now(), "count": len(lines), "lines": lines}); return
             if path == "/api/health":
                 self.send_json({"status": "ok", "app": "Context", "version": "1.1.1", "time": utc_now()}); return
             if path == "/api/sources":
@@ -2187,6 +2213,11 @@ class Handler(BaseHTTPRequestHandler):
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
                 return
             payload = self.read_json()
+            if path == "/api/diagnostics/client":
+                level = str(payload.get("level", "ERROR")).upper()[:12]
+                message = redact_diagnostic_text(payload.get("message", "Client diagnostic event"))
+                append_local_log(level, message, "client")
+                self.send_json({"status": "ok", "recorded_at": utc_now()}); return
             if path == "/api/domain-queries":
                 domain = str(payload.get("domain", "")).strip().lower()[:253]
                 label = str(payload.get("label", "")).strip()[:160]
