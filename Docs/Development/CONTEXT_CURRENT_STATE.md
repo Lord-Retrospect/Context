@@ -15,7 +15,7 @@ The user reported that Empire timeline overlays did not remain visible, infrastr
 The 1.2.1 correction branch currently includes:
 - Empire navigation moved to between Statistics and Events.
 - Infrastructure loader rehydrates existing `infra:` IndexedDB tile-cache records and merges them with SQLite local-global-cache results.
-- Infrastructure feature merging no longer discards previously cached records when the viewport changes. MapLibre performs viewport clipping at render time.
+- Infrastructure feature merging no longer discards previously cached records when the viewport changes. Enabling a layer immediately schedules a local cache read, without requiring a pan/zoom. MapLibre performs viewport clipping at render time.
 - Cache diagnostics distinguish existing browser tile-cache features from SQLite global-cache record counts and database size.
 - NASA EONET successful responses are persisted to disk. A verified TLS/provider failure serves the last successful payload as stale, clearly marked; with no saved data it reports unavailable. Certificate and hostname verification remain enabled.
 - OpenFreeMap glyph requests are mapped to supported Noto Sans Regular/Bold stacks.
