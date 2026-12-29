@@ -149,3 +149,17 @@ Preserve all accepted existing functionality.
 - Extended Windows packaging workflow for installer and self-contained portable browser ZIP.
 - Added global-cache, geometry, Empire and spaceport unit/static tests; Actions validation pending.
 - User acceptance pending; no merge, publication, deployment or final release authorised.
+
+
+## 1.2.1 — corrective development candidate (29 December 2026)
+
+- Moved the Empire workspace navigation entry to between Statistics and Events.
+- Rehydrated previously stored infrastructure tile records from the browser IndexedDB cache when rendering the local-only map; merged these with local SQLite records and stopped dropping cached features merely because they move outside the current viewport.
+- Added separate browser-cache and SQLite global-cache record counts/bytes to cache diagnostics. The global SQLite database remains empty until separately approved acquisition; no large download or viewport acquisition is included.
+- Added persistent NASA EONET response caching with explicit stale-data fallback when a verified TLS refresh fails. TLS certificate and hostname verification remain enabled.
+- Rewrote OpenFreeMap glyph font-stack requests to supported Noto Sans Regular/Bold stacks.
+- Added Empire timeline rendered-boundary counts for the selected year/current viewport and replaced the Empire static raster reference with the same cached Mapzen Terrarium DEM hillshade used by the main map.
+- Aircraft query status now distinguishes raw ADS-B provider records from eligible military/unknown results and civilian/private records intentionally excluded by the general query. Added a live Florida 250 NM provider smoke check.
+- Added regression tests for persistent EONET caching/TLS verification, cache restoration and retention, page order, glyph handling, aircraft filtering diagnostics and Empire terrain/timeline status.
+- **Validation:** Initial run 52579786144 failed three inherited version assertions that still expected 1.2; all three were corrected to 1.2.1. A new validation and Windows desktop build pair is running; results remain pending.
+- **User acceptance:** pending. No global bulk download, protected merge, publication, deployment or release is authorised.
