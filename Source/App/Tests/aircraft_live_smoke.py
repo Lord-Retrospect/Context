@@ -26,14 +26,14 @@ def request_json(url):
 
 def main():
     timestamp = datetime.now(timezone.utc).isoformat()
-    point_url = f"{BASE}/v2/point/51.5/-0.1/463"
+    point_url = f"{BASE}/v2/point/51.5/-0.1/250"
     status, point = request_json(point_url)
     if status != 200:
         raise SystemExit(f"ADS-B.lol point smoke failed: HTTP {status}; payload={point}")
     aircraft = point.get("ac") or []
     checks = [{"timestamp_utc": timestamp, "test": "general-point", "url": point_url,
                "http_status": status, "returned_aircraft": len(aircraft),
-               "provider_timestamp": point.get("now"), "query_center": "51.5,-0.1", "radius_km": 463, "radius_nm": 250, "result": "response received"}]
+               "provider_timestamp": point.get("now"), "query_center": "51.5,-0.1", "radius_nm": 250, "result": "response received"}]
 
     registration = next((str(item.get("r") or "").strip().upper() for item in aircraft if str(item.get("r") or "").strip()), "G-KELS")
     registration_url = f"{BASE}/v2/reg/{registration}"
