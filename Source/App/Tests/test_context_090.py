@@ -13,7 +13,7 @@ class Context090Acceptance(unittest.TestCase):
   cls.css=(APP/"styles.css").read_text(encoding="utf-8")
   cls.server=(APP/"server.py").read_text(encoding="utf-8")
  def test_version_and_infrastructure(self):
-  self.assertEqual((APP/"VERSION.txt").read_text().strip(),"1.2.1")
+  self.assertEqual((APP/"VERSION.txt").read_text().strip(),"1.2.2")
   self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=true",self.js)
   self.assertIn("['in',['geometry-type'],['literal',['Point','MultiPoint']]]",self.js)
   self.assertIn("filter:['in',['geometry-type'],['literal',['LineString','MultiLineString']]]",self.js)
