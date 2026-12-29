@@ -1,4 +1,8 @@
-"""Bounded live smoke for Context's four-region global-data sample preflight."""
+"""Bounded live smoke for Context's four-region global-data sample preflight.
+
+This smoke test measures only the configured small sample regions; it never starts
+or approves a full-world acquisition.
+"""
 import json
 import sys
 from pathlib import Path
