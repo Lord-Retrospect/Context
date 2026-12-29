@@ -69,8 +69,8 @@ The official Global Solar Power Tracker page reports a February 2026 dataset rel
 | Solar, wind, hydro, bioenergy, geothermal | OSM | Coverage depends on local mapping and tags. GEM candidate not integrated. |
 | Oil, gas, coal, nuclear facilities | OSM | Coverage depends on local mapping and tags. GEM candidate not integrated. |
 | Pipelines, refineries, substations, LNG terminals, storage facilities | OSM | Actual mapped features only. Status, resource and capacity metadata are frequently absent. No inferred route or facility link is created. |
-| Data centres, IXPs, telecom towers | OSM | Sparse and uneven coverage. PeeringDB is not used; no complete open global source verified. |
-| Submarine fibre cables and landing stations | OSM | Only actual mapped submarine line geometry and explicit landing-station records. Global route coverage is incomplete; no straight-line substitutes are generated. |
+| Data centres | OSM | Sparse and uneven coverage. PeeringDB is not used; no complete open global source verified. |
+| Submarine fibre cables and landing stations | Not integrated in Context 1.1.1 | Removed by user decision because reliable, qualifying access/reuse could not be established. No cable routes or landing points are queried or rendered. |
 
 ## 5. Access, rate limits and operating assumptions
 
@@ -118,7 +118,7 @@ GitHub Actions run `52451265170` executed the live provider smoke test successfu
 | Internet exchanges (Nairobi test box) | 0 |
 | Data centres (Germany test box) | 9 |
 
-The zero counts mean no matching OSM features were returned in those particular test boxes. They do not establish that the assets do not exist or that OSM has no records elsewhere. In particular, submarine-cable routes, landing stations and IXPs remain coverage gaps requiring additional qualifying sources or better-mapped OSM records.
+The zero counts mean no matching OSM features were returned in those particular test boxes. They do not establish that the assets do not exist or that OSM has no records elsewhere. Submarine-cable routes, landing stations and IXPs are not retained in Context 1.1.1 following the user's layer decision.
 
 The OurAirports CSV endpoint also passed. The public-domain feed returned 52 airport records in the London-area test bounding box and included London Heathrow Airport. This validates the current download and parsing path for that test, not global completeness or an independent operational audit of every record.
 
@@ -130,7 +130,7 @@ A later validation run (`52451798507`) could not reach Overpass because the GitH
 ## 8. Outstanding source gaps
 
 1. No qualifying global tail-number registry is integrated. Current lookup is limited to aircraft returned by ADS-B.lol for the current visible map bounds.
-2. No complete open global dataset for submarine cable routes, data centres, IXPs or telecom towers was verified.
+2. No complete open global dataset for data centres was verified; Context retains only independently mapped OSM data-centre records. Submarine cable routes, landing stations, IXPs and telecom towers are removed from 1.1.1.
 3. No global completeness claim can be made for energy infrastructure, seaports or land border crossings from OSM.
 4. GEM and IEA GIS remain candidates pending exact dataset licence, coverage and update-cadence verification.
 5. Provider smoke tests must be read alongside these limitations; a successful request validates endpoint access for that run, not global completeness.

@@ -1,8 +1,8 @@
 # Context 1.1 — correction and implementation register
 
-**Branch:** `context-1.1-dev`  
+**Branch:** `context-1.1.1-dev`  
 **Baseline:** Context 1.0 release `v1.0`, commit `6e665c8bdd101ac531bac97af608b988169f37f1`.  
-**Status:** Automated validation and Windows desktop build/lifecycle checks passed. User acceptance remains pending.
+**Status:** 1.1.1 implementation and validation in progress. No 1.1.1 acceptance or release claim is made.
 
 | ID | Requirement / correction | Implementation and evidence | Verification state |
 |---|---|---|---|
@@ -40,3 +40,7 @@
 ## Release authority
 
 Do not merge to `main`, publish a GitHub Release, deploy or designate a final release without explicit user approval.
+
+## Context 1.1.1 user-approved layer changes
+
+| C11-006 | 1.1.1 communications and ports taxonomy | User approved removal of submarine cables, cable landing stations, IXPs and telecom towers. Comms Infrastructure retains Data Centres only; Ports contains Air, Sea and Land. | Source and test changes committed; automated/browser/provider validation pending. |

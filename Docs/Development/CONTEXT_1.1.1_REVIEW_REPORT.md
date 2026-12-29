@@ -100,12 +100,15 @@ Reduce header height and dead space by placing the requested title elements and 
 - Preserve the user's requested hierarchy and layer order. No transmission lines. No fabricated facilities.
 - Keep free/open data only; document OSM ODbL attribution, feature coverage, rate limits and source gaps.
 
-### C111-12 — Submarine cables and communications data
-- User specifically notes that submarine cables were not successfully integrated in 1.1.
-- The code includes a submarine-cable query path, but the 1.1 user-visible integration/coverage has not been demonstrated. The previous sample checks did not establish meaningful cable coverage.
-- Audit OSM tag coverage, query geometry, cache key, line rendering, map visibility, popup metadata and purple route styling.
-- Verify cable features in known cable corridors and at landing stations. If no valid public records are returned, show a clear coverage gap rather than drawing invented routes.
-- Do not substitute BGP logical connectivity for physical cable routes or infer traffic volumes.
+### C111-12 — Final infrastructure layer decision (user-approved 29 December 2026)
+- Remove submarine cable routes and cable landing stations.
+- Remove Internet Exchange Points.
+- Remove telecom towers/mobile infrastructure.
+- Retain Data Centres only under the renamed **Comms Infrastructure** heading.
+- Rename **Transport Infrastructure** to **Ports**, with exactly three subgroups: **Air** (airports and airfields), **Sea** (seaports and harbours), and **Land** (land border crossings).
+- Retain the approved Energy hierarchy and its existing supported sublayers.
+- Removed layers must not be exposed in controls or acquired by the application. Do not destructively delete cached records that are shared with another supported feature.
+- No synthetic or inferred cable route/landing-point replacement is permitted.
 
 ### C111-13 — Consistent infrastructure marker design and zoom scaling
 
@@ -227,8 +230,8 @@ These were already open or insufficiently validated in the Context 1.1 acceptanc
 2. Map popups staying inside Context rather than navigating to external provider pages.
 3. Browser-profile export/import preserving JSON-compatible settings/cache records; binary exclusions need explicit reporting.
 4. Actual user-visible infrastructure layer discovery and feature loading; static source presence is not enough.
-5. Real submarine cable coverage and route metadata.
-6. Live aircraft availability and full viewport coverage under the no-key provider's request limits.
+5. Correct 1.1.1 infrastructure taxonomy: Comms Infrastructure/Data Centres only; Ports/Air-Sea-Land.
+6. Live on-demand aircraft retrieval, classification filtering, 250 NM single-area query and persistent local request accounting.
 7. Orbital co-location composites for stations and spacecraft.
 8. Actual Windows terminal-window suppression, despite the earlier hosted smoke test being marked passed.
 9. Installer upgrade-in-place and data/profile preservation from 1.1 to 1.1.1.
