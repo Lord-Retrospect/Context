@@ -39,7 +39,7 @@ assert.ok(app.includes("Daily global-data metadata freshness check completed")&&
 assert.ok(app.includes("GLOBAL_INFRASTRUCTURE_LOCAL_ONLY=true")&&app.includes("mode:'local-global-cache-only'"),"Infrastructure viewport acquisition must be disabled.");
 assert.ok(app.includes("https://vtiles.openhistoricalmap.org/maps/ohm_admin/{z}/{x}/{y}")&&app.includes("'source-layer':'boundaries'"),"Empire must use the verified OHM administrative boundary polygon vector tileset.");
 assert.ok(app.includes("start_decdate")&&app.includes("end_decdate")&&app.includes("empireDateFilter"),"Empire boundaries must be filtered by their effective dates.");
-assert.ok(app.includes("https://static-tiles.openhistoricalmap.org/{z}/{x}/{y}.png"),"Empire must enable the modern terrain reference overlay.");
+assert.ok(app.includes("https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png"),"Empire must enable the modern terrain reference overlay.");
 assert.ok(empire.includes("https://overpass-api.openhistoricalmap.org/api/interpreter")&&empire.includes("https://www.wikidata.org/wiki/Special:EntityData/"),"Empire details must use public OHM and Wikidata endpoints.");
 assert.ok(empire.includes('"P36"')&&empire.includes('"P35"')&&empire.includes('"P122"')&&empire.includes('"P150"')&&empire.includes('"P94"'),"Empire metadata must support capital, ruler, government, subordinate territories and coat of arms.");
 assert.ok(empire.includes("license_eligible")&&empire.includes("non.?commercial"),"Feature-specific non-commercial licences must suppress heraldry reuse.");
