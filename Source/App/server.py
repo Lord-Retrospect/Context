@@ -61,10 +61,7 @@ CACHE_LOCK = threading.RLock()
 CELESTRAK_FAILURE_COOLDOWN_SECONDS = 300
 CELESTRAK_FAILURES: dict[str, tuple[float, str]] = {}
 AIRCRAFT_PROVIDER_LOCK = threading.Lock()
-AIRCRAFT_PROVIDER_COOLDOWN_UNTIL = 0.0
-AIRCRAFT_PROVIDER_DAILY_BUCKET = int(time.time() // 86400)
-AIRCRAFT_PROVIDER_DAILY_REQUESTS = 0
-AIRCRAFT_PROVIDER_DAILY_LIMIT = 450
+AIRCRAFT_PROVIDER_ROLLING_24H_LIMIT = 400
 DB_PATH = DATA_DIR / "context.sqlite3"
 LOG_PATH = DATA_DIR / "context-server.log"
 LOG_LOCK = threading.Lock()
@@ -769,26 +766,60 @@ def _normalize_aircraft(rows: list[dict[str, Any]], source: str) -> list[dict[st
     return items
 
 
-def fetch_adsb_lol_json(url: str, timeout: int = 25) -> Any:
-    global AIRCRAFT_PROVIDER_COOLDOWN_UNTIL, AIRCRAFT_PROVIDER_DAILY_BUCKET, AIRCRAFT_PROVIDER_DAILY_REQUESTS
+def reserve_adsb_provider_request(url: str) -> dict[str, Any]:
     now = time.time()
-    bucket = int(now // 86400)
     with AIRCRAFT_PROVIDER_LOCK:
-        if now < AIRCRAFT_PROVIDER_COOLDOWN_UNTIL:
-            wait = max(1, int(AIRCRAFT_PROVIDER_COOLDOWN_UNTIL - now))
-            raise RuntimeError(f"ADS-B.lol is in provider cooldown for approximately {wait} seconds after a rate-limit response.")
-        if bucket != AIRCRAFT_PROVIDER_DAILY_BUCKET:
-            AIRCRAFT_PROVIDER_DAILY_BUCKET = bucket
-            AIRCRAFT_PROVIDER_DAILY_REQUESTS = 0
-        if AIRCRAFT_PROVIDER_DAILY_REQUESTS >= AIRCRAFT_PROVIDER_DAILY_LIMIT:
-            raise RuntimeError("Context server daily safety budget for ADS-B.lol requests has been reached.")
-        AIRCRAFT_PROVIDER_DAILY_REQUESTS += 1
+        with sqlite3.connect(DB_PATH, timeout=15) as conn:
+            conn.execute("""CREATE TABLE IF NOT EXISTS aircraft_provider_requests (
+                request_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                requested_at REAL NOT NULL,
+                endpoint TEXT NOT NULL
+            )""")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_aircraft_provider_requests_time ON aircraft_provider_requests(requested_at)")
+            conn.execute("""CREATE TABLE IF NOT EXISTS aircraft_provider_state (
+                id INTEGER PRIMARY KEY CHECK(id=1),
+                cooldown_until REAL NOT NULL DEFAULT 0
+            )""")
+            conn.execute("INSERT OR IGNORE INTO aircraft_provider_state(id,cooldown_until) VALUES(1,0)")
+            conn.execute("BEGIN IMMEDIATE")
+            cooldown_row = conn.execute("SELECT cooldown_until FROM aircraft_provider_state WHERE id=1").fetchone()
+            cooldown_until = float(cooldown_row[0] or 0) if cooldown_row else 0.0
+            if now < cooldown_until:
+                wait = max(1, int(cooldown_until - now))
+                conn.rollback()
+                raise RuntimeError(f"ADS-B.lol is in provider cooldown for approximately {wait} seconds after a rate-limit response.")
+            conn.execute("DELETE FROM aircraft_provider_requests WHERE requested_at <= ?", (now - 86400,))
+            count, oldest = conn.execute("SELECT COUNT(*), MIN(requested_at) FROM aircraft_provider_requests WHERE requested_at > ?", (now - 86400,)).fetchone()
+            if int(count or 0) >= AIRCRAFT_PROVIDER_ROLLING_24H_LIMIT:
+                wait = max(1, int(float(oldest or now) + 86400 - now))
+                conn.rollback()
+                raise RuntimeError(f"Context server rolling 24-hour ADS-B.lol safety budget ({AIRCRAFT_PROVIDER_ROLLING_24H_LIMIT}) has been reached; next request credit in approximately {wait} seconds.")
+            conn.execute("INSERT INTO aircraft_provider_requests(requested_at,endpoint) VALUES(?,?)", (now, url))
+            conn.commit()
+            return {"used": int(count or 0) + 1, "remaining": max(0, AIRCRAFT_PROVIDER_ROLLING_24H_LIMIT - int(count or 0) - 1),
+                    "next_credit_at": float(oldest) + 86400 if oldest else now + 86400}
+
+
+def set_adsb_provider_cooldown(delay: int) -> None:
+    until = time.time() + max(1, int(delay))
+    with AIRCRAFT_PROVIDER_LOCK:
+        with sqlite3.connect(DB_PATH, timeout=15) as conn:
+            conn.execute("""CREATE TABLE IF NOT EXISTS aircraft_provider_state (
+                id INTEGER PRIMARY KEY CHECK(id=1),
+                cooldown_until REAL NOT NULL DEFAULT 0
+            )""")
+            conn.execute("INSERT OR IGNORE INTO aircraft_provider_state(id,cooldown_until) VALUES(1,0)")
+            conn.execute("UPDATE aircraft_provider_state SET cooldown_until=MAX(cooldown_until,?) WHERE id=1", (until,))
+
+
+def fetch_adsb_lol_json(url: str, timeout: int = 25) -> Any:
+    reserve_adsb_provider_request(url)
     try:
         return fetch_json(url, timeout=timeout)
     except Exception as exc:
         message = str(exc)
         if "HTTP 429" in message:
-            match = re.search(r"Retry-After:\s*([^; ]+)", message, re.IGNORECASE)
+            match = re.search(r"Retry-After:\\s*([^; ]+)", message, re.IGNORECASE)
             delay = 300
             if match:
                 value = match.group(1)
@@ -799,8 +830,7 @@ def fetch_adsb_lol_json(url: str, timeout: int = 25) -> Any:
                         delay = max(1, int((parsedate_to_datetime(value).timestamp() - time.time())))
                     except Exception:
                         delay = 300
-            with AIRCRAFT_PROVIDER_LOCK:
-                AIRCRAFT_PROVIDER_COOLDOWN_UNTIL = max(AIRCRAFT_PROVIDER_COOLDOWN_UNTIL, time.time() + delay)
+            set_adsb_provider_cooldown(delay)
         raise
 
 
