@@ -107,9 +107,9 @@ fn health_check(port: u16) -> bool {
         return false;
     }
     response.contains("\"app\": \"Context\"")
-        && response.contains("\"version\": \"1.1\"")
+        && response.contains("\"version\": \"1.1.1\"")
         || response.contains("\"app\":\"Context\"")
-            && response.contains("\"version\":\"1.1\"")
+            && response.contains("\"version\":\"1.1.1\"")
 }
 
 fn wait_for_health(port: u16, timeout: Duration) -> bool {
@@ -347,6 +347,7 @@ fn main() {
             let close_child = child_slot.clone();
             let close_shutdown = shutting_down.clone();
             let close_token = token.clone();
+            let close_app = app.handle().clone();
             window.on_window_event(move |event| {
                 if matches!(event, WindowEvent::CloseRequested { .. }) {
                     close_shutdown.store(true, Ordering::SeqCst);
@@ -357,6 +358,7 @@ fn main() {
                             let _ = child.kill();
                         }
                     }
+                    close_app.exit(0);
                 }
             });
 
