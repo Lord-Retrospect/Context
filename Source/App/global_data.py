@@ -117,9 +117,9 @@ def initialize_global_cache(data_dir: Path | None = None) -> dict[str, Any]:
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
         )""")
-        db.execute("INSERT OR REPLACE INTO global_cache_meta(key,value) VALUES('schema_version','1')")
+        db.execute("INSERT OR REPLACE INTO global_cache_meta(key,value) VALUES('schema_version','2')")
         db.commit()
-    return {"database_path": str(path), "database_bytes": path.stat().st_size if path.exists() else 0, "schema_version": 1, "spatial_index": spatial_index, "download_started": False}
+    return {"database_path": str(path), "database_bytes": path.stat().st_size if path.exists() else 0, "schema_version": 2, "spatial_index": spatial_index, "download_started": False}
 
 def _geometry_bounds(geometry: dict[str, Any]) -> tuple[float, float, float, float] | None:
     points: list[tuple[float, float]] = []
