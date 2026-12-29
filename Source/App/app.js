@@ -1740,6 +1740,7 @@ async function loadSpaceportLogos(popup,properties){
     const label=document.createElement('span');label.textContent=(key==='owner'?'Controlling entity: ':'Operating entity: ')+(item.entity_name||item.qid);
     block.append(img,label);
     if(item.commons_url){const source=document.createElement('a');source.href=item.commons_url;source.target='_blank';source.rel='noopener noreferrer';source.textContent='Image source';block.append(source);}
+    if(item.attribution){const credit=document.createElement('small');credit.textContent='Credit: '+item.attribution;block.append(credit);}
     if(item.license){const licence=document.createElement('small');licence.textContent='Licence: '+item.license;block.append(licence);}
     if(item.license_url){const terms=document.createElement('a');terms.href=item.license_url;terms.target='_blank';terms.rel='noopener noreferrer';terms.textContent='Licence terms';block.append(terms);}
    }else{
