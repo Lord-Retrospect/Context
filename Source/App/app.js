@@ -2518,6 +2518,7 @@ function renderGlobalDataPreflight(result){
  set('global-data-final-size',result.final_database_bytes===null?'Not measured':globalDataBytesLabel(result.final_database_bytes));
  set('global-data-local-db-size',globalDataBytesLabel(result.local_global_database_bytes));
  set('global-data-local-records',result.local_global_record_count===undefined?'—':fmt(result.local_global_record_count));
+ set('global-data-local-index',result.local_global_spatial_index||'—');
  set('global-data-preflight-note',result.size_estimate_note||'No byte estimate is available.');
  const status=result.status==='not_run'?'Preflight not run':result.status==='unavailable'?'Source metadata unavailable':result.status==='partial'?'Partial tag metadata returned':result.status==='measured'?'Tag metadata queried':'Preflight status unavailable';
  const freshness=result.source_freshness?' · Taginfo data through '+result.source_freshness:'';
@@ -2525,7 +2526,7 @@ function renderGlobalDataPreflight(result){
 }
 async function initGlobalDataPreflight(){
  const button=$('global-data-preflight-run');if(!button)return;
- try{const initial=await getJSON('/api/global-data/status');const initialReport=initial.preflight||{status:'not_run',matched_object_count_lower_bound:null,matched_object_count_upper_bound:null,download_size_bytes:null,temporary_processing_bytes:null,final_database_bytes:null};initialReport.local_global_database_bytes=initial.cache?.database_bytes??0;initialReport.local_global_record_count=initial.cache?.record_count??0;renderGlobalDataPreflight(initialReport);}catch(error){console.warn('Global-data preflight status unavailable:',error);}
+ try{const initial=await getJSON('/api/global-data/status');const initialReport=initial.preflight||{status:'not_run',matched_object_count_lower_bound:null,matched_object_count_upper_bound:null,download_size_bytes:null,temporary_processing_bytes:null,final_database_bytes:null};initialReport.local_global_database_bytes=initial.cache?.database_bytes??0;initialReport.local_global_record_count=initial.cache?.record_count??0;initialReport.local_global_spatial_index=initial.cache?.spatial_index||'—';renderGlobalDataPreflight(initialReport);}catch(error){console.warn('Global-data preflight status unavailable:',error);}
  button.addEventListener('click',async()=>{
   button.disabled=true;button.textContent='CHECKING SOURCES…';
   const status=$('global-data-preflight-status');if(status)status.textContent='Querying bounded Taginfo metadata. No geometry or bulk data is being downloaded.';
