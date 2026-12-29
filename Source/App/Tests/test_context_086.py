@@ -22,7 +22,7 @@ class Context086AcceptanceTests(unittest.TestCase):
         self.assertIn("Context 1.1 OSINT", self.start)
 
     def test_global_activity_default_is_dominant_and_preserves_custom_layout(self):
-        self.assertIn("<h2>Global Activity</h2>", self.html)
+        self.assertIn("<h2>Global Activity Map</h2>", self.html)
         self.assertIn("function defaultDashboardSpans(){return {map:7,'map-controls':5", self.js)
         self.assertIn("function applyDashboardLayout()", self.js)
         apply = self.js[self.js.index("function applyDashboardLayout()"):self.js.index("function saveDashboardLayout()")]
@@ -56,7 +56,7 @@ class Context086AcceptanceTests(unittest.TestCase):
         self.assertIn("const fallback=ensureFallbackMapIcon(color),id=approvedIconId(kind)", self.js)
         self.assertIn('"id":"aircraft-military"', self.js)
         self.assertIn('"icon":"ctx-approved-military"', self.js)
-        self.assertIn("['cargo','Transport']", self.js)
+        self.assertIn("['cargo','Cargo / Transport']", self.js)
         self.assertIn("Other / Special Mission", self.js)
         self.assertIn("return'aircraftMilitaryOther';", self.js)
 
