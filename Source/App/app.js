@@ -1271,14 +1271,22 @@ function renderSyncLayerBreakdown(stats){
  rows.map(([key,v])=>'<tr><td>'+escapeHTML(LAYER_LABELS[key]||key)+'</td><td>'+bytesMB(v.cachedBytes)+'</td><td>'+bytesMB(v.upstreamBytes)+'</td><td>'+bytesMB(v.declaredBytes)+'</td><td>'+bytesMB(v.geojsonBytes)+'</td><td>'+fmt(v.features)+'</td><td>'+fmt(v.done)+'/'+fmt(v.queued)+'</td><td>'+escapeHTML((v.provider||'Measuring')+(v.split?' · '+v.split+' split':'')+(v.failed?' · '+v.failed+' failed':''))+'</td></tr>').join('')+
  '</tbody></table><div class="small-status">Downloaded = measured upstream response bytes fetched in this run. Processed = serialized GeoJSON bytes. Cached = serialized cache payload estimate.</div>';
 }
+let globalCacheStatusSnapshot=null,globalCacheStatusFetchedAt=0,globalCacheStatusPending=null;
+async function readGlobalCacheStatus(){
+ if(globalCacheStatusSnapshot&&Date.now()-globalCacheStatusFetchedAt<30000)return globalCacheStatusSnapshot;
+ if(globalCacheStatusPending)return globalCacheStatusPending;
+ globalCacheStatusPending=(async()=>{try{globalCacheStatusSnapshot=await getJSON('/api/global-data/status');globalCacheStatusFetchedAt=Date.now();return globalCacheStatusSnapshot;}catch(error){console.warn('Global SQLite cache status unavailable:',error);return null;}finally{globalCacheStatusPending=null;}})();
+ return globalCacheStatusPending;
+}
 async function updateCacheStatus(){
+ const globalStatus=await readGlobalCacheStatus(),globalRecordCount=Number(globalStatus?.record_count)||0,globalDbBytes=Number(globalStatus?.database_bytes)||0,globalByLayer=globalStatus?.records_by_layer||{};
  const records=await cacheAll(),infra=records.filter(x=>String(x.key||'').startsWith('infra:')&&x.value?.geojson),tiles=records.filter(x=>String(x.key||'').startsWith('maptile:')&&x.value?.bytes);
  const featureCount=infra.reduce((n,x)=>n+(x.value.geojson.features?.length||0),0);
  const infraBytes=infra.reduce((n,x)=>n+(Number(x.value.cache_bytes)||new TextEncoder().encode(JSON.stringify(x.value.geojson)).length),0);
- const tileBytes=tiles.reduce((n,x)=>n+(x.value.byteLength||x.value.bytes?.byteLength||0),0),totalBytes=infraBytes+tileBytes;
+ const tileBytes=tiles.reduce((n,x)=>n+(x.value.byteLength||x.value.bytes?.byteLength||0),0),totalBytes=infraBytes+tileBytes+globalDbBytes;
  const visibleTiles=infrastructureTilesForViewport(),tileKeys=new Set(visibleTiles.map(t=>t.key)),failed=safeParse('context.cacheSyncFailedTasks',[]);
- const a=$('cache-infra-status');if(a)a.textContent=infra.length?infra.length+' cached geographic tile/layer sets':'No cached infrastructure tiles yet';
- const b=$('cache-record-count');if(b)b.textContent=infra.length+' sets · '+fmt(featureCount)+' features';
+ const a=$('cache-infra-status');if(a)a.textContent=(infra.length?infra.length+' cached geographic tile/layer sets':'No cached infrastructure tiles yet')+' · Global SQLite '+fmt(globalRecordCount)+' records';
+ const b=$('cache-record-count');if(b)b.textContent=infra.length+' browser sets · '+fmt(featureCount)+' browser features · '+fmt(globalRecordCount)+' SQLite records';
  const c=$('cache-last-sync');if(c){const saved=Number(LOCAL.getItem('context.cacheLastSync')||0);c.textContent=saved?new Date(saved).toLocaleString():'Not yet synced';}
  const perLayer={},coverage={};
  for(const row of infra){
@@ -1292,19 +1300,23 @@ async function updateCacheStatus(){
  }
  renderCacheLayerBreakdown(perLayer);
  const d=$('cache-detail');if(d){
-  const label=Object.entries(perLayer).map(([k,v])=>(LAYER_LABELS[k]||k)+': '+fmt(v.features)+' features · '+bytesMB(v.cacheBytes)+' cached').join(' · ');
+  const label=Object.entries(perLayer).map(([k,v])=>(LAYER_LABELS[k]||k)+': '+fmt(v.features)+' browser-cache features · '+bytesMB(v.cacheBytes)).join(' · ');
+  const sqliteLabel=Object.entries(globalByLayer).map(([k,n])=>(LAYER_LABELS[k]||k)+': '+fmt(n)+' SQLite').join(' · ');
   const viewport=visibleTiles.length?Object.entries(coverage).map(([k,set])=>(LAYER_LABELS[k]||k)+' '+set.size+'/'+visibleTiles.length+' visible tiles').join(' · '):'Map viewport unavailable';
   const eventCounts='Events: '+Object.entries(state.feeds).map(([k,v])=>(LAYER_LABELS[k]||k)+' '+v.length).join(' · ');
-  d.textContent=(infra.length?infra.length+' infrastructure tile/layer sets · '+fmt(featureCount)+' stored features · '+label+'.':'No infrastructure has been stored yet.')+' Visible-map coverage: '+(viewport||'0 cached tiles for the current view')+'. '+tiles.length+' cached imagery/elevation tiles ('+bytesMB(tileBytes)+'). '+eventCounts+'.';
+  d.textContent=(infra.length?infra.length+' browser infrastructure tile/layer sets · '+fmt(featureCount)+' browser features · '+label+'.':'No browser infrastructure tile records are stored.')+' Global SQLite: '+fmt(globalRecordCount)+' records ('+(sqliteLabel||'no layer records')+') · '+bytesMB(globalDbBytes)+' database file. '+(globalStatus?.bulk_download_started?'Global acquisition has been recorded as started.':'No global bulk acquisition has been started.')+' Visible-map browser-cache coverage: '+(viewport||'0 cached tiles for the current view')+'. '+tiles.length+' cached imagery/elevation tiles ('+bytesMB(tileBytes)+'). '+eventCounts+'.';
  }
  const set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
- set('cache-size-total',bytesMB(totalBytes)+' measured cache payload');
- set('cache-size-infra',bytesMB(infraBytes)+' · '+infra.length+' tile/layer sets · '+fmt(featureCount)+' features');
+ set('cache-size-total',bytesMB(totalBytes)+' measured browser + SQLite cache payload');
+ set('cache-size-infra',bytesMB(infraBytes+globalDbBytes)+' · '+infra.length+' browser sets · '+fmt(featureCount)+' browser features · '+fmt(globalRecordCount)+' SQLite records');
  const uniqueInfraTiles=new Set(infra.map(x=>String(x.key).split(':').slice(2).join(':'))).size;set('cache-size-tiles',uniqueInfraTiles+' infrastructure tiles · '+tiles.length+' raster overlay tiles');
- set('cache-feature-categories',Object.entries(perLayer).map(([k,v])=>(LAYER_LABELS[k]||k)+': '+fmt(v.features)).join(' · ')||'No cached features yet');
+ const categoryCounts={...Object.fromEntries(Object.entries(perLayer).map(([k,v])=>[k,v.features]))};
+ for(const [key,count] of Object.entries(globalByLayer))categoryCounts[key]=(categoryCounts[key]||0)+Number(count||0);
+ set('cache-feature-categories',Object.entries(categoryCounts).map(([k,v])=>(LAYER_LABELS[k]||k)+': '+fmt(v)).join(' · ')||'No cached features yet');
  const datasetStorage={};
  for(const row of infra){const key=String(row.key).split(':')[1]||'other';datasetStorage[key]=(datasetStorage[key]||0)+(Number(row.value.cache_bytes)||new TextEncoder().encode(JSON.stringify(row.value.geojson)).length);}
  for(const row of tiles){const key=row.value.provider||'overlay';datasetStorage[key]=(datasetStorage[key]||0)+(row.value.byteLength||row.value.bytes?.byteLength||0);}
+ for(const [key,count] of Object.entries(globalByLayer))if(Number(count)>0)datasetStorage[key]=(datasetStorage[key]||0)+globalDbBytes*(Number(count)/Math.max(1,globalRecordCount));
  set('cache-storage-by-dataset',Object.entries(datasetStorage).map(([k,n])=>(LAYER_LABELS[k]||MAP_TILE_CACHE_POLICY[k]?.label||k)+': '+bytesMB(n)).join(' · ')||'No geographic cache records yet');
  set('cache-size-overlays',bytesMB(tileBytes)+' · '+tiles.length+' imagery / terrain tiles');
  set('cache-last-sync-data',LOCAL.getItem('context.cacheLastSync')?new Date(Number(LOCAL.getItem('context.cacheLastSync'))).toLocaleString():'Not yet synced');
