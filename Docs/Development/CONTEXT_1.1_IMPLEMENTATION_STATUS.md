@@ -28,7 +28,7 @@
 
 ## Automated validation evidence
 
-**Linux/browser validation:** workflow run `52451798507`, conclusion success, source branch head `c6ef401d0b556d952f7933c689c9f72757427391`.
+**Linux/browser validation:** latest workflow run `52453610860`, conclusion success, source branch commit `b14836a67cacb81e7654b7dd8f4414086ec4aa45`.
 
 - Python syntax compilation: passed.
 - JavaScript syntax validation: passed.
@@ -36,10 +36,10 @@
 - Node classification, infrastructure, clustering, desktop and UI regression tests: passed.
 - Chromium browser acceptance: passed.
 - Microsoft Edge browser acceptance: passed.
-- Live OSM provider smoke test in this run: Overpass unavailable because the hosted runner reported `[Errno 101] Network is unreachable`; OurAirports remained live and returned 52 records including Heathrow.
+- Live OSM provider smoke test in this run: Overpass HTTP 200 in 1.40 seconds, 266 elements in the selected sample boxes; OurAirports live, 52 records including Heathrow. An earlier run `52451798507` had a transient hosted-runner network failure; the later run recovered.
 - Package: 139 files, 6,977,692 bytes; ZIP integrity passed.
-- Package SHA-256: `5eac2cb36ef32fd2b143a94e8beb4db8c0bf88f3d0e6544a497bee86b4f96526`.
-- Validation artifact: `18115229998`, `Context-1.1-validation-153`.
+- Package SHA-256: `8cf229113612eb3980a20cc6de65611515deda2292486691eea124994d7c39b9`.
+- Validation artifact: `18117495082`, `Context-1.1-validation-163`.
 
 **Earlier live-provider evidence:** run `52451265170` returned Overpass HTTP 200 with 266 elements in representative test areas; OurAirports returned 52 public-domain records. Run `52451699367` also recorded a successful live-provider step. Live availability is intermittent and geographic coverage is incomplete; the latest run's network failure is not represented as a provider success.
 
