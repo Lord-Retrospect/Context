@@ -31,7 +31,7 @@ class EmpireDataTests(unittest.TestCase):
                         "P36": [claim("Q10", 1800, 1900), claim("Q11", 1901, 2000)],
                         "P35": [claim("Q20", 1900, 1995), claim("Q21", 1996, 2000)],
                         "P122": [claim("Q30", 1800, 2000)],
-                        "P150": [claim("Q40")],
+                        "P150": [claim("Q40", 1800, 2000)],
                         "P94": [{"mainsnak": {"datavalue": {"value": "Example coat.svg"}}, "qualifiers": {"P580": [{"datavalue": {"value": {"time": "+1800-01-01T00:00:00Z"}}}], "P582": [{"datavalue": {"value": {"time": "+2000-01-01T00:00:00Z"}}}]}}],
                     },
                     "sitelinks": {"enwiki": {"title": "Example Empire"}},
