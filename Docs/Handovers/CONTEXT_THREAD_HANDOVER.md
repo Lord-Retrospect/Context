@@ -19,13 +19,13 @@ Do not include or start a large global data download. The 1.2 candidate includes
 - Infrastructure map reads from local cache only; in-memory features are bounded to the current viewport while persisted browser/global cache records are preserved.
 - Daily Taginfo metadata refresh plus manual four-region geometry sampling; UI displays low-confidence high-overlap/no-overlap payload, DB and required-free-disk scenarios. Actual compressed global download size remains unknown.
 - Expanded OSM tag selectors and relation/closed-way geometry handling.
-- Empire map/timeline with OHM dated admin-level-2 boundary polygons, terrain reference overlay, date-qualified Wikidata facts and feature licence gate.
+- Empire map/timeline with OHM dated empire/union admin_level=1 and explicit imperial/subordinate border_type filters, terrain reference overlay, date-qualified Wikidata facts, Commons-verified P94 heraldry and attributed Wikipedia summaries.
 - Spaceport capability popup and Wikidata P154/Commons licence-verified entity logo resolver; verified logo can replace neutral marker.
 - Windows workflow extension for installer and portable browser ZIP.
 
 ## Known incomplete work
 1. Validate live Taginfo and OpenHistoricalMap/Overpass sources; verify CORS, imagery and Commons logo marker rendering.
-2. Empire map currently displays date-filtered admin-level-2 polygons, not only empires. Add reliable empire classification and verify historical coverage.
+2. Verify the implemented OHM admin_level=1/border_type Empire classification against live historical records; coverage is incomplete, and heraldry pattern is currently applied to the selected boundary only.
 3. Validate the implemented cluster changes: single-category outline colour, centred icon, mixed-category grid, event man-made group inclusion, orbital category handling, selection/zoom behaviour.
 4. Revalidate aircraft query restrictions, request budget persistence, loading/progress and provider response.
 5. Run Python, Node, browser, live-provider and Windows installer/portable workflows; inspect logs and artefacts.
