@@ -11,9 +11,10 @@
 ## Context 1.2 progress
 - User approved 1.2 development on 29 December 2026 and explicitly stated that a completed build must not include or imply approval for a large download.
 - Persistent SQLite global-cache schema, source sync/acquisition state tables, RTree spatial index with B-tree fallback, transactional upsert and local bounding-box read endpoint have been added.
-- Infrastructure viewport requests are routed to local cache reads in 1.2 local-only mode. Existing browser cache features are merged, not destructively replaced.
-- Metadata-only Taginfo preflight reports tag-count bounds, available disk, current database size/record count and spatial-index type. Actual download/temp/final database byte estimates remain unknown.
-- Daily automatic check is metadata-only; it does not fetch feature geometry or start bulk acquisition.
+- Infrastructure viewport requests are routed to local cache reads in 1.2 local-only mode. In-memory features are bounded to the current viewport; persisted cache records are not deleted.
+- Daily preflight reports Taginfo per-tag counts, available disk and local cache/index status. Manual preflight additionally measures four small regional samples and produces explicitly low-confidence high-overlap/no-overlap payload, database and free-disk scenarios.
+- The sample payload is uncompressed Overpass JSON, not the eventual compressed global extract; tag counts overlap and are not unique asset counts. Actual global download size and completeness remain unverified.
+- Daily automatic refresh is Taginfo metadata-only and reuses the last sample calibration; it does not repeat geometry sampling or start bulk acquisition. The global acquisition endpoint remains fail-closed.
 - Map Controls hierarchy and infrastructure tag/geometry improvements have been implemented in source.
 - Empire workspace uses dated OpenHistoricalMap administrative boundary polygons, modern terrain reference tiles and date-qualified Wikidata facts. The current layer is admin-level-2 boundaries, not yet an empire-only classification.
 - Spaceport details and Commons licence-verified owner/operator logo resolution are implemented in source; live image/CORS and marker behaviour still require browser validation.
