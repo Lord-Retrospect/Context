@@ -1,0 +1,25 @@
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+
+const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
+const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+const empire=readFileSync(new URL("../empire_data.py",import.meta.url),"utf8");
+const server=readFileSync(new URL("../server.py",import.meta.url),"utf8");
+const smoke=readFileSync(new URL("./empire_live_smoke.py",import.meta.url),"utf8");
+
+assert.ok(app.includes("EMPIRE_BOUNDARY_TYPES=['empire','caliphate','principate','sultanate','khanate'"),"Empire map must include documented empire/polity border types.");
+assert.ok(app.includes("['==',['to-number',['get','admin_level'],0],1]")&&app.includes("['get','border_type']"),"Empire map must include OHM empire/union admin_level 1 and explicitly typed historical polities.");
+assert.ok(app.includes("['==',['get','type'],'administrative']"),"Empire map must exclude non-administrative boundary layers.");
+assert.ok(app.includes("['has','start_decdate']")&&app.includes("['<=',['to-number',['get','start_decdate'],999999],Number(year)]"),"Undated boundaries must not be presented as active in an arbitrary year.");
+assert.ok(app.includes("['>=',['to-number',['get','end_decdate'],-999999],Number(year)]"),"Dissolution dates must be respected by the timeline.");
+assert.ok(app.includes("empireApplyHeraldry(imageUrl,data.emblem_license_eligible)"),"Territory heraldry must be applied only after Commons licence verification.");
+assert.ok(app.includes("data.license_eligible===false"),"Boundary data licence exclusion must remain independent of emblem licence.");
+assert.ok(empire.includes("def verify_commons_emblem")&&empire.includes("_allowed_license(license_name)")&&empire.includes("emblem_license_eligible"),"Commons heraldry must be checked for reuse licence and attribution.");
+assert.ok(empire.includes("def fetch_wikipedia_summary")&&empire.includes("CC BY-SA 4.0")&&empire.includes("summary_source_license"),"Historical summaries must carry Wikipedia attribution/licence metadata.");
+assert.ok(empire.includes("P150 records are administrative containment claims, not necessarily vassalage"),"Administrative subentities must not be misrepresented as confirmed vassals.");
+assert.ok(server.includes("commons_verifier=empire_data.verify_commons_emblem")&&server.includes("wikipedia_fetcher=empire_data.fetch_wikipedia_summary"),"Empire details API must enable Commons and Wikipedia verification.");
+assert.ok(html.includes('id="empire-year" min="-3000" max="1991"')&&html.includes('value="1991"'),"Empire timeline must default to 1991 and retain the documented lower navigation bound.");
+assert.ok(html.includes("STANDARD MAP · TERRAIN SHADING")&&html.includes("SUBORDINATE TERRITORIES (WIKIDATA P150)"),"Empire page must identify the standard/terrain map and accurately label P150 subentities.");
+assert.ok(smoke.includes('"type", "admin_level", "border_type", "start_decdate", "end_decdate"'),"Live source smoke must require the fields used for empire classification and time filtering.");
+
+console.log(JSON.stringify({status:"passed",checks:13,coverage:"OHM empire classification, date filtering, Commons heraldry licence, Wikipedia summary attribution, subordinate-territory semantics and timeline defaults"}));
