@@ -9,6 +9,8 @@ const navKeys=['data-view="overview"','data-view="research"','data-view="commodi
 const navPositions=navKeys.map(key=>html.indexOf(key));
 assert.ok(navPositions.every((value,index)=>value>=0&&(index===0||value>navPositions[index-1])),"Primary navigation must preserve the established Context page order.");
 assert.ok(html.includes('<h2>Global Activity Map</h2>'),"The primary map must be labelled Global Activity Map.");
+assert.ok(html.includes("<h2>Data Synchronization</h2>")&&html.includes("<h2>Map Controls</h2>"),"Synchronization and map-control headings must use the approved title case.");
+assert.ok(html.includes("<h2>Non-Terrestrial Asset Finder</h2>")&&html.includes("<h2>Weather Search</h2>"),"Asset Finder and Weather Search headings must use the approved singular/title case.");
 assert.ok(css.includes(".map-stage-large{height:80vh;min-height:520px;max-height:none"),"The default map workspace must occupy at least 80 percent of viewport height.");
 assert.ok(html.includes('<option value="liberty">Standard</option>'),"Standard must be the default map style.");
 assert.ok(html.includes('<option value="default">Flat</option>'),"Flat must be the default map orientation.");

@@ -1324,7 +1324,7 @@ INFRA_LAYER_TAGS = {
     "pipelines": ('way', '"man_made"="pipeline"'), "oil-facilities": ('nwr', '"industrial"~"^(oil|petroleum|gas)$"'),
     "fuel-stations": ('nwr', '"amenity"="fuel"'),
     # Deferred infrastructure taxonomy retained for future reactivation.
-    "ports-airports": ('nwr', '"aeroway"~"^(aerodrome|heliport|airstrip)$"'),
+    "ports-airports": ('nwr', '"aeroway"~"^(aerodrome|airfield|heliport|helipad|airstrip)$"'),
     "ports-seaports": ('nwr', '"landuse"="port"'), "ports-border-crossings": ('nwr', '"barrier"="border_control"'),
     "energy-wind": ('nwr', '"generator:source"="wind"'), "energy-solar": ('nwr', '"generator:source"="solar"'),
     "energy-hydro": ('nwr', '"generator:source"="hydro"'), "energy-bioenergy": ('nwr', '"generator:source"~"^(biomass|biogas)$"'),

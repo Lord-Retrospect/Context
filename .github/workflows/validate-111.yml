@@ -89,6 +89,11 @@ jobs:
         continue-on-error: true
         working-directory: Source/App
         run: python Tests/infrastructure_live_smoke.py
+      - name: Live ADS-B.lol aircraft API smoke test
+        id: adsb_live
+        continue-on-error: true
+        working-directory: Source/App
+        run: python Tests/aircraft_live_smoke.py
 
       - name: Verify and package Context 1.1.1 candidate
         shell: bash
@@ -127,6 +132,7 @@ jobs:
             echo "- ZIP SHA-256: ${ZIP_SHA}"
             echo "- Linux unit, syntax, Node and browser checks: passed (this step runs only after their success)."
             echo "- Live OSM provider smoke test outcome: ${{ steps.live_provider.outcome }}."
+            echo "- Live ADS-B.lol aircraft smoke test outcome: ${{ steps.adsb_live.outcome }}."
             echo "- User acceptance: pending."
             echo "- Release approval: not granted; this is a development validation candidate."
             echo
