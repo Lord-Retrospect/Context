@@ -102,7 +102,9 @@
 - Non-commercial, no-derivatives, proprietary, unlicensed and otherwise unverified images are excluded. Neutral map marker remains.
 - Popup displays author/credit and licence text. It does not create external provider navigation links.
 - Commons metadata is partly stored as free text/HTML, so the parser is defensive and requires live validation. A file's metadata may be missing or incomplete.
-- The Empire resolver uses Wikidata historical claims only when time qualifiers match the selected year for capital, head of state, government and coat of arms. Undated subordinate-entity claims are labelled as such and are not automatically described as vassals.
+- The Empire map uses OHM administrative boundary polygons with a recorded start date, selecting `admin_level=1` (documented empire/union tier) and explicit imperial/subordinate `border_type` values such as `empire`, `caliphate`, `viceroyalty`, `colony` and `protectorate`. Missing end dates remain uncertain and are labelled in the UI.
+- The Empire resolver uses Wikidata historical claims only when time qualifiers match the selected year for capital, head of state, government and coat of arms. P94 heraldry is displayed only after Commons licence/attribution verification; unverified images are withheld. The heraldry pattern is currently applied to the selected boundary; other visible boundaries retain neutral shading.
+- The linked Wikipedia lead extract is labelled CC BY-SA 4.0 with Wikipedia-contributor attribution. Wikidata P150 results are described as administrative subentities, not confirmed vassals.
 - Public endpoints are used without a paid API key. Availability, request throttling and provider terms still apply; no unlimited quota is assumed.
 
 ## 7. Source approval status
