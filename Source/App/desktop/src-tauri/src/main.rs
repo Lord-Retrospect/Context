@@ -160,7 +160,7 @@ fn show_startup_error(message: &str) {
         return;
     }
     let _ = rfd::MessageDialog::new()
-        .set_title("Context 1.1 could not start")
+        .set_title("Context 1.1.1 could not start")
         .set_description(message)
         .set_level(rfd::MessageLevel::Error)
         .set_buttons(rfd::MessageButtons::Ok)
@@ -191,7 +191,7 @@ fn main() {
             for required in ["index.html", "app.js", "server.py", "VERSION.txt"] {
                 if !app_dir.join(required).is_file() {
                     let message = format!(
-                        "The packaged application resource is missing '{}'.\n\nResource directory: {}\n\nReinstall Context 1.1. Diagnostic log directory: {}",
+                        "The packaged application resource is missing '{}'.\n\nResource directory: {}\n\nReinstall Context 1.1.1. Diagnostic log directory: {}",
                         required,
                         app_dir.display(),
                         data_dir.join("logs").display()
@@ -203,7 +203,7 @@ fn main() {
             }
 
             let version = fs::read_to_string(app_dir.join("VERSION.txt"))?;
-            if version.trim() != "1.1" {
+            if version.trim() != "1.1.1" {
                 let message = format!(
                     "The packaged application version is not Context 1.1 (found '{}').",
                     version.trim()
