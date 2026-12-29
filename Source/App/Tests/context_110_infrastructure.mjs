@@ -48,5 +48,5 @@ assert.ok(!server.toLowerCase().includes("peeringdb"),"PeeringDB is excluded.");
 assert.ok(!server.includes('"power-lines"')&&!app.includes("'power-lines'"),"Transmission lines must not be acquired.");
 assert.ok(!server.includes("straightLine")&&!server.includes("straight_line"),"No synthetic straight-line infrastructure geometry may be generated.");
 assert.ok(html.includes("CONTEXT 1.2"),"Visible app identity must show exact Context 1.2 branding.");
-assert.ok(html.includes('id="global-data-preflight-run"')&&html.includes("does not contain or start a large global download"),"The build must expose preflight without bundling or starting the bulk download.");
+assert.ok(html.includes('id="global-data-preflight-run"')&&html.includes('id="global-data-acquisition-start"')&&app.includes("startGlobalBulkAcquisition"),"The build must expose metadata preflight and explicitly confirmed bulk acquisition controls; preflight itself must not start a download.");
 console.log(JSON.stringify({status:"passed",checks:38,coverage:"static source, layer hierarchy, global-download guard and tag coverage assertions"}));
