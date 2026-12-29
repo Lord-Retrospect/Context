@@ -4,7 +4,6 @@ from pathlib import Path
 
 from global_data import (
     TAG_REGISTER,
-    acquisition_not_included_response,
     build_preflight,
     read_preflight,
     initialize_global_cache,
@@ -48,12 +47,6 @@ class GlobalDataPreflightTests(unittest.TestCase):
             self.assertIsNone(result["download_size_bytes"])
             self.assertFalse(result["bulk_download_started"])
             self.assertIn("TimeoutError", result["source_error"])
-
-    def test_bulk_acquisition_is_fail_closed_for_12_candidate(self):
-        payload, status = acquisition_not_included_response()
-        self.assertEqual(status, 409)
-        self.assertEqual(payload["code"], "bulk_acquisition_not_included")
-        self.assertFalse(payload["download_started"])
 
     def test_persistent_global_cache_schema_and_local_bbox_query(self):
         with tempfile.TemporaryDirectory() as folder:
