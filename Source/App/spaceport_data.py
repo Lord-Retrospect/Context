@@ -36,8 +36,8 @@ def _allowed_license(name: str) -> bool:
         return False
     return bool(re.search(r"public domain|cc0|cc by(?:-sa)?(?:\s|$)|creative commons attribution", normalized))
 
-def _entity_logo(qid: str) -> dict[str, Any]:
-    payload = _request_json(WIKIDATA_ENTITY + urllib.parse.quote(qid) + ".json")
+def _entity_logo(qid: str, requester=_request_json) -> dict[str, Any]:
+    payload = requester(WIKIDATA_ENTITY + urllib.parse.quote(qid) + ".json")
     entity = (payload.get("entities") or {}).get(qid) or {}
     label = (entity.get("labels") or {}).get("en", {}).get("value") or qid
     claims = entity.get("claims") or {}
@@ -59,7 +59,7 @@ def _entity_logo(qid: str) -> dict[str, Any]:
         "iiurlwidth": "360",
         "format": "json",
     })
-    commons = _request_json(COMMONS_API + "?" + params)
+    commons = requester(COMMONS_API + "?" + params)
     pages = ((commons.get("query") or {}).get("pages") or {})
     page = next(iter(pages.values()), {})
     info = (page.get("imageinfo") or [{}])[0]
