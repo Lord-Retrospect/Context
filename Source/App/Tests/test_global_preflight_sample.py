@@ -1,4 +1,5 @@
 import json
+import urllib.parse
 import unittest
 from unittest.mock import patch
 
@@ -13,7 +14,8 @@ class GlobalSamplePreflightTests(unittest.TestCase):
         self.assertEqual(server._sample_layer_for_tags({"man_made": "storage_tank", "content": "crude_oil"}), "energy-storage-facilities")
 
     def test_sample_query_uses_bounded_regions_and_target_energy_combinations(self):
-        body = server._build_global_sample_query((32.56, 0.30, 32.68, 0.42)).decode("utf-8")
+        encoded = server._build_global_sample_query((32.56, 0.30, 32.68, 0.42)).decode("utf-8")
+        body = urllib.parse.parse_qs(encoded)["data"][0]
         self.assertIn("0.3,32.56,0.42,32.68", body)
         self.assertIn('nwr["man_made"="pipeline"]["substance"~"', body)
         self.assertIn('nwr["man_made"="storage_tank"]["content"~"', body)
@@ -28,7 +30,7 @@ class GlobalSamplePreflightTests(unittest.TestCase):
             }]
         }
         def fake_fetch(body, bbox):
-            self.assertIn(b"out body geom", body)
+            self.assertIn("out body geom", urllib.parse.parse_qs(body.decode("utf-8"))["data"][0])
             return json.dumps(payload).encode("utf-8"), {"provider": "Test Overpass"}, []
         with patch.object(server, "fetch_overpass", side_effect=fake_fetch):
             result = server.run_global_data_sample_preflight()
