@@ -163,18 +163,20 @@ def query_global_features(layer: str, bbox: tuple[float, float, float, float], l
     path = _db_path(data_dir)
     if not path.exists():
         return {"type": "FeatureCollection", "features": [], "source": "local-global-cache", "records": 0, "cache_status": "empty"}
+    safe_limit = max(1, min(int(limit), 20000))
     with sqlite3.connect(path) as db:
         db.row_factory = sqlite3.Row
+        layer_total = int(db.execute("SELECT COUNT(*) FROM global_features WHERE layer=?", (layer,)).fetchone()[0])
         if west <= east:
-            rows = db.execute("""SELECT geometry_json,properties_json FROM global_features
-                WHERE layer=? AND max_lon>=? AND min_lon<=? AND max_lat>=? AND min_lat<=? LIMIT ?""",
-                (layer, west, east, south, north, max(1, min(int(limit), 20000)))).fetchall()
+            where = "layer=? AND max_lon>=? AND min_lon<=? AND max_lat>=? AND min_lat<=?"
+            params = (layer, west, east, south, north)
         else:
-            rows = db.execute("""SELECT geometry_json,properties_json FROM global_features
-                WHERE layer=? AND (max_lon>=? OR min_lon<=?) AND max_lat>=? AND min_lat<=? LIMIT ?""",
-                (layer, west, east, south, north, max(1, min(int(limit), 20000)))).fetchall()
+            where = "layer=? AND (max_lon>=? OR min_lon<=?) AND max_lat>=? AND min_lat<=?"
+            params = (layer, west, east, south, north)
+        matching_total = int(db.execute("SELECT COUNT(*) FROM global_features WHERE " + where, params).fetchone()[0])
+        rows = db.execute("SELECT geometry_json,properties_json FROM global_features WHERE " + where + " LIMIT ?", (*params, safe_limit)).fetchall()
     features = [{"type": "Feature", "geometry": json.loads(row["geometry_json"]), "properties": json.loads(row["properties_json"])} for row in rows]
-    return {"type": "FeatureCollection", "features": features, "source": "local-global-cache", "records": len(features), "cache_status": "populated" if features else "empty"}
+    return {"type": "FeatureCollection", "features": features, "source": "local-global-cache", "records": len(features), "viewport_record_count": matching_total, "layer_record_count": layer_total, "truncated": matching_total > len(features), "cache_status": "populated" if layer_total else "empty"}
 
 def global_cache_status(data_dir: Path | None = None) -> dict[str, Any]:
     path = _db_path(data_dir)
