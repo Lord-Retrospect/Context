@@ -100,19 +100,18 @@ Reduce header height and dead space by placing the requested title elements and 
 - Preserve the user's requested hierarchy and layer order. No transmission lines. No fabricated facilities.
 - Keep free/open data only; document OSM ODbL attribution, feature coverage, rate limits and source gaps.
 
-### C111-12 — Submarine cables and communications data
-- User specifically notes that submarine cables were not successfully integrated in 1.1.
-- The code includes a submarine-cable query path, but the 1.1 user-visible integration/coverage has not been demonstrated. The previous sample checks did not establish meaningful cable coverage.
-- Audit OSM tag coverage, query geometry, cache key, line rendering, map visibility, popup metadata and purple route styling.
-- Verify cable features in known cable corridors and at landing stations. If no valid public records are returned, show a clear coverage gap rather than drawing invented routes.
-- Do not substitute BGP logical connectivity for physical cable routes or infer traffic volumes.
+### C111-12 — Submarine cables and communications data (final scope decision)
+- The user approved removing submarine cable routes, cable landing points, Internet Exchange Points and telecom towers from Context 1.1.1.
+- These categories must not be queried, acquired, cached, rendered or replaced with substitute datasets.
+- The Comms Infrastructure group remains and contains Data Centres only, using OSM data with sparse-coverage disclosure.
+- This final decision supersedes the earlier recommendation to retain individually mapped cable landing stations.
 
 ### C111-13 — Consistent infrastructure marker design and zoom scaling
 
 The user reports that airport icons appearing over China are excessively large, remain the same size while zooming, and do not change the pointer cursor on hover. Selection opens some information, so the features are present but their visual and interaction rules are inconsistent with the established map layers.
 
 Required behaviour:
-- Apply the existing approved individual-marker and cluster design system to every new infrastructure layer, including airports/airfields, seaports/harbours, border crossings, energy assets, communications assets, pipelines and submarine cables.
+- Apply the existing approved individual-marker and cluster design system to every retained infrastructure layer: airports/airfields, seaports/harbours, land border crossings, energy assets, Data Centres and pipelines. Removed communications categories and submarine cables are excluded.
 - Individual features must use the correct approved icon for their feature type; do not use generic yellow circles as individual asset markers.
 - Individual icon size must scale smoothly with map zoom using the same zoom stops/scale policy as established Context markers. It must not appear at one fixed oversized size at every zoom.
 - Marker visibility/decluttering thresholds must be consistent with the existing map layers and must not cause assets to appear suddenly at an inappropriate scale.
@@ -227,8 +226,8 @@ These were already open or insufficiently validated in the Context 1.1 acceptanc
 2. Map popups staying inside Context rather than navigating to external provider pages.
 3. Browser-profile export/import preserving JSON-compatible settings/cache records; binary exclusions need explicit reporting.
 4. Actual user-visible infrastructure layer discovery and feature loading; static source presence is not enough.
-5. Real submarine cable coverage and route metadata.
-6. Live aircraft availability and full viewport coverage under the no-key provider's request limits.
+5. Retained infrastructure coverage and metadata for Data Centres, energy assets, airports/airfields, seaports/harbours and land border crossings.
+6. Live aircraft availability for the single 250 NM query and exact registration lookup under the no-key provider's request limits.
 7. Orbital co-location composites for stations and spacecraft.
 8. Actual Windows terminal-window suppression, despite the earlier hosted smoke test being marked passed.
 9. Installer upgrade-in-place and data/profile preservation from 1.1 to 1.1.1.
@@ -243,9 +242,9 @@ The following are verified from the checked-in 1.1 development source at review 
 - Map, Map Controls, Asset Discovery and Weather Search headers currently use multi-line kicker/title arrangements.
 - The terrestrial-event cluster implementation uses independent MapLibre cluster sources by event type and a nearby-cluster inspection routine. It is a partial attempt at cross-type selection, not yet demonstrated as one reliable composite glyph/hit target.
 - Orbital objects use separate cluster sources for space stations and spacecraft; there is no equivalent cross-source orbital composite selection path.
-- Aircraft requests are planned over the visible map bounds using 250 NM request tiles. The browser applies a 400-request daily budget, so complete coverage of a large global viewport is not possible in a single pass under that budget.
+- The 1.1 review implementation tiled visible map bounds into 250 NM requests. The approved 1.1.1 design replaces that with one explicit 250 NM map-centre query and a direct registration lookup for civil/private aircraft; it does not promise global coverage.
 - The live aircraft server endpoint currently calls ADS-B.lol and returns provider coverage/errors distinctly.
-- Energy, Communications and Transport groups and the server-side infrastructure query keys exist in source. Their controls are unchecked by default unless stored preferences enable them.
+- The 1.1 review source contained Energy, Communications and Transport groups. The approved 1.1.1 hierarchy is Energy Infrastructure, Comms Infrastructure (Data Centres only) and Ports (Air, Sea, Land); removed categories must not be reacquired.
 - The desktop sidecar build uses PyInstaller `--noconsole`. The inspected Rust `main.rs` does not declare `windows_subsystem = "windows"`; this is a plausible source of the extra console window and requires a built-executable test.
 - The Tauri bundle uses product version 1.1.0, identifier `com.context.osint`, and per-user NSIS installation. Upgrade-in-place is not yet evidenced by a 1.1-over-1.0 installer test.
 
@@ -253,8 +252,8 @@ The following are verified from the checked-in 1.1 development source at review 
 
 1. Reproduce the user's defects against the 1.1 Windows installer and browser-launched application; capture browser console, app logs, visible layer-control state and network/provider results.
 2. Add regression tests that fail against the known defects before correcting them.
-3. Correct the aircraft viewport request prioritisation and status reporting.
-4. Correct infrastructure group visibility/acquisition and submarine-cable data/rendering.
+3. Replace aircraft viewport tiling with one explicit 250 NM general query, exact registration lookup and persistent rolling request accounting.
+4. Correct retained infrastructure group visibility/acquisition and remove restricted communications/cable categories from acquisition and rendering.
 5. Implement real cross-source natural-event and orbital composite clusters with stable selection and zoom separation.
 6. Compact the specified panel headers and correct the Market Terminal Y-axis title.
 7. Correct desktop console suppression and add the in-app diagnostics panel.
@@ -273,3 +272,13 @@ The following are verified from the checked-in 1.1 development source at review 
 - Automated tests, live-provider checks, browser tests, Windows package tests and user acceptance must be reported separately.
 - A successful build is not user acceptance.
 - Do not merge, publish, deploy or designate a final release without explicit approval.
+
+
+## F. Final user-approved infrastructure and aircraft decisions
+
+- Communications Infrastructure is renamed **Comms Infrastructure** and contains **Data Centres only** for 1.1.1.
+- Remove submarine cable routes, cable landing points, Internet Exchange Points and telecom towers. Do not acquire, cache, render or substitute these categories.
+- Rename Transport Infrastructure to **Ports**, with **Air** (all airports and airfields), **Sea** (all seaports and harbours) and **Land** (all land border crossings).
+- Retain all other supported infrastructure groups and layers: Energy Infrastructure, Data Centres, Airports/Airfields, Seaports/Harbours and Land Border Crossings.
+- General aircraft queries are one explicit 250 NM map-centre query and return military/unknown aircraft only. Civil/private aircraft are searched by exact registration through ADS-B.lol `GET /v2/reg/{registration}` only after explicit Asset Finder action.
+- Context applies a persistent rolling 400-request/24h limit in client and server; the server records request timestamps and provider cooldown in SQLite. ADS-B.lol's documented provider limit is 500 requests per IP in a fixed 24-hour window that is not a midnight-UTC reset.

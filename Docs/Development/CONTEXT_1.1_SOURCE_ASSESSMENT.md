@@ -17,12 +17,12 @@ A source is accepted only where the data can be accessed without a paid API, man
 
 ### OpenStreetMap / Overpass
 
-- Infrastructure geometry is sourced from actual OSM nodes, ways and relations returned by Overpass. The application does not create straight-line routes to fill missing cable or pipeline geometry.
+- Retained infrastructure geometry is sourced from actual OSM nodes, ways and relations returned by Overpass. The application does not create straight-line routes to fill missing pipeline geometry.
 - OSM features carry source and ODbL licence metadata. Map attribution includes OpenStreetMap contributors.
 - Current Overpass failover endpoints are Kumi, overpass-api.de and Private.Coffee. These are public community services, not a guaranteed SLA. Endpoint-specific policies and availability may change.
 - The app uses bounded queries, caching and provider failover. Requests may still fail, be throttled or return incomplete data. A live query result is not evidence that the whole region or world is complete.
 - Pipeline colour derives only from source status tags: operational is green; decommissioned/disused/inactive/under-construction variants are orange; unknown is neutral.
-- Submarine cable colour is purple. Only mapped submarine line geometry is drawn.
+- Submarine cable routes and landing points are removed from the 1.1.1 scope and are not queried or rendered.
 
 ### OurAirports
 
@@ -69,8 +69,8 @@ The official Global Solar Power Tracker page reports a February 2026 dataset rel
 | Solar, wind, hydro, bioenergy, geothermal | OSM | Coverage depends on local mapping and tags. GEM candidate not integrated. |
 | Oil, gas, coal, nuclear facilities | OSM | Coverage depends on local mapping and tags. GEM candidate not integrated. |
 | Pipelines, refineries, substations, LNG terminals, storage facilities | OSM | Actual mapped features only. Status, resource and capacity metadata are frequently absent. No inferred route or facility link is created. |
-| Data centres, IXPs, telecom towers | OSM | Sparse and uneven coverage. PeeringDB is not used; no complete open global source verified. |
-| Submarine fibre cables and landing stations | OSM | Only actual mapped submarine line geometry and explicit landing-station records. Global route coverage is incomplete; no straight-line substitutes are generated. |
+| Data centres | OSM only | Sparse and uneven coverage. Data Centres are the only current Comms Infrastructure sublayer; no complete open global source verified. |
+| IXPs, telecom towers, submarine fibre cables and cable landing points | Removed from 1.1.1 | Not queried, acquired, cached or rendered. No substitute source is to be introduced. |
 
 ## 5. Access, rate limits and operating assumptions
 
@@ -119,7 +119,7 @@ GitHub Actions run `52451265170` executed the live provider smoke test successfu
 | Internet exchanges (Nairobi test box) | 0 |
 | Data centres (Germany test box) | 9 |
 
-The zero counts mean no matching OSM features were returned in those particular test boxes. They do not establish that the assets do not exist or that OSM has no records elsewhere. In particular, submarine-cable routes, landing stations and IXPs remain coverage gaps requiring additional qualifying sources or better-mapped OSM records.
+The zero counts mean no matching OSM features were returned in those particular test boxes. They do not establish that the assets do not exist or that OSM has no records elsewhere. The user subsequently removed submarine-cable routes, cable landing points, IXPs and telecom towers from 1.1.1 scope; no further acquisition or substitute source is required for those categories.
 
 The OurAirports CSV endpoint also passed. The public-domain feed returned 52 airport records in the London-area test bounding box and included London Heathrow Airport. This validates the current download and parsing path for that test, not global completeness or an independent operational audit of every record.
 
@@ -131,7 +131,7 @@ A later validation run (`52451798507`) could not reach Overpass because the GitH
 ## 8. Outstanding source gaps
 
 1. No complete global tail-number registry is integrated. Asset Finder performs an exact registration query against ADS-B.lol's current receiver observations; coverage remains limited to aircraft currently received by its network.
-2. No complete open global dataset for submarine cable routes, data centres, IXPs or telecom towers was verified.
+2. No complete open global dataset for Data Centres was verified; Data Centres remain OSM-only with sparse coverage. Submarine cables, cable landing points, IXPs and telecom towers are removed from 1.1.1 scope.
 3. No global completeness claim can be made for energy infrastructure, seaports or land border crossings from OSM.
 4. GEM and IEA GIS remain candidates pending exact dataset licence, coverage and update-cadence verification.
 5. Provider smoke tests must be read alongside these limitations; a successful request validates endpoint access for that run, not global completeness.
