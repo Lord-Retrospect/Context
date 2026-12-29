@@ -780,8 +780,8 @@ def reserve_adsb_provider_request(url: str) -> dict[str, Any]:
                 id INTEGER PRIMARY KEY CHECK(id=1),
                 cooldown_until REAL NOT NULL DEFAULT 0
             )""")
-            conn.execute("INSERT OR IGNORE INTO aircraft_provider_state(id,cooldown_until) VALUES(1,0)")
             conn.execute("BEGIN IMMEDIATE")
+            conn.execute("INSERT OR IGNORE INTO aircraft_provider_state(id,cooldown_until) VALUES(1,0)")
             cooldown_row = conn.execute("SELECT cooldown_until FROM aircraft_provider_state WHERE id=1").fetchone()
             cooldown_until = float(cooldown_row[0] or 0) if cooldown_row else 0.0
             if now < cooldown_until:
