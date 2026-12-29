@@ -18,7 +18,7 @@ assert.ok(empire.includes("def verify_commons_emblem")&&empire.includes("_allowe
 assert.ok(empire.includes("def fetch_wikipedia_summary")&&empire.includes("CC BY-SA 4.0")&&empire.includes("summary_source_license"),"Historical summaries must carry Wikipedia attribution/licence metadata.");
 assert.ok(empire.includes("Only date-qualified Wikidata P150 administrative subentities are listed")&&empire.includes("not confirmed vassals"),"Administrative subentities must not be misrepresented as confirmed vassals.");
 assert.ok(server.includes("commons_verifier=empire_data.verify_commons_emblem")&&server.includes("wikipedia_fetcher=empire_data.fetch_wikipedia_summary"),"Empire details API must enable Commons and Wikipedia verification.");
-assert.ok(html.includes('id="empire-year" min="-3000" max="1991"')&&html.includes('value="1991"'),"Empire timeline must default to 1991 and retain the documented lower navigation bound.");
+assert.ok(html.includes('id="empire-year" type="range" min="-3000" max="1991"')&&html.includes('value="1991"'),"Empire timeline must default to 1991 and retain the documented lower navigation bound.");
 assert.ok(html.includes("STANDARD MAP · TERRAIN SHADING")&&html.includes("SUBORDINATE TERRITORIES (WIKIDATA P150)"),"Empire page must identify the standard/terrain map and accurately label P150 subentities.");
 assert.ok(smoke.includes('"type", "admin_level", "border_type", "start_decdate", "end_decdate"'),"Live source smoke must require the fields used for empire classification and time filtering.");
 
