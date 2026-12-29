@@ -1422,10 +1422,17 @@ function scheduleInfrastructurePrefetch(layers=null){
 }
 function scheduleInfrastructureSync(){
  if(infrastructureSyncTimer)clearTimeout(infrastructureSyncTimer);
- if(GLOBAL_INFRASTRUCTURE_LOCAL_ONLY)return;
  infrastructureSyncTimer=null;
  if(!MVP_INFRASTRUCTURE_ENABLED)return;
- infrastructureSyncTimer=setTimeout(async()=>{try{await runInfrastructurePrefetch();}catch(error){console.warn('Scheduled geographic cache check failed',error);}scheduleInfrastructureSync();},24*60*60*1000);
+ infrastructureSyncTimer=setTimeout(async()=>{
+  if(GLOBAL_INFRASTRUCTURE_LOCAL_ONLY){
+   try{const result=await postJSON('/api/global-data/preflight',{});renderGlobalDataPreflight(result);console.info('Daily global-data metadata freshness check completed; no geometry or bulk acquisition was started.');}
+   catch(error){console.warn('Daily metadata freshness check unavailable; no bulk acquisition was attempted.',error);}
+  }else{
+   try{await runInfrastructurePrefetch();}catch(error){console.warn('Scheduled geographic cache check failed',error);}
+  }
+  scheduleInfrastructureSync();
+ },24*60*60*1000);
 }
 function initMap(){installPersistentMapTileCache();if(!window.WebGLRenderingContext||(typeof maplibregl.supported==='function'&&!maplibregl.supported())){$('map-loading').classList.remove('hidden');$('map-loading').textContent='Map rendering is unavailable: this browser could not create a supported WebGL 2 context. Check Edge graphics acceleration and GPU availability.';return;}const storedStyle=LOCAL.getItem('context.mapStyle')||'liberty';const style=MAP_STYLES[storedStyle]?storedStyle:'dark';state.map.style=style;window.__contextStylePerformance?.visited?.add(style);state.map.language=LOCAL.getItem('context.mapLanguage')||'local';$('map-style').value=style;$('map-language').value=state.map.language;$('map-overlay').value=state.map.terrain?'terrain':state.map.bathymetry?'bathymetry':'none';$('map-orientation').value=state.map.viewMode;const styleDefinition=MAP_STYLES[style]||MAP_STYLES.dark;let map;try{map=new maplibregl.Map({container:'maplibre-map',style:styleDefinition,center:[18,5],zoom:2,pitch:state.map.viewMode==='buildings'?55:0,attributionControl:false,renderWorldCopies:true,maxPitch:70,transformRequest:mapResourceTransform});}catch(error){$('map-loading').classList.remove('hidden');$('map-loading').textContent='Map initialisation failed: '+(error?.message||String(error));console.error('MapLibre initialisation failed',error);return;}state.map.instance=map;window.__contextMapErrors=[];
  window.__contextMap=map;installMapCoordinateContextMenu(map);window.__contextMapDebug=()=>({loaded:state.map.loaded,styleLoaded:map.isStyleLoaded(),styleDefinitionReady:state.map.styleDefinitionReady,style:state.map.style,viewMode:state.map.viewMode,overlay:state.map.satellite?'satellite':state.map.terrain?'terrain':state.map.bathymetry?'bathymetry':'none',aircraftLastQuery:state.aircraftLastQuery,aircraftLastUpdated:state.aircraftLastUpdated||null,aircraftNextRefreshAt:state.aircraftNextRefreshAt,aircraftPositions:(state.feeds.aircraft||[]).map(item=>({lat:item.lat,lon:item.lon})),layerEnabled:{...state.layerEnabled},feedCounts:Object.fromEntries(Object.entries(state.feeds).map(([k,v])=>[k,v.length])),mapRenderSeq:state.mapRenderSeq,circleCount:state.circles.length,renderDebug:window.__contextRenderDebug||null,resourceErrors:(window.__contextMapErrors||[]).slice(-10),mapItems:state.mapItemsByKey.size,eventSource:!!map.getSource('context-event-points'),assetSource:!!map.getSource('context-asset-points'),eventSourceData:map.getSource('context-event-points')?._data?.features?.length??null,assetSourceData:map.getSource('context-asset-points')?._data?.features?.length??null,gibsDate:state.map.gibsDate,gibsProbeUrl:state.map.gibsProbeUrl,satelliteOverlayError:state.map.satelliteOverlayError,render:()=>{try{renderMap();return 'renderMap returned';}catch(error){return error?.stack||String(error);}}});
@@ -2520,7 +2527,7 @@ async function initGlobalDataPreflight(){
   const status=$('global-data-preflight-status');if(status)status.textContent='Querying bounded Taginfo metadata. No geometry or bulk data is being downloaded.';
   try{const result=await postJSON('/api/global-data/preflight',{});renderGlobalDataPreflight(result);}
   catch(error){const result=error?.details;if(result)renderGlobalDataPreflight(result);else if(status)status.textContent='Preflight failed: '+String(error?.message||error)+'. No download was started.';}
-  finally{button.disabled=false;button.textContent='RUN SOURCE PREFLIGHT';}
+  finally{button.disabled=false;button.textContent='RUN SOURCE PREFLIGHT';scheduleInfrastructureSync();}
  });
 }
 let empireMap=null,empireSelectedOsmId=null,empireSelectedName=null;
