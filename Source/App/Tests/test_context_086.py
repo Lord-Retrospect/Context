@@ -97,11 +97,15 @@ class Context086AcceptanceTests(unittest.TestCase):
         self.assertIn('"id":"space-station"', self.js)
         self.assertIn('"id":"satellite-unknown"', self.js)
 
-    def test_infrastructure_acquisition_is_enabled_and_cache_preserved(self):
+    def test_global_data_preflight_is_separate_from_bulk_acquisition_and_cache_preserved(self):
         self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=true", self.js)
-        self.assertIn("preserveDeferredInfrastructureCache", self.js)
-        self.assertIn("function scheduleInfrastructurePrefetch", self.js)
-        self.assertIn("function loadInfrastructureTile", self.js)
+        self.assertIn("function initGlobalDataPreflight", self.js)
+        self.assertIn("/api/global-data/preflight", self.js)
+        self.assertIn("/api/global-data/status", self.js)
+        self.assertIn("GLOBAL_INFRASTRUCTURE_LOCAL_ONLY", self.js)
+        self.assertIn("no global feature dataset was downloaded", self.js)
+        self.assertNotIn("function scheduleInfrastructurePrefetch", self.js)
+        self.assertNotIn("function loadInfrastructureTile", self.js)
         self.assertNotIn("indexedDB.deleteDatabase", self.js)
         self.assertNotIn("localStorage.clear(", self.js)
         self.assertNotIn("LOCAL.clear(", self.js)
