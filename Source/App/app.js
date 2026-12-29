@@ -2679,6 +2679,7 @@ async function initGlobalDataPreflight(){
   try{const result=await postJSON('/api/global-data/preflight',{include_sample:true});renderGlobalDataPreflight(result);}
   catch(error){const result=error?.details;if(result)renderGlobalDataPreflight(result);else if(status)status.textContent='Preflight failed: '+String(error?.message||error)+'. No global download was started.';}
   finally{button.disabled=false;button.textContent='RUN PREFLIGHT + SAMPLE';scheduleInfrastructureSync();}
+ });
 }
 let empireMap=null,empireSelectedOsmId=null,empireSelectedName=null;
 function empireYearLabel(year){const value=Number(year);return value<0?Math.abs(value)+' BCE':value===0?'Year 0':value+' CE';}
