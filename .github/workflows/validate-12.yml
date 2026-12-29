@@ -154,12 +154,19 @@ jobs:
               except Exception as exc:
                   return {"status": "unreadable", "error": str(exc)}
           empire = read("empire-live-smoke.json")
+          osm = read("infrastructure-live-smoke.json")
+          sample = read("global-sample-live-smoke.json")
+          spaceport = read("spaceport-live-smoke.json")
+          aircraft = read("aircraft-live-smoke.json")
+          def resolved(evidence, fallback):
+              status = (evidence or {}).get("status")
+              return status if status else fallback
           checks = [
-              {"name": "OpenStreetMap infrastructure / OurAirports", "status": os.environ.get("OSM_OUTCOME", "unknown"), "evidence": read("infrastructure-live-smoke.json")},
-              {"name": "Bounded global sample preflight", "status": os.environ.get("SAMPLE_OUTCOME", "unknown"), "evidence": read("global-sample-live-smoke.json")},
+              {"name": "OpenStreetMap infrastructure / OurAirports", "status": resolved(osm, os.environ.get("OSM_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("OSM_OUTCOME", "unknown"), "evidence": osm},
+              {"name": "Bounded global sample preflight", "status": resolved(sample, os.environ.get("SAMPLE_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("SAMPLE_OUTCOME", "unknown"), "evidence": sample},
               {"name": "OpenHistoricalMap", "status": (empire or {}).get("status", os.environ.get("EMPIRE_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("EMPIRE_OUTCOME", "unknown"), "evidence": empire},
-              {"name": "Wikidata / Commons spaceport logos", "status": os.environ.get("SPACEPORT_OUTCOME", "unknown"), "evidence": read("spaceport-live-smoke.json")},
-              {"name": "ADS-B.lol aircraft", "status": os.environ.get("ADSB_OUTCOME", "unknown"), "evidence": read("aircraft-live-smoke.json")},
+              {"name": "Wikidata / Commons spaceport logos", "status": resolved(spaceport, os.environ.get("SPACEPORT_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("SPACEPORT_OUTCOME", "unknown"), "evidence": spaceport},
+              {"name": "ADS-B.lol aircraft", "status": resolved(aircraft, os.environ.get("ADSB_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("ADSB_OUTCOME", "unknown"), "evidence": aircraft},
           ]
           report = {
               "checked_at": datetime.now(timezone.utc).isoformat(),
@@ -167,6 +174,16 @@ jobs:
               "checks": checks,
           }
           (root / "live-provider-checks.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+          summary = [
+              "# Live provider results",
+              f"- OSM infrastructure / OurAirports: {checks[0]['status']}.",
+              f"- Bounded global sample preflight: {checks[1]['status']}; successful regions: {(sample or {}).get('successful_regions', 'not measured')}; sample features: {(sample or {}).get('sample_feature_count', 'not measured')}.",
+              f"- OpenHistoricalMap: {checks[2]['status']}; vector-tile, Overpass and terrain details are in empire-live-smoke.json.",
+              f"- Wikidata / Commons spaceport logos: {checks[3]['status']}.",
+              f"- ADS-B.lol aircraft: {checks[4]['status']}.",
+              "- No full-world dataset download was started or included.",
+          ]
+          (root / "live-provider-summary.md").write_text("\\n".join(summary) + "\\n", encoding="utf-8")
           PY
           (cd Source/App && zip -qr "$GITHUB_WORKSPACE/dist/Context-1.2-validation.zip" . -x "Tests/*" "__pycache__/*" "*.pyc" "data/*" "logs/*" "desktop/resources/*" "desktop/src-tauri/target/*" "desktop/src-tauri/binaries/*")
           python - <<'PY'
@@ -194,11 +211,8 @@ jobs:
             echo "- Actions run: ${GITHUB_RUN_ID}"
             echo "- ZIP SHA-256: ${ZIP_SHA}"
             echo "- Linux unit, syntax, Node and browser checks: passed (this step runs only after their success)."
-            echo "- Live OSM infrastructure/OurAirports smoke test: ${{ steps.live_provider.outcome }}."
-            echo "- Bounded global sample preflight smoke test: ${{ steps.global_sample.outcome }}."
-            echo "- Live OpenHistoricalMap smoke test: ${{ steps.empire_live.outcome }}; see Validation/empire-live-smoke.json for vector-tile, Overpass and terrain results."
-            echo "- Live Wikidata/Commons spaceport logo smoke test: ${{ steps.spaceport_live.outcome }}."
-            echo "- Live ADS-B.lol aircraft smoke test: ${{ steps.adsb_live.outcome }}."
+            cat Source/App/Validation/live-provider-summary.md
+            echo "- Workflow step outcomes: OSM=${{ steps.live_provider.outcome }}, sample=${{ steps.global_sample.outcome }}, OHM=${{ steps.empire_live.outcome }}, spaceport=${{ steps.spaceport_live.outcome }}, ADS-B.lol=${{ steps.adsb_live.outcome }}."
             echo "- Bulk global-data acquisition: not included; no large download was started or packaged."
             echo "- User acceptance: pending."
             echo "- Release approval: not granted; this is a development validation candidate."
