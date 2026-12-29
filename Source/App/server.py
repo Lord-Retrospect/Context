@@ -2526,7 +2526,7 @@ def _sample_layer_for_tags(tags: dict[str, Any]) -> str | None:
     if has("industrial", "lng_terminal"):
         return "energy-lng-terminals"
     storage_content = str(tags.get("content") or tags.get("substance") or "").lower()
-    energy_storage_contents = ("lng", "liquefied natural gas", "gas", "natural gas", "oil", "crude oil", "petroleum", "fuel", "diesel", "petrol", "kerosene", "aviation fuel", "hydrogen")
+    energy_storage_contents = ("lng", "liquefied natural gas", "gas", "natural gas", "natural_gas", "oil", "crude oil", "crude_oil", "petroleum", "fuel", "diesel", "petrol", "kerosene", "aviation fuel", "aviation_fuel", "hydrogen")
     if has("industrial", "tank_farm") or has("industrial", "storage") or ((has("man_made", "storage_tank") or has("building", "storage_tank")) and storage_content in energy_storage_contents):
         return "energy-storage-facilities"
     if str(tags.get("aeroway", "")).lower() in ("aerodrome", "airfield", "heliport", "helipad", "airstrip"):
