@@ -28,6 +28,17 @@ try:
             launch_options["channel"] = "msedge"
         browser = p.chromium.launch(**launch_options)
         page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
+        page.add_init_script("""() => {
+          window.__contextEarlyErrors = [];
+          window.addEventListener('error', event => window.__contextEarlyErrors.push({
+            message: event.message, filename: event.filename, line: event.lineno, column: event.colno,
+            stack: event.error?.stack || null
+          }));
+          window.addEventListener('unhandledrejection', event => window.__contextEarlyErrors.push({
+            message: String(event.reason?.message || event.reason),
+            stack: event.reason?.stack || null
+          }));
+        }""")
         errors = []
         console_messages = []
         failed_requests = []
@@ -57,7 +68,8 @@ try:
             page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded()", timeout=30000)
         except Exception:
             diagnostic = page.evaluate("""() => { const m=window.__contextMap; const el=document.querySelector('#map-stage'); return {mapExists:!!m,styleLoaded:m?.isStyleLoaded?.()||false,loaded:m?.loaded?.()||false,style:m?.getStyle?.()?.name||null,styleLayers:m?.getStyle?.()?.layers?.length||0,container:el?{width:el.clientWidth,height:el.clientHeight}:null,iconDiagnostics:window.__contextIconDiagnostics||null}; }""")
-            print(json.dumps({"map_startup_diagnostics":diagnostic,"page_errors":errors,"console":console_messages[-40:],"failed_requests":failed_requests[-40:],"intercepted_styles":style_routes},indent=2))
+            early_errors = page.evaluate("window.__contextEarlyErrors || []")
+            print(json.dumps({"map_startup_diagnostics":diagnostic,"page_errors":errors,"early_errors":early_errors,"console":console_messages[-40:],"failed_requests":failed_requests[-40:],"intercepted_styles":style_routes},indent=2))
             Path("artifacts").mkdir(parents=True,exist_ok=True)
             page.screenshot(path="artifacts/context_1_1_map_startup_failure.png",full_page=True)
             raise
