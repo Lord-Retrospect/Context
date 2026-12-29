@@ -255,6 +255,13 @@ try:
           input.checked = true;
           input.dispatchEvent(new Event('change', {bubbles: true}));
         }""")
+        page.wait_for_timeout(600)
+        toggle_debug = page.evaluate("""() => { const d=window.__contextMapDebug?.()||{}; return {
+          layerEnabled:d.layerEnabled?.['ports-airports'], loaded:d.loaded, styleLoaded:d.styleLoaded,
+          styleDefinitionReady:d.styleDefinitionReady, browserCacheRows:d.browserCacheRows,
+          cacheDetail:document.querySelector('#cache-detail')?.textContent
+        }; }""")
+        print("IndexedDB cache state after enabling Ports / Air:", json.dumps(toggle_debug))
         page.wait_for_function("window.__contextMapDebug && window.__contextMapDebug().layerEnabled['ports-airports'] === true", timeout=5000)
         try:
             page.wait_for_function("""() => window.__contextMap &&
