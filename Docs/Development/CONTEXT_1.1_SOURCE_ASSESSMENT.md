@@ -1,6 +1,6 @@
-# Context 1.1 — data-source and licensing assessment
+# Context 1.1.1 — data-source and licensing assessment
 
-**Assessment status:** Working assessment for the 1.1 development candidate. Public-source terms were checked against the linked provider documentation on 29 December 2026. Terms and availability can change; live provider tests are recorded separately by Actions. No claim of complete global coverage is made.
+**Assessment status:** Updated for Context 1.1.1 layer decisions and aircraft access. Public-source terms were checked against provider documentation on 29 December 2026. Terms and availability can change; live provider tests are recorded separately by Actions. No claim of complete global coverage is made.
 
 ## 1. Source selection rule
 
@@ -12,7 +12,7 @@ A source is accepted only where the data can be accessed without a paid API, man
 |---|---|---|---|
 | OpenStreetMap via public Overpass instances | Infrastructure points and actual mapped ways/relations for energy, communications and transport | No key or registration. Open Database License (ODbL) 1.0; attribution and share-alike obligations apply. | Global mapped coverage, but feature completeness varies substantially by country and asset type. Public Overpass instances are best-effort, rate-limited and governed by instance policies. |
 | OurAirports `airports.csv` | Supplemental airport/airfield/heliport/seaplane-base points merged into the OSM airport layer | Daily public CSV, no key or registration; public-domain data. | Worldwide community-maintained records. Completeness and accuracy are not guaranteed. Point records only; it does not provide full runway or airport-boundary geometry. Context caches the CSV for 24 hours and can fall back to a stale local copy if refresh fails. |
-| ADS-B.lol | Live aircraft positions and source-provided aircraft fields for the visible map bounds | Public API, no key. ODbL 1.0 data. Public documentation states a 500-request/day/IP limit; service is best-effort and does not guarantee commercial service levels. | Volunteer receiver network; coverage depends on receiver locations and aircraft transmission. Requests are tiled to provider-supported radii. Context applies 400-request client and 450-request server safety budgets and provider cooldown handling. A large map view may therefore show partial coverage. |
+| ADS-B.lol | Live aircraft positions for one explicit 250 NM map-centre query; exact registration lookup for an explicitly entered tail number | Public keyless API; ODbL 1.0 data. Official provider documentation states 500 requests per IP in a fixed 24-hour window, not a midnight-UTC reset; service is best-effort and has no commercial service-level guarantee. | Volunteer receiver network; coverage depends on receiver locations and aircraft transmission. General queries are one 250 NM area, not a global viewport scan. Context enforces a persistent rolling 400-request/24h client and server budget; client accounting is stored in browser local storage and server request/cooldown accounting in SQLite. |
 | FAA aircraft type designator reference (JO 7360.1J) | Static cross-check for known type designators, including F-5 and KC-135 variants | Public FAA reference document; no API or key. | Type-code reference only. It is not a tail-number registry and does not supply live aircraft positions or global registration data. |
 
 ### OpenStreetMap / Overpass
@@ -34,7 +34,7 @@ A source is accepted only where the data can be accessed without a paid API, man
 ### ADS-B.lol and aircraft metadata
 
 - Aircraft positions are sourced from ADS-B.lol only. The ADS-B.fi fallback was removed because its published terms restrict the service to personal/non-commercial use.
-- The application no longer calls an unverified `/v2/reg/{registration}` endpoint. Tail-number search refreshes and searches aircraft records returned for the current visible map bounds. It is not a global tail-number registry. No match means only that the current viewport feed did not return that registration; it does not prove the registration is invalid or the aircraft does not exist.
+- The application uses the documented `GET /v2/reg/{registration}` endpoint only after an explicit Asset Finder registration search. Opening Asset Finder, changing its tab or hovering the map Aircraft control makes no civilian-aircraft request. Civil/private aircraft are not bulk-loaded from the viewport. The endpoint returns only aircraft currently seen by ADS-B.lol receivers; it is not a global registry. No match does not prove a registration is invalid or that the aircraft does not exist.
 - The application classifies known F-5 and KC-135/K35R/K35E type designators from the aircraft type/description fields and the FAA type-designator reference. A confirmed F-5 uses the existing fighter icon. A Stratotanker is described as an aerial-refuelling tanker and mapped to the existing military-other/special-mission icon because the approved icon set has no dedicated refuelling-tanker icon.
 - Unknown military aircraft remain Unknown. A missing military flag is not treated as proof that a known military type is civilian.
 - Operating-country flags are shown only when explicit operating-country metadata is available. Registration country is displayed separately. The app does not infer a flag from tail number, callsign or aircraft type.
@@ -76,7 +76,7 @@ The official Global Solar Power Tracker page reports a February 2026 dataset rel
 
 - No integrated source requires an API key, paid plan or mandatory user registration.
 - Public Overpass services are shared community infrastructure. The application uses bounded queries, cache reuse and endpoint failover, but users may encounter throttling or temporary unavailability.
-- ADS-B.lol documents a public per-IP daily request limit. Context's client/server safety budgets are local safeguards, not a guarantee that multiple users behind the same public IP will remain below the provider's aggregate limit.
+- ADS-B.lol's official OpenAPI describes a 500-request per-IP fixed 24-hour provider window, not a midnight-UTC reset. Context applies a lower rolling 400-request/24h allowance in both client and server; client request timestamps persist in browser local storage, and server request timestamps plus provider cooldown persist in SQLite. This remains a per-install local safeguard, not an aggregate counter across separate Context installations sharing one public IP.
 - The application must show partial coverage and provider errors rather than silently treating unavailable data as empty.
 - No source is represented as globally complete. Missing records are a data-coverage gap, not proof that an asset does not exist.
 
@@ -95,6 +95,7 @@ The official Global Solar Power Tracker page reports a February 2026 dataset rel
 - OurAirports downloads and data notes: https://ourairports.com/data/
 - OurAirports public dataset repository: https://github.com/davidmegginson/ourairports-data
 - ADS-B.lol open data API: https://www.adsb.lol/docs/open-data/api
+- ADS-B.lol interactive API schema: https://api.adsb.lol/openapi.json
 - ADS-B.fi terms: https://www.adsb.fi/terms
 - PeeringDB terms: https://www.peeringdb.com/terms
 - Global Energy Monitor downloads: https://globalenergymonitor.org/download-data
@@ -129,7 +130,7 @@ A later validation run (`52451798507`) could not reach Overpass because the GitH
 
 ## 8. Outstanding source gaps
 
-1. No qualifying global tail-number registry is integrated. Current lookup is limited to aircraft returned by ADS-B.lol for the current visible map bounds.
+1. No complete global tail-number registry is integrated. Asset Finder performs an exact registration query against ADS-B.lol's current receiver observations; coverage remains limited to aircraft currently received by its network.
 2. No complete open global dataset for submarine cable routes, data centres, IXPs or telecom towers was verified.
 3. No global completeness claim can be made for energy infrastructure, seaports or land border crossings from OSM.
 4. GEM and IEA GIS remain candidates pending exact dataset licence, coverage and update-cadence verification.

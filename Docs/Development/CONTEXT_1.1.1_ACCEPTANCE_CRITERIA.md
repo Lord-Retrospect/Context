@@ -28,23 +28,25 @@ The criteria below are not passed merely because code or tests exist. Each requi
 - [ ] No record IDs, timestamps, coordinates, geometry or source metadata are lost or duplicated.
 
 ## Aircraft
-- [ ] Live aircraft request path is diagnosed from viewport through provider, API, cache, filters and rendering.
-- [ ] Current visible viewport receives request priority.
-- [ ] Pan/zoom loads newly visible tiles progressively and reuses cache.
-- [ ] The per-request 250 NM provider limit is respected without imposing a 250 NM total map-centre cap.
-- [ ] Daily request budget and deferred areas are visible; no silent omission.
+- [ ] General Aircraft query uses one explicit 250 NM radius around the map centre; it does not tile or scan the global viewport.
+- [ ] Hover preview is geospatially correct at current zoom/projection and performs no network request or budget consumption.
+- [ ] General map query includes only military and unknown aircraft; unknown is never silently classified as military.
+- [ ] Civilian/private aircraft are excluded from general queries and bulk viewport acquisition.
+- [ ] Explicit Asset Finder registration lookup calls `GET /v2/reg/{registration}` and is initiated only by a user search action.
+- [ ] Opening Asset Finder, switching its tab and hovering Aircraft do not trigger provider requests.
 - [ ] Provider-empty, provider-unavailable, rate-limited and cached states are distinguishable.
 - [ ] Live-provider smoke test returns a recorded result; no mock is described as live.
 - [ ] Aircraft filters, classifications, flags, pinning, tracking and details regressions pass.
 
 ## Infrastructure
-- [ ] Energy, Communications and Transport headings and all requested sublayers appear in Map Controls.
-- [ ] Controls remain discoverable and responsive at normal desktop and narrow widths.
-- [ ] Enabling a group schedules requests; disabled groups do not acquire data.
-- [ ] Features returned by providers are merged, cached, rendered and selectable.
+- [ ] Energy Infrastructure, Comms Infrastructure and Ports headings appear in Map Controls.
+- [ ] Comms Infrastructure currently contains Data Centres only; no submarine cables, cable landing stations, IXPs or telecom towers are acquired or rendered.
+- [ ] Ports contains Air (airports and airfields), Sea (seaports and harbours) and Land (land border crossings).
+- [ ] Retained groups and subgroups are discoverable and responsive at desktop and narrow widths.
+- [ ] Enabling a group schedules supported requests; disabled groups do not acquire data.
+- [ ] Features returned by supported providers are merged, cached, rendered and selectable.
 - [ ] Empty, unavailable, partial and successful results are distinguishable.
-- [ ] Representative live tests cover airports, ports, border crossings, energy assets, data centres, towers, IXPs, pipelines and cables where data exists.
-- [ ] Submarine cable geometry is actual source geometry, purple, selectable and attributed.
+- [ ] Representative live tests cover airports, ports, border crossings, energy assets and data centres.
 - [ ] No inferred route or unverified facility connection is presented as fact.
 - [ ] OSM ODbL attribution and rate/coverage limitations are visible.
 
@@ -56,12 +58,13 @@ The criteria below are not passed merely because code or tests exist. Each requi
 - [ ] Hover preview performs no network request and consumes no request allowance.
 - [ ] Selecting Aircraft requests only the explicitly previewed/selected area.
 - [ ] The user can see the query centre/radius and daily request allowance before/while querying.
-- [ ] UI reports local allowance consumed/remaining out of 400, failures, and reset timing only where verified.
-- [ ] Request accounting cannot be bypassed by restarting the app; provider quota and local product budget are distinguished.
+- [ ] UI reports Context rolling 24-hour allowance consumed/remaining out of 400, query successes, failures, rate-limits, cache reuse and next credit timing.
+- [ ] Client and server enforce a rolling 400-request/24h Context limit; client timestamps persist in browser local storage and server requests/cooldown persist in SQLite across restarts.
+- [ ] Provider quota (500/IP/fixed 24h window, not midnight UTC) is distinguished from Context's lower local allowance; Retry-After/cooldown is respected.
 - [ ] Only confirmed military and unknown aircraft are displayed by the general map query.
 - [ ] Commercial/private aircraft are excluded from the general map query, including before rendering/counting.
 - [ ] Unknown classification is not silently treated as military.
-- [ ] Asset Finder supports explicit commercial/private aircraft lookup by tail number/registration.
+- [ ] Asset Finder supports explicit commercial/private aircraft lookup through the documented ADS-B.lol `GET /v2/reg/{registration}` endpoint; no broad civil viewport query is used.
 - [ ] Civil aircraft tracking is initiated explicitly from a selected finder result and does not trigger a general civil-aircraft map search.
 - [ ] Aircraft observations show provider, request/observation time and stale/current status.
 - [ ] Zero results distinguish no eligible aircraft, excluded civil-only records, provider error or unavailable coverage where provider response permits.
@@ -82,7 +85,7 @@ The criteria below are not passed merely because code or tests exist. Each requi
 - [ ] Existing event, conflict, aircraft and orbital map interactions do not regress.
 
 ## Save Now and local-first data cache
-- [ ] Save Now acquires the selected/enabled supported datasets beyond only the currently visible map area, subject to documented provider coverage and permitted limits.
+- [ ] Save Now acquires the supported records available within each provider's documented query scope for enabled datasets; it reports geographic/query coverage and does not imply global completeness where a provider is bounded or incomplete.
 - [ ] Save Now persists complete feature records and available popup/detail metadata, not only coordinates or rendered geometry.
 - [ ] Cache records retain stable source IDs, labels, categories, geometry, source attribution, source timestamps and available status/details.
 - [ ] Cached records support immediate marker, cluster and detail-panel rendering without a remote request when the record is already cached.

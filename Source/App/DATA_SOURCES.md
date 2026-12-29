@@ -1,6 +1,6 @@
 # Context 1.1.1 — data-source register
 
-**Active 1.0 map feeds:** USGS earthquakes, NASA EONET terrestrial events, official weather-alert feeds, conflict records, CelesTrak orbital elements and public aircraft-position sources. Basemap, imagery, terrain and other workspace data sources remain as documented below.
+**Active Context 1.1.1 map feeds:** USGS earthquakes, NASA EONET terrestrial events, official weather-alert feeds, conflict records, CelesTrak orbital elements and ADS-B.lol aircraft positions. Civil/private aircraft are queried only by explicit registration search in Asset Finder. Basemap, imagery, terrain and other workspace data sources remain as documented below.
 
 **Context 1.1.1 active infrastructure taxonomy:** Energy Infrastructure; Comms Infrastructure (Data Centres only); Ports (Air, Sea, Land). Submarine cables, cable landing stations, IXPs and telecom towers/mobile infrastructure are removed from active acquisition and display. Previously cached records are preserved where shared with other supported features.
 
@@ -20,7 +20,7 @@
 | Our World in Data / Global Carbon Project (2026) | CO2 emissions per capita | Public CSV; CC BY 4.0 for the Global Carbon Budget data. Territorial fossil-fuel and industrial CO2; land-use change excluded. Per-capita denominators use OWID population estimates; 2024 onward are UN projections. Cite the Global Carbon Project and Our World in Data. |
 | IEA Energy Statistics Data Browser | Energy use per capita | Public data; CC BY 4.0. Cite IEA. Context derives total energy use from same-year per-capita energy use and World Bank population, clearly labelled as derived. |
 | GDELT / publisher RSS | News discovery | Public discovery feeds; GDELT rate limits; link to publishers and do not reproduce article text. |
-| ADS-B.lol / adsb.fi | Aircraft positions | Public community receiver feeds; provider-specific request limits and use terms; coverage is uneven. |
+| ADS-B.lol | Live aircraft positions and exact registration lookup for an explicitly entered tail number | Public keyless API; ODbL 1.0 data; provider documentation states 500 requests per IP in a fixed 24-hour window, not a midnight-UTC reset. Context enforces a persistent rolling 400-request/24h client and server budget. Receiver coverage is uneven. |
 | CelesTrak | Orbital elements | Public catalogue; positions calculated locally by SGP4/SDP4 and not radar observations. |
 | Coinbase / Kraken / Bitfinex | Cryptocurrency market data | Public exchange feeds; no trading credentials or trading operations. Quotes are venue-specific. Coinbase provides selected-pair ticker, trades, level-2 order book and historical candles for the Currency terminal. |
 | Open-Meteo Geocoding / Forecast | Point weather location search and forecasts | Public geocoding and weather endpoints; no key; provider limits apply. |
