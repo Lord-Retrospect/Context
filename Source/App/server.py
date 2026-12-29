@@ -2613,7 +2613,7 @@ def run_global_data_sample_preflight() -> dict[str, Any]:
                 after_bytes = db_path.stat().st_size if db_path.exists() else 0
                 db_delta = max(0, after_bytes - before_bytes)
                 record_count = int(cache_status.get("record_count") or 0)
-            provider_name = provider.get("provider") or provider.get("name") if isinstance(provider, dict) else str(provider or "unknown")
+            provider_name = (provider.get("provider") or provider.get("name") or "unknown") if isinstance(provider, dict) else str(provider or "unknown")
             samples.append({
                 "region": region_name,
                 "status": "measured" if record_count else "no_matching_features",
