@@ -176,11 +176,14 @@ def load_empire_details(
     tags = relation.get("tags") or {}
     qid_match = re.search(r"Q[1-9][0-9]*", str(tags.get("wikidata") or ""))
     qid = qid_match.group(0) if qid_match else None
-    feature_license = str(tags.get("license") or "").strip()
+    license_fields = [(key, str(tags.get(key) or "").strip()) for key in ("license", "source:license", "copyright:license", "data:license")]
+    license_source, feature_license = next(((key, value) for key, value in license_fields if value), ("OpenHistoricalMap default", "Public domain unless otherwise noted"))
+    copyright_notice = str(tags.get("copyright") or tags.get("source:copyright") or "").strip()
     license_lower = feature_license.lower()
-    license_eligible = not feature_license or (
-        not re.search(r"non.?commercial|\bNC\b|proprietary|all rights reserved", feature_license, re.I)
+    license_eligible = (
+        not re.search(r"non.?commercial|\bNC\b|\bND\b|no.?derivatives|proprietary|all rights reserved", feature_license, re.I)
         and bool(re.search(r"cc0|public domain|cc[- ]?by|odbl", license_lower, re.I))
+        and not (copyright_notice and license_source == "OpenHistoricalMap default")
     )
     result: dict[str, Any] = {
         "status": "partial",
@@ -214,6 +217,9 @@ def load_empire_details(
         "source_license": tags.get("license") or "CC0 default; verify feature-specific licence tags",
         "license_status": "default-cc0" if not feature_license else ("approved-open" if license_eligible else "unverified-or-restricted"),
         "license_eligible": license_eligible,
+        "feature_license": feature_license,
+        "license_source": license_source,
+        "copyright_notice": copyright_notice or None,
         "source_tags": {key: tags[key] for key in ("wikidata", "wikipedia", "source", "source:name", "source:url", "license") if tags.get(key)},
     }
     if not license_eligible:
