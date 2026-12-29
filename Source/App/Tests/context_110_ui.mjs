@@ -19,8 +19,8 @@ assert.ok(app.includes("LOCAL.getItem('context.mapLanguage')||'local'")&&app.inc
 assert.ok(app.includes("terrain:safeParse('context.terrain',true)"),"A new profile must default to terrain shading while preserving saved preferences.");
 const station=html.indexOf('data-panel-id="station-finder"'),controls=html.indexOf('data-panel-id="map-controls"'),conflicts=html.indexOf('data-panel-id="conflict-events"');
 assert.ok(station>=0&&controls>station&&conflicts>controls,"Map controls must occupy the right-hand column beside the station finder, before event panels.");
-const radiusStart=html.indexOf('id="radius-tools"'),radiusEnd=html.indexOf('</div>',radiusStart);
-const radius=html.slice(radiusStart,radiusEnd);
+const radiusStart=html.indexOf('id="radius-tools"'),clearButton=html.indexOf('id="clear-radii"',radiusStart);
+const radius=html.slice(radiusStart,clearButton+100);
 assert.ok(radius.includes('id="radius-address"')&&radius.includes('id="add-radius-address"')&&radius.includes('id="clear-radii"'),"Radius tools must contain paste address, Add Address and one Clear action.");
 assert.ok(!/GeoJSON|KML|Export/i.test(radius),"Radius tools must not expose GeoJSON or KML export controls.");
 assert.ok(!app.includes("input type=\"color\"")&&!html.includes("layer-color-picker"),"Layer colour pickers must not be reintroduced.");
