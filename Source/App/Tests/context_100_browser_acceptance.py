@@ -1,4 +1,5 @@
 from pathlib import Path
+import base64
 import json, os, subprocess, time, urllib.request, urllib.error, socket, shutil, sys, hashlib
 from playwright.sync_api import sync_playwright
 
