@@ -109,6 +109,7 @@ Required outputs:
 1. Windows installer supporting clean install and in-place upgrade while preserving app identity, local database, settings, browser profile and cache.
 2. Portable browser ZIP containing `START.bat`, bundled console-enabled server executable and application resources. It must not require separately installed Python.
 - Installed desktop mode must hide its server console and stop only its own server process.
+- The Tauri/Cargo package metadata uses semver `1.2.0`; the product/runtime version remains `1.2`, and the main window title is `Context` without a version suffix.
 - Portable mode keeps its console visible and opens the browser after health is ready.
 - The Windows workflow has been extended to package and launch-test both formats.
 - No 1.2 package is validated until the Windows workflow completes and the artefacts are inspected.
