@@ -42,7 +42,7 @@ assert.ok(source.includes("discarded_civilian_count"),"Civilian records from gen
 assert.ok(source.includes("safePayload={...payload,items:allowedItems"),"Existing aircraft cache entries must be sanitised before reuse.");
 assert.ok(source.includes("async function loadAircraftRegistration(registration)"),"Civil aircraft lookup must be an explicit Asset Finder action.");
 assert.ok(!source.includes("state.layerEnabled.aircraft&&state.loaded.aircraft"),"Map movement must not automatically refresh aircraft.");
-assert.ok(source.includes("makeDetails('Tracked Orbital Objects'")&&source.includes("makeDetails('Satellites'"),"Tracked Orbital Objects and its Satellites subgroup must be independently expandable.");
+assert.ok(source.includes("makeDetails('Orbital Objects','orbital-objects'")&&source.includes("makeDetails('Satellites'"),"Orbital Objects and its Satellites subgroup must be independently expandable.");
 assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",aircraft_type:"F5E",source:"ADS-B.lol"}),"Source-provided by ADS-B.lol; not independently verified");
 assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",source:"ADS-B.lol"}),"Incomplete source metadata");
 assert.equal(api.aircraftMetadataConfidence({}),"Unidentified");
