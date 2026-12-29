@@ -107,9 +107,9 @@ fn health_check(port: u16) -> bool {
         return false;
     }
     response.contains("\"app\": \"Context\"")
-        && response.contains("\"version\": \"1.1.1\"")
+        && response.contains("\"version\": \"1.2\"")
         || response.contains("\"app\":\"Context\"")
-            && response.contains("\"version\":\"1.1.1\"")
+            && response.contains("\"version\":\"1.2\"")
 }
 
 fn wait_for_health(port: u16, timeout: Duration) -> bool {
@@ -160,7 +160,7 @@ fn show_startup_error(message: &str) {
         return;
     }
     let _ = rfd::MessageDialog::new()
-        .set_title("Context 1.1.1 could not start")
+        .set_title("Context 1.2 could not start")
         .set_description(message)
         .set_level(rfd::MessageLevel::Error)
         .set_buttons(rfd::MessageButtons::Ok)
@@ -191,7 +191,7 @@ fn main() {
             for required in ["index.html", "app.js", "server.py", "VERSION.txt"] {
                 if !app_dir.join(required).is_file() {
                     let message = format!(
-                        "The packaged application resource is missing '{}'.\n\nResource directory: {}\n\nReinstall Context 1.1.1. Diagnostic log directory: {}",
+                        "The packaged application resource is missing '{}'.\n\nResource directory: {}\n\nReinstall Context 1.2. Diagnostic log directory: {}",
                         required,
                         app_dir.display(),
                         data_dir.join("logs").display()
@@ -203,9 +203,9 @@ fn main() {
             }
 
             let version = fs::read_to_string(app_dir.join("VERSION.txt"))?;
-            if version.trim() != "1.1.1" {
+            if version.trim() != "1.2" {
                 let message = format!(
-                    "The packaged application version is not Context 1.1.1 (found '{}').",
+                    "The packaged application version is not Context 1.2 (found '{}').",
                     version.trim()
                 );
                 write_log(&data_dir, &message);
@@ -232,7 +232,7 @@ fn main() {
                 write_log(
                     &data_dir,
                     &format!(
-                        "Using an existing Context 1.1.1 server on 127.0.0.1:{}; this desktop process does not own or stop it.",
+                        "Using an existing Context 1.2 server on 127.0.0.1:{}; this desktop process does not own or stop it.",
                         port
                     ),
                 );
@@ -287,7 +287,7 @@ fn main() {
                 write_log(
                     &data_dir,
                     &format!(
-                        "Starting Context 1.1.1 server on 127.0.0.1:{} using resources {}",
+                        "Starting Context 1.2 server on 127.0.0.1:{} using resources {}",
                         port,
                         app_dir.display()
                     ),
@@ -295,7 +295,7 @@ fn main() {
 
                 if !wait_for_health(port, Duration::from_secs(30)) {
                     let message = format!(
-                        "The Context 1.1.1 background server did not become ready within 30 seconds.\n\nThe application did not terminate any pre-existing process. Diagnostic logs: {}",
+                        "The Context 1.2 background server did not become ready within 30 seconds.\n\nThe application did not terminate any pre-existing process. Diagnostic logs: {}",
                         data_dir.join("logs").display()
                     );
                     write_log(&data_dir, &message);
@@ -335,7 +335,7 @@ fn main() {
                 "main",
                 WebviewUrl::External(local_url),
             )
-            .title("Context 1.1.1")
+            .title("Context 1.2")
             .inner_size(1440.0, 900.0)
             .min_inner_size(1024.0, 700.0)
             .resizable(true)
@@ -362,7 +362,7 @@ fn main() {
                 }
             });
 
-            write_log(&data_dir, "Context 1.1.1 desktop window opened successfully.");
+            write_log(&data_dir, "Context 1.2 desktop window opened successfully.");
             Ok(())
         });
 
