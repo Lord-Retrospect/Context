@@ -1,37 +1,46 @@
-# Context 1.1 — Local OSINT application
+# Context 1.1.1 — local OSINT application
 
-## Windows launch
-1. Stop any running Context server before upgrading.
-2. Extract the complete `Context_1.0` folder to a new directory.
-3. Copy your existing installation's `data` directory into the new folder. Do not overwrite your existing SQLite database or other user data with package contents.
-4. Run `START.bat`.
-5. Keep the terminal open while using Context.
-6. Stop the local server with Ctrl+C.
+**Status:** Development and validation candidate. Not a final release. User acceptance remains pending.
 
-The application uses `http://127.0.0.1:8787`. Keep the same Edge browser profile and origin. Preserve browser storage, localStorage, IndexedDB, map preferences and saved layouts.
+## Application identity
+- Exact version: **Context 1.1.1**.
+- Local browser origin: `http://127.0.0.1:8787`.
+- Windows desktop identity: `com.context.osint` (preserved for in-place upgrade compatibility).
+- The application is local-first and does not require a Context account or subscription.
 
-## Active map layers
-1. Conflict Records
-2. Terrestrial Events
-3. Aerospace
+## Primary workspaces
+1. Situation Map
+2. Domain Query
+3. Commodities
+4. Currency
+5. Statistics
+6. News
+7. Data
 
-Terrestrial Events contains category-specific event layers. Aerospace contains aircraft and tracked orbital objects, with aircraft and orbital subtypes available in the layer controls.
+## Map layer hierarchy
+- Conflict Records
+- Terrestrial Events
+- Aerospace: Tracked Orbital Objects, including Space Stations and Satellites
+- Energy Infrastructure: Renewable, Non-renewable and Energy Transfer/Support
+- Comms Infrastructure: Data Centres only
+- Ports: Air (airports and airfields), Sea (seaports and harbours), Land (land border crossings)
 
-## Map icon rules
-- Individual markers use the approved atlas icon without a surrounding circle.
-- Single-category clusters use the matching approved icon inside an unfilled circular outline in the icon colour, with the live count displayed inside the circle.
-- Mixed-category clusters are not represented by a single-category icon.
-- Hot and cold temperature extremes use separate icons and separate cluster sources.
-- Unmapped terrestrial event categories are omitted from the map marker layer and recorded in diagnostics rather than assigned a generic event icon.
-- The icon atlas holds the 56 user-approved flat icons (transparent background) at 640 × 1536 pixels, 5 columns × 12 rows, 128 px per cell. The same atlas supplies map markers, cluster icons, the legend and layer controls.
-- Cluster rings use the icon colour and have a transparent centre; the icon sits above the live count.
-- Aircraft icons rotate with heading; the unknown-aircraft UFO, satellites and spacecraft stay upright.
+Submarine cable routes, cable landing stations, Internet Exchange Points and telecom towers/mobile infrastructure are removed from the 1.1.1 layer taxonomy. Existing records are not deleted where shared with another supported feature. Energy transmission lines are not included.
 
-## Deferred infrastructure
-Energy, communications and transport infrastructure acquisition, map layers, import controls and active workflows are excluded from 1.0. Existing infrastructure cache records and imported dataset files are preserved; the application does not delete them or automatically acquire new infrastructure data. Infrastructure API endpoints return HTTP 410 while these workflows are inactive.
+## Aircraft retrieval
+Aircraft are not a persistent Map Controls layer and are not acquired automatically on startup, map movement or Save Now. The dedicated Aircraft map control issues one explicit 250-nautical-mile query around the map centre. General map results include military and unknown classifications only. Commercial/private aircraft discovery is available only through explicit Asset Finder registration/tail-number lookup and user-initiated tracking. Context's local daily request allowance is 400; it is not a provider-guaranteed quota.
 
-## Data preservation
-Existing SQLite data, browser profile, localStorage, IndexedDB, saved layouts, map preferences, geographic caches, NASA imagery, terrain, bathymetry/depth/elevation and legacy deferred infrastructure records must be preserved. Do not clear site data or reset the database during an upgrade. Existing imported infrastructure files remain on disk.
+## Data and attribution
+OpenStreetMap data is subject to ODbL attribution/share-alike obligations and public Overpass instance policies. OurAirports airport/airfield CSV data is public domain. Coverage is uneven; a missing feature is not evidence that the asset does not exist. Provider errors, empty results and partial coverage must remain distinguishable.
 
-## Version identity
-The application title, sidebar, footer, server health endpoint and package metadata identify this build as version 1.0.
+## Map interaction conventions
+- Individual features use the approved feature icon without a filled marker circle.
+- Clusters use an outlined circle with a count and the represented icon(s).
+- Feature selection remains in Context and must expose the available source metadata.
+- No synthetic route geometry or unverified facility relationships are to be presented as fact.
+
+## Data preservation and desktop upgrades
+Preserve the existing application identity, WebView2 profile, local origin, settings, SQLite database, IndexedDB cache, imported infrastructure files and user data during upgrades. Do not clear site data or reset databases. The 1.1.1 upgrade-in-place test remains an acceptance requirement and is not yet reported as passed.
+
+## Release control
+A successful build or automated test run is not user acceptance. Do not merge to `main`, publish a GitHub Release, deploy or designate 1.1.1 as final without explicit user approval.

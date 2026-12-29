@@ -48,3 +48,12 @@ See `Docs/Development/CONTEXT_0.9.1_BUILD_REPORT.md`.
 - Added cross-category terrestrial cluster inspection and distinct category-icon offsets for overlapping event clusters.
 - Increased currency chart bottom spacing and updated application branding/API version to Context 1.1.
 - Windows desktop packaging, final source/licence validation and full Actions validation remain in progress.
+
+
+## 1.1.1 — corrective development candidate (29 December 2026)
+- Renamed Communications Infrastructure to Comms Infrastructure and retained Data Centres only.
+- Removed submarine cable routes, cable landing stations, Internet Exchange Points and telecom towers/mobile infrastructure from the active layer and acquisition taxonomy.
+- Renamed Transport Infrastructure to Ports and grouped airports/airfields under Air, seaports/harbours under Sea, and land border crossings under Land.
+- Moved Aircraft out of persistent Map Controls; added an explicit 250 NM map-centre query control and excluded civil records from general map results. Civil registration lookup is explicit in Asset Finder.
+- Updated source, server, Tauri and package version metadata to 1.1.1.
+- Remaining 1.1.1 acceptance work and full validation are in progress; no release approval.

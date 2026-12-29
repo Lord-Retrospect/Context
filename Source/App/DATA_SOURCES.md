@@ -1,8 +1,8 @@
-# Context 1.0 — data-source register
+# Context 1.1.1 — data-source register
 
 **Active 1.0 map feeds:** USGS earthquakes, NASA EONET terrestrial events, official weather-alert feeds, conflict records, CelesTrak orbital elements and public aircraft-position sources. Basemap, imagery, terrain and other workspace data sources remain as documented below.
 
-**Deferred:** Ports, energy infrastructure and communications infrastructure data acquisition/imports are not active in 1.0. Previously imported files and cache records are retained, not acquired or displayed as active map layers.
+**Context 1.1.1 active infrastructure taxonomy:** Energy Infrastructure; Comms Infrastructure (Data Centres only); Ports (Air, Sea, Land). Submarine cables, cable landing stations, IXPs and telecom towers/mobile infrastructure are removed from active acquisition and display. Previously cached records are preserved where shared with other supported features.
 
 | Source | Use | Access and conditions |
 |---|---|---|
@@ -28,8 +28,8 @@
 | Blockstream Esplora | Recent confirmed Bitcoin blocks and block details | Public endpoints; no key; fair-use limits and source attribution. |
 | Frankfurter v2 | FX and precious-metal reference rates | Public, no key; retain attribution and per-observation date. |
 | EIA bulk downloads | Daily energy commodity data | No API key; only explicitly daily, monetary price series whose EIA metadata do not identify third-party copyright are included. |
-| OpenStreetMap / Overpass public instances | Approved Ports, Energy Infrastructure and Comms Infrastructure layers | Bounded visible-viewport acquisition. Shared public instances impose rate limits; OSM attribution and ODbL obligations apply. |
-| PeeringDB / RIPE RIS Live | Existing network/BGP enrichment features | Public services and APIs; these are not the configured primary source for the 0.8.8 Comms Infrastructure layers. |
+| OpenStreetMap / Overpass public instances | Energy Infrastructure, Data Centres, and Ports (Air/Sea/Land) | Bounded acquisition. Shared public instances impose rate limits; OSM attribution and ODbL obligations apply. |
+| PeeringDB / RIPE RIS Live | Not used for 1.1.1 Comms Infrastructure | No PeeringDB-derived IXPs or BGP-derived physical infrastructure are integrated. |
 | IANA RDAP bootstrap / authoritative registry RDAP | Domain registration | Public domain registration data; query appropriate authoritative registry. |
 | IPWho | Approximate IP/network geolocation | Public free-use limits; an IP location is not confirmed physical location. |
 
@@ -90,9 +90,9 @@ The approved categories are:
 - Renewable Energy: Wind, Solar, Hydro, Bioenergy, Geothermal and Marine Energy.
 - Non-renewable Energy: Oil, Gas, Coal and Nuclear.
 - Energy Transfer: Pipelines, Refineries, Substations, LNG Terminals and Storage Facilities.
-- Comms: Data Centres, Telecom Towers, Submarine Cables, Cable Landing Stations and Internet Exchange Points.
+- Comms Infrastructure: Data Centres only.
 
-The server maps these 23 layer identifiers to explicit OSM tag selectors. The queries distinguish energy extraction assets from power-generation facilities where OSM tagging permits. Pipelines and submarine cables require line geometry; they must not be rendered as point-only records. Submarine cable selection is restricted to underwater/undersea or submarine-cable classifications to avoid treating ordinary terrestrial fibre as submarine routes.
+The server maps the retained layer identifiers to explicit OSM tag selectors. The queries distinguish energy extraction assets from power-generation facilities where OSM tagging permits. Pipelines require their actual mapped line geometry; they must not be rendered as point-only records. Submarine cable routes are not acquired or rendered in 1.1.1.
 
 OpenStreetMap coverage is not uniform. Some energy facilities are sparsely tagged or lack reliable resource/source attributes. A zero-result response means no matching records were returned for the requested viewport and query; it does not prove that no facility exists. Data Centres, telecom towers, cable landing stations and Internet Exchange Points are also incomplete and country-dependent.
 

@@ -1,8 +1,8 @@
-# Context 1.1.1 — development handover
+# Context 1.1 — development handover
 
-**Current branch:** `context-1.1.1-dev`  
+**Current branch:** `context-1.1-dev`  
 **Stable baseline:** Context 1.0 release `v1.0`, commit `6e665c8bdd101ac531bac97af608b988169f37f1`.  
-**Release status:** 1.1.1 development/validation candidate in progress. User acceptance pending. No release approval.
+**Release status:** Built development/validation candidate. User acceptance pending. No release approval.
 
 ## Read these records first
 

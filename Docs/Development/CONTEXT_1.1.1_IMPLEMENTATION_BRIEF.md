@@ -1,6 +1,6 @@
 # Context 1.1.1 — implementation brief
 
-**Status:** Implementation in progress. Initial source and 1.1.1 workflow commits are on the development branch; full validation remains pending.  
+**Status:** Requirements captured; implementation not yet started.  
 **Branch:** `context-1.1.1-dev`  
 **Base:** reviewed Context 1.1 candidate from `context-1.1-dev`.  
 **Purpose:** focused corrective iteration based on the user's installed 1.1 observations and the open items in the 1.1 acceptance checklist.
@@ -16,7 +16,7 @@ Implement the twelve correction groups C111-01 through C111-12 in the review rep
 - Installer upgrade-in-place with preservation of local data/profile.
 - Hidden Windows console plus a Data-page in-app diagnostics panel.
 - Aircraft live-path diagnosis, visible-viewport prioritisation and truthful coverage status.
-- Infrastructure control visibility/acquisition diagnosis and final user-approved layer taxonomy: Comms Infrastructure contains Data Centres only; remove submarine cables, cable landing stations, IXPs and telecom towers/mobile infrastructure; rename Transport Infrastructure to Ports with Air, Sea and Land subgroups.
+- Infrastructure control visibility/acquisition diagnosis and submarine-cable integration.
 - Consistent approved iconography, zoom-responsive sizing, pointer hover, informative selectable clusters and member-level details for every infrastructure layer.
 - A true Save Now local-first acquisition workflow that persists complete available feature metadata across enabled layers, immediately renders cached records on revisits, and reports coverage, freshness, failures and provider limits.
 - Remove aircraft from persistent Map Controls and all automatic bulk map acquisition. Add a dedicated Global Activity Map Aircraft control with a hover-only 250 NM radius preview, explicit single-area requests and visible 400-request local allowance accounting.
@@ -40,7 +40,7 @@ Implement the twelve correction groups C111-01 through C111-12 in the review rep
 9. Leave merge, publication, deployment and final-release decisions to the user.
 
 ## Important implementation constraints
-- Aircraft retrieval is on-demand only. Each explicit map query covers one 250 NM radius around the map centre; the 400-request figure is Context's local daily allowance, not a provider guarantee. No startup, map-movement, or Save Now aircraft acquisition is permitted.
-- The Comms Infrastructure group contains Data Centres only. Ports contains Air (airports/airfields), Sea (seaports/harbours) and Land (border crossings). Removed-layer cache records must not be deleted if shared by another supported feature; removed layers must not be queried or exposed.
+- The ADS-B.lol endpoint accepts per-request radii up to 250 NM. The browser's current 400-request daily budget can leave global-viewport tiles unqueried. Prioritise current visible geography, fairly schedule remaining tiles and make partial/deferred coverage explicit; do not claim worldwide real-time coverage.
+- Infrastructure groups exist in source but are unchecked by default. Verify the runtime controls before changing defaults; distinguish hidden controls, disabled acquisition, provider failure and genuinely empty results.
 - Natural event and orbital composite markers must be true selectable composite objects, not merely nearby independent source clusters.
 - The installer must keep the same application identity for upgrade testing unless a documented technical reason requires otherwise. Verify profile/cache/data preservation with the real Windows installer.

@@ -1,8 +1,8 @@
 # Context — Current State and Source Baseline
 
 **As of:** 29 December 2026  
-**Current development version:** Context 1.1  
-**Current development branch:** `context-1.1-dev`  
+**Current development version:** Context 1.1.1  
+**Current development branch:** `context-1.1.1-dev`  
 **Release status:** Development/validation candidate only; not user-tested or approved for release.
 
 ## Verified 1.0 baseline
@@ -217,3 +217,16 @@ against bytes. - A proposed change would clear or replace user
 cache/data. - A live provider failure is being mistaken for a valid
 empty result. - A proposed "fix" merely suppresses an exception without
 understanding the lifecycle.
+
+
+## Context 1.1.1 — current iteration
+
+- Active development branch: `context-1.1.1-dev`.
+- Context 1.1.1 is a development/validation candidate only; no merge to `main`, publication, deployment or final-release approval has been granted.
+- Source implementation commit: `2bc7fd54aa7616c89b650ec644bdc51378c11187`.
+- 1.1.1 workflow/test commit: `012989b320cff4d779ff55bf344cad0ae5c09986`; subsequent refinements: `2edc455c8f85cac55009cef1275fb882b4ad12eb` and `2efada90d57728ae63ad02686c4f52e018dc11b3`.
+- User-approved layer taxonomy: Comms Infrastructure contains Data Centres only. Remove submarine cables, cable landing stations, IXPs and telecom towers/mobile infrastructure. Rename Transport Infrastructure to Ports with Air (airports/airfields), Sea (seaports/harbours) and Land (border crossings).
+- Aircraft are removed from persistent Map Controls. A dedicated map control issues one explicit 250 NM query; general map results are restricted to military and unknown classifications. Civil aircraft lookup remains an explicit Asset Finder action.
+- Initial desktop workflow run: `52466126803` (queued/in progress at last inspection); validation workflow status has not yet been confirmed.
+- Outstanding: full implementation of the remaining 1.1.1 UI, clustering, local-first cache, diagnostics, upgrade testing, browser/provider validation, Windows build verification and candidate artefact checksums.
+- User acceptance remains pending.

@@ -109,3 +109,12 @@ Preserve all accepted existing functionality.
 - **Windows desktop:** Actions run `52451265184` passed Tauri/Rust build, NSIS installer, launch, health, shortcut, graceful shutdown, stable-port conflict, unrelated-service preservation and uninstall checks.
 - **Artefacts:** Linux validation artifact `18115229998`; Windows desktop artifact `18114414738`. Checksums and package evidence are in `Docs/Releases/CONTEXT_1.1_CANDIDATE_MANIFEST.txt`.
 - **User acceptance:** pending. Context 1.1 remains a development/validation candidate, not a release. No merge, publication or deployment is authorised.
+
+
+## 1.1.1 — corrective development candidate (29 December 2026)
+- Applied the user's final communications and transport layer decisions: Comms Infrastructure/Data Centres only; Ports/Air/Sea/Land.
+- Removed the selected communications layers from the active UI/acquisition path.
+- Moved aircraft out of persistent Map Controls and introduced a dedicated explicit 250 NM query control; general map results filter to military and unknown aircraft, while civil lookup is explicit through Asset Finder.
+- Updated app/server/Tauri version metadata to 1.1.1 and added release-build Windows subsystem configuration.
+- Added branch-specific 1.1.1 Actions workflows and updated the infrastructure/aircraft regression assertions.
+- This is an in-progress development candidate. Full UI, clustering, cache, diagnostics, upgrade, browser/provider and packaging validation remain outstanding; user acceptance and release approval are pending.

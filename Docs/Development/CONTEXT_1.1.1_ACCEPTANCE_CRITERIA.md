@@ -37,18 +37,14 @@ The criteria below are not passed merely because code or tests exist. Each requi
 - [ ] Live-provider smoke test returns a recorded result; no mock is described as live.
 - [ ] Aircraft filters, classifications, flags, pinning, tracking and details regressions pass.
 
-## Infrastructure and layer taxonomy
-- [ ] Energy Infrastructure retains the approved Renewable, Non-renewable and Energy Transfer/Support hierarchy and all approved sublayers.
-- [ ] The heading is **Comms Infrastructure**, with **Data Centres only**.
-- [ ] Submarine cable routes, cable landing stations, IXPs and telecom towers/mobile infrastructure are absent from Map Controls and cannot be newly acquired through the infrastructure API.
-- [ ] Existing cache records are not destructively deleted where they are shared with another supported feature or data function.
-- [ ] The former Transport Infrastructure heading is **Ports**.
-- [ ] Ports contains exactly three subgroups: **Air** (airports and airfields), **Sea** (seaports and harbours), and **Land** (land border crossings).
-- [ ] Selecting a subgroup enables/acquires only its associated supported layer; disabling it stops further acquisition.
+## Infrastructure
+- [ ] Energy, Communications and Transport headings and all requested sublayers appear in Map Controls.
 - [ ] Controls remain discoverable and responsive at normal desktop and narrow widths.
+- [ ] Enabling a group schedules requests; disabled groups do not acquire data.
 - [ ] Features returned by providers are merged, cached, rendered and selectable.
 - [ ] Empty, unavailable, partial and successful results are distinguishable.
-- [ ] Representative live tests cover airports/airfields, seaports/harbours, border crossings, energy assets, data centres and pipelines.
+- [ ] Representative live tests cover airports, ports, border crossings, energy assets, data centres, towers, IXPs, pipelines and cables where data exists.
+- [ ] Submarine cable geometry is actual source geometry, purple, selectable and attributed.
 - [ ] No inferred route or unverified facility connection is presented as fact.
 - [ ] OSM ODbL attribution and rate/coverage limitations are visible.
 

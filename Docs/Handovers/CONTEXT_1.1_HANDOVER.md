@@ -1,17 +1,17 @@
-# Context 1.1 — development handover
+# Context 1.1.1 — development handover
 
 **Purpose:** Continue the existing Context 1.1 implementation. Do not restart or rebuild from scratch.
 
 ## Source of truth
 
 - Repository: `Lord-Retrospect/Context` (public).
-- Work branch: `context-1.1-dev`.
+- Work branch: `context-1.1.1-dev`.
 - Protected baseline: `main`.
 - Stable 1.0 baseline commit: `6e665c8bdd101ac531bac97af608b988169f37f1`.
 - Stable 1.0 release archive: `Source/Releases/Context-1.0.zip`.
 - Stable 1.0 SHA-256: `fed0b50a6d3d54ad93195bb062ace952679b995c1b327c8937e078cecb909172`.
 - Extracted source: `Source/App`.
-- Current requirements: `Docs/Development/CONTEXT_1.1_MANDATE.md`.
+- Current requirements: `Docs/Development/CONTEXT_1.1.1_IMPLEMENTATION_BRIEF.md` and `Docs/Development/CONTEXT_1.1.1_ACCEPTANCE_CRITERIA.md`.
 - Source assessment: `Docs/Development/CONTEXT_1.1_SOURCE_ASSESSMENT.md`.
 - Acceptance criteria: `Docs/Development/CONTEXT_1.1_ACCEPTANCE_CRITERIA.md`.
 - Correction register: `Docs/Development/CONTEXT_1.1_CORRECTION_REGISTER.md`.
