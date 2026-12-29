@@ -226,13 +226,14 @@ jobs:
         run: |
           {
             echo "## Live provider checks"
-            echo "- OSM infrastructure: ${{ steps.live_provider.outcome }}"
-            echo "- Bounded global sample preflight: ${{ steps.global_sample.outcome }}"
-            echo "- OpenHistoricalMap: ${{ steps.empire_live.outcome }}"
-            echo "- Wikidata/Commons spaceport logos: ${{ steps.spaceport_live.outcome }}"
-            echo "- ADS-B.lol aircraft: ${{ steps.adsb_live.outcome }}"
+            if [[ -f Source/App/Validation/live-provider-summary.md ]]; then
+              cat Source/App/Validation/live-provider-summary.md
+            else
+              echo "Provider evidence summary was not generated."
+            fi
             echo ""
-            echo "Provider smoke checks are supplementary. A skipped, failed or continued-on-error check is not a pass."
+            echo "Raw workflow outcomes: OSM=${{ steps.live_provider.outcome }}, sample=${{ steps.global_sample.outcome }}, OHM=${{ steps.empire_live.outcome }}, spaceport=${{ steps.spaceport_live.outcome }}, ADS-B.lol=${{ steps.adsb_live.outcome }}."
+            echo "Provider smoke checks are supplementary; partial, skipped, failed or continued-on-error checks are not full passes."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload validation candidate and screenshots
