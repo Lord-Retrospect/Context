@@ -21,7 +21,7 @@ Do not include or start a large global data download. The 1.2 candidate contains
 ## Known incomplete work
 1. Validate live Taginfo and OpenHistoricalMap/Overpass sources; verify CORS, imagery and Commons logo marker rendering.
 2. Empire map currently displays date-filtered admin-level-2 polygons, not only empires. Add reliable empire classification and verify historical coverage.
-3. Audit and fix the agreed single-category/mixed-category cluster visuals and selection/zoom behaviour.
+3. Validate the implemented cluster changes: single-category outline colour, centred icon, mixed-category grid, event man-made group inclusion, orbital category handling, selection/zoom behaviour.
 4. Revalidate aircraft query restrictions, request budget persistence, loading/progress and provider response.
 5. Run Python, Node, browser, live-provider and Windows installer/portable workflows; inspect logs and artefacts.
 6. Verify app/window/shortcut identity and full 1.2 version metadata.
@@ -29,9 +29,9 @@ Do not include or start a large global data download. The 1.2 candidate contains
 8. Obtain user testing. Do not infer user acceptance from green CI.
 
 ## Latest Actions runs at time of this handover
-- Validation: `52507668060` (pending at last check).
-- Windows desktop: `52507668029` (pending at last check).
-- Earlier desktop run `52505962413` had no jobs because the workflow YAML contained an unindented PowerShell here-string. This was corrected before the two pending runs. Confirm the latest run results and logs.
+- Validation run `52509341961` failed at module-mode JavaScript syntax due duplicate `source` declaration; fixed in `bab911ce321f920ec59b47b53b15efbe18dc9de0`. Python compile passed; Node/browser tests skipped.
+- Windows run `52509341878` passed resource staging and both server executable builds, then failed at Tauri because version `1.2` was not semver and Rust cache was pointed at repository root. Fixed with `1.2.0` and the Tauri workspace cache path. No package was produced.
+- A new Actions run is required against the corrected source.
 
 ## Governing documents
 - `Docs/Development/CONTEXT_1.2_IMPLEMENTATION_BRIEF.md`
