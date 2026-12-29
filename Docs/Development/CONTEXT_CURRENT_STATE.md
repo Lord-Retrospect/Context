@@ -18,13 +18,13 @@
 - Empire workspace uses dated OpenHistoricalMap administrative boundary polygons, modern terrain reference tiles and date-qualified Wikidata facts. The current layer is admin-level-2 boundaries, not yet an empire-only classification.
 - Spaceport details and Commons licence-verified owner/operator logo resolution are implemented in source; live image/CORS and marker behaviour still require browser validation.
 - Windows workflow now packages installer and portable browser ZIP and includes a portable launch/health/data-path/shutdown test.
-- Cluster requirements and aircraft constraints remain to be audited and validated.
+- Cluster styling source changes are implemented (category-coloured single-category outline, centred single icon, mixed-category icon grid); browser validation is pending. Aircraft provider restrictions, budget persistence and loading/progress still require focused validation.
 - No 1.2 artefacts or completed tests are claimed.
 
 ## CI status
-- Validation run `52507668060`: pending at the last check.
-- Windows desktop run `52507668029`: pending at the last check.
-- Earlier desktop run `52505962413` failed before jobs were created due malformed YAML from an unindented PowerShell here-string. The YAML block was corrected; the newer runs above use the corrected workflow.
+- Validation run `52509341961`: failed at module-mode JavaScript syntax check due duplicate `source` declaration; fixed in `bab911ce321f920ec59b47b53b15efbe18dc9de0`. Python compile passed; Node/browser tests skipped.
+- Windows run `52509341878`: server resource staging and both server executables passed; Tauri failed because version `1.2` was not semver and Rust cache looked at repository root. Fixed with `1.2.0` and workspace path. No installer/portable ZIP produced.
+- A new run against corrected source is required.
 - Recheck the latest run IDs and logs before claiming any test result.
 
 ## Current governing documents
