@@ -1700,6 +1700,10 @@ def osm_element_geometry(element: dict[str, Any]) -> dict[str, Any] | None:
                     return {"type": "Polygon", "coordinates": polygons[0]}
                 return {"type": "MultiPolygon", "coordinates": polygons}
         if segments:
+            if str(tags.get("type") or "").lower() == "route":
+                # Route relation members are distinct route ways; preserve each member
+                # geometry rather than merging touching segments into one LineString.
+                return {"type": "MultiLineString", "coordinates": [coords for _, coords in segments]}
             _, _, lines = _assemble_relation_rings([(role if role not in {"outer", "inner"} else "line", coords) for role, coords in segments])
             line_coords = lines or [coords for _, coords in segments]
             if len(line_coords) == 1:
