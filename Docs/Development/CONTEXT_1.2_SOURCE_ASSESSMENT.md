@@ -28,6 +28,7 @@
 - OSM data itself is available without a registration requirement or data licence fee. This does not mean that every OSM-hosted tile service is free for third-party use.
 - Taginfo `/api/4/tags/list` accepts grouped tag filters and reports `count_all`, node/way/relation counts and `data_until`. These are counts of OSM objects carrying tags, not unique Context assets and not geometry byte estimates.
 - Public Overpass instances have usage policies and may be overloaded. The documented FOSSGIS main instance policy includes daily query/data/time limits. It must not be treated as an unlimited bulk-download service.
+- The spaceport selector uses `aeroway=spaceport` plus `disused:`, `abandoned:`, `construction:`, `proposed:` and `planned:` lifecycle variants. `aeroway=launchpad` and launch-complex/supporting features are not separate spaceport records.
 - Context 1.2 uses Taginfo for metadata-only preflight. Existing OSM/Overpass feature selectors remain in source, but the 1.2 local-only map path does not call them for viewport acquisition.
 - No full-world Overpass query or geometry download has been started.
 
@@ -55,6 +56,7 @@
 
 - The provider states that its datasets are released to the Public Domain.
 - The airport CSV is updated nightly.
+- Spaceport tag semantics: https://wiki.openstreetmap.org/wiki/Tag:aeroway=spaceport (a spaceport is the site; launchpads/launch complexes are separate constituent features).
 - The provider gives no guarantee of accuracy or fitness for use.
 - The airport dataset is a candidate for the Ports/Air layer; validate field mappings, data freshness and duplicates against OSM before merging records.
 - Only the airports dataset is relevant to Context; frequencies, comments, runways and navaids are not automatically included.
