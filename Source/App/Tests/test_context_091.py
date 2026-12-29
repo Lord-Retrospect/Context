@@ -8,7 +8,7 @@ class Context110Acceptance(unittest.TestCase):
  def setUpClass(cls):
   cls.js=(APP/'app.js').read_text(encoding='utf-8'); cls.server=(APP/'server.py').read_text(encoding='utf-8'); cls.html=(APP/'index.html').read_text(encoding='utf-8')
  def test_version_and_active_layer_catalogue(self):
-  self.assertEqual((APP/'VERSION.txt').read_text().strip(),'1.2')
+  self.assertEqual((APP/'VERSION.txt').read_text().strip(),'1.2.1')
   self.assertIn('<title>Context — OSINT</title>',self.html)
   self.assertIn('const MVP_INFRASTRUCTURE_ENABLED=true',self.js)
   self.assertIn("makeDetails('Ports'",self.js)
