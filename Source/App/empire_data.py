@@ -238,7 +238,7 @@ def load_empire_details(
     cache_path = directory / "empire" / f"{int(osm_id)}-{year}.json"
     try:
         cached = json.loads(cache_path.read_text(encoding="utf-8"))
-        if time.time() - float(cached.get("_cached_at", 0)) < 86400:
+        if cached.get("cache_schema_version") == CACHE_SCHEMA_VERSION and time.time() - float(cached.get("_cached_at", 0)) < 86400:
             return {key: value for key, value in cached.items() if key != "_cached_at"}
     except (OSError, ValueError, TypeError):
         pass
