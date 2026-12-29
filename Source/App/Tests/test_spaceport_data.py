@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from spaceport_data import load_spaceport_entity_logo, load_spaceport_entity_logos
+from spaceport_data import _entity_logo, load_spaceport_entity_logo, load_spaceport_entity_logos
 
 
 class SpaceportLogoTests(unittest.TestCase):
@@ -24,6 +24,51 @@ class SpaceportLogoTests(unittest.TestCase):
             second = load_spaceport_entity_logo("Q123", data_dir=Path(folder), fetcher=fake)
             self.assertEqual(second["logo_url"], result["logo_url"])
             self.assertEqual(calls, ["Q123"])
+
+    def test_wikidata_official_logo_and_commons_attribution_are_verified(self):
+        calls = []
+        def requester(url):
+            calls.append(url)
+            if "Special:EntityData/Q123.json" in url:
+                return {"entities": {"Q123": {
+                    "labels": {"en": {"value": "Example Space Agency"}},
+                    "claims": {"P154": [{"mainsnak": {"datavalue": {"value": "Example agency logo.svg"}}}]},
+                }}}
+            return {"query": {"pages": {"42": {"imageinfo": [{
+                "thumburl": "https://upload.wikimedia.org/example/thumb.png",
+                "descriptionurl": "https://commons.wikimedia.org/wiki/File:Example_agency_logo.svg",
+                "extmetadata": {
+                    "LicenseShortName": {"value": "CC BY-SA 4.0"},
+                    "LicenseUrl": {"value": "<a href='https://creativecommons.org/licenses/by-sa/4.0/'>CC BY-SA</a>"},
+                    "Artist": {"value": "<a href='/wiki/User:Artist'>Example Artist</a>"},
+                },
+            }]}}}
+        result = _entity_logo("Q123", requester=requester)
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["entity_name"], "Example Space Agency")
+        self.assertEqual(result["attribution"], "Example Artist")
+        self.assertEqual(result["license"], "CC BY-SA 4.0")
+        self.assertEqual(result["license_url"], "https://creativecommons.org/licenses/by-sa/4.0/")
+        self.assertTrue(any("iiprop=extmetadata" in url for url in calls))
+
+    def test_noncommercial_commons_file_is_excluded(self):
+        def requester(url):
+            if "Special:EntityData/Q123.json" in url:
+                return {"entities": {"Q123": {
+                    "labels": {"en": {"value": "Example Agency"}},
+                    "claims": {"P154": [{"mainsnak": {"datavalue": {"value": "Restricted logo.svg"}}}]},
+                }}}
+            return {"query": {"pages": {"42": {"imageinfo": [{
+                "thumburl": "https://upload.wikimedia.org/example/restricted.png",
+                "extmetadata": {
+                    "LicenseShortName": {"value": "CC BY-NC-SA 4.0"},
+                    "LicenseUrl": {"value": "https://creativecommons.org/licenses/by-nc-sa/4.0/"},
+                    "Artist": {"value": "Example Artist"},
+                },
+            }]}}}
+        result = _entity_logo("Q123", requester=requester)
+        self.assertEqual(result["status"], "excluded")
+        self.assertNotIn("logo_url", result)
 
     def test_noncommercial_logo_is_excluded(self):
         from spaceport_data import _allowed_license
