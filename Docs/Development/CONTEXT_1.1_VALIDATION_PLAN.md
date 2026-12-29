@@ -7,7 +7,7 @@
 - Node classification, aircraft, event composite, infrastructure, desktop packaging and profile-transfer assertions — **passed**.
 - JavaScript syntax checks for app and local map/satellite modules — **passed**.
 - Required-file and exact version-label checks — **passed**.
-- Run: `52451798507`, source commit `c6ef401d0b556d952f7933c689c9f72757427391`.
+- Run: `52453610860`, source commit `b14836a67cacb81e7654b7dd8f4414086ec4aa45`.
 
 ## Browser checks
 
@@ -17,7 +17,7 @@
 - Infrastructure layer presence and map startup — **passed**.
 - Aircraft viewport planner tested against a local viewport and a global viewport; global planner generated more than 100 tiles and all tested viewport corners were within the per-request provider radius — **passed**.
 - Cluster sources and zoom screenshots at zoom 2, 6, 10 and 14 captured in both browsers — **passed**.
-- Browser evidence is in validation artifact `18115229998`.
+- Browser evidence is in validation artifact `18117495082`.
 
 The browser suite uses controlled fixtures for map styles and synthetic cluster points. It is not a live global map coverage test and does not establish real-world completeness for each event or infrastructure layer.
 
@@ -25,10 +25,11 @@ The browser suite uses controlled fixtures for map styles and synthetic cluster 
 
 ### Latest validation run — 29 December 2026
 
-Run `52451798507`:
-- Overpass: unavailable in that hosted runner because the runner reported `[Errno 101] Network is unreachable`.
+Run `52453610860`:
+- Overpass HTTP 200 in 1.40 seconds; 266 returned elements across the representative test boxes.
 - OurAirports public-domain CSV: live; 52 records in the London Heathrow test bounding box; Heathrow present.
-- The Overpass failure is an environment/network result, not a valid empty dataset response.
+
+A preceding run (`52451798507`) could not reach Overpass because the hosted runner reported `[Errno 101] Network is unreachable`. The later run recovered. The network failure was not treated as an empty dataset response.
 
 ### Earlier successful Overpass smoke test
 
@@ -66,10 +67,10 @@ This is hosted Windows-runner evidence. User testing on the target Windows PC an
 
 ### Linux source validation ZIP
 
-- Artifact: `18115229998`, `Context-1.1-validation-153`.
-- Source commit: `c6ef401d0b556d952f7933c689c9f72757427391`.
+- Artifact: `18117495082`, `Context-1.1-validation-163`.
+- Source commit: `b14836a67cacb81e7654b7dd8f4414086ec4aa45`.
 - Archive: 139 files, 6,977,692 bytes.
-- SHA-256: `5eac2cb36ef32fd2b143a94e8beb4db8c0bf88f3d0e6544a497bee86b4f96526`.
+- SHA-256: `8cf229113612eb3980a20cc6de65611515deda2292486691eea124994d7c39b9`.
 - Downloaded artifact SHA file matched; ZIP integrity passed.
 
 ### Windows desktop artefacts
