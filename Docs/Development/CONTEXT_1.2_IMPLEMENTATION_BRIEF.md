@@ -9,12 +9,12 @@
 
 ## 1. Non-negotiable data acquisition boundary
 - Context 1.2 must not contain or start a large global feature download.
-- The preflight is metadata-only: Taginfo matching-tag counts, local disk-space measurement, current local global-cache database size/record count and index type.
-- Taginfo object counts overlap and are not unique feature counts. They do not determine filtered geometry payload size, temporary processing space, final database size or update headroom.
-- Download, temporary processing and final database byte estimates remain explicitly unknown until a representative extraction and the actual cache/index pipeline are measured.
+- The daily preflight reports Taginfo per-tag counts, source freshness, available disk and current local global-cache DB size/record count/index type.
+- The manual preflight additionally samples four small regions (Kampala, Rotterdam, Houston and Cape Canaveral), measures uncompressed Overpass JSON bytes per stored feature and SQLite/RTree growth, then displays low-confidence high-overlap/no-overlap scenario ranges for payload, final DB and required free disk.
+- Taginfo counts are overlapping per-tag counts, not unique feature counts. The scenario range is not a mathematical bound; the sample payload is uncompressed JSON, not the eventual compressed global extract. Actual global download size and global dataset completeness remain unverified.
 - The server-side acquisition start endpoint returns a conflict/blocked response. No UI action can bypass it.
-- The daily automatic check in this candidate refreshes source metadata only; it does not download geometry or update the feature database.
-- No later full acquisition may begin without a separate preflight report and explicit user approval.
+- The daily automatic check refreshes Taginfo metadata only and reuses the last sample calibration; it does not repeat geometry samples or download the feature dataset.
+- No full-world data is acquired or bundled. A later full acquisition requires separate implementation and explicit user approval.
 
 ## 2. Global local-cache architecture
 Implemented in source:
@@ -24,7 +24,7 @@ Implemented in source:
 - Transactional upsert primitive preserves source IDs, layer, geometry, properties, source timestamps and bounds.
 - Local viewport query endpoint reads only the SQLite cache.
 - Infrastructure map movement, zooming, layer toggles and manual refresh are routed to local cache reads in 1.2 local-only mode.
-- Existing browser cache features are merged rather than discarded when new global-cache records are read.
+- In-memory browser features are limited to the current viewport when local global-cache records are read; previously persisted browser/cache records are not deleted.
 - No global feature records are acquired by this build.
 
 Not yet proven:
