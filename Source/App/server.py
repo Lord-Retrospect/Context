@@ -2523,7 +2523,7 @@ def _sample_layer_for_tags(tags: dict[str, Any]) -> str | None:
         return "energy-refineries"
     if has("power", "substation"):
         return "energy-substations"
-    if has("industrial", "lng_terminal") or str(tags.get("content", "")).lower() in ("lng", "liquefied natural gas"):
+    if has("industrial", "lng_terminal"):
         return "energy-lng-terminals"
     storage_content = str(tags.get("content") or tags.get("substance") or "").lower()
     energy_storage_contents = ("lng", "liquefied natural gas", "gas", "natural gas", "oil", "crude oil", "petroleum", "fuel", "diesel", "petrol", "kerosene", "aviation fuel", "hydrogen")
@@ -2543,8 +2543,22 @@ def _build_global_sample_query(bbox: tuple[float, float, float, float]) -> bytes
     west, south, east, north = bbox
     bbox_text = f"{south},{west},{north},{east}"
     pairs = sorted({(str(key), str(value)) for _, key, value in global_data.TAG_REGISTER})
-    selectors = "\n".join(f'nwr["{key}"="{value}"]({bbox_text});' for key, value in pairs)
-    query = f"[out:json][timeout:45][maxsize:{MAX_OVERPASS_RESPONSE_BYTES}];\n(\n{selectors}\n);\nout body geom;"
+    broad_pairs = {("man_made", "pipeline"), ("man_made", "storage_tank"), ("building", "storage_tank"), ("man_made", "works")}
+    selectors = [
+        f'nwr["{key}"="{value}"]({bbox_text});'
+        for key, value in pairs
+        if key not in ("content", "substance", "product") and (key, value) not in broad_pairs
+    ]
+    energy_resources = ("gas", "natural_gas", "oil", "crude_oil", "petroleum", "fuel", "diesel", "petrol", "kerosene", "aviation_fuel", "hydrogen", "LNG", "liquefied natural gas")
+    resource_pattern = "|".join(re.escape(value) for value in energy_resources)
+    selectors.extend((
+        f'nwr["man_made"="pipeline"]["substance"~"^({resource_pattern})$"]({bbox_text});',
+        f'nwr["man_made"="pipeline"]["content"~"^({resource_pattern})$"]({bbox_text});',
+        f'nwr["man_made"="storage_tank"]["content"~"^({resource_pattern})$"]({bbox_text});',
+        f'nwr["building"="storage_tank"]["content"~"^({resource_pattern})$"]({bbox_text});',
+        f'nwr["man_made"="works"]["product"~"^(petroleum|oil)$"]({bbox_text});',
+    ))
+    query = f"[out:json][timeout:45][maxsize:{MAX_OVERPASS_RESPONSE_BYTES}];\n(\n" + "\n".join(selectors) + "\n);\nout body geom;"
     return urllib.parse.urlencode({"data": query}).encode("utf-8")
 
 def run_global_data_sample_preflight() -> dict[str, Any]:
