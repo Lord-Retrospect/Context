@@ -2515,7 +2515,7 @@ function renderGlobalDataPreflight(result){
  set('global-data-local-db-size',globalDataBytesLabel(result.local_global_database_bytes));
  set('global-data-local-records',result.local_global_record_count===undefined?'—':fmt(result.local_global_record_count));
  set('global-data-preflight-note',result.size_estimate_note||'No byte estimate is available.');
- const status=result.status==='unavailable'?'Source metadata unavailable':result.status==='partial'?'Partial tag metadata returned':'Tag metadata queried';
+ const status=result.status==='not_run'?'Preflight not run':result.status==='unavailable'?'Source metadata unavailable':result.status==='partial'?'Partial tag metadata returned':result.status==='measured'?'Tag metadata queried':'Preflight status unavailable';
  const freshness=result.source_freshness?' · Taginfo data through '+result.source_freshness:'';
  set('global-data-preflight-status',status+freshness+'. No feature geometry was downloaded; no bulk download was started.');
 }
