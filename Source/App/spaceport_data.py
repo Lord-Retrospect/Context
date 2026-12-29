@@ -120,7 +120,7 @@ def load_spaceport_entity_logo(qid: str, data_dir: Path | None = None, fetcher=_
         raise
     return result
 
-def load_spaceport_entity_logos(owner_qid: str | None, operator_qid: str | None, data_dir: Path | None = None) -> dict[str, Any]:
+def load_spaceport_entity_logos(owner_qid: str | None, operator_qid: str | None, data_dir: Path | None = None, logo_loader=load_spaceport_entity_logo) -> dict[str, Any]:
     def first_qid(value: str | None) -> str | None:
         match = re.search(r"Q[1-9][0-9]*", str(value or ""))
         return match.group(0) if match else None
@@ -133,7 +133,7 @@ def load_spaceport_entity_logos(owner_qid: str | None, operator_qid: str | None,
             result["operator"] = result["owner"]
             continue
         try:
-            result[key] = load_spaceport_entity_logo(qid, data_dir=data_dir)
+            result[key] = logo_loader(qid, data_dir=data_dir)
         except Exception as exc:
             result[key] = {"status": "unavailable", "qid": qid, "error": f"{type(exc).__name__}: {str(exc)[:180]}"}
     result["status"] = "ok" if any(item and item.get("status") == "verified" for item in (result["owner"], result["operator"])) else "partial"
