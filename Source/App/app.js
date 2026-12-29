@@ -2031,29 +2031,7 @@ async function loadSatellites(force=false){
   console.warn('CelesTrak orbital catalogues unavailable; existing records were preserved',e);return retainedCount>0;
  }
 }
-function buildAircraftViewportPlan(bounds,center,zoom){
- const radiusNm=250,radiusKm=radiusNm*1.852,spacingKm=radiusKm*1.25,latStep=spacingKm/111.32,points=[],seen=new Set();
- let north=Number(center.lat)+5,south=Number(center.lat)-5,west=Number(center.lon)-5,east=Number(center.lon)+5;
- try{if(bounds){const ne=bounds.getNorthEast(),sw=bounds.getSouthWest();north=Number(ne.lat);south=Number(sw.lat);west=Number(sw.lng);east=Number(ne.lng);if(east<west)east+=360;}}catch{}
- if(!Number.isFinite(north)||!Number.isFinite(south)||!Number.isFinite(west)||!Number.isFinite(east)){north=10;south=0;west=10;east=20;}
- if(east-west>=359.999){west=-180;east=180;}else if(east-west>360){east=west+360;}
- north=clamp(north,-85,85);south=clamp(south,-85,85);
- const firstRow=Math.floor((south+90)/latStep)-1,lastRow=Math.ceil((north+90)/latStep)+1;
- for(let row=firstRow;row<=lastRow;row++){
-  const rowLat=-90+(row+.5)*latStep;if(rowLat<-85||rowLat>85)continue;
-  const cosLat=Math.max(.0871557,Math.cos(rowLat*Math.PI/180)),lonStep=Math.min(360,spacingKm/(111.32*cosLat));
-  const firstCol=Math.floor((west+180)/lonStep)-1,lastCol=Math.ceil((east+180)/lonStep)+1;
-  for(let col=firstCol;col<=lastCol;col++){
-   const rawLon=-180+(col+.5)*lonStep;
-   if(rawLon<west-lonStep*.5-1e-8||rawLon>east+lonStep*.5+1e-8)continue;
-   const lat=clamp(rowLat,-85,85),lon=normalizeLon(rawLon),key=lat.toFixed(3)+','+lon.toFixed(3);
-   if(seen.has(key))continue;seen.add(key);points.push({lat,lon,key,radius:radiusNm});
-  }
- }
- if(!points.length){const lat=clamp(Number(center.lat)||0,-85,85),lon=normalizeLon(Number(center.lon)||0);points.push({lat,lon,key:lat.toFixed(3)+','+lon.toFixed(3),radius:radiusNm});}
- return points;
-}
-window.__contextAircraftViewportPlan=(bounds,center,zoom)=>buildAircraftViewportPlan(bounds,center,zoom);
+window.__contextAircraftPreviewState=()=>state.map.previewCircle?{...state.map.previewCircle}:null;
 window.__contextClusterGroupKey=(item)=>mapClusterGroupKey(item,markerKind(item));
 window.__contextIconTest={markerKind,approvedIconId,ensureMapIcon,terrestrialEventLayer,temperatureExtremeKind,mapClusterGroupKey};
 async function loadAircraft(options={}){

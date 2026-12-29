@@ -53,6 +53,8 @@ assert.equal(flagFn("US"),"🇺🇸");assert.equal(flagFn("USA"),"");
 assert.ok(source.includes("async function lookupAircraftRegistration()")&&source.includes("await loadAircraft({silent:true,includeCivil:true,explicit:true})"),"Tail-number lookup must search refreshed visible-map ADS-B records.");
 assert.ok(server.includes("AIRCRAFT_PROVIDER_DAILY_LIMIT = 450"),"Server-side provider safety budget must be active.");
 assert.ok(source.includes("dailyLimit=400"),"Client-side daily aircraft request budget must be active.");
+assert.ok(source.includes("window.__contextAircraftPreviewState"),"Aircraft hover preview state must be testable without making a request.");
+assert.ok(!source.includes("buildAircraftViewportPlan"),"Aircraft queries must not revert to viewport tiling.");
 assert.ok(source.includes("QUERY DEFERRED")&&source.includes("Single 250 NM query area"),"Aircraft query budget and single-area coverage status must be explicit.");
 assert.ok(source.includes("Composite terrestrial cluster"),"Terrestrial composite cluster inspector must exist.");
 assert.ok(source.includes("eventCompositeGroups=MAP_CLUSTER_GROUPS.filter(item=>item.event&&item.kind!=='conflict-event'&&item.kind!=='event-manmade')"),"Conflict and manmade event records must remain outside natural-event composites.");
