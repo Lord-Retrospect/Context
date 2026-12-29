@@ -68,6 +68,7 @@ jobs:
           node Tests/context_110_infrastructure.mjs
           node Tests/context_110_desktop.mjs
           node Tests/context_110_ui.mjs
+          node Tests/context_120_global_data.mjs
           node Tests/terrestrial_event_classification.mjs
           node Tests/test_satellite_omm.mjs
 
@@ -89,6 +90,12 @@ jobs:
         continue-on-error: true
         working-directory: Source/App
         run: python Tests/infrastructure_live_smoke.py
+      - name: Live OpenHistoricalMap Empire source smoke test
+        id: empire_live
+        continue-on-error: true
+        working-directory: Source/App
+        run: python Tests/empire_live_smoke.py
+
       - name: Live ADS-B.lol aircraft API smoke test
         id: adsb_live
         continue-on-error: true
@@ -105,6 +112,7 @@ jobs:
           test -s Source/App/index.html
           test -s Source/App/server.py
           test -s Source/App/global_data.py
+          test -s Source/App/empire_data.py
           test -s Source/App/assets/context-map-icons.png
           (cd Source/App && zip -qr "$GITHUB_WORKSPACE/dist/Context-1.2-validation.zip" . -x "Tests/*" "__pycache__/*" "*.pyc" "data/*" "logs/*" "desktop/resources/*" "desktop/src-tauri/target/*" "desktop/src-tauri/binaries/*")
           python - <<'PY'
@@ -115,7 +123,7 @@ jobs:
               bad=z.testzip()
               assert bad is None, f"Corrupt ZIP member: {bad}"
               names=set(z.namelist())
-              required={"app.js","index.html","server.py","global_data.py","VERSION.txt","assets/context-map-icons.png","START.bat"}
+              required={"app.js","index.html","server.py","global_data.py","empire_data.py","VERSION.txt","assets/context-map-icons.png","START.bat"}
               missing=required-names
               assert not missing, f"Missing package files: {sorted(missing)}"
               assert all(not n.startswith("/") and ".." not in Path(n).parts for n in names), "Unsafe archive path"
@@ -134,6 +142,7 @@ jobs:
             echo "- Linux unit, syntax, Node and browser checks: passed (this step runs only after their success)."
             echo "- Live OSM provider smoke test outcome: ${{ steps.live_provider.outcome }}."
             echo "- Live ADS-B.lol aircraft smoke test outcome: ${{ steps.adsb_live.outcome }}."
+            echo "- Live OpenHistoricalMap source smoke test outcome: ${{ steps.empire_live.outcome }}."
             echo "- Bulk global-data acquisition: not included; no large download was started or packaged."
             echo "- User acceptance: pending."
             echo "- Release approval: not granted; this is a development validation candidate."
