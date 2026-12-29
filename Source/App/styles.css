@@ -639,3 +639,9 @@
 .empire-detail-wide{grid-column:1/-1}
 .empire-links{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
 .empire-links a{color:var(--gold2);font-size:11px;text-decoration:underline;text-underline-offset:3px}
+
+.spaceport-logo-panel{display:grid;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid var(--line);font-size:10px;color:var(--muted)}
+.spaceport-logo-item{display:grid;grid-template-columns:44px 1fr;align-items:center;gap:7px}
+.spaceport-logo-item img{grid-row:span 3;width:40px;height:40px;object-fit:contain;background:#f4f2e9;border-radius:4px;padding:3px}
+.spaceport-logo-item a{color:var(--gold2);font-size:10px;text-decoration:underline}
+.spaceport-logo-item small{font-size:9px;color:var(--muted)}
