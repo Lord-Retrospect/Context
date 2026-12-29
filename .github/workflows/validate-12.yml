@@ -70,6 +70,7 @@ jobs:
           node Tests/context_110_ui.mjs
           node Tests/context_120_global_data.mjs
           node Tests/context_120_cluster.mjs
+          node Tests/context_120_empire.mjs
           node Tests/terrestrial_event_classification.mjs
           node Tests/test_satellite_omm.mjs
 
