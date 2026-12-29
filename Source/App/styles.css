@@ -645,3 +645,16 @@
 .spaceport-logo-item img{grid-row:span 3;width:40px;height:40px;object-fit:contain;background:#f4f2e9;border-radius:4px;padding:3px}
 .spaceport-logo-item a{color:var(--gold2);font-size:10px;text-decoration:underline}
 .spaceport-logo-item small{font-size:9px;color:var(--muted)}
+
+
+/* Context 1.2.2 controlled regional bulk acquisition */
+.bulk-acquisition-panel{margin-top:18px;padding:14px;border:1px solid var(--line2);border-radius:8px;background:rgba(8,12,8,.42)}
+.global-data-acquisition-catalog{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}
+.global-extract-option{display:flex;align-items:center;gap:9px;min-width:0;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);cursor:pointer}
+.global-extract-option input,.bulk-acquisition-confirm input{accent-color:var(--green);flex:none}
+.global-extract-option span,.global-extract-option b,.global-extract-option small{display:block;min-width:0}
+.global-extract-option b{font-size:10px;color:var(--text);font-weight:650}
+.global-extract-option small{font-size:8px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
+.bulk-acquisition-confirm{display:flex;align-items:flex-start;gap:8px;margin:12px 0;color:var(--gold2);font-size:10px;line-height:1.5}
+.bulk-acquisition-confirm input{margin-top:2px}
+@media(max-width:700px){.global-data-acquisition-catalog{grid-template-columns:1fr}}
