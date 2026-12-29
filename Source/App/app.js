@@ -1325,6 +1325,33 @@ function updateSyncProgress(done,total,stage,startedAt,detail,stats){
  }
  renderSyncLayerBreakdown(stats||{});
 }
+function infrastructureFeatureIntersectsViewport(feature,bbox){
+ const geometry=feature?.geometry;if(!geometry)return false;const points=[];
+ const walk=value=>{
+  if(Array.isArray(value)){
+   if(value.length>=2&&Number.isFinite(Number(value[0]))&&Number.isFinite(Number(value[1]))){points.push([Number(value[0]),Number(value[1])]);return;}
+   for(const child of value)walk(child);
+  }else if(value&&typeof value==='object'&&Array.isArray(value.geometries)){for(const child of value.geometries)walk(child.coordinates||child);}
+ };
+ walk(geometry.coordinates||geometry);
+ if(!points.length)return false;
+ const lons=points.map(point=>point[0]),lats=points.map(point=>point[1]);
+ const minLon=Math.min(...lons),maxLon=Math.max(...lons),minLat=Math.min(...lats),maxLat=Math.max(...lats);
+ const [west,south,east,north]=bbox;
+ const longitudeOverlap=west<=east?(maxLon>=west&&minLon<=east):(maxLon>=west||minLon<=east);
+ return longitudeOverlap&&maxLat>=south&&minLat<=north;
+}
+function mergeViewportInfrastructureFeatures(previousFeatures,newFeatures,bbox){
+ const byId=new Map();
+ for(const feature of previousFeatures||[]){
+  if(!infrastructureFeatureIntersectsViewport(feature,bbox))continue;
+  const p=feature.properties||{},id=p.osm_type&&p.osm_id?String(p.osm_type)+':'+String(p.osm_id):String(p.id||JSON.stringify(feature.geometry));byId.set(id,feature);
+ }
+ for(const feature of newFeatures||[]){
+  const p=feature.properties||{},id=p.osm_type&&p.osm_id?String(p.osm_type)+':'+String(p.osm_id):String(p.id||JSON.stringify(feature.geometry));byId.set(id,feature);
+ }
+ return [...byId.values()];
+}
 async function loadLocalGlobalCacheViewport(requestedLayers){
  const active=[...new Set((requestedLayers||[]).filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key]))];
  const map=state.map.instance;
@@ -1342,13 +1369,10 @@ async function loadLocalGlobalCacheViewport(requestedLayers){
  let records=0,loaded=0;
  for(const key of active){
   const cached=result.layers?.[key];if(!cached)continue;
-  const previous=state.infrastructure[key],previousFeatures=previous?.features||[],previousCount=previousFeatures.length;
-  if(Number(cached.layer_record_count)>0||!previousCount){
-   const byId=new Map();
-   for(const feature of previousFeatures){const p=feature.properties||{},id=p.osm_type&&p.osm_id?String(p.osm_type)+':'+String(p.osm_id):String(p.id||JSON.stringify(feature.geometry));byId.set(id,feature);}
-   for(const feature of cached.features||[]){const p=feature.properties||{},id=p.osm_type&&p.osm_id?String(p.osm_type)+':'+String(p.osm_id):String(p.id||JSON.stringify(feature.geometry));byId.set(id,feature);}
-   state.infrastructure[key]={type:'FeatureCollection',features:[...byId.values()]};
-  }else retainedLegacy.push(key);
+  const previous=state.infrastructure[key],previousFeatures=previous?.features||[];
+  const mergedFeatures=mergeViewportInfrastructureFeatures(previousFeatures,cached.features||[],[west,south,east,north]);
+  if(Number(cached.layer_record_count)===0&&mergedFeatures.length)retainedLegacy.push(key);
+  state.infrastructure[key]={type:'FeatureCollection',features:mergedFeatures};
   const geojson=state.infrastructure[key]||{type:'FeatureCollection',features:[]};
   const featureCount=geojson.features?.length||0;records+=featureCount;loaded++;
   if(cached.truncated)truncated.push(key);
