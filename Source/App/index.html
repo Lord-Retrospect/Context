@@ -151,16 +151,30 @@
 
     <!-- EMPIRE -->
     <section class="view" id="view-empire">
-      <div class="page-head"><div><div class="eyebrow">HISTORICAL GEOPOLITICAL REFERENCE</div><h1>Empire</h1><p>Explore historical territorial records by date. The timeline starts at 1991 and moves backwards; territorial shading is shown only when a sourced boundary and its effective dates are available.</p></div><div class="updated">REFERENCE DATE <strong id="empire-date-label">1991</strong></div></div>
+      <div class="page-head"><div><div class="eyebrow">HISTORICAL GEOPOLITICAL REFERENCE</div><h1>Empire</h1><p>Explore mapped historical territorial boundaries by year. The timeline defaults to 1991 and moves backwards; coverage depends on dated OpenHistoricalMap records.</p></div><div class="updated">REFERENCE YEAR <strong id="empire-date-label">1991</strong></div></div>
       <section class="panel empire-timeline-panel">
         <div class="empire-timeline-head"><label for="empire-year">HISTORICAL YEAR</label><strong id="empire-year-value">1991</strong></div>
         <input id="empire-year" type="range" min="0" max="1991" step="1" value="1991" aria-label="Select historical year; 1991 to year zero">
         <div class="empire-timeline-range"><span>Year 0</span><span>1991</span></div>
-        <div class="small-status" id="empire-source-status" role="status">Historical boundary source validation is pending. No empire territory is being inferred or shaded in this candidate.</div>
+        <div class="small-status" id="empire-source-status" role="status">OpenHistoricalMap boundary polygons · CC0 by default unless an individual feature specifies another licence. Only dated records matching the selected year are shown.</div>
       </section>
       <section class="empire-workspace">
-        <div class="panel empire-map-panel"><div class="panel-head"><div><div class="panel-kicker">STANDARD MAP · TERRAIN SHADING</div><h2>Historical world map</h2></div><span class="small-status">1991 default</span></div><div id="empire-map" class="empire-map-placeholder" role="img" aria-label="Historical map awaiting verified boundary data"><div><strong>Historical boundaries not loaded</strong><p>Territory outlines and heraldic shading will appear only after a compatible, licensed historical boundary dataset has been verified.</p></div></div></div>
-        <aside class="panel empire-details-panel"><div class="panel-head"><div><div class="panel-kicker">SELECTED POLITY</div><h2 id="empire-selected-name">No empire selected</h2></div></div><div id="empire-selected-details" class="empty-state">No historical polity has been selected. The application will not invent boundaries, rulers, capitals, vassals or heraldry where the source record is missing.</div><div class="empire-detail-grid"><div><span>ADMINISTRATIVE SEAT</span><b id="empire-seat">—</b></div><div><span>HEAD OF STATE / RULER</span><b id="empire-ruler">—</b></div><div><span>GOVERNMENT</span><b id="empire-government">—</b></div><div><span>VASSALS / SUBORDINATE TERRITORIES</span><b id="empire-vassals">—</b></div></div><div id="empire-sources" class="small-status">Sources: pending validation of OpenHistoricalMap, Wikidata and item-level licences.</div></aside>
+        <div class="panel empire-map-panel"><div class="panel-head"><div><div class="panel-kicker">STANDARD MAP · TERRAIN SHADING</div><h2>Historical world map</h2></div><span class="small-status" id="empire-map-status">Map not initialised</span></div><div id="empire-map" class="empire-map-canvas" aria-label="Historical world map with dated administrative boundaries"></div><div class="attribution-note">Boundary data: OpenHistoricalMap contributors (CC0 unless otherwise noted). Terrain reference is modern and may be anachronistic.</div></div>
+        <aside class="panel empire-details-panel">
+          <div class="panel-head"><div><div class="panel-kicker">SELECTED POLITY</div><h2 id="empire-selected-name">Select a territory</h2></div></div>
+          <div id="empire-selected-details" class="empty-state">Select a mapped boundary to retrieve its historical name, administrative seat, ruler, government, subordinate territories and references. Missing source fields remain blank.</div>
+          <img id="empire-emblem" class="empire-emblem" alt="Verified historical heraldry or emblem" hidden>
+          <div class="empire-detail-grid">
+            <div><span>TERRITORY / PERIOD</span><b id="empire-territory">—</b></div>
+            <div><span>ADMINISTRATIVE SEAT</span><b id="empire-seat">—</b></div>
+            <div><span>HEAD OF STATE / RULER</span><b id="empire-ruler">—</b></div>
+            <div><span>GOVERNMENT</span><b id="empire-government">—</b></div>
+            <div class="empire-detail-wide"><span>HISTORICAL ALIASES</span><b id="empire-aliases">—</b></div>
+            <div class="empire-detail-wide"><span>VASSALS / SUBORDINATE TERRITORIES</span><b id="empire-vassals">—</b></div>
+          </div>
+          <div id="empire-sources" class="small-status">Source references will appear when a territory is selected.</div>
+          <div id="empire-links" class="empire-links"></div>
+        </aside>
       </section>
     </section>
 
