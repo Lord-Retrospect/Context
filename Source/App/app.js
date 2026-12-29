@@ -95,6 +95,14 @@ const MAP_TILE_CACHE_POLICY={
 };
 function mapTileProvider(url){if(url.includes('tiles.openfreemap.org'))return'openfreemap';if(url.includes('gibs.earthdata.nasa.gov'))return'nasa';if(url.includes('wms.gebco.net'))return'gebco';if(url.includes('elevation-tiles-prod.s3.amazonaws.com'))return'terrain';return null;}
 function mapResourceTransform(url,resourceType){
+ if(url.startsWith('https://tiles.openfreemap.org/fonts/')){
+  const match=url.match(/\\/fonts\\/([^/]+)\\/(\\d+-\\d+\\.pbf)(\\?.*)?$/);
+  if(match){
+   let stack='';try{stack=decodeURIComponent(match[1]);}catch{stack=match[1];}
+   const supported=/bold/i.test(stack)?'Noto Sans Bold':'Noto Sans Regular';
+   url=url.replace(match[1],encodeURIComponent(supported));
+  }
+ }
  if(url.startsWith('https://tiles.openfreemap.org/')&&['Style','Source','Tile','Glyphs','SpriteImage','SpriteJSON'].includes(resourceType))return{url:'ctxcache://tile/'+url};
  return{url};
 }
@@ -1342,13 +1350,13 @@ function infrastructureFeatureIntersectsViewport(feature,bbox){
  return longitudeOverlap&&maxLat>=south&&minLat<=north;
 }
 function mergeViewportInfrastructureFeatures(previousFeatures,newFeatures,bbox){
+ // Cache identity is independent of the current viewport. Never discard a feature
+ // merely because the user zoomed or panned away from it; MapLibre clips rendering.
  const byId=new Map();
- for(const feature of previousFeatures||[]){
-  if(!infrastructureFeatureIntersectsViewport(feature,bbox))continue;
-  const p=feature.properties||{},id=p.osm_type&&p.osm_id?String(p.osm_type)+':'+String(p.osm_id):String(p.id||JSON.stringify(feature.geometry));byId.set(id,feature);
- }
- for(const feature of newFeatures||[]){
-  const p=feature.properties||{},id=p.osm_type&&p.osm_id?String(p.osm_type)+':'+String(p.osm_id):String(p.id||JSON.stringify(feature.geometry));byId.set(id,feature);
+ for(const feature of [...(previousFeatures||[]),...(newFeatures||[])]){
+  if(!feature||feature.type!=='Feature'||!feature.geometry)continue;
+  const p=feature.properties||{},id=p.osm_type&&p.osm_id?String(p.osm_type)+':'+String(p.osm_id):String(p.id||JSON.stringify(feature.geometry));
+  byId.set(id,feature);
  }
  return [...byId.values()];
 }
@@ -1364,26 +1372,43 @@ async function loadLocalGlobalCacheViewport(requestedLayers){
  if(rawEast-rawWest>=359){west=-180;east=180;}
  const bbox=[west,south,east,north].map(value=>Number(value).toFixed(6)).join(',');
  const startedAt=Date.now();
- const result=await getJSON('/api/global-data/features?layers='+encodeURIComponent(active.join(','))+'&bbox='+encodeURIComponent(bbox)+'&limit=5000');
- const stats={},truncated=[],retainedLegacy=[];
- let records=0,loaded=0;
+ let result={layers:{}};
+ try{
+  result=await getJSON('/api/global-data/features?layers='+encodeURIComponent(active.join(','))+'&bbox='+encodeURIComponent(bbox)+'&limit=20000');
+ }catch(error){
+  console.warn('Local SQLite global-cache query unavailable; retaining browser cache records.',error);
+ }
+ // Rehydrate previously acquired geographic tile records from the existing
+ // IndexedDB profile. The SQLite global database may intentionally be empty
+ // until a separately approved global acquisition is performed.
+ const browserRows=await cacheAll();
+ const stats={},truncated=[],emptyLayers=[],retainedLegacy=[];
+ let records=0,loaded=0,browserCacheFeatures=0,sqliteFeatures=0;
  for(const key of active){
-  const cached=result.layers?.[key];if(!cached)continue;
+  const cached=result.layers?.[key]||{features:[],layer_record_count:0};
+  const browserFeatures=browserRows
+   .filter(row=>String(row.key||'').startsWith('infra:'+key+':')&&row.value?.geojson?.type==='FeatureCollection'&&Array.isArray(row.value.geojson.features))
+   .flatMap(row=>row.value.geojson.features);
   const previous=state.infrastructure[key],previousFeatures=previous?.features||[];
-  const mergedFeatures=mergeViewportInfrastructureFeatures(previousFeatures,cached.features||[],[west,south,east,north]);
-  if(Number(cached.layer_record_count)===0&&mergedFeatures.length)retainedLegacy.push(key);
+  const mergedFeatures=mergeViewportInfrastructureFeatures(previousFeatures,[...browserFeatures,...(cached.features||[])],[west,south,east,north]);
+  if(Number(cached.layer_record_count)===0&&browserFeatures.length)retainedLegacy.push(key);
+  if(!mergedFeatures.length)emptyLayers.push(key);
   state.infrastructure[key]={type:'FeatureCollection',features:mergedFeatures};
-  const geojson=state.infrastructure[key]||{type:'FeatureCollection',features:[]};
-  const featureCount=geojson.features?.length||0;records+=featureCount;loaded++;
+  const geojson=state.infrastructure[key],featureCount=geojson.features.length;
+  records+=featureCount;loaded++;browserCacheFeatures+=browserFeatures.length;sqliteFeatures+=cached.features?.length||0;
   if(cached.truncated)truncated.push(key);
-  stats[key]={queued:1,done:1,success:1,failed:0,split:0,upstreamBytes:0,sourceBytes:0,declaredBytes:0,geojsonBytes:new TextEncoder().encode(JSON.stringify(geojson)).length,localResponseBytes:0,cacheBytes:0,cachedBytes:0,features:featureCount,provider:'Local SQLite global cache',historyAverage:0};
+  stats[key]={queued:1,done:1,success:1,failed:0,split:0,upstreamBytes:0,sourceBytes:0,declaredBytes:0,geojsonBytes:new TextEncoder().encode(JSON.stringify(geojson)).length,localResponseBytes:0,cacheBytes:0,cachedBytes:0,features:featureCount,provider:'Local SQLite + existing browser cache',historyAverage:0};
   if(state.layerEnabled[key]&&state.map.loaded)addInfrastructureLayers(key,geojson);
  }
- const detail=records+' local cached features read across '+loaded+' selected layers. No external geographic provider was contacted.'+(truncated.length?' Viewport result limit reached for: '+truncated.join(', ')+'. Zoom in for a narrower query.':'')+(retainedLegacy.length?' Existing browser cache retained where the new global database has no records: '+retainedLegacy.join(', ')+'.':'');
- updateSyncProgress(loaded,active.length,'Reading local global cache',startedAt,detail,stats);
+ const emptyLabels=emptyLayers.map(key=>LAYER_LABELS[key]||key);
+ const detail=records+' locally cached features retained across '+loaded+' selected layers ('+browserCacheFeatures+' read from existing browser tile cache; '+sqliteFeatures+' from global SQLite). Features are retained across pan/zoom; the map clips them visually. No external geographic provider was contacted.'+
+  (retainedLegacy.length?' Global SQLite has no records for '+retainedLegacy.map(key=>LAYER_LABELS[key]||key).join(', ')+', so preserved browser cache records were used.':'')+
+  (emptyLabels.length?' No local records are available yet for '+emptyLabels.join(', ')+'.':'')+
+  (truncated.length?' Global SQLite viewport result limit reached for: '+truncated.join(', ')+'. Zoom in for a narrower query.':'');
+ updateSyncProgress(loaded,active.length,'Restoring persistent local infrastructure cache',startedAt,detail,stats);
  if($('cache-sync-eta'))$('cache-sync-eta').textContent=truncated.length?'Some local results are capped; zoom in':'Local cache read complete · no download';
  await updateCacheStatus();
- return{total:active.length,checked:loaded,success:loaded,failed:[],failedCurrent:[],tiles:0,categories:active.length,retained:retainedLegacy.length,cooldown:0,records,truncated,mode:'local-global-cache-only',stats};
+ return{total:active.length,checked:loaded,success:loaded,failed:[],failedCurrent:[],tiles:0,categories:active.length,retained:retainedLegacy.length,cooldown:0,records,truncated,browserCacheFeatures,sqliteFeatures,emptyLayers,mode:'local-global-cache-only'};
 }
 
 async function runInfrastructurePrefetchOnce(requestedLayers){
@@ -2281,7 +2306,7 @@ async function loadAircraft(options={}){
   }
   budget=readAircraftRequestBudget(Date.now());
   const deferredCount=Math.max(0,pending.length-selected.length);
-  const rawReturnedItems=queryResults.flatMap(result=>Array.isArray(result.items)?result.items:[]);const returnedItems=rawReturnedItems.filter(item=>{const kind=classifyAircraft(item);return kind==='aircraftUnknown'||kind.startsWith('aircraftMilitary');});
+  const rawReturnedItems=queryResults.flatMap(result=>Array.isArray(result.items)?result.items:[]);const providerReturnedCount=queryResults.reduce((total,result)=>total+Math.max(0,Number(result.provider_count??result.count??result.items?.length)||0),0);const excludedCivilianCount=Math.max(0,providerReturnedCount-rawReturnedItems.length);const returnedItems=rawReturnedItems.filter(item=>{const kind=classifyAircraft(item);return kind==='aircraftUnknown'||kind.startsWith('aircraftMilitary');});
   const freshByKey=new Map();
   for(const item of returnedItems){const normalized={...item,title:item.callsign||item.registration||'Aircraft',_contextSeenAt:now};freshByKey.set(assetKey(normalized),normalized);}
   const retainedByKey=new Map();
@@ -2295,15 +2320,15 @@ async function loadAircraft(options={}){
    renderMap();return;
   }
   state.loaded.aircraft=true;state.aircraftLastReturnedCount=freshByKey.size;state.aircraftRefreshFailures=0;state.aircraftLastUpdated=freshByKey.size?now:(state.aircraftLastUpdated||now);
-  const rateLimited=providerErrors.filter(error=>/429|rate.?limit|too many/i.test(String(error?.message||error?.status||error))).length;state.aircraftLastQuery={lat:queryLat,lon:queryLon,radius,areas:plan.map(point=>point.key),requestedAreas:1,queriedAreas:queriedCount,cachedAreas:cachedCount,deferredAreas:deferredCount,coverageComplete:deferredCount===0,providerBudgetLimit:dailyLimit,providerBudgetUsed:budget.requests,providerBudgetRemaining:budget.remaining,successfulQueries,providerFailures:providerErrors.length,rateLimited,providerBudgetNextReleaseAt:budget.nextReleaseAt?new Date(budget.nextReleaseAt).toISOString():null};
+  const rateLimited=providerErrors.filter(error=>/429|rate.?limit|too many/i.test(String(error?.message||error?.status||error))).length;state.aircraftLastQuery={lat:queryLat,lon:queryLon,radius,areas:plan.map(point=>point.key),requestedAreas:1,queriedAreas:queriedCount,cachedAreas:cachedCount,deferredAreas:deferredCount,coverageComplete:deferredCount===0,providerReturnedCount,eligibleReturnedCount:rawReturnedItems.length,excludedCivilianCount,providerBudgetLimit:dailyLimit,providerBudgetUsed:budget.requests,providerBudgetRemaining:budget.remaining,successfulQueries,providerFailures:providerErrors.length,rateLimited,providerBudgetNextReleaseAt:budget.nextReleaseAt?new Date(budget.nextReleaseAt).toISOString():null};
   state.aircraftLastQueryZoom=state.map.instance?.getZoom?.()??state.map.zoom;scheduleNext();
-  const coverageMessage=deferredCount?'QUERY DEFERRED — daily local request budget reached.':'Single 250 NM query area served from the provider or local cache; receiver coverage remains uneven.';
-  if($('aircraft-live-status'))$('aircraft-live-status').textContent=freshByKey.size+' aircraft records available · '+successfulQueries+' query successes / '+queriedCount+' requests · '+cachedCount+' cache reused · '+providerErrors.length+' provider failures ('+rateLimited+' rate-limited) · Context rolling 24h allowance '+budget.requests+'/'+dailyLimit+' used · '+budget.remaining+' remaining · next credit '+(budget.nextReleaseAt?new Date(budget.nextReleaseAt).toUTCString():'none scheduled')+' · '+coverageMessage+' · ADS-B community networks.';
+  const coverageMessage=deferredCount?'QUERY DEFERRED — daily local request budget reached.':providerReturnedCount>0&&!freshByKey.size&&excludedCivilianCount>0?'Provider returned '+providerReturnedCount+' aircraft, but all '+excludedCivilianCount+' were classified commercial/private and excluded from the general query. Use Asset Finder registration search for civilian aircraft.':'Single 250 NM query area served from the provider or local cache; receiver coverage remains uneven.';
+  if($('aircraft-live-status'))$('aircraft-live-status').textContent=freshByKey.size+' eligible military/unknown aircraft · provider returned '+providerReturnedCount+' total · '+excludedCivilianCount+' commercial/private excluded · '+successfulQueries+' query successes / '+queriedCount+' requests · '+cachedCount+' cache reused · '+providerErrors.length+' provider failures ('+rateLimited+' rate-limited) · Context rolling 24h allowance '+budget.requests+'/'+dailyLimit+' used · '+budget.remaining+' remaining · next credit '+(budget.nextReleaseAt?new Date(budget.nextReleaseAt).toUTCString():'none scheduled')+' · '+coverageMessage+' · ADS-B community networks.';
   const followed=state.trackedAssetKey?state.feeds.aircraft.find(x=>assetKey(x)===state.trackedAssetKey):null;
   if(followed&&state.map.instance&&document.getElementById('view-overview')?.classList.contains('active'))state.map.instance.easeTo({center:[followed.lon,followed.lat],duration:500});
   const d={items:[...freshByKey.values()],count:freshByKey.size,source:'ADS-B community networks',coverage:'Single explicit query radius: 250 NM around '+queryLat.toFixed(3)+','+queryLon.toFixed(3)+'. Queried '+queriedCount+', cache reused '+cachedCount+', deferred '+deferredCount+'. Receiver coverage is not global.',provider_errors:providerErrors};
   host.dataset.loaded='1';if(!options.silent)host.replaceChildren();
-  if(!options.silent&&!d.items.length)host.innerHTML='<div class="empty-state">No aircraft positions were returned for the queried viewport tiles. This reflects community receiver coverage and query limits, not proof that no aircraft are present.<br><small>Cached tiles: '+cachedCount+' · Queried tiles: '+queriedCount+' · Unqueried tiles: '+deferredCount+' · Provider: '+escapeHTML(d.source)+' · '+escapeHTML(providerErrors.join(' · '))+'</small></div>';
+  if(!options.silent&&!d.items.length){const emptyExplanation=providerReturnedCount>0&&excludedCivilianCount>0?'The provider returned '+providerReturnedCount+' aircraft in this 250 NM area, but '+excludedCivilianCount+' were classified commercial/private and are intentionally excluded from the general military/unknown query. Use Asset Finder and enter a registration to inspect a civilian aircraft.':'The provider returned no eligible military/unknown aircraft positions for this receiver query. Community ADS-B coverage is uneven; this does not establish that no aircraft are present.';host.innerHTML='<div class="empty-state">'+escapeHTML(emptyExplanation)+'<br><small>Provider aircraft: '+providerReturnedCount+' · Eligible military/unknown: '+rawReturnedItems.length+' · Civilian/private excluded: '+excludedCivilianCount+' · Cached: '+cachedCount+' · Queried: '+queriedCount+' · Unqueried: '+deferredCount+' · '+escapeHTML(providerErrors.join(' · '))+'</small></div>';}
   if(!options.silent)for(const item of state.feeds.aircraft.slice(0,150)){
    const row=document.createElement('button');row.type='button';row.className='data-row';const left=document.createElement('div'),b=document.createElement('b'),sm=document.createElement('small');
    b.textContent=item.callsign||item.registration||item.id;sm.textContent=(item.aircraft_type||'Type unavailable')+' · '+aircraftClassName(classifyAircraft(item))+' · '+aircraftRole(item)+' · '+item.lat.toFixed(2)+', '+item.lon.toFixed(2);
