@@ -41,4 +41,7 @@ assert.ok(prepare.includes('context-logo-outline.png'),"Desktop icons must be de
 assert.ok(prepare.includes('"data"'),"User data must not be bundled into the read-only application resources.");
 assert.ok(hooks.includes('CreateShortCut "$DESKTOP\\Context 1.1.1.lnk"')&&hooks.includes('Delete "$DESKTOP\\Context 1.1.1.lnk"'),"NSIS installer and uninstaller must manage the desktop shortcut.");
 assert.ok(desktopWorkflow.includes("stable-port conflict")&&desktopWorkflow.includes("unrelated service"),"Windows lifecycle validation must prove that an unrelated service is not terminated on a saved-port conflict.");
+assert.ok(hooks.includes("NSIS_HOOK_PREINSTALL")&&hooks.includes("Uninstall\\\\Context 1.1"),"Installer must preserve the original Context 1.1 installation directory during upgrade.");
+assert.ok(hooks.includes('Delete "$DESKTOP\\\\Context 1.1.lnk"'),"Installer must remove the stale 1.1 desktop shortcut.");
+assert.ok(desktopWorkflow.includes("context-upgrade-exe.txt")&&desktopWorkflow.includes("shortcutTarget"),"Windows upgrade test must verify the original executable path is reused.");
 console.log(JSON.stringify({status:"passed",checks:30,coverage:"desktop packaging, data migration and process lifecycle source assertions"}));

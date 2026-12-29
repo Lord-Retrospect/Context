@@ -124,6 +124,7 @@ jobs:
           if (!(Test-Path $webviewDir)) { throw "Tauri WebView2 profile directory is missing: $webviewDir" }
           Set-Content (Join-Path $dataDir "context-upgrade-sentinel.txt") "Context 1.1 persistent application data marker"
           Set-Content (Join-Path $webviewDir "context-upgrade-sentinel.txt") "Context 1.1 WebView2 profile marker"
+          Set-Content (Join-Path $dataDir "context-upgrade-exe.txt") $exe.FullName
           $database = Join-Path $dataDir "context.sqlite3"
           python -c "import sqlite3,sys; db=sqlite3.connect(sys.argv[1]); db.execute('CREATE TABLE IF NOT EXISTS context_upgrade_marker (marker TEXT PRIMARY KEY)'); db.execute('INSERT OR REPLACE INTO context_upgrade_marker(marker) VALUES (?)', ('context-1.1-upgrade-test',)); db.commit(); db.close()" $database
           Write-Output "Context 1.1 installed, launched and closed; app data, WebView2 profile and SQLite database markers seeded for the 1.1.1 in-place upgrade."
@@ -143,8 +144,15 @@ jobs:
           python -c "import sqlite3,sys; db=sqlite3.connect(sys.argv[1]); row=db.execute('SELECT marker FROM context_upgrade_marker WHERE marker=?', ('context-1.1-upgrade-test',)).fetchone(); db.close(); assert row, 'SQLite marker missing after upgrade'" (Join-Path $dataDir "context.sqlite3")
           $shortcut = Join-Path $env:USERPROFILE "Desktop/Context 1.1.1.lnk"
           if (!(Test-Path $shortcut)) { throw "Desktop shortcut was not created by the installer." }
-          $exe = Get-ChildItem $env:LOCALAPPDATA -Filter "Context.exe" -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (!$exe) { throw "Installed Context 1.1.1 executable was not found under the per-user application directory." }
+          $oldShortcut = Join-Path $env:USERPROFILE "Desktop/Context 1.1.lnk"
+          if (Test-Path $oldShortcut) { throw "Stale Context 1.1 desktop shortcut was not removed during upgrade." }
+          $shell = New-Object -ComObject WScript.Shell
+          $shortcutTarget = $shell.CreateShortcut($shortcut).TargetPath
+          if (!(Test-Path $shortcutTarget)) { throw "Context 1.1.1 desktop shortcut target does not exist: $shortcutTarget" }
+          $baselineExePath = (Get-Content (Join-Path $dataDir "context-upgrade-exe.txt") -Raw).Trim()
+          if ([IO.Path]::GetFullPath($shortcutTarget) -ne [IO.Path]::GetFullPath($baselineExePath)) { throw "The in-place upgrade changed the executable installation path: baseline=$baselineExePath candidate=$shortcutTarget" }
+          $exe = Get-Item $shortcutTarget
+          Write-Output "Upgrade reused the original executable path: $($exe.FullName)"
           $env:CONTEXT_NO_DIALOG = "1"
           $process = Start-Process -FilePath $exe.FullName -PassThru
           $log = $null
