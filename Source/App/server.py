@@ -2157,6 +2157,7 @@ def init_db():
 
 
 init_db()
+global_data.initialize_global_cache(DATA_DIR)
 
 
 def redact_diagnostic_text(value: Any) -> str:
@@ -2214,8 +2215,21 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as exc:
                     self.send_json({"status": "unavailable", "error": f"Historical metadata lookup failed: {type(exc).__name__}: {str(exc)[:240]}", "osm_id": (qs.get("osm_id") or [None])[0], "year": (qs.get("year") or ["1991"])[0]}, 502); return
             if path == "/api/global-data/status":
-                status = global_data.read_preflight()
-                self.send_json({"status": "not_run", "preflight": status, "download_started": False}); return
+                preflight = global_data.read_preflight()
+                cache = global_data.global_cache_status(DATA_DIR)
+                self.send_json({"status": "ok", "preflight": preflight, "cache": cache, "download_started": False}); return
+            if path == "/api/global-data/features":
+                layer = str((qs.get("layer") or [""])[0])
+                raw_bbox = str((qs.get("bbox") or [""])[0])
+                try:
+                    bbox = tuple(float(value) for value in raw_bbox.split(","))
+                    if len(bbox) != 4:
+                        raise ValueError("bbox must contain west,south,east,north")
+                    limit = min(20000, max(1, int((qs.get("limit") or ["5000"])[0])))
+                    result = global_data.query_global_features(layer, bbox, limit=limit, data_dir=DATA_DIR)
+                    self.send_json(result); return
+                except ValueError as exc:
+                    self.send_json({"status": "error", "error": str(exc)}, 400); return
             if path == "/api/diagnostics/logs":
                 limit = min(500, max(1, int(qs.get("limit", ["200"])[0])))
                 try:
