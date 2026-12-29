@@ -10,8 +10,10 @@ context_upgrade_install_dir_done:
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
-  CreateShortCut "$DESKTOP\Context 1.1.1.lnk" "$INSTDIR\Context.exe"
+  CreateShortCut "$DESKTOP\Context.lnk" "$INSTDIR\Context.exe"
+  Delete "$DESKTOP\Context 1.1.1.lnk"
   Delete "$DESKTOP\Context 1.1.lnk"
+  Delete "$SMPROGRAMS\Context 1.1\Context 1.1.1.lnk"
   Delete "$SMPROGRAMS\Context 1.1\Context 1.1.lnk"
   RMDir "$SMPROGRAMS\Context 1.1"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Context 1.1"
