@@ -1722,32 +1722,41 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     element_type, selector = INFRA_LAYER_TAGS[layer]
     bbox_text = f"{south:.5f},{west:.5f},{north:.5f},{east:.5f}"
     if layer in {"seaports", "ports-seaports"}:
-        selectors = f'nwr["industrial"="port"]({bbox_text});nwr["landuse"="port"]({bbox_text});nwr["harbour"~"."]({bbox_text});nwr["seamark:type"="harbour"]({bbox_text});'
+        selectors = (
+            f'nwr["industrial"="port"]({bbox_text});'
+            f'nwr["industrial"="harbour"]({bbox_text});'
+            f'nwr["landuse"="port"]({bbox_text});'
+            f'nwr["harbour"~"."]({bbox_text});'
+            f'nwr["man_made"="harbour"]({bbox_text});'
+            f'nwr["waterway"="port"]({bbox_text});'
+            f'nwr["seamark:type"="harbour"]({bbox_text});'
+            f'nwr["seamark:harbour:category"]({bbox_text});'
+        )
     elif layer == "ports-border-crossings":
-        selectors = f'nwr["barrier"="border_control"]({bbox_text});nwr["border_control"="yes"]({bbox_text});'
+        selectors = f'nwr["barrier"="border_control"]({bbox_text});nwr["border_control"="yes"]({bbox_text});nwr["crossing"="border"]({bbox_text});'
     elif layer == "ports-spaceports":
         selectors = f'nwr["aeroway"="spaceport"]({bbox_text});'
     elif layer in {"energy-wind","energy-solar","energy-hydro","energy-bioenergy","energy-geothermal"}:
         source = {"energy-wind":"wind","energy-solar":"solar","energy-hydro":"hydro","energy-bioenergy":"biomass|biogas","energy-geothermal":"geothermal"}[layer]
-        selectors = f'nwr["power"~"^(plant|generator)$"]["generator:source"~"^({source})$"]({bbox_text});nwr["power"="plant"]["plant:source"~"^({source})$"]({bbox_text});'
+        selectors = f'nwr["power"~"^(plant|generator)$"]["generator:source"~"(^|;)({source})(;|$)"]({bbox_text});nwr["power"="plant"]["plant:source"~"(^|;)({source})(;|$)"]({bbox_text});nwr["power"="plant"]["generator:source"~"(^|;)({source})(;|$)"]({bbox_text});'
     elif layer == "energy-oil":
-        selectors = f'nwr["man_made"="petroleum_well"]["resource"="oil"]({bbox_text});nwr["industrial"="oil"]({bbox_text});'
+        selectors = f'nwr["man_made"="petroleum_well"]["resource"~"^(oil|crude_oil)$"]({bbox_text});nwr["industrial"="oil"]({bbox_text});nwr["power"~"^(plant|generator)$"]["plant:source"~"(^|;)(oil|petroleum)(;|$)"]({bbox_text});nwr["power"~"^(plant|generator)$"]["generator:source"~"(^|;)(oil|petroleum)(;|$)"]({bbox_text});'
     elif layer == "energy-gas":
-        selectors = f'nwr["man_made"="petroleum_well"]["resource"="gas"]({bbox_text});nwr["industrial"="gas"]({bbox_text});'
+        selectors = f'nwr["man_made"="petroleum_well"]["resource"~"^(gas|natural_gas)$"]({bbox_text});nwr["industrial"="gas"]({bbox_text});nwr["power"~"^(plant|generator)$"]["plant:source"~"(^|;)(gas|natural_gas)(;|$)"]({bbox_text});nwr["power"~"^(plant|generator)$"]["generator:source"~"(^|;)(gas|natural_gas)(;|$)"]({bbox_text});'
     elif layer == "energy-coal":
-        selectors = f'nwr["resource"="coal"]({bbox_text});nwr["landuse"="quarry"]["resource"="coal"]({bbox_text});'
+        selectors = f'nwr["resource"="coal"]({bbox_text});nwr["landuse"="quarry"]["resource"="coal"]({bbox_text});nwr["power"~"^(plant|generator)$"]["plant:source"~"(^|;)coal(;|$)"]({bbox_text});nwr["power"~"^(plant|generator)$"]["generator:source"~"(^|;)coal(;|$)"]({bbox_text});'
     elif layer == "energy-nuclear":
         selectors = f'nwr["power"="plant"]["plant:source"="nuclear"]({bbox_text});nwr["power"="generator"]["generator:source"="nuclear"]({bbox_text});'
     elif layer == "energy-pipelines":
-        selectors = f'way["man_made"="pipeline"]["substance"~"^(gas|natural_gas|oil|crude_oil|petroleum)$"]({bbox_text});way["man_made"="pipeline"]["content"~"^(gas|natural gas|oil|crude oil|petroleum)$"]({bbox_text});'
+        selectors = f'nwr["man_made"="pipeline"]["substance"~"^(gas|natural_gas|oil|crude_oil|petroleum)$"]({bbox_text});nwr["man_made"="pipeline"]["content"~"^(gas|natural gas|oil|crude oil|petroleum)$"]({bbox_text});'
     elif layer == "energy-refineries":
-        selectors = f'nwr["industrial"="refinery"]({bbox_text});nwr["man_made"="works"]["product"~"petroleum|oil"]({bbox_text});'
+        selectors = f'nwr["industrial"="refinery"]({bbox_text});nwr["landuse"="industrial"]["industrial"="refinery"]({bbox_text});nwr["man_made"="works"]["product"~"petroleum|oil"]({bbox_text});'
     elif layer == "energy-lng-terminals":
         selectors = f'nwr["industrial"="lng_terminal"]({bbox_text});nwr["man_made"="storage_tank"]["content"~"^(LNG|liquefied natural gas)$"]({bbox_text});'
     elif layer == "energy-storage-facilities":
-        selectors = f'nwr["man_made"="storage_tank"]["content"~"."]({bbox_text});nwr["man_made"="storage_tank"]["substance"~"."]({bbox_text});nwr["storage"~"^(oil|gas|LNG|crude_oil|natural_gas)$"]({bbox_text});nwr["industrial"="tank_farm"]["content"~"."]({bbox_text});nwr["industrial"="tank_farm"]["substance"~"."]({bbox_text});'
+        selectors = f'nwr["man_made"="storage_tank"]["content"~"."]({bbox_text});nwr["man_made"="storage_tank"]["substance"~"."]({bbox_text});nwr["building"="storage_tank"]({bbox_text});nwr["storage"~"^(oil|gas|LNG|crude_oil|natural_gas)$"]({bbox_text});nwr["industrial"="tank_farm"]["content"~"."]({bbox_text});nwr["industrial"="tank_farm"]["substance"~"."]({bbox_text});nwr["industrial"="storage"]({bbox_text});nwr["man_made"="storage"]({bbox_text});'
     elif layer == "comms-data-centres":
-        selectors = f'nwr["telecom"="data_center"]({bbox_text});nwr["building"="data_center"]({bbox_text});nwr["man_made"="data_centre"]({bbox_text});nwr["industrial"="data_centre"]({bbox_text});'
+        selectors = f'nwr["telecom"~"^(data_center|data_centre)$"]({bbox_text});nwr["building"~"^(data_center|data_centre)$"]({bbox_text});nwr["man_made"~"^(data_center|data_centre)$"]({bbox_text});nwr["industrial"~"^(data_center|data_centre)$"]({bbox_text});'
     else:
         selectors = f'{element_type}[{selector}]({bbox_text});'
     query = f"[out:json][timeout:20];({selectors});out body geom;"
