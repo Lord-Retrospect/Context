@@ -12,12 +12,12 @@
 - Main installed application window title and shortcut identity: `Context`, without a version suffix.
 
 ## Immediate operating boundary
-Do not include or start a large global data download. The 1.2 candidate contains a metadata-only preflight and persistent local-cache architecture, but no global feature acquisition. Any future download requires a separate measured preflight and explicit user approval.
+Do not include or start a large global data download. The 1.2 candidate includes a manual four-region sample preflight and persistent local-cache architecture, but no global feature acquisition. Sample-derived byte ranges are low-confidence scenarios based on uncompressed Overpass JSON and SQLite/RTree growth, not the future compressed global extract. Any future download requires a separate measured preflight and explicit user approval.
 
 ## Implemented source work
 - Global SQLite cache schema, RTree spatial index/fallback, transactional upsert, local bbox query endpoint.
-- Infrastructure map reads from local cache only; legacy browser cache is merged rather than discarded.
-- Taginfo metadata preflight and daily metadata-only refresh; byte-size estimates remain unknown.
+- Infrastructure map reads from local cache only; in-memory features are bounded to the current viewport while persisted browser/global cache records are preserved.
+- Daily Taginfo metadata refresh plus manual four-region geometry sampling; UI displays low-confidence high-overlap/no-overlap payload, DB and required-free-disk scenarios. Actual compressed global download size remains unknown.
 - Expanded OSM tag selectors and relation/closed-way geometry handling.
 - Empire map/timeline with OHM dated admin-level-2 boundary polygons, terrain reference overlay, date-qualified Wikidata facts and feature licence gate.
 - Spaceport capability popup and Wikidata P154/Commons licence-verified entity logo resolver; verified logo can replace neutral marker.
