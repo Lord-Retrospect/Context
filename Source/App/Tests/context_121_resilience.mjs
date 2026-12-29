@@ -20,6 +20,7 @@ assert.ok(app.includes("const supported=/bold/i.test(stack)?'Noto Sans Bold':'No
 assert.ok(app.includes("providerReturnedCount")&&app.includes("excludedCivilianCount"),"Aircraft results must distinguish raw provider count from the intentionally filtered civilian/private records.");
 assert.ok(app.includes("Use Asset Finder registration search for civilian aircraft."),"An all-civilian result must explain the existing general-query policy.");
 assert.ok(app.includes("queryRenderedFeatures({layers:['empire-boundary-fill']})"),"Empire timeline must report whether dated polygons are actually visible.");
+assert.ok(app.includes("openhistoricalmap:{ttl:24*60*60*1000")&&app.includes("return'openhistoricalmap'")&&app.includes("vtiles.openhistoricalmap.org/maps/ohm_admin/")&&app.includes("provider==='openhistoricalmap'"),"OHM boundary vector tiles must use the persistent tile cache.");
 assert.ok(app.includes("empire-terrain-dem")&&app.includes("type:'hillshade'")&&app.includes("elevation-tiles-prod.s3.amazonaws.com"),"Empire must use the same cached Mapzen DEM hillshade source as the main map.");
 
 assert.ok(server.includes("def load_natural_events_cached("),"NASA EONET must use persistent disk-backed stale-cache handling.");
