@@ -124,3 +124,13 @@ Preserve all accepted existing functionality.
 - Source commit `34a5e3075d444fb7cba3e7b5b358d5c6e3bb54ce` reapplies the 1.1.1 layer taxonomy, explicit aircraft query flow and 1.1.1 version metadata on the current branch tree.
 - Workflow/test commit `8fe6d2fed23d08d6088bbdf21f5e7d72db7b614a` adds branch-specific Linux validation and Windows packaging workflows.
 - Run `52466759357` is the current validation attempt. The earlier run `52466237382` failed at the infrastructure layer-order test; this was traced to an incorrect base-tree selection and corrected before the current run.
+
+
+## Context 1.1.1 validation candidate — 29 December 2026
+- Final validated source snapshot for this candidate: `context-1.1.1-dev`, commit `011d1b3f707f7a5fecafc60265d40c750307c0d7`.
+- Corrected approved icon atlas registration to 53 retained entries following the user's removal of submarine cables, cable landing points and telecom towers; removed communications categories are not registered. Communications is labelled **Comms Infrastructure** with Data Centres only. Transport is labelled **Ports** with Air, Sea and Land subgroups.
+- Fixed the desktop test harness assertions and made the Edge composite-cluster browser test wait for actual cluster source readiness instead of relying on a fixed delay.
+- Validation run `52479407076` passed: 34 Python tests, JS syntax, Node classification/clustering/source regressions, Chromium and Edge browser acceptance, live OSM/OurAirports and ADS-B.lol smoke tests, source ZIP integrity and SHA-256.
+- Windows desktop run `52479407086` passed: release build, NSIS installer, seeded 1.1-to-1.1.1 in-place upgrade, app-data/WebView2/SQLite marker preservation, executable path reuse, 1.1.1 health, owned-server shutdown, stable-port conflict/unrelated-process preservation and uninstall shortcut removal.
+- Validation artifact: `18125924725`; Windows desktop artifact: `18126769722`. Checksums and exact download references are in `CONTEXT_1.1.1_VALIDATION_REPORT.md` and `CONTEXT_RELEASE_MANIFEST.txt`.
+- This is a **user-testing candidate**, not a final release. Detailed UI/cache interaction gaps listed in the acceptance criteria remain to be exercised by the user or subsequent focused validation. User acceptance and release approval remain pending.

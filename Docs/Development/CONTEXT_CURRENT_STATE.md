@@ -231,3 +231,20 @@ understanding the lifecycle.
 - Initial desktop workflow run: `52466126803` (queued/in progress at last inspection); validation workflow status has not yet been confirmed.
 - Outstanding: full implementation of the remaining 1.1.1 UI, clustering, local-first cache, diagnostics, upgrade testing, browser/provider validation, Windows build verification and candidate artefact checksums.
 - User acceptance remains pending.
+
+
+## Current state — Context 1.1.1 candidate (29 December 2026)
+
+- **Status:** validated development candidate ready for user acceptance testing; not a final release.
+- **Stable baseline:** Context 1.0 on `main`, commit `6e665c8bdd101ac531bac97af608b988169f37f1`.
+- **Development source snapshot tested:** `context-1.1.1-dev`, commit `011d1b3f707f7a5fecafc60265d40c750307c0d7`.
+- **Validation Actions:** run `52479407076`, conclusion success.
+- **Windows desktop Actions:** run `52479407086`, conclusion success.
+- **Validation artifact:** `18125924725`, source ZIP SHA-256 `bce9883174e84c63c59c4e91db7d7b72fed2ac94c8fb8da10576db3510d39164`.
+- **Windows desktop artifact:** `18126769722`; artifact ZIP SHA-256 `6cf6aa8a9f149f9cad8c667a98937db788a725d0b5db65c085d07dd5460d1f5f`.
+- Python 34/34, JS syntax, Node regression assertions, Chromium, Edge, live OSM/OurAirports, ADS-B.lol smoke, ZIP integrity and SHA checks passed.
+- Windows installer and lifecycle validation passed, including seeded 1.1-to-1.1.1 upgrade preservation and uninstallation shortcut removal.
+- The approved icon register now loads 53 retained icons in both browsers. Browser tests verified natural-event (24 records), orbital (24 records) and conflict (12 records) composite cluster data, including 24 underlying event and orbital records.
+- User-approved layer taxonomy: Comms Infrastructure contains Data Centres only. Remove submarine cable routes, cable landing points, IXPs and telecom towers. Ports contains Air (airports/airfields), Sea (seaports/harbours) and Land (land border crossings). Retain supported Energy layers.
+- **Not yet user-tested:** installation and use on the user's own Windows machine. Some acceptance items remain unverified end-to-end; see the 1.1.1 acceptance criteria and validation report.
+- No merge to `main`, GitHub Release, deployment or final-release designation is authorised.

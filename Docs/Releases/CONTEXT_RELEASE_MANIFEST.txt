@@ -30,3 +30,33 @@ evidence-limited; 0.0.1–0.4.0 and full 0.4.4 change history pending
 source archive review. - 0.5 implementation brief: user-authorised
 scope. - Thread handover: ready to use after adding the consolidated
 historical source ZIP to the new thread/project context.
+
+
+Context 1.1.1 — user-testing candidate (29 December 2026)
+Source branch: context-1.1.1-dev
+Validated source commit: 011d1b3f707f7a5fecafc60265d40c750307c0d7
+Validation workflow run: 52479407076 (success)
+Windows desktop workflow run: 52479407086 (success)
+
+GitHub Actions artifacts:
+- Validation artifact ID: 18125924725
+- Validation artifact SHA-256 (downloaded artifact ZIP): b862c7a85cba7be2947dc946b214847087075b0317801de8b8283f727c9d73fa
+- Source validation package: Context-1.1.1-validation.zip
+- Source validation package SHA-256: bce9883174e84c63c59c4e91db7d7b72fed2ac94c8fb8da10576db3510d39164
+- Windows desktop artifact ID: 18126769722
+- Windows desktop artifact ZIP SHA-256: 6cf6aa8a9f149f9cad8c667a98937db788a725d0b5db65c085d07dd5460d1f5f
+- Installer: Context 1.1.1_1.1.1_x64-setup.exe
+- Installer SHA-256: 04899e0a0bdd7f76fee4737b3f553a2636c471e43cfe8a2a2bcceaf579b1165e
+- Standalone executable: Context-1.1.1.exe
+- Standalone executable SHA-256: 55b89e7b088e00222bc3d7973a3beded14639b834c37198ebdc1f5506592f36b
+- Combined Windows package ZIP: Context-1.1.1-Windows-x64.zip
+- Combined Windows package SHA-256: 8e3ca77f5847524be90922c8e1f21da18b5274655516cf3cd3d487af7e1afdde
+
+Artifact ZIPs were downloaded and independently checked in the current working environment. The outer Windows artifact ZIP and nested Windows package ZIP passed ZIP integrity checks; all three internal Windows SHA-256 entries matched. The source validation ZIP passed ZIP integrity and its embedded SHA-256 matched. The validation artifact contains Chromium and Edge screenshots at zoom levels 2, 6, 10 and 14.
+
+Provider smoke results (29 December 2026):
+- Overpass API: HTTP 200; 266 elements in the sampled query area; returned airports 8, ports 2, border crossings 11, gas pipelines 133, energy storage 103 and data centres 9; no empty layers in that sample.
+- OurAirports: live public-domain CSV; 52 records returned in the smoke-test sample, not stale.
+- ADS-B.lol: general point request HTTP 200 with zero aircraft returned; exact-registration request HTTP 200 with no current observation for test registration G-KELS. This is an endpoint-availability result, not registry validation or proof of aircraft coverage.
+
+Release state: candidate for user testing only. User acceptance pending. No merge, publication, deployment or final release approval.

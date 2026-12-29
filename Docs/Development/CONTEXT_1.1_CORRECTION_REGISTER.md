@@ -48,3 +48,17 @@ Do not merge to `main`, publish a GitHub Release, deploy or designate a final re
 - **Energy Infrastructure:** retained under the approved Renewable, Non-renewable and Energy Transfer/Support hierarchy.
 - Existing cache records are not destructively deleted where they are shared with another supported feature.
 - Source and regression tests updated; full Actions, browser, provider and Windows packaging validation remains pending.
+
+
+## Context 1.1.1 — correction and validation status (29 December 2026)
+
+### Resolved in the validated candidate
+- Corrected the desktop source-test harness to inspect the existing Rust source variable and to recognise the application's escaped 1.1.1 health-response formats.
+- Corrected the approved map icon register count from 56 to 53 retained icons after removing submarine cable, cable landing station and telecom tower categories. Updated runtime validation and Python/Node/browser assertions to use the retained count. The 56-cell source atlas remains intact; only 53 retained entries are registered.
+- Added browser-side diagnostics around composite cluster source inspection and replaced a fixed 1.4-second wait with a bounded wait for the required cluster features, accommodating Edge's slower source processing.
+- Chromium and Edge both registered all 53 retained icons and passed the natural-event/orbital/conflict composite data checks.
+- The 1.1.1 Windows installer successfully upgraded a seeded Context 1.1 installation in place on the hosted Windows runner, preserving seeded application data, WebView2 profile and SQLite state; it reused the original executable path and passed health, owned-server shutdown, port-conflict and unrelated-process checks.
+
+### Remaining evidence gaps
+- See `CONTEXT_1.1.1_ACCEPTANCE_CRITERIA.md` for the individual criteria that remain unchecked. In particular, full click-through/zoom-separation interaction, end-to-end offline cache persistence, responsive layout measurement and user-machine acceptance are not claimed complete.
+- User acceptance remains pending; do not merge, publish or release without separate approval.

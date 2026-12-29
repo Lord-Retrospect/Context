@@ -79,3 +79,32 @@ Use the artifact links on the corresponding Actions run pages to download. Artif
 ## Release authority
 
 This candidate is not user-accepted and not a final release. Do not merge, publish, deploy or mark final without explicit user approval.
+
+
+## Context 1.1.1 — current user-testing handover (29 December 2026)
+
+### Candidate and evidence
+- Tested source snapshot: `context-1.1.1-dev`, commit `011d1b3f707f7a5fecafc60265d40c750307c0d7`.
+- Validation run `52479407076` passed.
+- Windows desktop build and upgrade run `52479407086` passed.
+- Windows artifact ID `18126769722`: [download from GitHub Actions](https://github.com/Lord-Retrospect/Context/actions/runs/52479407086/artifacts/18126769722).
+- Validation/source artifact ID `18125924725`: [download from GitHub Actions](https://github.com/Lord-Retrospect/Context/actions/runs/52479407076/artifacts/18125924725).
+- Independently checked Windows installer SHA-256: `04899e0a0bdd7f76fee4737b3f553a2636c471e43cfe8a2a2bcceaf579b1165e`.
+- Windows artifact ZIP SHA-256: `6cf6aa8a9f149f9cad8c667a98937db788a725d0b5db65c085d07dd5460d1f5f`.
+- See `CONTEXT_1.1.1_VALIDATION_REPORT.md` for full test evidence, checksums, provider limits and remaining acceptance gaps.
+
+### Installation and testing
+1. Download the Windows desktop artifact from the link above. It contains the NSIS installer, standalone executable, combined Windows ZIP and `SHA256SUMS.txt`.
+2. Verify the installer SHA-256 before running it.
+3. Install over the existing Context 1.1 installation. The hosted Windows runner already passed a seeded in-place upgrade test, but the user's own PC test remains necessary.
+4. Confirm Context 1.1.1 launches, shows the expected map and retained layer groups, and does not open a separate console window.
+5. Test aircraft preview/query, Asset Finder registration lookup, map icon rendering, event/orbital/conflict clusters, zoom separation, cluster selection/details, infrastructure marker selection, Data Synchronization/Save Now, diagnostics and currency chart layout.
+6. Test normal restart, cache/profile persistence and uninstallation. Do not clear existing cache or force a full resync as a troubleshooting shortcut.
+7. Record any issue with exact steps and screenshots; corrections remain on `context-1.1.1-dev`.
+
+### Known evidence limitations
+- The automated browser suite verifies icon registration, composite cluster contents/counts and screenshots in Chromium and Edge. It does not yet exercise every cluster click/detail path or prove all geographic separation interactions.
+- Responsive compact-header alignment, currency chart Y-axis positioning, offline Save Now/revisit behaviour and runtime diagnostics toggling are not fully measured end-to-end.
+- Live provider smoke tests are bounded sample requests; they do not prove global completeness or ongoing provider availability.
+- Hosted Windows upgrade testing does not replace user-machine acceptance.
+- User acceptance and release approval remain pending.

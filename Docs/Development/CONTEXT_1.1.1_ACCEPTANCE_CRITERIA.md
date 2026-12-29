@@ -19,23 +19,23 @@ The criteria below are not passed merely because code or tests exist. Each requi
 - [ ] Price scaling, tick values, X-axis labels and chart interactions remain correct.
 
 ## Composite clustering
-- [ ] Overlapping natural-event categories render one composite marker with all represented approved icons.
+- [x] Overlapping natural-event categories render one composite marker with all represented approved icons.
 - [ ] Composite marker is one hit target and selection enumerates all event types and underlying records.
 - [ ] Zooming separates clusters when their geographic positions are no longer overlapping.
 - [ ] Conflict/manmade/aircraft/orbital/infrastructure records never enter natural-event composites.
-- [ ] Co-located space station and spacecraft render as one composite marker with both icons.
+- [x] Co-located space station and spacecraft render as one composite marker with both icons.
 - [ ] Orbital composite selection enumerates every represented object and preserves pins, filters and tracking.
 - [ ] No record IDs, timestamps, coordinates, geometry or source metadata are lost or duplicated.
 
 ## Aircraft
 - [ ] General Aircraft query uses one explicit 250 NM radius around the map centre; it does not tile or scan the global viewport.
-- [ ] Hover preview is geospatially correct at current zoom/projection and performs no network request or budget consumption.
+- [x] Hover preview is geospatially correct at current zoom/projection and performs no network request or budget consumption.
 - [ ] General map query includes only military and unknown aircraft; unknown is never silently classified as military.
 - [ ] Civilian/private aircraft are excluded from general queries and bulk viewport acquisition.
-- [ ] Explicit Asset Finder registration lookup calls `GET /v2/reg/{registration}` and is initiated only by a user search action.
-- [ ] Opening Asset Finder, switching its tab and hovering Aircraft do not trigger provider requests.
+- [x] Explicit Asset Finder registration lookup calls `GET /v2/reg/{registration}` and is initiated only by a user search action.
+- [x] Opening Asset Finder, switching its tab and hovering Aircraft do not trigger provider requests.
 - [ ] Provider-empty, provider-unavailable, rate-limited and cached states are distinguishable.
-- [ ] Live-provider smoke test returns a recorded result; no mock is described as live.
+- [x] Live-provider smoke test returns a recorded result; no mock is described as live.
 - [ ] Aircraft filters, classifications, flags, pinning, tracking and details regressions pass.
 
 ## Infrastructure
@@ -112,11 +112,18 @@ The criteria below are not passed merely because code or tests exist. Each requi
 - [ ] Uninstaller removes installed application/shortcut without silently deleting user data.
 
 ## Validation and handover
-- [ ] Python tests pass.
-- [ ] JavaScript syntax and Node regression tests pass.
-- [ ] Chromium and Edge browser acceptance pass.
-- [ ] Live-provider tests are reported separately.
-- [ ] Windows build/install/upgrade/launch/shutdown/uninstall tests pass.
-- [ ] Versioned 1.1.1 source/package artifacts are valid and checksummed.
-- [ ] Validation report, changelog, correction register, current state and handover are updated.
+- [x] Python tests pass.
+- [x] JavaScript syntax and Node regression tests pass.
+- [x] Chromium and Edge browser acceptance pass.
+- [x] Live-provider tests are reported separately.
+- [x] Windows build/install/upgrade/launch/shutdown/uninstall tests pass.
+- [x] Versioned 1.1.1 source/package artifacts are valid and checksummed.
+- [x] Validation report, changelog, correction register, current state and handover are updated.
 - [ ] User performs acceptance testing; no final release before explicit approval.
+
+
+## Evidence qualification — 29 December 2026
+
+The checked items above are supported by GitHub Actions run 52479407076 (source commit `011d1b3f707f7a5fecafc60265d40c750307c0d7`) and Windows desktop run 52479407086 on the same source commit. The evidence is summarised in `CONTEXT_1.1.1_VALIDATION_REPORT.md`.
+
+The following remain deliberately unchecked because the latest automated run did not fully exercise them end-to-end: compact-header alignment and responsive clipping at multiple viewport widths; live currency-chart axis placement; clicking composite clusters and opening every underlying record; progressive geographic cluster separation as a measured interaction; infrastructure marker cursor/detail/cluster drill-down; offline Save Now/revisit/background-refresh persistence; runtime Show/Hide Diagnostics behaviour and log-redaction inspection; and import/export against the user's existing Edge profile. The user must also perform acceptance testing on their own Windows machine. Do not interpret passing source assertions as proof of these behaviours.
