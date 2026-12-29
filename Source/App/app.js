@@ -1746,6 +1746,7 @@ async function loadSpaceportLogos(popup,properties){
   const result=await getJSON(query);const element=popup?.getElement?.();const panel=element?.querySelector('.spaceport-logo-panel');if(!panel)return;panel.innerHTML='';
   for(const key of ['owner','operator']){
    const item=result?.[key];if(!item)continue;
+   if(key==='operator'&&result?.owner?.qid&&result.owner.qid===item.qid)continue;
    const block=document.createElement('div');block.className='spaceport-logo-item';
    if(item.status==='verified'&&item.logo_url){
     const img=document.createElement('img');img.src=item.logo_url;img.alt=(item.entity_name||key)+' official logo';img.loading='lazy';img.referrerPolicy='no-referrer';
