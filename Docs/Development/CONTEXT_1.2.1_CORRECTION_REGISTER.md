@@ -17,10 +17,18 @@
 | C121-008 | Empire terrain requests returned repeated OHM static raster 404s | Replaced the static raster reference with the same cached Mapzen Terrarium DEM hillshade source used by the main map. Live bounded tile smoke test updated. | Implemented; live terrain tile smoke pending. |
 | C121-009 | Aircraft query reported zero without explaining provider/filter counts | The UI now distinguishes raw provider aircraft, eligible military/unknown aircraft and intentionally excluded commercial/private aircraft. An all-civilian result explains the Asset Finder registration workflow. | Implemented; Florida live provider smoke added; live result pending. |
 | C121-010 | No large download may be included or started | All changes remain local-cache-only. Existing browser cache and the empty SQLite global cache are read locally; no viewport Overpass acquisition or global bulk download is enabled. | Preserved. Future global acquisition remains a separate explicit approval. |
+| C121-011 | Infrastructure mapped as lines or areas never appeared (ports, pipelines and others) | Clustered MapLibre sources keep only points. Lines and areas now use an unclustered `-shapes` source; areas also add a representative point for icon and count. | Local Chromium (Google Chrome not used, Edge not run): new assertions pass, and fail against the previous app.js. Synthetic fixtures; no live data. |
+| C121-012 | Glyph 404s persisted despite C121-006 | The rewrite pattern was double-escaped and never matched. Same fault fixed for numeric event timestamps and `max-age` parsing. | New `context_121_glyphs.mjs` executes the transform: passes. Live endpoint not checked. The other two pattern fixes have no dedicated test. |
+| C121-013 | Repeated "Empire map source error" messages | Empty or HTTP 204 vector tiles are now treated as empty, not as failures. | Empty-tile case reproduced and fixed in local Chromium; 204 case untested. Whether this explains all the user's errors is unconfirmed. |
+| C121-014 | IndexedDB browser acceptance failure | Test camera was about 111 km from its fixture; it now frames it. Invalid terrain PNG fixture replaced. | Local Chromium run passes. CI and Edge not run. |
 
 ## Important data-coverage limitation
 
 The 1.2.1 correction restores and retains records already present in the user's existing browser IndexedDB cache and any records already present in the SQLite global cache. It does **not** invent missing records or initiate new geographic acquisition. If a layer has no cached records in the user's profile and the global SQLite database has no records for that layer, the layer remains empty until a separately approved data-acquisition process populates it. The diagnostics are intended to make that state visible rather than imply global coverage.
+
+## Open: global acquisition not implemented
+
+`/api/global-data/start` returns the "acquisition not included" response. Preflight exists; download, resume and progress do not.
 
 ## Validation requirements
 

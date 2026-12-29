@@ -163,3 +163,10 @@ Preserve all accepted existing functionality.
 - Added regression tests for persistent EONET caching/TLS verification, cache restoration and retention, page order, glyph handling, aircraft filtering diagnostics and Empire terrain/timeline status.
 - **Validation:** Initial run 52579786144 failed three inherited version assertions that still expected 1.2; all three were corrected to 1.2.1. A new validation and Windows desktop build pair is running; results remain pending.
 - **User acceptance:** pending. No global bulk download, protected merge, publication, deployment or release is authorised.
+
+## 1.2.1 correction (2026-12-30, local patch, not yet run in CI)
+
+- Line and area infrastructure now renders.
+- Glyph rewrite, numeric event timestamps and `max-age` parsing fixed.
+- Empty vector tiles no longer raise map errors.
+- Browser acceptance test framing and terrain fixture fixed; coverage extended.

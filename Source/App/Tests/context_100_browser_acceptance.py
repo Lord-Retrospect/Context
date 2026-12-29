@@ -235,11 +235,14 @@ try:
             properties: {osm_type: 'node', osm_id: 900001, kind: 'airport', name: 'Cache retention fixture', source: 'OpenStreetMap'},
             geometry: {type: 'Point', coordinates: [25, 5]}
           };
+          const shape = (id, name, geometry) => ({type: 'Feature', properties: {osm_type: 'way', osm_id: id, name, source: 'OpenStreetMap'}, geometry});
+          const area = shape(900002, 'Area fixture', {type: 'Polygon', coordinates: [[[25.2, 5], [25.3, 5], [25.3, 5.1], [25.2, 5]]]});
+          const line = shape(900003, 'Line fixture', {type: 'LineString', coordinates: [[24.8, 5], [24.7, 5.1]]});
           await new Promise((resolve, reject) => {
             const tx = db.transaction('datasets', 'readwrite');
             tx.objectStore('datasets').put({
               key: 'infra:ports-airports:fixture-tile',
-              value: {geojson: {type: 'FeatureCollection', features: [feature]}, cache_bytes: 512, source_bytes: 256, geojson_bytes: 512},
+              value: {geojson: {type: 'FeatureCollection', features: [feature, area, line]}, cache_bytes: 512, source_bytes: 256, geojson_bytes: 512},
               savedAt: Date.now(), layer: 'ports-airports', type: 'airport', types: ['airport'],
               geoIndex: {minLat: 5, maxLat: 5, minLon: 25, maxLon: 25}
             });
@@ -263,6 +266,10 @@ try:
         }; }""")
         print("IndexedDB cache state after enabling Ports / Air:", json.dumps(toggle_debug))
         page.wait_for_function("window.__contextMapDebug && window.__contextMapDebug().layerEnabled['ports-airports'] === true", timeout=5000)
+        # querySourceFeatures only sees loaded viewport tiles. The screenshot loop above
+        # leaves the camera at zoom 14, about 111 km from the fixture, so frame it first.
+        # Zoom 9 is above clusterMaxZoom, so the fixtures are not merged into one cluster.
+        page.evaluate("window.__contextMap.jumpTo({center:[25,5],zoom:9})")
         try:
             page.wait_for_function("""() => window.__contextMap &&
               window.__contextMap.getSource('infra-ports-airports') &&
@@ -277,16 +284,23 @@ try:
             }; }""")
             print("IndexedDB cache restoration diagnostics:", json.dumps(debug))
             raise
+        # Lines and areas must survive: a clustered source on its own silently drops them.
+        page.evaluate("window.__contextMap.jumpTo({center:[25,5],zoom:9})")
+        page.wait_for_function("""() => { const m = window.__contextMap;
+          const ids = s => new Set(m.querySourceFeatures(s).map(f => Number(f.properties.osm_id)));
+          const shapes = ids('infra-ports-airports-shapes'), points = ids('infra-ports-airports');
+          return shapes.has(900002) && shapes.has(900003) && points.has(900001) && points.has(900002); }""", timeout=15000)
         page.evaluate("window.__contextMap.jumpTo({center:[180,0],zoom:6})")
         page.wait_for_timeout(700)
-        page.evaluate("window.__contextMap.jumpTo({center:[25,5],zoom:4})")
+        page.evaluate("window.__contextMap.jumpTo({center:[25,5],zoom:9})")
         page.wait_for_function("""() => window.__contextMap.querySourceFeatures('infra-ports-airports').some(f => Number(f.properties.osm_id) === 900001)""", timeout=15000)
         print("IndexedDB infrastructure cache rehydration and pan/zoom retention passed.")
 
         # Open the actual Empire workspace and exercise its map with bounded local tile fixtures.
         empire_vector_requests = []
         empire_terrain_requests = []
-        empty_png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6WQAAAAASUVORK5CYII=")
+        # A valid flat sea-level terrarium tile; the earlier 1x1 image could not be decoded.
+        empty_png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAAB+0lEQVR42u3TQQ0AAAjEMED5SeeNBloJS9Yp+GskwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABoBrAcQ8AoDeAlclAAAAAElFTkSuQmCC")
         # Keep the Empire test deterministic: supply a minimal valid
         # MapLibre style, then separately record its OHM boundary/terrain requests.
         page.route("https://tiles.openfreemap.org/styles/liberty",
@@ -319,6 +333,8 @@ try:
         assert page.locator("#empire-year").input_value() == "1066"
         assert page.locator("#empire-date-label").inner_text().strip() == "1066 CE"
         assert not bulk_acquisition_requests, f"Empire workspace must not start global infrastructure acquisition: {bulk_acquisition_requests}"
+        empire_errors = [m["text"] for m in console_messages if "Empire map source error" in m["text"]]
+        assert not empire_errors, ("Empty OHM tiles must not raise map errors", len(empire_errors), empire_errors[:3], empire_vector_requests[:2])
         assert not errors, errors
         print(json.dumps({"status": "passed", "version": health["version"],
                           "atlas_icons_registered": len(diagnostics["added"]),

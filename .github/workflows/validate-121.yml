@@ -72,6 +72,7 @@ jobs:
           node Tests/context_120_cluster.mjs
           node Tests/context_120_empire.mjs
           node Tests/context_121_resilience.mjs
+          node Tests/context_121_glyphs.mjs
           node Tests/terrestrial_event_classification.mjs
           node Tests/test_satellite_omm.mjs
 

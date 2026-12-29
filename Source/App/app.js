@@ -100,7 +100,7 @@ function mapTileProvider(url){if(url.includes('tiles.openfreemap.org'))return'op
 function mapResourceTransform(url,resourceType){
  if(url.startsWith('https://tiles.openfreemap.org/fonts/')){
   const glyphPath=url.split('/fonts/')[1],parts=glyphPath?glyphPath.split('/'):[],fontPath=parts[0]||'';
-  if(fontPath&&parts[1]&&/^\\d+-\\d+\\.pbf/.test(parts[1])){
+  if(fontPath&&parts[1]&&/^\d+-\d+\.pbf/.test(parts[1])){
    let stack='';try{stack=decodeURIComponent(fontPath);}catch{stack=fontPath;}
    const supported=/bold/i.test(stack)?'Noto Sans Bold':'Noto Sans Regular';
    url=url.replace('/fonts/'+fontPath+'/','/fonts/'+encodeURIComponent(supported)+'/');
@@ -193,11 +193,13 @@ function installPersistentMapTileCache(){
     }
    }
    if(!response.ok)throw new Error(`Tile request failed: HTTP ${response.status}`);
+   const vectorTile=/\/\d+\/\d+\/\d+(?:\.pbf|\.mvt)?(?:\?|$)/.test(remote)&&(provider==='openhistoricalmap'||provider==='openfreemap');
+   if(vectorTile&&response.status===204)return{data:new ArrayBuffer(0)};
    const mime=response.headers.get('content-type')||'';
    const lowerMime=mime.toLowerCase(),isImage=lowerMime.startsWith('image/jpeg')||lowerMime.startsWith('image/png')||lowerMime.startsWith('image/webp')||lowerMime.startsWith('image/avif'),isVector=(provider==='openfreemap'||provider==='openhistoricalmap')&&(lowerMime.includes('x-protobuf')||lowerMime.includes('vnd.mapbox-vector-tile')||lowerMime.includes('application/octet-stream')||lowerMime.includes('application/json'));if(!isImage&&!isVector)throw new Error(`Unexpected map resource content type: ${mime||'unknown'}`);
    let bytes=await response.arrayBuffer();
    if(provider==='openfreemap'&&remote.includes('/styles/')&&lowerMime.includes('application/json')){try{const definition=normalizeMapStyleDefinition(JSON.parse(new TextDecoder().decode(bytes)));bytes=new TextEncoder().encode(JSON.stringify(definition));}catch(error){throw new Error('OpenFreeMap style JSON could not be normalised: '+(error?.message||String(error)));}}
-   if(!bytes.byteLength||bytes.byteLength>8*1024*1024)throw new Error('Tile response was empty or exceeded the 8 MB cache limit.');
+   if((!bytes.byteLength&&!vectorTile)||bytes.byteLength>8*1024*1024)throw new Error('Tile response was empty or exceeded the 8 MB cache limit.');
    const cacheControl=response.headers.get('cache-control')||'';
    const expiresHeader=Date.parse(response.headers.get('expires')||'');
    let ttl=policy.ttl;if(provider==='openfreemap'&&remote.includes('/planet')&&!remote.includes('.pbf'))ttl=60*60*1000;let expiresAt=now+ttl;
@@ -977,15 +979,38 @@ function infrastructureLineColorExpression(key){
   '#a7aa9e'
  ];
 }
+// MapLibre clustered sources keep Point features only, so lines and areas get their own
+// unclustered source. Areas also add one representative point for their icon and count.
+function infrastructurePointData(fc){
+ const features=[];
+ for(const f of fc?.features||[]){
+  const type=f.geometry?.type;
+  if(type==='Point'){features.push(f);continue;}
+  if(type!=='Polygon'&&type!=='MultiPolygon')continue;
+  const rings=type==='Polygon'?[f.geometry.coordinates[0]]:f.geometry.coordinates.map(p=>p[0]);
+  let best=null,bestArea=-1;
+  for(const ring of rings){
+   let w=Infinity,s=Infinity,e=-Infinity,n=-Infinity;
+   for(const [x,y] of ring||[]){w=Math.min(w,x);e=Math.max(e,x);s=Math.min(s,y);n=Math.max(n,y);}
+   const area=(e-w)*(n-s);if(Number.isFinite(area)&&area>bestArea){bestArea=area;best=[(w+e)/2,(s+n)/2];}
+  }
+  if(best)features.push({type:'Feature',properties:{...f.properties,source_geometry_type:type},geometry:{type:'Point',coordinates:best}});
+ }
+ return{type:'FeatureCollection',features};
+}
+function infrastructureShapeData(fc){return{type:'FeatureCollection',features:(fc?.features||[]).filter(f=>f.geometry&&f.geometry.type!=='Point')};}
 function addInfrastructureLayers(key,fc,replace=true){
  const m=state.map.instance;if(!mapStyleReady(m))return;state.infrastructure[key]=fc;
  const sourceId=`infra-${key}`,color=state.layerColors[key]||'#c8a64b',opacity=Number(state.layerOpacity[key]??.85);
- if(m.getSource(sourceId)){if(replace)m.getSource(sourceId).setData(fc);}
- else m.addSource(sourceId,{type:'geojson',data:fc,cluster:true,clusterRadius:54,clusterMaxZoom:8});
+ if(m.getSource(sourceId)){if(replace)m.getSource(sourceId).setData(infrastructurePointData(fc));}
+ else m.addSource(sourceId,{type:'geojson',data:infrastructurePointData(fc),cluster:true,clusterRadius:54,clusterMaxZoom:8});
+ const shapeId=`${sourceId}-shapes`;
+ if(m.getSource(shapeId)){if(replace)m.getSource(shapeId).setData(infrastructureShapeData(fc));}
+ else m.addSource(shapeId,{type:'geojson',data:infrastructureShapeData(fc)});
  const lineId=`${sourceId}-line`,pointId=`${sourceId}-point`,fillId=`${sourceId}-fill`,clusterId=`${sourceId}-clusters`,clusterCountId=`${sourceId}-cluster-count`;
- if(!m.getLayer(lineId))m.addLayer({id:lineId,type:'line',source:sourceId,filter:['in',['geometry-type'],['literal',['LineString','MultiLineString']]],paint:{'line-color':infrastructureLineColorExpression(key),'line-opacity':opacity,'line-width':['interpolate',['linear'],['zoom'],2,1.8,6,2.8,10,4.5,16,6.5]}});
+ if(!m.getLayer(lineId))m.addLayer({id:lineId,type:'line',source:shapeId,filter:['in',['geometry-type'],['literal',['LineString','MultiLineString']]],paint:{'line-color':infrastructureLineColorExpression(key),'line-opacity':opacity,'line-width':['interpolate',['linear'],['zoom'],2,1.8,6,2.8,10,4.5,16,6.5]}});
  else{m.setPaintProperty(lineId,'line-color',infrastructureLineColorExpression(key));m.setPaintProperty(lineId,'line-opacity',opacity);}
- if(!m.getLayer(fillId))m.addLayer({id:fillId,type:'fill',source:sourceId,filter:['in',['geometry-type'],['literal',['Polygon','MultiPolygon']]],paint:{'fill-color':color,'fill-opacity':opacity*.28,'fill-outline-color':color}});
+ if(!m.getLayer(fillId))m.addLayer({id:fillId,type:'fill',source:shapeId,filter:['in',['geometry-type'],['literal',['Polygon','MultiPolygon']]],paint:{'fill-color':color,'fill-opacity':opacity*.28,'fill-outline-color':color}});
  else{m.setPaintProperty(fillId,'fill-color',color);m.setPaintProperty(fillId,'fill-opacity',opacity*.28);}
  if(!m.getLayer(pointId))m.addLayer({id:pointId,type:'circle',source:sourceId,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']]],paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,4,12,8,16,11],'circle-color':color,'circle-stroke-color':'#10150f','circle-stroke-width':1.8,'circle-opacity':opacity}});
  if(!m.getLayer(clusterId))m.addLayer({id:clusterId,type:'circle',source:sourceId,filter:['has','point_count'],paint:{'circle-color':'#080b08','circle-opacity':0,'circle-stroke-color':color,'circle-stroke-opacity':1,'circle-stroke-width':2.4,'circle-radius':['interpolate',['linear'],['zoom'],2,15,6,18,10,22,14,26]}});
@@ -1165,7 +1190,7 @@ function renderLayerControls(){
 
 function renderEventTabs(){const host=$('event-tabs');if(!host)return;const config={'conflict-event':'Conflict events',earthquake:'Earthquakes','weather-alert':'Weather alerts','natural-event':'Natural events',aircraft:'Aircraft',satellite:'Space objects'};const visible=state.eventTabs.filter(t=>t.visible);host.innerHTML='';for(const t of visible){const b=document.createElement('button');b.className=`event-tab ${state.activeEventTab===t.key?'active':''}`;b.draggable=true;b.dataset.tab=t.key;b.dataset.sortId=t.key;b.innerHTML=`<span class="drag-handle" title="Drag to reorder; use arrow keys while focused" aria-label="Reorder tab" role="button" tabindex="0">⠿</span><span>${escapeHTML(config[t.key]||t.key)}</span>`;b.addEventListener('click',()=>{if(host.dataset.suppressClick==='1'){host.dataset.suppressClick='0';return;}state.activeEventTab=t.key;renderEventTabs();renderEventStream();});host.appendChild(b);}renderEventTabManager();installSortable(host,'.event-tab','.drag-handle','context.eventTabs',()=>{const keys=[...host.querySelectorAll('.event-tab')].map(x=>x.dataset.tab);const shown=keys.map(k=>({key:k,visible:true}));const hidden=state.eventTabs.filter(x=>!x.visible);state.eventTabs=[...shown,...hidden];LOCAL.setItem('context.eventTabs',JSON.stringify(state.eventTabs));});}
 function renderEventTabManager(){const host=$('event-tab-manager');if(!host)return;const names={'conflict-event':'Conflict events',earthquake:'Earthquakes','weather-alert':'Weather alerts','natural-event':'Natural events',aircraft:'Aircraft',satellite:'Space objects'};host.innerHTML='<b>SHOW DASHBOARD TABS</b>'+state.eventTabs.map(t=>`<label><input type="checkbox" data-tab-visible="${t.key}" ${t.visible?'checked':''}>${names[t.key]}</label>`).join('');host.querySelectorAll('[data-tab-visible]').forEach(c=>c.addEventListener('change',()=>{const t=state.eventTabs.find(x=>x.key===c.dataset.tabVisible);t.visible=c.checked;if(!t.visible&&state.activeEventTab===t.key)state.activeEventTab=state.eventTabs.find(x=>x.visible)?.key||'earthquake';LOCAL.setItem('context.eventTabs',JSON.stringify(state.eventTabs));renderEventTabs();renderEventStream();}));}
-function eventRecordTime(item){const raw=item?.published_at||item?.publication_date||item?.effective||item?.sent||item?.time||item?.date||item?.event_date||'';if(typeof raw==='number'&&Number.isFinite(raw))return raw<1e12?raw*1000:raw;const numeric=Number(raw);if(/^\\d{10,13}$/.test(String(raw))&&Number.isFinite(numeric))return numeric<1e12?numeric*1000:numeric;const parsed=Date.parse(raw);return Number.isFinite(parsed)?parsed:0;}
+function eventRecordTime(item){const raw=item?.published_at||item?.publication_date||item?.effective||item?.sent||item?.time||item?.date||item?.event_date||'';if(typeof raw==='number'&&Number.isFinite(raw))return raw<1e12?raw*1000:raw;const numeric=Number(raw);if(/^\d{10,13}$/.test(String(raw))&&Number.isFinite(numeric))return numeric<1e12?numeric*1000:numeric;const parsed=Date.parse(raw);return Number.isFinite(parsed)?parsed:0;}
 function conflictRecordKey(item){return String(item.id||item.event_id||item.uid||[item.country,item.date,item.event_type,item.place,item.actor1,item.actor2].filter(Boolean).join('|'));}
 function trackNewConflictRecords(items){const key='context.seenConflictRecords.v1',previous=LOCAL.getItem(key),current=(items||[]).map(conflictRecordKey).filter(Boolean);if(previous!==null){const seen=new Set(safeParse(key,[])),fresh=(items||[]).filter(item=>!seen.has(conflictRecordKey(item)));if(fresh.length){const newest=fresh.slice().sort((a,b)=>eventRecordTime(b)-eventRecordTime(a))[0];notify(fresh.length===1?'New conflict record: '+eventTitle(newest):fresh.length+' new conflict records published.');}}LOCAL.setItem(key,JSON.stringify([...new Set([...safeParse(key,[]),...current])].slice(-5000)));}
 function conflictLocation(item){return String(item.country||item.location?.country||item.location||item.place||'Location unavailable').trim()||'Location unavailable';}
@@ -1642,7 +1667,7 @@ async function cacheMapDependency(url){
  if(lower.includes('text/html')||lower.includes('application/xhtml'))throw new Error('provider returned HTML instead of a map resource');
  if(url.endsWith('.json')&&!lower.includes('json'))throw new Error('expected JSON resource; received '+(mime||'unknown content type'));
  if(url.endsWith('.png')&&!lower.startsWith('image/png'))throw new Error('expected PNG resource; received '+(mime||'unknown content type'));if(url.endsWith('.jpg')&&!lower.startsWith('image/jpeg'))throw new Error('expected JPEG resource; received '+(mime||'unknown content type'));
- const cc=response.headers.get('cache-control')||'',maxAge=cc.match(/(?:^|,)\\s*max-age=(\\d+)/i),expiresHeader=Date.parse(response.headers.get('expires')||''),expiresAt=Math.min(now+policy.ttl,maxAge?now+Number(maxAge[1])*1000:Infinity,Number.isFinite(expiresHeader)?expiresHeader:Infinity),cacheable=!/\bno-store\b|\bno-cache\b/i.test(cc)&&expiresAt>now;
+ const cc=response.headers.get('cache-control')||'',maxAge=cc.match(/(?:^|,)\s*max-age=(\d+)/i),expiresHeader=Date.parse(response.headers.get('expires')||''),expiresAt=Math.min(now+policy.ttl,maxAge?now+Number(maxAge[1])*1000:Infinity,Number.isFinite(expiresHeader)?expiresHeader:Infinity),cacheable=!/\bno-store\b|\bno-cache\b/i.test(cc)&&expiresAt>now;
  if(cacheable)await cachePut(key,{bytes,mime,provider,providerLabel:policy.label,version:policy.version,storedAt:now,expiresAt,byteLength:bytes.byteLength,sourceUrl:url,cacheControl:cc});
  return{downloaded:true,cached:cacheable,bytes:bytes.byteLength};
 }
@@ -1794,7 +1819,7 @@ function applySpaceportMapLogo(properties,logoUrl,qid){
     }
    }
    if(changed){
-    const source=map.getSource('infra-ports-spaceports');if(source)source.setData(collection);
+    const source=map.getSource('infra-ports-spaceports');if(source)source.setData(infrastructurePointData(collection));
     ensureInfraGlyph('ports-spaceports',state.layerColors['ports-spaceports']||'#b6b6b6');
    }
   }catch(error){console.warn('Verified spaceport logo marker could not be applied:',error);}
@@ -1837,10 +1862,10 @@ function bindInfrastructureClicks(){
  m.on('click',async e=>{
   const clusterLayers=[...INFRA_KEYS].flatMap(k=>[`infra-${k}-clusters`,`infra-${k}-cluster-icon`,`infra-${k}-cluster-count`]).filter(id=>m.getLayer(id));
   const cluster=m.queryRenderedFeatures(e.point,{layers:clusterLayers})[0];
-  if(cluster){const source=m.getSource(cluster.layer.source),clusterCount=Number(cluster.properties.point_count)||0,layerKey=String(cluster.layer.source||'').replace(/^infra-/,'').replace(/-clusters$/,'');if(!source)return;const leaves=[];try{for(let offset=0;offset<clusterCount;offset+=500){const limit=Math.min(500,clusterCount-offset),batch=await new Promise((resolve,reject)=>{try{const result=source.getClusterLeaves(cluster.properties.cluster_id,limit,offset);if(result&&typeof result.then==='function')result.then(resolve).catch(reject);else source.getClusterLeaves(cluster.properties.cluster_id,limit,offset,(error,items)=>error?reject(error):resolve(items||[]));}catch(error){reject(error);}});leaves.push(...batch);if(batch.length<limit)break;}}catch(error){notify('Could not retrieve every record in this infrastructure cluster.');return;}const records=leaves.map((feature,index)=>{const p=feature.properties||{},name=p.name||p.operator||p.ref||p.brand||`OSM ${p.osm_type||''} ${p.osm_id||''}`;return `<button type="button" class="cluster-record" data-infra-cluster-index="${index}"><span>${escapeHTML(name)}</span><small>${escapeHTML(p.amenity||p.man_made||p.power||p.industrial||p.natural||p.landuse||'Infrastructure record')}</small></button>`;}).join('');const popup=new maplibregl.Popup({closeButton:true,maxWidth:'360px'}).setLngLat(cluster.geometry.coordinates).setHTML(`<div class="cluster-inspector"><b>${clusterCount} infrastructure records</b><div class="cluster-record-list">${records||'<small>No individual records returned.</small>'}</div><button type="button" class="btn subtle small" data-infra-cluster-zoom>ZOOM TO CLUSTER</button></div>`);popup.addTo(m);popup.getElement().querySelectorAll('[data-infra-cluster-index]').forEach(button=>button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const feature=leaves[Number(button.dataset.infraClusterIndex)];if(feature){popup.remove();state.map.lastPopupLngLat=feature.geometry?.coordinates||cluster.geometry.coordinates;const itemPopup=renderLayerPopup({...feature.properties,geometry_type:feature.geometry?.type},layerKey);if(layerKey==='ports-spaceports')loadSpaceportLogos(itemPopup,feature.properties);}}));popup.getElement().querySelector('[data-infra-cluster-zoom]')?.addEventListener('click',()=>{source.getClusterExpansionZoom(cluster.properties.cluster_id,(error,zoom)=>{if(!error){popup.remove();m.easeTo({center:cluster.geometry.coordinates,zoom:Math.min(zoom,16)});}});});return;}
+  if(cluster){const source=m.getSource(cluster.layer.source),clusterCount=Number(cluster.properties.point_count)||0,layerKey=String(cluster.layer.source||'').replace(/^infra-/,'').replace(/-clusters$/,'');if(!source)return;const leaves=[];try{for(let offset=0;offset<clusterCount;offset+=500){const limit=Math.min(500,clusterCount-offset),batch=await new Promise((resolve,reject)=>{try{const result=source.getClusterLeaves(cluster.properties.cluster_id,limit,offset);if(result&&typeof result.then==='function')result.then(resolve).catch(reject);else source.getClusterLeaves(cluster.properties.cluster_id,limit,offset,(error,items)=>error?reject(error):resolve(items||[]));}catch(error){reject(error);}});leaves.push(...batch);if(batch.length<limit)break;}}catch(error){notify('Could not retrieve every record in this infrastructure cluster.');return;}const records=leaves.map((feature,index)=>{const p=feature.properties||{},name=p.name||p.operator||p.ref||p.brand||`OSM ${p.osm_type||''} ${p.osm_id||''}`;return `<button type="button" class="cluster-record" data-infra-cluster-index="${index}"><span>${escapeHTML(name)}</span><small>${escapeHTML(p.amenity||p.man_made||p.power||p.industrial||p.natural||p.landuse||'Infrastructure record')}</small></button>`;}).join('');const popup=new maplibregl.Popup({closeButton:true,maxWidth:'360px'}).setLngLat(cluster.geometry.coordinates).setHTML(`<div class="cluster-inspector"><b>${clusterCount} infrastructure records</b><div class="cluster-record-list">${records||'<small>No individual records returned.</small>'}</div><button type="button" class="btn subtle small" data-infra-cluster-zoom>ZOOM TO CLUSTER</button></div>`);popup.addTo(m);popup.getElement().querySelectorAll('[data-infra-cluster-index]').forEach(button=>button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const feature=leaves[Number(button.dataset.infraClusterIndex)];if(feature){popup.remove();state.map.lastPopupLngLat=feature.geometry?.coordinates||cluster.geometry.coordinates;const itemPopup=renderLayerPopup({...feature.properties,geometry_type:feature.properties?.source_geometry_type||feature.geometry?.type},layerKey);if(layerKey==='ports-spaceports')loadSpaceportLogos(itemPopup,feature.properties);}}));popup.getElement().querySelector('[data-infra-cluster-zoom]')?.addEventListener('click',()=>{source.getClusterExpansionZoom(cluster.properties.cluster_id,(error,zoom)=>{if(!error){popup.remove();m.easeTo({center:cluster.geometry.coordinates,zoom:Math.min(zoom,16)});}});});return;}
   const ids=[...INFRA_KEYS].flatMap(k=>[`infra-${k}-line`,`infra-${k}-point`,`infra-${k}-fill`,`infra-${k}-symbol`]).filter(id=>m.getLayer(id));
   if(!ids.length)return;const f=m.queryRenderedFeatures(e.point,{layers:ids})[0];if(!f)return;
-  state.map.lastPopupLngLat=e.lngLat.toArray();const layerKey=f.properties?.layer||String(f.layer?.source||'').replace(/^infra-/,'');const popup=renderLayerPopup({...f.properties,geometry_type:f.geometry?.type},layerKey);if(layerKey==='ports-spaceports')loadSpaceportLogos(popup,f.properties);
+  state.map.lastPopupLngLat=e.lngLat.toArray();const layerKey=f.properties?.layer||String(f.layer?.source||'').replace(/^infra-/,'').replace(/-shapes$/,'');const popup=renderLayerPopup({...f.properties,geometry_type:f.properties?.source_geometry_type||f.geometry?.type},layerKey);if(layerKey==='ports-spaceports')loadSpaceportLogos(popup,f.properties);
  });
  const hoverLayers=[...INFRA_KEYS].flatMap(k=>[`infra-${k}-line`,`infra-${k}-point`,`infra-${k}-fill`,`infra-${k}-symbol`,`infra-${k}-clusters`,`infra-${k}-cluster-icon`,`infra-${k}-cluster-count`]).filter(id=>m.getLayer(id));for(const id of hoverLayers){m.on('mouseenter',id,()=>{m.getCanvas().style.cursor='pointer';});m.on('mouseleave',id,()=>{m.getCanvas().style.cursor=state.map.mode==='radius'?'crosshair':'grab';});}
 }
