@@ -2505,6 +2505,8 @@ function renderGlobalDataPreflight(result){
  set('global-data-download-size',result.download_size_bytes===null?'Not measured':globalDataBytesLabel(result.download_size_bytes));
  set('global-data-temp-size',result.temporary_processing_bytes===null?'Not measured':globalDataBytesLabel(result.temporary_processing_bytes));
  set('global-data-final-size',result.final_database_bytes===null?'Not measured':globalDataBytesLabel(result.final_database_bytes));
+ set('global-data-local-db-size',globalDataBytesLabel(result.local_global_database_bytes));
+ set('global-data-local-records',result.local_global_record_count===undefined?'—':fmt(result.local_global_record_count));
  set('global-data-preflight-note',result.size_estimate_note||'No byte estimate is available.');
  const status=result.status==='unavailable'?'Source metadata unavailable':result.status==='partial'?'Partial tag metadata returned':'Tag metadata queried';
  const freshness=result.source_freshness?' · Taginfo data through '+result.source_freshness:'';
@@ -2512,13 +2514,13 @@ function renderGlobalDataPreflight(result){
 }
 async function initGlobalDataPreflight(){
  const button=$('global-data-preflight-run');if(!button)return;
- try{const initial=await getJSON('/api/global-data/status');if(initial.preflight)renderGlobalDataPreflight(initial.preflight);}catch(error){console.warn('Global-data preflight status unavailable:',error);}
+ try{const initial=await getJSON('/api/global-data/status');const initialReport=initial.preflight||{status:'not_run',matched_object_count_lower_bound:null,matched_object_count_upper_bound:null,download_size_bytes:null,temporary_processing_bytes:null,final_database_bytes:null};initialReport.local_global_database_bytes=initial.cache?.database_bytes??0;initialReport.local_global_record_count=initial.cache?.record_count??0;renderGlobalDataPreflight(initialReport);}catch(error){console.warn('Global-data preflight status unavailable:',error);}
  button.addEventListener('click',async()=>{
   button.disabled=true;button.textContent='CHECKING SOURCES…';
   const status=$('global-data-preflight-status');if(status)status.textContent='Querying bounded Taginfo metadata. No geometry or bulk data is being downloaded.';
   try{const result=await postJSON('/api/global-data/preflight',{});renderGlobalDataPreflight(result);}
   catch(error){const result=error?.details;if(result)renderGlobalDataPreflight(result);else if(status)status.textContent='Preflight failed: '+String(error?.message||error)+'. No download was started.';}
-  finally{button.disabled=false;button.textContent='RUN SIZE PREFLIGHT';}
+  finally{button.disabled=false;button.textContent='RUN SOURCE PREFLIGHT';}
  });
 }
 let empireMap=null,empireSelectedOsmId=null,empireSelectedName=null;
