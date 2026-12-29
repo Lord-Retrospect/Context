@@ -1,0 +1,42 @@
+# Context 1.1.1 — implementation brief
+
+**Status:** Requirements captured; implementation not yet started.  
+**Branch:** `context-1.1.1-dev`  
+**Base:** reviewed Context 1.1 candidate from `context-1.1-dev`.  
+**Purpose:** focused corrective iteration based on the user's installed 1.1 observations and the open items in the 1.1 acceptance checklist.
+
+Read first: `CONTEXT_1.1.1_REVIEW_REPORT.md`.
+
+## Scope
+Implement the twelve correction groups C111-01 through C111-12 in the review report. This includes:
+- Approved Context logo on the splash screen.
+- Compact Data Synchronization row and compact one-line panel headers.
+- Market Terminal Y-axis title placement.
+- Unified composite clusters for overlapping terrestrial event types and co-located orbital objects.
+- Installer upgrade-in-place with preservation of local data/profile.
+- Hidden Windows console plus a Data-page in-app diagnostics panel.
+- Aircraft live-path diagnosis, visible-viewport prioritisation and truthful coverage status.
+- Infrastructure control visibility/acquisition diagnosis and submarine-cable integration.
+
+## Non-goals
+- No rewrite, new architecture, paid data provider, external subscription, API key or mandatory account.
+- No change to protected `main`.
+- No invented global infrastructure or aircraft coverage.
+- No unrelated UI redesign or changes to approved logo/icon artwork.
+
+## Required working method
+1. Inspect the 1.1.1 branch baseline and current open corrections.
+2. Reproduce each reported issue on the 1.1 installed/browser candidate where possible.
+3. Write failing regression tests for each reproducible defect.
+4. Make small changes in existing architecture.
+5. Run Python/Node/static/browser tests and live-provider checks separately.
+6. Build Windows installer with GitHub Actions; test upgrade over existing 1.1, app launch, profile/data preservation, terminal suppression, diagnostics panel and uninstall.
+7. Verify source ZIP, installer, checksums and validation evidence.
+8. Update all 1.1.1 project records.
+9. Leave merge, publication, deployment and final-release decisions to the user.
+
+## Important implementation constraints
+- The ADS-B.lol endpoint accepts per-request radii up to 250 NM. The browser's current 400-request daily budget can leave global-viewport tiles unqueried. Prioritise current visible geography, fairly schedule remaining tiles and make partial/deferred coverage explicit; do not claim worldwide real-time coverage.
+- Infrastructure groups exist in source but are unchecked by default. Verify the runtime controls before changing defaults; distinguish hidden controls, disabled acquisition, provider failure and genuinely empty results.
+- Natural event and orbital composite markers must be true selectable composite objects, not merely nearby independent source clusters.
+- The installer must keep the same application identity for upgrade testing unless a documented technical reason requires otherwise. Verify profile/cache/data preservation with the real Windows installer.
