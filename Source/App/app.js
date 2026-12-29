@@ -1739,10 +1739,9 @@ async function loadSpaceportLogos(popup,properties){
     const img=document.createElement('img');img.src=item.logo_url;img.alt=(item.entity_name||key)+' official logo';img.loading='lazy';img.referrerPolicy='no-referrer';
     const label=document.createElement('span');label.textContent=(key==='owner'?'Controlling entity: ':'Operating entity: ')+(item.entity_name||item.qid);
     block.append(img,label);
-    if(item.commons_url){const source=document.createElement('a');source.href=item.commons_url;source.target='_blank';source.rel='noopener noreferrer';source.textContent='Image source';block.append(source);}
+    if(item.commons_url||item.filename){const source=document.createElement('small');source.textContent='Source: Wikimedia Commons · '+(item.filename||'verified file');block.append(source);}
     if(item.attribution){const credit=document.createElement('small');credit.textContent='Credit: '+item.attribution;block.append(credit);}
     if(item.license){const licence=document.createElement('small');licence.textContent='Licence: '+item.license;block.append(licence);}
-    if(item.license_url){const terms=document.createElement('a');terms.href=item.license_url;terms.target='_blank';terms.rel='noopener noreferrer';terms.textContent='Licence terms';block.append(terms);}
    }else{
     block.textContent=(key==='owner'?'Controlling entity':'Operating entity')+': '+(item.entity_name||item.qid||'not identified')+' · '+(item.status==='excluded'?'logo excluded by licence':item.status==='no_verified_logo'?'no verified official logo':'logo verification unavailable');
    }
