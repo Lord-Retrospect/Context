@@ -75,7 +75,7 @@ def _year_from_time(value: Any) -> int | None:
     year = int(match.group(2))
     return -year if match.group(1) == "-" else year
 
-def _claim_values(claims: dict[str, Any], prop: str, year: int, limit: int = 20) -> list[Any]:
+def _claim_values(claims: dict[str, Any], prop: str, year: int, limit: int = 20, require_date: bool = False) -> list[Any]:
     result = []
     for statement in claims.get(prop, []) or []:
         if statement.get("rank") == "deprecated":
@@ -83,6 +83,8 @@ def _claim_values(claims: dict[str, Any], prop: str, year: int, limit: int = 20)
         qualifiers = statement.get("qualifiers") or {}
         start_values = qualifiers.get("P580") or []
         end_values = qualifiers.get("P582") or []
+        if require_date and not start_values and not end_values:
+            continue
         starts = [_year_from_time(item.get("datavalue", {}).get("value")) for item in start_values]
         ends = [_year_from_time(item.get("datavalue", {}).get("value")) for item in end_values]
         starts = [value for value in starts if value is not None]
@@ -98,8 +100,8 @@ def _claim_values(claims: dict[str, Any], prop: str, year: int, limit: int = 20)
             break
     return result
 
-def _text_values(claims: dict[str, Any], prop: str, year: int) -> list[str]:
-    values = _claim_values(claims, prop, year)
+def _text_values(claims: dict[str, Any], prop: str, year: int, require_date: bool = False) -> list[str]:
+    values = _claim_values(claims, prop, year, require_date=require_date)
     result = []
     for value in values:
         if isinstance(value, str) and value:
@@ -108,8 +110,8 @@ def _text_values(claims: dict[str, Any], prop: str, year: int) -> list[str]:
             result.append(str(value["text"]))
     return result
 
-def _qid_values(claims: dict[str, Any], prop: str, year: int, limit: int = 20) -> list[str]:
-    values = _claim_values(claims, prop, year, limit)
+def _qid_values(claims: dict[str, Any], prop: str, year: int, limit: int = 20, require_date: bool = False) -> list[str]:
+    values = _claim_values(claims, prop, year, limit, require_date=require_date)
     return [qid for qid in (_qid(value) for value in values) if qid]
 
 def _entity_item(payload: dict[str, Any], qid: str) -> dict[str, Any]:
@@ -192,13 +194,14 @@ def load_empire_details(
         "territory_note": "Boundary geometry and its effective date come from OpenHistoricalMap vector tiles.",
         "historical_name": tags.get("official_name") or tags.get("name"),
         "aliases": [value for value in (tags.get("alt_name"), tags.get("old_name"), tags.get("short_name")) if value],
-        "administrative_seat": tags.get("capital") or tags.get("admin_centre"),
-        "head_of_state": tags.get("head_of_state") or tags.get("leader"),
-        "government": tags.get("government"),
-        "subordinate_territories": tags.get("subdivision") or tags.get("subordinate"),
+        "administrative_seat": None,
+        "head_of_state": None,
+        "government": None,
+        "subordinate_territories": None,
         "subordinate_territories_note": "Wikidata P150 records are administrative containment claims, not necessarily vassalage; date qualifiers may be absent.",
         "summary": tags.get("description") or tags.get("wikipedia"),
         "summary_note": "Wikidata descriptions are general entity descriptions and may not be specific to the selected year.",
+        "historical_claims_note": "Capital, ruler, government and heraldry are displayed only when the Wikidata statement has date qualifiers matching the selected year.",
         "wikidata_id": qid,
         "emblem_url": None,
         "logo_url": None,
@@ -226,16 +229,15 @@ def load_empire_details(
         claims = entity.get("claims") or {}
         related_ids = []
         for prop in ("P36", "P35", "P122"):
-            related_ids.extend(_qid_values(claims, prop, year, 4))
+            related_ids.extend(_qid_values(claims, prop, year, 4, require_date=True))
         subordinate_ids = _qid_values(claims, "P150", year, 20)
-        emblem_values = _text_values(claims, "P94", year)
-        logo_values = _text_values(claims, "P154", year)
+        emblem_values = _text_values(claims, "P94", year, require_date=True)
         related_ids.extend(subordinate_ids)
         labels_payload = labels_fetcher(list(dict.fromkeys(related_ids)))
         label_for = lambda value: _label(labels_payload.get(value, {})) or value
-        capitals = _qid_values(claims, "P36", year, 4)
-        rulers = _qid_values(claims, "P35", year, 4)
-        governments = _qid_values(claims, "P122", year, 4)
+        capitals = _qid_values(claims, "P36", year, 4, require_date=True)
+        rulers = _qid_values(claims, "P35", year, 4, require_date=True)
+        governments = _qid_values(claims, "P122", year, 4, require_date=True)
         result.update({
             "status": "ok",
             "historical_name": _first_text_claim(claims, "P1448", year) or result["historical_name"] or _label(entity),
@@ -245,8 +247,9 @@ def load_empire_details(
             "government": label_for(governments[0]) if governments else result["government"],
             "subordinate_territories": [label_for(value) for value in subordinate_ids] if subordinate_ids else result["subordinate_territories"],
             "summary": _description(entity) or result["summary"],
-            "emblem_url": _image_url(emblem_values[0]) if emblem_values else result["emblem_url"],
-            "logo_url": _image_url(logo_values[0]) if logo_values else result["logo_url"],
+            "emblem_url": _image_url(emblem_values[0]) if emblem_values else None,
+            "logo_url": None,
+            "heraldry_date_qualified": bool(emblem_values),
             "wikipedia_url": (
                 "https://en.wikipedia.org/wiki/" + urllib.parse.quote((entity.get("sitelinks") or {}).get("enwiki", {}).get("title", "").replace(" ", "_"))
                 if (entity.get("sitelinks") or {}).get("enwiki", {}).get("title") else None
