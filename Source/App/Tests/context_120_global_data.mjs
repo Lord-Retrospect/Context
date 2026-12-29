@@ -4,25 +4,29 @@ import { readFileSync } from "node:fs";
 const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
 const server=readFileSync(new URL("../server.py",import.meta.url),"utf8");
 const preflight=readFileSync(new URL("../global_data.py",import.meta.url),"utf8");
+const bulk=readFileSync(new URL("../bulk_acquisition.py",import.meta.url),"utf8");
 const empire=readFileSync(new URL("../empire_data.py",import.meta.url),"utf8");
 const spaceport=readFileSync(new URL("../spaceport_data.py",import.meta.url),"utf8");
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const empireLive=readFileSync(new URL("./empire_live_smoke.py",import.meta.url),"utf8");
 const globalData=preflight;
 
-assert.ok(preflight.includes("bulk_download_included_in_candidate"),"Preflight must explicitly state bulk acquisition is excluded from this candidate.");
+assert.ok(preflight.includes('"bulk_download_included_in_candidate": True'),"The 1.2.2 candidate must include the explicitly controlled bulk acquisition capability.");
 assert.ok(preflight.includes("def initialize_global_cache")&&preflight.includes("def upsert_global_features")&&preflight.includes("def query_global_features"),"A persistent local global-feature cache and transactional insertion primitive must exist.");
 assert.ok(preflight.includes("global_sync_state")&&preflight.includes("global_acquisition_runs"),"Cache schema must retain source freshness and acquisition run state.");
 assert.ok(preflight.includes('"download_size_bytes": None')&&preflight.includes('"final_database_bytes": None'),"Tag counts must not be presented as byte-size estimates.");
 assert.ok(preflight.includes("tag_count_high_overlap_scenario")&&preflight.includes("tag_count_no_overlap_scenario"),"Overlapping Taginfo counts must be expressed as scenarios, not unique-feature bounds.");
 assert.ok(preflight.includes("shutil.disk_usage"),"Preflight must measure available disk space.");
 assert.ok(preflight.includes("os.replace(temp_name"),"Preflight result must be written atomically.");
-assert.ok(preflight.toLowerCase().includes("never fetch geometry or bulk data")&&preflight.includes("bulk_acquisition_not_included"),"The candidate must fail closed for global bulk downloads.");
-assert.ok(server.includes('path == "/api/global-data/preflight"')&&server.includes('path == "/api/global-data/start"')&&server.includes('path == "/api/global-data/status"'),"Preflight, status and guarded start endpoints must exist.");
+assert.ok(preflight.toLowerCase().includes("never fetch geometry or bulk data")&&bulk.includes("confirm is not True"),"Preflight must remain metadata-only and bulk acquisition must require explicit confirmation.");
+assert.ok(server.includes('path == "/api/global-data/preflight"')&&server.includes('path == "/api/global-data/start"')&&server.includes('path == "/api/global-data/status"')&&server.includes('path == "/api/global-data/catalog"')&&server.includes('path == "/api/global-data/pause"'),"Preflight, catalogue, status, start and pause endpoints must exist.");
+s.assertOk = undefined;
 assert.ok(server.includes("run_global_data_sample_preflight")&&server.includes("SAMPLE_PREFLIGHT_REGIONS")&&server.includes("attach_global_sample_estimate"),"Manual preflight must measure only bounded regional samples and report low-confidence size/disk scenarios.");
 assert.ok(server.includes('payload.get("include_sample") is True')&&app.includes("include_sample:true"),"Only an explicit manual preflight action may run the bounded geometry samples; daily metadata refresh must remain sample-free.");
 assert.ok(server.includes("not guaranteed bounds")&&app.includes("global-data-required-space"),"The estimate must disclose scenario uncertainty and show required free disk.");
 assert.ok(app.includes("RUN PREFLIGHT + SAMPLE")&&html.includes('id="global-data-sample-status"'),"The UI must expose a manual sample-preflight action and its result.");
+assert.ok(bulk.includes("Geofabrik")&&bulk.includes("_download_resumable")&&bulk.includes("import_pbf")&&bulk.includes("finish_global_dataset_refresh"),"Bulk acquisition must download, resume, parse and transactionally replace regional OSM snapshots.");
+assert.ok(html.includes('id="global-data-acquisition-start"')&&html.includes('id="global-data-acquisition-confirm"')&&app.includes("startGlobalBulkAcquisition"),"Bulk acquisition must require explicit in-app confirmation.");
 
 assert.ok(server.includes('path == "/api/empire/details"')&&server.includes("empire_data.load_empire_details"),"Empire details must be retrieved through the local server.");
 assert.ok(server.includes('path == "/api/spaceport/logos"')&&server.includes("spaceport_data.load_spaceport_entity_logos"),"Spaceport controlling and operating entity logos must be resolved through the local server.");
@@ -45,4 +49,4 @@ assert.ok(empire.includes('"P36"')&&empire.includes('"P35"')&&empire.includes('"
 assert.ok(empire.includes("license_eligible")&&empire.includes("non.?commercial"),"Feature-specific non-commercial licences must suppress heraldry reuse.");
 assert.ok(html.includes('id="empire-year" type="range" min="-3000" max="1991"')&&html.includes('value="1991"'),"Empire timeline must default to 1991 and extend to ancient periods.");
 assert.ok(html.includes('id="empire-emblem"')&&html.includes('id="empire-vassals"'),"Empire workspace must display verified heraldry and subordinate-entity details.");
-console.log(JSON.stringify({status:"passed",checks:20,coverage:"global-data fail-closed preflight, bounded sample scenarios, local-only infrastructure mode, OHM date-filtered map and Wikidata metadata"}));
+console.log(JSON.stringify({status:"passed",checks:23,coverage:"global-data fail-closed preflight, bounded sample scenarios, local-only infrastructure mode, OHM date-filtered map and Wikidata metadata"}));
