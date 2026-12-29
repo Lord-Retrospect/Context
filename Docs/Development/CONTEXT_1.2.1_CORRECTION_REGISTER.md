@@ -40,3 +40,11 @@ The 1.2.1 correction restores and retains records already present in the user's 
 - ZIP integrity and SHA-256.
 - User acceptance remains pending until the user tests the resulting build.
 - No protected merge, publication, deployment or final release without separate explicit approval.
+
+## CI results for commit ef3e4df (supersedes "not run" notes above)
+
+- Validation run 52628978309: success, including Chromium and Microsoft Edge acceptance.
+- Windows desktop build run 52628978362: success (artifact Context-1.2.1-Windows-desktop-35).
+- Live checks passed: NASA EONET, OpenFreeMap glyphs, ADS-B.lol (Florida: 696 raw aircraft), spaceport logos (two entities), OurAirports.
+- Live checks not passed: Overpass unreachable from the runner; one OHM vector tile exceeded the smoke test's 2 MB bound.
+- User acceptance pending.
