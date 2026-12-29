@@ -134,3 +134,18 @@ Preserve all accepted existing functionality.
 - Windows desktop run `52479407086` passed: release build, NSIS installer, seeded 1.1-to-1.1.1 in-place upgrade, app-data/WebView2/SQLite marker preservation, executable path reuse, 1.1.1 health, owned-server shutdown, stable-port conflict/unrelated-process preservation and uninstall shortcut removal.
 - Validation artifact: `18125924725`; Windows desktop artifact: `18126769722`. Checksums and exact download references are in `CONTEXT_1.1.1_VALIDATION_REPORT.md` and `CONTEXT_RELEASE_MANIFEST.txt`.
 - This is a **user-testing candidate**, not a final release. Detailed UI/cache interaction gaps listed in the acceptance criteria remain to be exercised by the user or subsequent focused validation. User acceptance and release approval remain pending.
+
+
+## Context 1.2 — development candidate (29 December 2026)
+
+**Not a release.** User approved development but explicitly did not approve a large global download. No global feature download is included or started.
+
+- Added persistent SQLite global-cache schema, RTree spatial index (with fallback), transactional upsert and local viewport query endpoint.
+- Routed infrastructure map viewport reads to local cache only; preserved existing browser cache by merging features.
+- Added metadata-only Taginfo preflight and daily metadata refresh; byte estimates for a future filtered geometry download and final database remain unknown.
+- Corrected and expanded approved infrastructure tag coverage; added closed-way and relation multipolygon geometry conversion.
+- Added Empire timeline/map with dated OpenHistoricalMap boundaries, terrain reference overlay, date-qualified Wikidata metadata and feature licence gate. Empire-only classification remains incomplete.
+- Added Ports/Space capability fields and a Wikidata/Commons licence-verified spaceport owner/operator logo resolver with neutral fallback.
+- Extended Windows packaging workflow for installer and self-contained portable browser ZIP.
+- Added global-cache, geometry, Empire and spaceport unit/static tests; Actions validation pending.
+- User acceptance pending; no merge, publication, deployment or final release authorised.
