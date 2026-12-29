@@ -36,7 +36,7 @@ for(const key of [
 ])assert.ok(app.includes("'"+key+"'")||server.includes('"'+key+'"'),"Missing infrastructure layer "+key);
 assert.ok(server.includes('nwr["industrial"="port"]'),"Seaports must include port/harbour tags.");
 assert.ok(server.includes('nwr["aeroway"="spaceport"]')&&server.includes('"ports-spaceports"'),"Spaceports must have a dedicated OSM feature query.");
-assert.ok(server.includes('nwr["industrial"="data_centre"]'),"Data-centre query must include the industrial=data_centre tag.");
+assert.ok(server.includes('nwr["industrial"~"^(data_center|data_centre)$"]'),"Data-centre query must include the industrial=data_centre tag.");
 assert.ok(server.includes("OURAIRPORTS_URL")&&server.includes("load_ourairports_airports"),"Airport coverage must be supplemented by public-domain OurAirports.");
 assert.ok(server.includes('licence": "Public domain'),"OurAirports data must be attributed as public domain.");
 assert.ok(!server.toLowerCase().includes("adsb.fi"),"Non-commercial ADS-B.fi must not be used.");
