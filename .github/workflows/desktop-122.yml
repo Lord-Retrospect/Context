@@ -89,7 +89,7 @@ jobs:
           Copy-Item -Path "Source/App/desktop/resources/app/*" -Destination (Join-Path $portableRoot "app") -Recurse -Force
           Copy-Item "Source/App/START.bat" (Join-Path $portableRoot "START.bat")
           Copy-Item $env:RUNNER_TEMP/context-portable-server/context-server.exe (Join-Path $portableRoot "context-server.exe")
-          @("Context 1.2.2 portable browser package","1. Extract the complete folder.","2. Run START.bat. The bundled server requires no separately installed Python.","3. The browser opens after the local Context health endpoint responds.","4. Keep the console open for diagnostics. Close it to stop the portable server.","5. Application data is stored in the portable folder's data directory.","No global bulk dataset is included or downloaded by this package.") | Set-Content (Join-Path $portableRoot "README.txt")
+          @("Context 1.2.2 portable browser package","1. Extract the complete folder.","2. Run START.bat. The bundled server requires no separately installed Python.","3. The browser opens after the local Context health endpoint responds.","4. Keep the console open for diagnostics. Close it to stop the portable server.","5. Application data is stored in the portable folder's data directory.","The bulk acquisition engine is included; CI does not download or bundle regional PBF data.") | Set-Content (Join-Path $portableRoot "README.txt")
           Compress-Archive -Path (Join-Path $portableRoot "*") -DestinationPath artifacts/Context-1.2.2-Portable.zip -Force
           $portableCheck = Join-Path $env:RUNNER_TEMP "Context-1.2.2-Portable-Check"
           Expand-Archive -Path artifacts/Context-1.2.2-Portable.zip -DestinationPath $portableCheck -Force
@@ -194,7 +194,7 @@ jobs:
           python -c "import sqlite3,sys; db=sqlite3.connect(sys.argv[1]); row=db.execute('SELECT marker FROM context_upgrade_marker WHERE marker=?', ('context-1.1.1-upgrade-test',)).fetchone(); db.close(); assert row, 'SQLite marker missing after upgrade'" (Join-Path $dataDir "context.sqlite3")
           $shortcut = Join-Path $env:USERPROFILE "Desktop/Context.lnk"
           if (!(Test-Path $shortcut)) { throw "Version-independent Context desktop shortcut was not created by the installer." }
-          foreach ($oldName in @("Context 1.1.lnk","Context 1.1.1.lnk","Context 1.2.2.lnk")) {
+          foreach ($oldName in @("Context 1.1.lnk","Context 1.1.1.lnk","Context 1.2.1.lnk")) {
             if (Test-Path (Join-Path $env:USERPROFILE "Desktop/$oldName")) { throw "Stale versioned desktop shortcut was not removed during upgrade: $oldName" }
           }
           $shell = New-Object -ComObject WScript.Shell
