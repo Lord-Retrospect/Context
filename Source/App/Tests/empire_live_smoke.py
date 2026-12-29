@@ -45,7 +45,7 @@ def main():
     if not vector_tile:
         raise RuntimeError("OHM boundary vector tile returned an empty response")
     terrain_tile = get_bytes("https://static-tiles.openhistoricalmap.org/2/2/1.png")
-    if not terrain_tile.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if not terrain_tile.startswith(b"\x89PNG\r\n\x1a\n"):
         raise RuntimeError("OHM modern terrain tile did not return a PNG image")
     query = '[out:json][timeout:20];relation["admin_level"="2"](51,-1,52,1);out count;'
     payload = get_json("https://overpass-api.openhistoricalmap.org/api/interpreter", urllib.parse.urlencode({"data": query}).encode())
