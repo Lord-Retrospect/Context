@@ -20,7 +20,7 @@ try:
             break
         except Exception:
             time.sleep(0.25)
-    assert health and health.get("version") == "1.1.1", f"server health/version mismatch: {health}"
+    assert health and health.get("version") == "1.2", f"server health/version mismatch: {health}"
     served_app_js = urllib.request.urlopen(BASE + "/app.js", timeout=5).read()
     local_app_js = (ROOT / "app.js").read_bytes()
     assert served_app_js == local_app_js, f"Static app.js response differs from source: served={len(served_app_js)} bytes/{hashlib.sha256(served_app_js).hexdigest()}, local={len(local_app_js)} bytes/{hashlib.sha256(local_app_js).hexdigest()}"
@@ -61,7 +61,7 @@ try:
         page.on("request", lambda req: aircraft_requests.append(req.url) if "/api/aircraft" in req.url else None)
 
         fixture_style = {
-            "version": 8, "name": "Context 1.1.1 browser fixture",
+            "version": 8, "name": "Context 1.2 browser fixture",
             "sources": {"fixture": {"type": "geojson", "data": {
                 "type": "FeatureCollection", "features": [{
                     "type": "Feature", "properties": {"name": "Fixture"},
@@ -96,7 +96,7 @@ try:
             atlas_response = page.request.get(BASE + "/assets/context-map-icons.png")
             raise AssertionError(f"Approved icon atlas failed in browser: diagnostics={icon_diagnostics}, HTTP={atlas_response.status}, content-type={atlas_response.headers.get('content-type')}")
 
-        assert page.title() == "Context 1.1.1 — OSINT"
+        assert page.title() == "Context — OSINT"
         assert page.locator("#infrastructure-import-panel").count() == 0
         assert page.locator("#infrastructure-diagnostics-results").count() == 0
         for key in ["ports-airports", "ports-seaports", "ports-border-crossings", "energy-solar", "comms-data-centres"]:
@@ -144,6 +144,11 @@ try:
                   hasCold: window.__contextMap.hasImage('ctx-approved-event-temperature-cold')};
         }""")
         assert icon_meta["hasHot"] and icon_meta["hasCold"], icon_meta
+
+        # Context 1.2 must expose preflight and the 1991-default Empire timeline without starting a bulk download.
+        assert page.locator("#global-data-preflight-run").count() == 1
+        assert page.locator("#empire-year").get_attribute("value") == "1991"
+        assert page.locator("#empire-year").get_attribute("min") == "-3000"
 
         # Natural events and orbital assets use separate composite cluster sources.
         page.evaluate("""() => {
@@ -209,7 +214,7 @@ try:
         for zoom in [2, 6, 10, 14]:
             page.evaluate(f"window.__contextMap.jumpTo({{center:[25,4],zoom:{zoom}}})")
             page.wait_for_timeout(600)
-            page.locator("#map-stage").screenshot(path=str(screenshots / f"context_1_1_1_zoom_{zoom}.png"))
+            page.locator("#map-stage").screenshot(path=str(screenshots / f"context_1_2_zoom_{zoom}.png"))
         assert not errors, errors
         print(json.dumps({"status": "passed", "version": health["version"],
                           "atlas_icons_registered": len(diagnostics["added"]),
