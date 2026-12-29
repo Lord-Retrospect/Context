@@ -2748,6 +2748,73 @@ function renderGlobalDataPreflight(result){
  const acquisitionMessage=result.sample_measurement?'Only bounded sample geometry was queried; no global feature dataset was downloaded.':'No geometry was queried; no global feature dataset was downloaded.';
  set('global-data-preflight-status',status+freshness+sampleStatus+diskStatus+'. '+acquisitionMessage);
 }
+let globalExtractCatalog=null;
+let globalAcquisitionPollTimer=null;
+function globalAcquisitionSelectedIds(){return [...document.querySelectorAll('[data-global-extract]:checked')].map(box=>box.value);}
+function updateGlobalAcquisitionSelection(){
+ const selected=globalAcquisitionSelectedIds(),rows=(globalExtractCatalog?.extracts||[]).filter(x=>selected.includes(x.id));
+ const sizeKnown=rows.length>0&&rows.every(x=>Number.isFinite(Number(x.size_bytes)));
+ const total=sizeKnown?rows.reduce((n,x)=>n+Number(x.size_bytes),0):null;
+ const free=globalExtractCatalog?.available_disk_bytes;
+ const host=$('global-data-acquisition-selection');
+ if(host)host.textContent=rows.length+' extracts selected · '+(sizeKnown?globalDataBytesLabel(total):'download size incomplete')+' payload · available disk '+globalDataBytesLabel(free);
+ const confirm=$('global-data-acquisition-confirm')?.checked===true;
+ const start=$('global-data-acquisition-start');
+ if(start)start.disabled=!confirm||!sizeKnown||!rows.length;
+}
+async function loadGlobalExtractCatalog(){
+ const host=$('global-data-acquisition-catalog'),status=$('global-data-acquisition-status'),button=$('global-data-catalog-refresh');
+ if(!host)return;
+ if(button){button.disabled=true;button.textContent='LOADING CATALOGUE…';}
+ if(status)status.textContent='Retrieving the public Geofabrik regional extract catalogue and measured PBF sizes. No data files are being downloaded.';
+ try{
+  const result=await getJSON('/api/global-data/catalog');globalExtractCatalog=result;
+  host.innerHTML=(result.extracts||[]).map(item=>'<label class="global-extract-option"><input type="checkbox" data-global-extract value="'+escapeAttr(item.id)+'" '+(item.size_bytes===null?'disabled':'')+'><span><b>'+escapeHTML(item.name)+'</b><small>'+escapeHTML(item.id)+' · '+(item.size_bytes===null?'size unavailable':globalDataBytesLabel(item.size_bytes))+'</small></span></label>').join('')||'<div class="empty-state">No top-level regional extracts were returned.</div>';
+  const selection=document.createElement('div');selection.id='global-data-acquisition-selection';selection.className='small-status';host.append(selection);
+  host.querySelectorAll('[data-global-extract]').forEach(box=>box.addEventListener('change',updateGlobalAcquisitionSelection));
+  updateGlobalAcquisitionSelection();
+  if(status)status.textContent=(result.status==='measured'?'All regional PBF sizes measured. ':'Some regional sizes remain unknown. ')+(result.extracts?.length||0)+' non-overlapping top-level extracts listed. Database and temporary processing space are not yet measured.';
+ }catch(error){if(status)status.textContent='Catalogue unavailable: '+String(error?.message||error)+'. No download was started.';}
+ finally{if(button){button.disabled=false;button.textContent='REFRESH EXTRACT CATALOGUE';}}
+}
+function renderGlobalAcquisitionState(state){
+ const status=$('global-data-acquisition-status');if(!status)return;
+ if(!state||state.status==='not_started'){status.textContent='No bulk acquisition has started.';return;}
+ const pct=Number.isFinite(Number(state.progress_percent))?Number(state.progress_percent).toFixed(1)+'%':'progress unavailable';
+ status.textContent='Status: '+String(state.status||'unknown')+' · '+pct+' · '+globalDataBytesLabel(state.downloaded_bytes||0)+' / '+globalDataBytesLabel(state.total_bytes||0)+' downloaded · '+fmt(state.objects_scanned||0)+' OSM objects scanned · '+fmt(state.features_written||0)+' features written'+(state.current_extract?' · Current: '+state.current_extract:'')+(state.error?' · '+state.error:'');
+ const pause=$('global-data-acquisition-pause');if(pause)pause.disabled=state.status!=='running';
+ if(state.status==='running'&&globalAcquisitionPollTimer===null)globalAcquisitionPollTimer=setTimeout(pollGlobalAcquisition,1800);
+ if(state.status!=='running'&&globalAcquisitionPollTimer!==null){clearTimeout(globalAcquisitionPollTimer);globalAcquisitionPollTimer=null;}
+}
+async function pollGlobalAcquisition(){
+ globalAcquisitionPollTimer=null;
+ try{renderGlobalAcquisitionState(await getJSON('/api/global-data/acquisition'));}
+ catch(error){const status=$('global-data-acquisition-status');if(status)status.textContent='Acquisition status unavailable: '+String(error?.message||error);}
+}
+async function startGlobalBulkAcquisition(){
+ const status=$('global-data-acquisition-status'),button=$('global-data-acquisition-start');
+ const regionIds=globalAcquisitionSelectedIds();
+ if(!regionIds.length||!$('global-data-acquisition-confirm')?.checked)return;
+ button.disabled=true;button.textContent='STARTING…';
+ try{
+  const result=await postJSON('/api/global-data/start',{region_ids:regionIds,confirm:true});
+  if(status)status.textContent='Acquisition started for '+regionIds.length+' regional extracts. '+globalDataBytesLabel(result.download_bytes)+' measured PBF payload. Temporary processing and final database growth remain unmeasured.';
+  $('global-data-acquisition-confirm').checked=false;
+  renderGlobalAcquisitionState(await getJSON('/api/global-data/acquisition'));
+ }catch(error){if(status)status.textContent='Acquisition not started: '+String(error?.message||error)+'. Review free space and catalogue measurements.';}
+ finally{button.textContent='DOWNLOAD SELECTED DATASETS';updateGlobalAcquisitionSelection();}
+}
+async function initGlobalBulkAcquisition(){
+ $('global-data-catalog-refresh')?.addEventListener('click',loadGlobalExtractCatalog);
+ $('global-data-acquisition-confirm')?.addEventListener('change',updateGlobalAcquisitionSelection);
+ $('global-data-acquisition-start')?.addEventListener('click',startGlobalBulkAcquisition);
+ $('global-data-acquisition-pause')?.addEventListener('click',async()=>{
+  const button=$('global-data-acquisition-pause');button.disabled=true;
+  try{await postJSON('/api/global-data/pause',{});if($('global-data-acquisition-status'))$('global-data-acquisition-status').textContent='Pause requested. The current transfer chunk will finish; the partial file will be retained for resume.';pollGlobalAcquisition();}
+  catch(error){if($('global-data-acquisition-status'))$('global-data-acquisition-status').textContent='Pause request failed: '+String(error?.message||error);}
+ });
+ try{renderGlobalAcquisitionState(await getJSON('/api/global-data/acquisition'));}catch{}
+}
 async function initGlobalDataPreflight(){
  const button=$('global-data-preflight-run');if(!button)return;
  try{const initial=await getJSON('/api/global-data/status');const initialReport=initial.preflight||{status:'not_run',tag_count_high_overlap_scenario:null,tag_count_no_overlap_scenario:null,download_size_bytes:null,temporary_processing_bytes:null,final_database_bytes:null};initialReport.local_global_database_bytes=initial.cache?.database_bytes??0;initialReport.local_global_record_count=initial.cache?.record_count??0;initialReport.local_global_spatial_index=initial.cache?.spatial_index||'—';renderGlobalDataPreflight(initialReport);}catch(error){console.warn('Global-data preflight status unavailable:',error);}
@@ -2865,4 +2932,5 @@ function initEmpireTimeline(){
  document.querySelectorAll('[data-view="empire"]').forEach(button=>button.addEventListener('click',()=>{requestAnimationFrame(()=>{initEmpireMap();if(empireMap)empireMap.resize();});}));
 }
 initGlobalDataPreflight();
+initGlobalBulkAcquisition();
 initEmpireTimeline();
