@@ -8,7 +8,7 @@ const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 assert.ok(app.includes("const MVP_INFRASTRUCTURE_ENABLED=true"));
 assert.ok(app.includes("const GLOBAL_INFRASTRUCTURE_LOCAL_ONLY=true"));
 assert.ok(app.includes("return await loadLocalGlobalCacheViewport(requestedLayers)")&&app.includes("mode:'local-global-cache-only'"),"Viewport movement must read the local global cache without external acquisition.");
-assert.ok(app.includes("mode:'local-global-cache-only'")&&app.includes("Local SQLite global cache"),"Manual infrastructure sync must read only the local global cache.");
+assert.ok(app.includes("mode:'local-global-cache-only'")&&app.includes("No external geographic provider was contacted.")&&app.includes("existing browser tile cache"),"Manual infrastructure sync must restore existing browser cache records and remain local-only.");
 assert.ok(app.includes("'comms-data-centres']);"),"Standalone Data Centres must remain part of the infrastructure cache registry.");
 assert.ok(app.indexOf("const INFRA_KEYS=")<app.indexOf("const state = {"),"Infrastructure keys must be initialised before saved layer state references them.");
 const positions=[
