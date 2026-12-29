@@ -2806,6 +2806,7 @@ async function startGlobalBulkAcquisition(){
 }
 async function initGlobalBulkAcquisition(){
  $('global-data-catalog-refresh')?.addEventListener('click',loadGlobalExtractCatalog);
+ $('global-data-select-all')?.addEventListener('click',()=>{document.querySelectorAll('[data-global-extract]:not(:disabled)').forEach(box=>{box.checked=true;});updateGlobalAcquisitionSelection();});
  $('global-data-acquisition-confirm')?.addEventListener('change',updateGlobalAcquisitionSelection);
  $('global-data-acquisition-start')?.addEventListener('click',startGlobalBulkAcquisition);
  $('global-data-acquisition-pause')?.addEventListener('click',async()=>{
