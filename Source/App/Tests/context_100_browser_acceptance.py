@@ -226,6 +226,11 @@ try:
         empire_vector_requests = []
         empire_terrain_requests = []
         empty_png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6WQAAAAASUVORK5CYII=")
+        # Keep the Empire test deterministic and offline: supply a minimal valid
+        # MapLibre style, then separately record its OHM boundary/terrain requests.
+        page.route("https://tiles.openfreemap.org/styles/liberty",
+                   lambda route: route.fulfill(status=200, content_type="application/json",
+                       body='{"version":8,"sources":{},"layers":[{"id":"background","type":"background","paint":{"background-color":"#111111"}}]}'))
         page.route("https://vtiles.openhistoricalmap.org/maps/ohm_admin/**",
                    lambda route: (empire_vector_requests.append(route.request.url), route.fulfill(status=200, content_type="application/x-protobuf", body=b"")))
         page.route("https://static-tiles.openhistoricalmap.org/**",
