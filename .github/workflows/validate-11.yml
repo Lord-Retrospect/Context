@@ -47,7 +47,11 @@ jobs:
 
       - name: JavaScript syntax validation
         working-directory: Source/App
-        run: node --check app.js
+        run: |
+          node --check app.js
+          node --check vendor/maplibre-gl.mjs
+          node --check vendor/maplibre-gl-worker.mjs
+          node --check vendor/satellite-js.js
 
       - name: Python unit and regression tests
         working-directory: Source/App
