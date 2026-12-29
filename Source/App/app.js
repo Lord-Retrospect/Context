@@ -2807,10 +2807,10 @@ function initEmpireMap(){
   empireMap=new maplibregl.Map({container:host,style:MAP_STYLES.liberty,center:[0,22],zoom:1.55,attributionControl:false,transformRequest:mapResourceTransform});
   window.__contextEmpireMap=empireMap;
   empireMap.addControl(new maplibregl.NavigationControl({showCompass:true}),'top-right');
-  empireMap.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'OpenFreeMap © OpenMapTiles · Data from OpenStreetMap · OpenHistoricalMap contributors (CC0 unless otherwise noted) · Modern terrain: Natural Earth, GlobCover and GMTED2010'}),'bottom-right');
+  empireMap.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'OpenFreeMap © OpenMapTiles · Data from OpenStreetMap · OpenHistoricalMap contributors (CC0 unless otherwise noted) · Mapzen Terrain Tiles · SRTM / 3DEP / GMTED / ETOPO1'}),'bottom-right');
   empireMap.on('load',()=>{
-   empireMap.addSource('empire-terrain',{type:'raster',tiles:['https://static-tiles.openhistoricalmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'Modern terrain reference from OpenHistoricalMap static tiles'});
-   empireMap.addLayer({id:'empire-terrain-layer',type:'raster',source:'empire-terrain',paint:{'raster-opacity':0.22}});
+   empireMap.addSource('empire-terrain-dem',{type:'raster-dem',tiles:['ctxcache://tile/https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'],tileSize:256,maxzoom:15,encoding:'terrarium',attribution:'Mapzen Terrain Tiles · SRTM / 3DEP / GMTED / ETOPO1'});
+   empireMap.addLayer({id:'empire-terrain-layer',type:'hillshade',source:'empire-terrain-dem',paint:{'hillshade-exaggeration':0.55,'hillshade-shadow-color':'#171b16','hillshade-highlight-color':'#c9bd9c','hillshade-accent-color':'#8c967b'}});
    empireMap.addSource('empire-boundaries',{type:'vector',tiles:['https://vtiles.openhistoricalmap.org/maps/ohm_admin/{z}/{x}/{y}'],minzoom:0,maxzoom:20,attribution:'OpenHistoricalMap boundary polygons (CC0 unless otherwise noted)'});
    const filter=empireDateFilter(Number($('empire-year')?.value||1991));
    empireMap.addLayer({id:'empire-boundary-fill',type:'fill',source:'empire-boundaries','source-layer':'boundaries',filter,paint:{'fill-color':'#8c9c77','fill-opacity':0.12,'fill-outline-color':'#b99b55'}});
@@ -2825,9 +2825,6 @@ function initEmpireMap(){
   empireMap.on('error',event=>{
    const message=String(event?.error?.message||event?.message||'Map resource failed.');
    const url=String(event?.url||event?.error?.url||'');
-   // OHM's static terrain layer has no raster tile for some ocean/empty tiles.
-   // Those optional background misses must not mark the historical boundary map as failed.
-   if(url.includes('static-tiles.openhistoricalmap.org')&&/404/.test(message)){console.debug('No optional OHM terrain tile at this coordinate.');return;}
    console.warn('Empire map source error:',event?.error||event);
    const status=$('empire-map-status');
    if(status)status.textContent='Historical map resource error: '+message.slice(0,140);
