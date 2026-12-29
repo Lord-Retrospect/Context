@@ -48,6 +48,25 @@ The criteria below are not passed merely because code or tests exist. Each requi
 - [ ] No inferred route or unverified facility connection is presented as fact.
 - [ ] OSM ODbL attribution and rate/coverage limitations are visible.
 
+## On-demand aircraft query and separation from persistent layers
+- [ ] General Aircraft and its commercial/private/military/unknown sublayers are removed from persistent Map Controls.
+- [ ] Aircraft requests do not run automatically on startup, normal map movement or Save Now.
+- [ ] Global Activity Map has a dedicated Aircraft control outside persistent Map Controls.
+- [ ] Hovering Aircraft previews a 250 NM radius circle at the selected query centre, scaled correctly for current zoom/projection.
+- [ ] Hover preview performs no network request and consumes no request allowance.
+- [ ] Selecting Aircraft requests only the explicitly previewed/selected area.
+- [ ] The user can see the query centre/radius and daily request allowance before/while querying.
+- [ ] UI reports local allowance consumed/remaining out of 400, failures, and reset timing only where verified.
+- [ ] Request accounting cannot be bypassed by restarting the app; provider quota and local product budget are distinguished.
+- [ ] Only confirmed military and unknown aircraft are displayed by the general map query.
+- [ ] Commercial/private aircraft are excluded from the general map query, including before rendering/counting.
+- [ ] Unknown classification is not silently treated as military.
+- [ ] Asset Finder supports explicit commercial/private aircraft lookup by tail number/registration.
+- [ ] Civil aircraft tracking is initiated explicitly from a selected finder result and does not trigger a general civil-aircraft map search.
+- [ ] Aircraft observations show provider, request/observation time and stale/current status.
+- [ ] Zero results distinguish no eligible aircraft, excluded civil-only records, provider error or unavailable coverage where provider response permits.
+- [ ] Aircraft behaviour, pinning and tracking do not regress; stale observations are not represented as live.
+
 ## Infrastructure marker and interaction consistency
 - [ ] Individual airport/airfield markers use the approved feature icon, not an oversized generic marker.
 - [ ] Individual infrastructure marker sizes scale smoothly and consistently with map zoom.
