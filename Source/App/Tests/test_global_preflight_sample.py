@@ -42,6 +42,23 @@ class GlobalSamplePreflightTests(unittest.TestCase):
         self.assertGreater(result["sqlite_bytes_per_feature_min"], 0)
         self.assertTrue(result["database_measurement_includes_spatial_index"])
 
+    def test_incomplete_tag_counts_do_not_invent_an_upper_estimate(self):
+        sample = {
+            "status": "partial", "confidence": "low",
+            "json_bytes_per_feature_min": 1000, "json_bytes_per_feature_max": 1500,
+            "sqlite_bytes_per_feature_min": 2000, "sqlite_bytes_per_feature_max": 3000,
+        }
+        preflight = {
+            "tag_count_high_overlap_scenario": 100,
+            "tag_count_no_overlap_scenario": None,
+            "available_disk_bytes": 10**9,
+        }
+        result = server.attach_global_sample_estimate(preflight, sample)
+        self.assertEqual(result["download_size_low_bytes"], 100000)
+        self.assertIsNone(result["download_size_high_bytes"])
+        self.assertIsNone(result["required_free_disk_high_bytes"])
+        self.assertEqual(result["disk_space_assessment"], "upper_estimate_unknown")
+
     def test_sample_estimates_are_low_confidence_scenarios_not_guarantees(self):
         sample = {
             "status": "measured", "confidence": "low",
