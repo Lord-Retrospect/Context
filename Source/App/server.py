@@ -2588,18 +2588,24 @@ def run_global_data_sample_preflight() -> dict[str, Any]:
                 layer = _sample_layer_for_tags(tags)
                 if not layer:
                     continue
-                feature = osm_element_geometry(element)
-                if not feature or not isinstance(feature.get("geometry"), dict):
+                geometry = osm_element_geometry(element)
+                if not geometry or not isinstance(geometry, dict):
                     continue
                 identity = f"{element.get('type')}:{element.get('id')}"
                 if identity in seen:
                     continue
                 seen.add(identity)
-                properties = feature.setdefault("properties", {})
-                properties["osm_type"] = str(element.get("type", ""))
-                properties["osm_id"] = int(element.get("id", 0) or 0)
-                properties["layer"] = layer
-                properties["source"] = "openstreetmap"
+                feature = {
+                    "type": "Feature",
+                    "geometry": geometry,
+                    "properties": {
+                        **tags,
+                        "osm_type": str(element.get("type", "")),
+                        "osm_id": int(element.get("id", 0) or 0),
+                        "layer": layer,
+                        "source": "openstreetmap",
+                    },
+                }
                 grouped.setdefault(layer, []).append(feature)
                 converted += 1
             with tempfile.TemporaryDirectory(prefix="context-global-preflight-") as folder:
