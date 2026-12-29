@@ -39,9 +39,9 @@
 
 ### Source validation ZIP
 
-- Actions run: [52453610860](https://github.com/Lord-Retrospect/Context/actions/runs/52453610860)
-- Artifact ID: `18117495082`, name `Context-1.1-validation-163`.
-- ZIP SHA-256: `8cf229113612eb3980a20cc6de65611515deda2292486691eea124994d7c39b9`.
+- Actions run: [52454805342](https://github.com/Lord-Retrospect/Context/actions/runs/52454805342)
+- Artifact ID: `18115589276`, name `Context-1.1-validation-171`.
+- ZIP SHA-256: `757622b34488e3bfc7947eae67f26abb702ad193036fe6fc106c11027fd44e3d`.
 - 139 files, 6,977,692 bytes; downloaded checksum matched and ZIP integrity passed.
 - Chromium and Edge screenshots are included.
 
@@ -60,7 +60,7 @@ Use the artifact links on the corresponding Actions run pages to download. Artif
 
 ## Important limitations before user acceptance
 
-- Latest Overpass run `52453610860` succeeded with HTTP 200 and 266 elements in selected test boxes. An earlier run `52451798507` failed because the hosted runner reported `[Errno 101] Network is unreachable`; that was a transient runner-network failure. OurAirports remained live.
+- Latest Overpass run `52454805342` succeeded with HTTP 200 and 266 elements in selected test boxes. An earlier run `52451798507` failed because the hosted runner reported `[Errno 101] Network is unreachable`; that was a transient runner-network failure. OurAirports remained live.
 - OSM returned zero cable, cable-landing and IXP features in the selected sample boxes. Global completeness is not established.
 - No global aircraft registration/tail-number registry is integrated. ADS-B.lol coverage is receiver-dependent and provider-limited; its live retrieval was not tested in the latest run.
 - Browser-to-desktop profile export/import has source-level tests only. It has not been exercised against the user's existing Edge profile or binary IndexedDB cache.
