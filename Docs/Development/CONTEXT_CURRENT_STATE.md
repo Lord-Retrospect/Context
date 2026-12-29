@@ -1,3 +1,47 @@
+# Current state — Context 1.2.2 development
+
+**Application:** Context 1.2.2 development candidate; not released.  
+**Branch:** `context-1.2.2-dev`.  
+**Baseline:** `93df38eb6211ab11311bce658d9c39acfdc09f7d` (1.2.1 corrective baseline).  
+**Branch creation commit:** `a69c5865ac7ace5475d25b1584f26dadedaaf9bb`.  
+**Latest source commit at this update:** pending refresh after documentation writes.  
+**User acceptance:** pending.  
+**Bulk acquisition:** capability implemented for regional OSM infrastructure extracts; no PBF has been downloaded or imported.  
+**Release approval:** not granted.
+
+## Current implementation
+
+- Confirmed page identity is **Empire**; navigation remains between Statistics and Events.
+- Added Geofabrik top-level regional extract catalogue, measured PBF sizes, explicit selection and in-app confirmation.
+- Added resumable regional PBF download, provider MD5 verification when available, local SHA-256, PyOsmium streaming import and bounded SQLite writes.
+- Added regional dataset ownership tracking so successful snapshots can remove stale features without deleting features still owned by overlapping extracts.
+- Added acquisition status, progress and pause API/UI.
+- Added dedicated 1.2.2 Linux validation and Windows desktop workflows; PyOsmium is included in the build dependency list.
+- Updated version identity in browser branding, profile transfer, server health and Tauri package metadata.
+- Added 1.2.2 brief, correction register and acceptance criteria.
+
+## Important limitations
+
+- The bulk manager currently covers the approved OSM infrastructure layers only. It does not yet provide bulk offline acquisition for every Context source. Dynamic observations (aircraft, orbital objects, weather, markets, news and current events) require timestamped refresh/cache policies; historical OHM coverage remains tile-cached rather than a complete global snapshot.
+- Geofabrik PBF payload sizes are measurable, but PyOsmium temporary location-index and final SQLite/RTree growth remain unmeasured until a representative PBF import is benchmarked. No full-world acquisition may start without the in-app preflight and explicit confirmation.
+- The OHM schema probe confirms sampled vector layer/date fields but does not prove that Empire overlays render correctly. The reported timeline overlay disappearance remains an open browser defect.
+- Existing 1.2.1 live provider limitations remain relevant; see the 1.2.1 correction register and validation report.
+
+## Actions status at last inspection
+
+- Initial 1.2.2 validation runs failed three inherited assertions that still expected VERSION.txt to equal 1.2.1 (`test_context_086.py`, `test_context_090.py`, `test_context_091.py`). Those assertions have been updated to 1.2.2; a new validation run is required to confirm the correction.
+- No 1.2.2 Windows build has yet been confirmed successful.
+- Geofabrik live catalogue smoke and actual PBF import are not yet verified.
+- No candidate artefact or checksum is approved for release.
+
+## Governing 1.2.2 documents
+
+- `Docs/Development/CONTEXT_1.2.2_IMPLEMENTATION_BRIEF.md`
+- `Docs/Development/CONTEXT_1.2.2_CORRECTION_REGISTER.md`
+- `Docs/Development/CONTEXT_1.2.2_ACCEPTANCE_CRITERIA.md`
+
+---
+
 # Current state — Context 1.2.1 corrective development
 
 **Application:** Context 1.2.1 corrective candidate; not released.  
