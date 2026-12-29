@@ -5,7 +5,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-USER_AGENT = "Mozilla/5.0 (compatible; Context/1.2 source verification)"
+USER_AGENT = "Mozilla/5.0 (compatible; Context/1.2.1 source verification)"
 REFERER = "https://www.openhistoricalmap.org/"
 TILEJSON_URL = "https://vtiles.openhistoricalmap.org/maps/ohm_admin.json"
 
@@ -93,10 +93,10 @@ def main():
             result["vector_tile_error"] = str(error)
 
     try:
-        terrain_tile = get_bytes("https://static-tiles.openhistoricalmap.org/2/2/1.png")
+        terrain_tile = get_bytes("https://elevation-tiles-prod.s3.amazonaws.com/terrarium/3/4/3.png")
         if not terrain_tile.startswith(b"\x89PNG\r\n\x1a\n"):
-            raise RuntimeError("OHM modern terrain tile did not return a PNG image")
-        result.update({"terrain_status": "passed", "terrain_tile_bytes": len(terrain_tile), "terrain_is_modern_reference_only": True})
+            raise RuntimeError("Mapzen Terrarium terrain tile did not return a PNG image")
+        result.update({"terrain_status": "passed", "terrain_tile_bytes": len(terrain_tile), "terrain_provider": "Mapzen Terrain Tiles; used as a hillshade DEM"})
     except Exception as error:
         result.update({"terrain_status": "failed", "terrain_error": str(error)})
 
