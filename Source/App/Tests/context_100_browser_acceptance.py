@@ -236,7 +236,18 @@ try:
         page.route("https://static-tiles.openhistoricalmap.org/**",
                    lambda route: (empire_terrain_requests.append(route.request.url), route.fulfill(status=200, content_type="image/png", body=empty_png)))
         page.locator('[data-view="empire"]').click()
-        page.wait_for_function("document.querySelector('#empire-map-status')?.textContent.includes('Historical boundary tiles loaded')", timeout=20000)
+        try:
+            page.wait_for_function("document.querySelector('#empire-map-status')?.textContent.includes('Historical boundary tiles loaded')", timeout=12000)
+        except Exception as error:
+            diagnostics = page.evaluate("""() => ({
+                activeView: document.querySelector('#view-empire')?.className,
+                mapStatus: document.querySelector('#empire-map-status')?.textContent,
+                mapSize: (() => { const e=document.querySelector('#empire-map'); return e ? {width:e.clientWidth,height:e.clientHeight,display:getComputedStyle(e).display} : null; })(),
+                canvasCount: document.querySelectorAll('#empire-map canvas').length,
+                maplibreAvailable: !!window.maplibregl?.Map,
+                tileProtocolInstalled: !!window.__contextTileProtocolInstalled
+            })""")
+            raise AssertionError(f"Empire map did not finish initialisation: {diagnostics}; console={console_messages[-15:]}; page_errors={errors[-10:]}; failed_requests={failed_requests[-10:]}") from error
         page.locator("#empire-map canvas").wait_for(state="attached", timeout=10000)
         page.wait_for_timeout(800)
         assert empire_vector_requests, "Empire map did not request the OHM boundary vector source."
