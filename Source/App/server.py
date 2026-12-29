@@ -2230,7 +2230,7 @@ class Handler(BaseHTTPRequestHandler):
                     osm_id = int((qs.get("osm_id") or ["0"])[0])
                     year = int((qs.get("year") or ["1991"])[0])
                     name = (qs.get("name") or [None])[0]
-                    result = empire_data.load_empire_details(osm_id, year, name=name)
+                    result = empire_data.load_empire_details(osm_id, year, name=name, commons_verifier=empire_data.verify_commons_emblem)
                     self.send_json(result); return
                 except ValueError as exc:
                     self.send_json({"status": "error", "error": str(exc)}, 400); return
