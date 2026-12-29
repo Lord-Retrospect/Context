@@ -238,6 +238,10 @@ TAG_REGISTER: tuple[tuple[str, str, str], ...] = (
     ("Non-renewable energy", "plant:source", "natural_gas"), ("Non-renewable energy", "generator:source", "natural_gas"),
     ("Non-renewable energy", "plant:source", "coal"), ("Non-renewable energy", "generator:source", "coal"),
     ("Non-renewable energy", "plant:source", "nuclear"), ("Non-renewable energy", "generator:source", "nuclear"),
+    ("Non-renewable energy", "resource", "oil"), ("Non-renewable energy", "resource", "petroleum"),
+    ("Non-renewable energy", "resource", "crude_oil"), ("Non-renewable energy", "resource", "gas"),
+    ("Non-renewable energy", "resource", "natural_gas"), ("Non-renewable energy", "resource", "coal"),
+    ("Non-renewable energy", "resource", "nuclear"),
     # Energy transfer, refining and storage.
     ("Energy transfer/support", "man_made", "pipeline"),
     ("Energy transfer/support", "industrial", "refinery"),
