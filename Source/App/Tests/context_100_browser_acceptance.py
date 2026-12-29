@@ -136,7 +136,6 @@ try:
         page.wait_for_function("document.querySelector('#aircraft-finder-status').textContent.includes('Selected N123AB')", timeout=10000)
         assert len(aircraft_requests) == 1 and "/api/aircraft/registration?registration=N123AB" in aircraft_requests[0], aircraft_requests
         assert not any("/api/aircraft?lat=" in url for url in aircraft_requests), aircraft_requests
-        page.locator("#open-non-terrestrial-finder").click()
 
         diagnostics = page.evaluate("window.__contextIconDiagnostics")
         assert diagnostics["status"] == "complete"
@@ -206,6 +205,7 @@ try:
             return {error:String(error?.message||error),stack:error?.stack||null,sourceIds:Object.keys(map.getStyle()?.sources||{}),loaded:map.loaded(),zoom:map.getZoom()};
           }
         }""")
+        assert "event" in composite_clusters, composite_clusters
         assert composite_clusters["event"] == {"count":24,"hot":12,"cold":12,"leaves":24}, composite_clusters
         assert composite_clusters["orbital"] == {"count":24,"stations":12,"spacecraft":12,"leaves":24}, composite_clusters
         assert composite_clusters["conflict"]["count"] == 12, composite_clusters
