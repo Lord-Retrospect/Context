@@ -104,6 +104,21 @@ class EmpireDataTests(unittest.TestCase):
         self.assertEqual(_year_from_time("-00000000753-01-01T00:00:00Z"), -753)
         self.assertEqual(_year_from_time("+00000001991-01-01T00:00:00Z"), 1991)
 
+    def test_no_derivatives_and_copyright_only_records_are_excluded(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for tags in (
+                {"license": "CC BY-ND 4.0", "wikidata": "Q123"},
+                {"copyright": "Copyright holder; no licence stated", "wikidata": "Q123"},
+            ):
+                called = []
+                result = load_empire_details(
+                    2002, 1991, data_dir=Path(folder),
+                    relation_fetcher=lambda _id, tags=tags: {"tags": tags},
+                    entity_fetcher=lambda _qid: called.append(_qid) or {"entities": {}},
+                )
+                self.assertFalse(result["license_eligible"])
+                self.assertEqual(called, [])
+
     def test_invalid_relation_and_year_are_rejected(self):
         with self.assertRaises(ValueError):
             load_empire_details(0, 1991)
