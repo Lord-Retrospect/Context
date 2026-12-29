@@ -25,10 +25,13 @@ class GlobalSamplePreflightTests(unittest.TestCase):
 
     def test_sample_preflight_measures_small_samples_without_persisting_them(self):
         payload = {
-            "elements": [{
-                "type": "node", "id": 812345, "lat": 0.35, "lon": 32.61,
-                "tags": {"industrial": "data_centre", "name": "Sample data centre"},
-            }]
+            "elements": [
+                {
+                    "type": "node", "id": 812345 + index, "lat": 0.35 + index * 0.0001, "lon": 32.61 + index * 0.0001,
+                    "tags": {"industrial": "data_centre", "name": "Sample data centre " + str(index)},
+                }
+                for index in range(50)
+            ]
         }
         def fake_fetch(body, bbox):
             self.assertIn("out body geom", urllib.parse.parse_qs(body.decode("utf-8"))["data"][0])
@@ -37,7 +40,7 @@ class GlobalSamplePreflightTests(unittest.TestCase):
             result = server.run_global_data_sample_preflight()
         self.assertEqual(result["status"], "measured")
         self.assertEqual(result["successful_regions"], 4)
-        self.assertEqual(result["sample_feature_count"], 4)
+        self.assertEqual(result["sample_feature_count"], 200)
         self.assertGreater(result["json_bytes_per_feature_min"], 0)
         self.assertGreater(result["sqlite_bytes_per_feature_min"], 0)
         self.assertTrue(result["database_measurement_includes_spatial_index"])
