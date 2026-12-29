@@ -97,7 +97,13 @@ def _claim_values(claims: dict[str, Any], prop: str, year: int, limit: int = 20)
 
 def _text_values(claims: dict[str, Any], prop: str, year: int) -> list[str]:
     values = _claim_values(claims, prop, year)
-    return [str(value.get("text")) for value in values if isinstance(value, dict) and value.get("text")]
+    result = []
+    for value in values:
+        if isinstance(value, str) and value:
+            result.append(value)
+        elif isinstance(value, dict) and value.get("text"):
+            result.append(str(value["text"]))
+    return result
 
 def _qid_values(claims: dict[str, Any], prop: str, year: int, limit: int = 20) -> list[str]:
     values = _claim_values(claims, prop, year, limit)
@@ -187,7 +193,8 @@ def load_empire_details(
         "wikidata_id": qid,
         "emblem_url": None,
         "logo_url": None,
-        "wikipedia_url": None,
+        "wikipedia_url": ("https://en.wikipedia.org/wiki/" + urllib.parse.quote(str(tags.get("wikipedia")).split(":", 1)[-1].replace(" ", "_")) if tags.get("wikipedia") else None),
+        "source_reference_url": tags.get("source:url"),
         "wikidata_url": f"https://www.wikidata.org/wiki/{qid}" if qid else None,
         "ohm_url": f"https://www.openhistoricalmap.org/relation/{int(osm_id)}",
         "source": "OpenHistoricalMap (CC0 unless the individual feature specifies another licence)",
@@ -228,7 +235,7 @@ def load_empire_details(
                 if (entity.get("sitelinks") or {}).get("enwiki", {}).get("title") else None
             ),
         })
-    result["references"] = [url for url in (result.get("ohm_url"), result.get("wikidata_url"), result.get("wikipedia_url")) if url]
+    result["references"] = [url for url in (result.get("ohm_url"), result.get("wikidata_url"), result.get("wikipedia_url"), result.get("source_reference_url")) if isinstance(url, str) and url.startswith("https://")]
     stored = dict(result)
     stored["_cached_at"] = time.time()
     _atomic_json(cache_path, stored)
