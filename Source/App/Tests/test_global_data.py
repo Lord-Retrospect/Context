@@ -25,9 +25,11 @@ class GlobalDataPreflightTests(unittest.TestCase):
                 }
             result = build_preflight(Path(folder), count_fetcher=fake_counts)
             self.assertEqual(result["status"], "partial")
-            self.assertEqual(result["matched_object_count_lower_bound"], 120)
+            self.assertIsNone(result["matched_object_count_lower_bound"])
             self.assertIsNone(result["matched_object_count_upper_bound"])
             self.assertEqual(result["matched_object_count_known_tag_sum"], 124)
+            self.assertEqual(result["tag_count_high_overlap_scenario"], 120)
+            self.assertIsNone(result["tag_count_no_overlap_scenario"])
             self.assertFalse(result["tag_counts_complete"])
             self.assertIsNone(result["download_size_bytes"])
             self.assertIsNone(result["final_database_bytes"])
