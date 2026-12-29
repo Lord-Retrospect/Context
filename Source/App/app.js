@@ -2740,9 +2740,10 @@ async function loadEmpireSelection(feature,year){
  }
 }
 function initEmpireMap(){
- const host=$('empire-map');if(!host||empireMap||!window.maplibregl?.Map)return;
+ const host=$('empire-map');if(!host||empireMap||!maplibregl?.Map)return;
  try{
   empireMap=new maplibregl.Map({container:host,style:MAP_STYLES.liberty,center:[0,22],zoom:1.55,attributionControl:false,transformRequest:mapResourceTransform});
+  window.__contextEmpireMap=empireMap;
   empireMap.addControl(new maplibregl.NavigationControl({showCompass:true}),'top-right');
   empireMap.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'OpenFreeMap © OpenMapTiles · Data from OpenStreetMap · OpenHistoricalMap contributors (CC0 unless otherwise noted) · Modern terrain: Natural Earth, GlobCover and GMTED2010'}),'bottom-right');
   empireMap.on('load',()=>{
