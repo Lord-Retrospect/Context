@@ -95,6 +95,9 @@ def main() -> None:
     except Exception as exc:
         report["providers"]["ourairports"] = {"status": "unavailable", "error": str(exc)}
         report["status"] = "partial"
+    evidence = Path("Validation/infrastructure-live-smoke.json")
+    evidence.parent.mkdir(parents=True, exist_ok=True)
+    evidence.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
     if report["status"] != "passed":
         raise RuntimeError("One or more live infrastructure providers were unavailable; see the recorded provider results.")
