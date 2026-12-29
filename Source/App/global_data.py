@@ -65,8 +65,10 @@ def initialize_global_cache(data_dir: Path | None = None) -> dict[str, Any]:
         spatial_index = "bbox-btree"
         try:
             db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS global_features_rtree USING rtree(id,min_lon,max_lon,min_lat,max_lat)")
-            db.execute("""CREATE TRIGGER IF NOT EXISTS global_features_rtree_insert AFTER INSERT ON global_features BEGIN
-                INSERT OR REPLACE INTO global_features_rtree VALUES(new.rowid,new.min_lon,new.max_lon,new.min_lat,new.max_lat);
+            db.execute("DROP TRIGGER IF EXISTS global_features_rtree_insert")
+            db.execute("""CREATE TRIGGER global_features_rtree_insert AFTER INSERT ON global_features BEGIN
+                DELETE FROM global_features_rtree WHERE id=new.rowid;
+                INSERT INTO global_features_rtree VALUES(new.rowid,new.min_lon,new.max_lon,new.min_lat,new.max_lat);
             END""")
             db.execute("DROP TRIGGER IF EXISTS global_features_rtree_update")
             db.execute("""CREATE TRIGGER global_features_rtree_update AFTER UPDATE OF min_lon,max_lon,min_lat,max_lat ON global_features BEGIN
