@@ -36,6 +36,7 @@ from typing import Any, Callable
 
 import global_data
 import empire_data
+import spaceport_data
 
 APP_DIR = Path(os.environ.get("CONTEXT_APP_DIR", Path(__file__).resolve().parent)).resolve()
 ROOT = APP_DIR  # Static application root; retained for existing path-safety checks.
@@ -2203,6 +2204,13 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
         try:
+            if path == "/api/spaceport/logos":
+                result = spaceport_data.load_spaceport_entity_logos(
+                    (qs.get("owner_qid") or [None])[0],
+                    (qs.get("operator_qid") or [None])[0],
+                    data_dir=DATA_DIR,
+                )
+                self.send_json(result); return
             if path == "/api/empire/details":
                 try:
                     osm_id = int((qs.get("osm_id") or ["0"])[0])
