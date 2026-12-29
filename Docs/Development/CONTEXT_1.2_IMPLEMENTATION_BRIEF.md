@@ -102,7 +102,7 @@ Required acceptance:
 - Zoom separates distinct features progressively.
 - No numeric-only dead-end clusters.
 - Existing approved icon assets must be reused exactly.
-The cluster implementation has not yet been fully audited against these 1.2 acceptance criteria.
+Implemented in source: single-category composite cluster outlines now use the category colour; single-category icons are centred; mixed-category icons use a 4-column grid; Terrestrial Events include man-made event categories while Conflict Records remain separate; Orbital Objects retain space-station, spacecraft and satellite subgroup icons. Browser validation remains pending.
 
 ## 8. Distribution
 Required outputs:
@@ -127,9 +127,9 @@ New tests include:
 - Bounded live OpenHistoricalMap metadata and Overpass count-only smoke test.
 
 Validation status at time of writing:
-- Run `52507668060` — Context 1.2 validation: pending.
-- Run `52507668029` — Context 1.2 Windows desktop build: pending.
-- Earlier desktop workflow run `52505962413` failed before jobs were created due malformed workflow YAML; the unindented PowerShell here-string was corrected before the latest runs.
+- Run `52509341961` — validation failed after Python compilation passed; module-mode JS check found a duplicate `source` declaration. Fixed in `bab911ce321f920ec59b47b53b15efbe18dc9de0`.
+- Run `52509341878` — Windows server staging and both server executables passed; Tauri failed on invalid `1.2` semver and Rust cache workspace path. Fixed by setting Tauri/Cargo version to `1.2.0` and configuring the Cargo workspace.
+- A new run against corrected source is required. Earlier malformed-YAML run `52505962413` remains historical.
 - No completed test results or 1.2 artefacts are claimed.
 - User acceptance is pending.
 
