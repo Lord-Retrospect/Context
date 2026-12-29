@@ -60,7 +60,7 @@ try:
         page.on("console", lambda msg: console_messages.append({"type": msg.type, "text": msg.text}))
         page.on("requestfailed", lambda req: failed_requests.append({"url": req.url, "failure": req.failure}))
         page.on("request", lambda req: aircraft_requests.append(req.url) if "/api/aircraft" in req.url else None)
-        page.on("request", lambda req: bulk_acquisition_requests.append(req.url) if "/api/global-data/start" in req.url or "overpass-api.openstreetmap.org" in req.url else None)
+        page.on("request", lambda req: bulk_acquisition_requests.append(req.url) if "/api/global-data/start" in req.url or "overpass-api." in req.url else None)
 
         fixture_style = {
             "version": 8, "name": "Context 1.2 browser fixture",
