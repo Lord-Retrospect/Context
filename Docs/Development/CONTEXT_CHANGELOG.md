@@ -170,3 +170,16 @@ Preserve all accepted existing functionality.
 - Glyph rewrite, numeric event timestamps and `max-age` parsing fixed.
 - Empty vector tiles no longer raise map errors.
 - Browser acceptance test framing and terrain fixture fixed; coverage extended.
+
+
+## 1.2.2 — corrective development (in progress)
+
+- Corrected the workspace name to **Empire** in the project scope; retained its existing navigation position between Statistics and Events.
+- Added a controlled Geofabrik regional OSM PBF acquisition manager for approved infrastructure layers: extract catalogue, measured payload sizes, explicit selection/confirmation, resumable transfer, checksum verification, PyOsmium streaming import and SQLite/RTree storage.
+- Added regional ownership tracking and safe post-import pruning, preserving records still owned by overlapping extracts.
+- Added bulk acquisition status/progress/pause routes and Data-page controls.
+- Updated application, profile, server and Tauri version metadata to 1.2.2.
+- Added dedicated 1.2.2 validation and Windows desktop workflows with PyOsmium packaging.
+- Added 1.2.2 implementation brief, correction register and acceptance criteria.
+- No PBF data was downloaded or bundled. Temporary parser-index and final database growth remain unmeasured. Non-OSM datasets and the Empire overlay browser defect remain under validation.
+- Initial validation exposed three inherited tests still asserting version 1.2.1; those assertions were updated. Final validation results are pending.
