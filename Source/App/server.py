@@ -1613,6 +1613,104 @@ def _split_is_allowed(bbox: tuple[float, float, float, float]) -> bool:
     return (east - west) > MIN_OVERPASS_TILE_WIDTH and (north - south) > MIN_OVERPASS_TILE_HEIGHT
 
 
+def _coords_from_osm_geometry(rows: list[dict[str, Any]]) -> list[list[float]]:
+    return [[float(point["lon"]), float(point["lat"])] for point in rows if "lon" in point and "lat" in point]
+
+
+def _ring_is_closed(coords: list[list[float]]) -> bool:
+    return len(coords) >= 4 and coords[0] == coords[-1]
+
+
+def _assemble_relation_rings(segments: list[tuple[str, list[list[float]]]]) -> tuple[list[list[list[float]]], list[list[list[float]]], list[list[list[float]]]]:
+    pending = [(role, list(coords)) for role, coords in segments if len(coords) >= 2]
+    rings: dict[str, list[list[list[float]]]] = {"outer": [], "inner": []}
+    open_lines: list[list[list[float]]] = []
+    while pending:
+        role, ring = pending.pop(0)
+        role = role if role in ("outer", "inner") else "line"
+        changed = True
+        while changed and not _ring_is_closed(ring):
+            changed = False
+            for index, (next_role, coords) in enumerate(pending):
+                if next_role not in ("outer", "inner"):
+                    next_role = role
+                if ring[-1] == coords[0]:
+                    ring.extend(coords[1:])
+                elif ring[-1] == coords[-1]:
+                    ring.extend(reversed(coords[:-1]))
+                elif coords[-1] == ring[0]:
+                    ring = coords[:-1] + ring
+                elif coords[0] == ring[0]:
+                    ring = list(reversed(coords[1:])) + ring
+                else:
+                    continue
+                if role == "line" and next_role in ("outer", "inner"):
+                    role = next_role
+                pending.pop(index)
+                changed = True
+                break
+        if _ring_is_closed(ring) and role in ("outer", "inner"):
+            rings[role].append(ring)
+        else:
+            open_lines.append(ring)
+    return rings["outer"], rings["inner"], open_lines
+
+
+def _point_in_osm_ring(point: list[float], ring: list[list[float]]) -> bool:
+    x, y = point
+    inside = False
+    for index in range(len(ring) - 1):
+        x1, y1 = ring[index]
+        x2, y2 = ring[index + 1]
+        if ((y1 > y) != (y2 > y)) and (x < (x2 - x1) * (y - y1) / ((y2 - y1) or 1e-15) + x1):
+            inside = not inside
+    return inside
+
+
+def osm_element_geometry(element: dict[str, Any]) -> dict[str, Any] | None:
+    """Convert Overpass node, way and relation geometry without discarding area members."""
+    element_type = str(element.get("type") or "")
+    if element_type == "node" and "lat" in element and "lon" in element:
+        return {"type": "Point", "coordinates": [float(element["lon"]), float(element["lat"])]}
+    coords = _coords_from_osm_geometry(element.get("geometry") or [])
+    if element_type == "way" and coords:
+        if _ring_is_closed(coords):
+            return {"type": "Polygon", "coordinates": [coords]}
+        return {"type": "LineString", "coordinates": coords}
+    if element_type == "relation":
+        members = element.get("members") or []
+        segments = []
+        for member in members:
+            member_coords = _coords_from_osm_geometry(member.get("geometry") or [])
+            if len(member_coords) >= 2:
+                segments.append((str(member.get("role") or ""), member_coords))
+        tags = element.get("tags") or {}
+        polygon_relation = str(tags.get("type") or "").lower() in {"multipolygon", "boundary"} or any(role in {"outer", "inner"} for role, _ in segments)
+        if polygon_relation:
+            outers, inners, lines = _assemble_relation_rings(segments)
+            if outers:
+                polygons = [[outer] for outer in outers]
+                for inner in inners:
+                    target = next((index for index, polygon in enumerate(polygons) if _point_in_osm_ring(inner[0], polygon[0])), None)
+                    if target is not None:
+                        polygons[target].append(inner)
+                if len(polygons) == 1:
+                    return {"type": "Polygon", "coordinates": polygons[0]}
+                return {"type": "MultiPolygon", "coordinates": polygons}
+        if segments:
+            _, _, lines = _assemble_relation_rings([(role if role not in {"outer", "inner"} else "line", coords) for role, coords in segments])
+            line_coords = lines or [coords for _, coords in segments]
+            if len(line_coords) == 1:
+                return {"type": "LineString", "coordinates": line_coords[0]}
+            return {"type": "MultiLineString", "coordinates": line_coords}
+    if coords:
+        return {"type": "LineString", "coordinates": coords}
+    center = element.get("center")
+    if isinstance(center, dict) and "lat" in center and "lon" in center:
+        return {"type": "Point", "coordinates": [float(center["lon"]), float(center["lat"])]}
+    return None
+
+
 def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, float]) -> dict[str, Any]:
     if layer not in INFRA_LAYER_TAGS:
         raise ValueError("Unknown infrastructure layer.")
