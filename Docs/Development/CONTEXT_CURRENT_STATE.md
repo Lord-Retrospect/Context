@@ -31,29 +31,30 @@
 - Added Tauri 2 desktop shell, Python sidecar, stable loopback origin, single-instance guard, token-authenticated graceful shutdown, process cleanup, diagnostics and NSIS packaging configuration.
 - Added Actions workflows for Linux/browser validation and Windows desktop build/lifecycle checks.
 
-## Actions and artefacts
+## Verified Actions and artefacts
 
-- Verified source retrieval workflow run: `52387225118`, conclusion success.
-- Verified-source artifact ID: `18086634185`, name `Context-1.0-verified-source`.
-- Source bootstrap workflow run: `52387673886`; recheck its final conclusion before relying on it.
-- Earlier 1.1 validation runs identified two test defects (missing `sys` import in the packaged server and an outdated role-label assertion) and the Windows workflow identified a missing asset requirement and PowerShell report quoting. Corrections have been committed.
-- Current 1.1 validation and Windows desktop workflow runs must be checked for final conclusions and logs. Do not describe the build as complete until they succeed.
-- No verified 1.1 executable, installer or source ZIP has yet been accepted as a final release artefact.
-- User acceptance is pending.
+- Source retrieval run `52387225118`: success; verified-source artifact `18086634185`.
+- Source bootstrap run `52387673886`: success; source extracted into `Source/App`.
+- Linux/browser validation run `52451798507`: success; Python, JavaScript, Node, Chromium and Edge checks passed; source ZIP 139 files, 6,977,692 bytes; ZIP SHA-256 `5eac2cb36ef32fd2b143a94e8beb4db8c0bf88f3d0e6544a497bee86b4f96526`; artifact `18115229998`.
+- Latest Overpass attempt in run `52451798507`: hosted runner reported `[Errno 101] Network is unreachable`; OurAirports remained live. Earlier run `52451265170` returned Overpass HTTP 200 with 266 mapped elements in representative test boxes.
+- Windows desktop run `52451265184`: success; Tauri/Rust and sidecar build, NSIS installer, install/launch/health/shortcut, graceful shutdown, saved-port conflict protection, unrelated process preservation and uninstall passed; artifact `18114414738`.
+- Windows installer, executable and package ZIP checksums matched the downloaded artifact's `SHA256SUMS.txt`; inner ZIP integrity passed.
+- Source and Windows artifacts, exact hashes and run IDs are recorded in `Docs/Releases/CONTEXT_1.1_CANDIDATE_MANIFEST.txt`.
+- User acceptance has not started. This is a development/validation candidate only.
 
 ## Outstanding source and validation limitations
 
-- No qualifying global tail-number registry is integrated. Tail search is limited to current visible-map ADS-B.lol records.
-- ADS-B.lol receiver coverage and provider daily request limits may result in partial coverage.
-- OSM infrastructure coverage is uneven. Global completeness for cables, data centres, IXPs, towers, pipelines, seaports and border crossings is not claimed.
-- GEM and IEA GIS remain candidates pending dataset-specific licence and coverage verification.
-- Tauri/Rust compilation, Windows installer lifecycle, browser-to-desktop migration and user acceptance remain to be verified.
+- No global tail-number registry is integrated. Tail search is limited to current visible-map aircraft records returned by ADS-B.lol; receiver coverage and provider request limits can produce partial results.
+- ADS-B.lol live retrieval was not exercised in the current Actions validation run.
+- OSM infrastructure coverage is uneven. In selected test boxes, submarine cables, cable landing stations and IXPs returned zero matching features. This does not prove those assets do not exist.
+- Overpass succeeded in earlier smoke tests but was unreachable from a later hosted runner. Live endpoint availability is intermittent.
+- GEM and IEA GIS remain unintegrated candidates pending dataset-specific licence and coverage verification. GEM solar tracker has mixed licence rows; CC BY-NC records are excluded from redistribution.
+- Browser-to-desktop profile export/import has source-level regression coverage only. The user's existing Edge profile and binary IndexedDB cache have not been migrated/tested.
+- Hosted Windows lifecycle checks do not replace installation and acceptance testing on the user's PC.
 
 ## Release control
 
 No merge to `main`, GitHub Release publication, deployment or final-release designation is authorised without explicit user approval.
-
----
 
 ## Historical 0.4.5 state (superseded)
 
