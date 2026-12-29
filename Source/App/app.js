@@ -31,9 +31,11 @@ function cacheIndexMetadata(key,value){
 }
 function openCacheDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(CACHE_DB,2);req.onupgradeneeded=()=>{const db=req.result,tx=req.transaction,store=db.objectStoreNames.contains(CACHE_STORE)?tx.objectStore(CACHE_STORE):db.createObjectStore(CACHE_STORE,{keyPath:'key'});for(const [name,keyPath] of [['byLayer','layer'],['byType','type'],['byTypeValues','types'],['bySavedAt','savedAt'],['byMinLat','geoIndex.minLat'],['byMaxLat','geoIndex.maxLat'],['byMinLon','geoIndex.minLon'],['byMaxLon','geoIndex.maxLon']])if(!store.indexNames.contains(name))store.createIndex(name,keyPath,{unique:false,multiEntry:name==='byTypeValues'});const cursor=store.openCursor();cursor.onsuccess=()=>{const item=cursor.result;if(!item)return;const row=item.value;if(!row.layer||!row.geoIndex)item.update({...row,...cacheIndexMetadata(row.key,row.value)});item.continue();};};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 async function cacheGet(key){try{const db=await openCacheDB();return await new Promise((resolve,reject)=>{const r=db.transaction(CACHE_STORE).objectStore(CACHE_STORE).get(key);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error);});}catch(e){console.warn('Cache read failed',e);return null;}}
-async function cachePut(key,value){try{const db=await openCacheDB();await new Promise((resolve,reject)=>{const tx=db.transaction(CACHE_STORE,'readwrite');tx.objectStore(CACHE_STORE).put({key,value,savedAt:Date.now(),...cacheIndexMetadata(key,value)});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}catch(e){console.warn('Cache write failed',e);}}
+let cacheRowsSnapshot=null,cacheRowsSnapshotAt=0;
+async function cachePut(key,value){try{const db=await openCacheDB();await new Promise((resolve,reject)=>{const tx=db.transaction(CACHE_STORE,'readwrite');tx.objectStore(CACHE_STORE).put({key,value,savedAt:Date.now(),...cacheIndexMetadata(key,value)});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});cacheRowsSnapshot=null;}catch(e){console.warn('Cache write failed',e);}}
 async function cacheCount(){try{const db=await openCacheDB();return await new Promise((resolve,reject)=>{const r=db.transaction(CACHE_STORE).objectStore(CACHE_STORE).count();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}catch{return 0;}}
 async function cacheAll(){try{const db=await openCacheDB();return await new Promise((resolve,reject)=>{const r=db.transaction(CACHE_STORE).objectStore(CACHE_STORE).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error);});}catch(e){console.warn('Cache enumeration failed',e);return [];}}
+async function getCacheRowsSnapshot(force=false){if(!force&&cacheRowsSnapshot&&Date.now()-cacheRowsSnapshotAt<5000)return cacheRowsSnapshot;cacheRowsSnapshot=await cacheAll();cacheRowsSnapshotAt=Date.now();return cacheRowsSnapshot;}
 function containsBinaryPayload(value,seen=new Set()){
  if(value===null||value===undefined)return false;
  if(typeof Blob!=='undefined'&&value instanceof Blob)return true;
@@ -1280,7 +1282,7 @@ async function readGlobalCacheStatus(){
 }
 async function updateCacheStatus(){
  const globalStatus=await readGlobalCacheStatus(),globalRecordCount=Number(globalStatus?.record_count)||0,globalDbBytes=Number(globalStatus?.database_bytes)||0,globalByLayer=globalStatus?.records_by_layer||{};
- const records=await cacheAll(),infra=records.filter(x=>String(x.key||'').startsWith('infra:')&&x.value?.geojson),tiles=records.filter(x=>String(x.key||'').startsWith('maptile:')&&x.value?.bytes);
+ const records=await getCacheRowsSnapshot(),infra=records.filter(x=>String(x.key||'').startsWith('infra:')&&x.value?.geojson),tiles=records.filter(x=>String(x.key||'').startsWith('maptile:')&&x.value?.bytes);
  const featureCount=infra.reduce((n,x)=>n+(x.value.geojson.features?.length||0),0);
  const infraBytes=infra.reduce((n,x)=>n+(Number(x.value.cache_bytes)||new TextEncoder().encode(JSON.stringify(x.value.geojson)).length),0);
  const tileBytes=tiles.reduce((n,x)=>n+(x.value.byteLength||x.value.bytes?.byteLength||0),0),totalBytes=infraBytes+tileBytes+globalDbBytes;
@@ -1392,7 +1394,7 @@ async function loadLocalGlobalCacheViewport(requestedLayers){
  // Rehydrate previously acquired geographic tile records from the existing
  // IndexedDB profile. The SQLite global database may intentionally be empty
  // until a separately approved global acquisition is performed.
- const browserRows=await cacheAll();
+ const browserRows=await getCacheRowsSnapshot();
  const stats={},truncated=[],emptyLayers=[],retainedLegacy=[];
  let records=0,loaded=0,browserCacheFeatures=0,sqliteFeatures=0;
  for(const key of active){
