@@ -100,6 +100,50 @@ try:
             atlas_response = page.request.get(BASE + "/assets/context-map-icons.png")
             raise AssertionError(f"Approved icon atlas failed in browser: diagnostics={icon_diagnostics}, HTTP={atlas_response.status}, content-type={atlas_response.headers.get('content-type')}")
 
+        # Seed one legacy infrastructure tile-cache record, reload, enable its layer,
+        # move the map away and back, and prove the cached feature remains available.
+        page.evaluate("""async () => {
+          const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open('context-local-cache-v1', 2);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+          const feature = {
+            type: 'Feature',
+            properties: {osm_type: 'node', osm_id: 900001, kind: 'airport', name: 'Cache retention fixture', source: 'OpenStreetMap'},
+            geometry: {type: 'Point', coordinates: [25, 5]}
+          };
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction('datasets', 'readwrite');
+            tx.objectStore('datasets').put({
+              key: 'infra:ports-airports:fixture-tile',
+              value: {geojson: {type: 'FeatureCollection', features: [feature]}, cache_bytes: 512, source_bytes: 256, geojson_bytes: 512},
+              savedAt: Date.now(), layer: 'ports-airports', type: 'airport', types: ['airport'],
+              geoIndex: {minLat: 5, maxLat: 5, minLon: 25, maxLon: 25}
+            });
+            tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+          });
+          db.close();
+        }""")
+        page.reload(wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded()", timeout=30000)
+        page.wait_for_function("window.__contextIconDiagnostics && window.__contextIconDiagnostics.status === 'complete'", timeout=30000)
+        page.evaluate("""() => {
+          const input = document.querySelector('#map-layer-groups input[data-layer-key="ports-airports"]');
+          if (!input) throw new Error('Ports / Air checkbox not found');
+          for (let node = input.parentElement; node; node = node.parentElement) if (node.tagName === 'DETAILS') node.open = true;
+          input.checked = true;
+          input.dispatchEvent(new Event('change', {bubbles: true}));
+        }""")
+        page.wait_for_function("""() => window.__contextMap &&
+          window.__contextMap.getSource('infra-ports-airports') &&
+          window.__contextMap.querySourceFeatures('infra-ports-airports').some(f => Number(f.properties.osm_id) === 900001)""", timeout=15000)
+        page.evaluate("window.__contextMap.jumpTo({center:[180,0],zoom:6})")
+        page.wait_for_timeout(700)
+        page.evaluate("window.__contextMap.jumpTo({center:[25,5],zoom:4})")
+        page.wait_for_function("""() => window.__contextMap.querySourceFeatures('infra-ports-airports').some(f => Number(f.properties.osm_id) === 900001)""", timeout=15000)
+        print("IndexedDB infrastructure cache rehydration and pan/zoom retention passed.")
+
         assert page.title() == "Context — OSINT"
         assert page.locator("#infrastructure-import-panel").count() == 0
         assert page.locator("#infrastructure-diagnostics-results").count() == 0
