@@ -1,8 +1,9 @@
 CONTEXT 1.1 — DEVELOPMENT / VALIDATION CANDIDATE MANIFEST
-Status: NOT A RELEASE. USER ACCEPTANCE PENDING.
+Status: BUILT AND AUTOMATED-VALIDATED CANDIDATE. USER ACCEPTANCE PENDING. NOT A RELEASE.
 
 Repository: Lord-Retrospect/Context
 Development branch: context-1.1-dev
+Current branch head when this manifest was written: to be updated by the manifest commit.
 Stable baseline branch: main (unchanged by 1.1 work)
 Stable baseline version: Context 1.0
 Stable baseline commit: 6e665c8bdd101ac531bac97af608b988169f37f1
@@ -10,25 +11,57 @@ Baseline archive: Source/Releases/Context-1.0.zip
 Baseline SHA-256: fed0b50a6d3d54ad93195bb062ace952679b995c1b327c8937e078cecb909172
 
 Candidate version: Context 1.1
-Candidate source directory: Source/App
-Candidate source ZIP: To be generated and verified by validate-11.yml.
-Windows executable: To be generated and verified by desktop-11.yml.
-Windows NSIS installer: To be generated and verified by desktop-11.yml.
-Windows package ZIP: Context-1.1-Windows-x64.zip (workflow output; verification pending).
-SHA-256: Must be copied from the successful Actions artefact; do not pre-populate or infer.
-Validation report: Must record exact source commit, workflow run IDs, test outcomes and limitations.
-Actions artefacts: Must be retrieved and verified before candidate delivery.
+Application source directory: Source/App
+Latest application-source change: 6837b84b54cd90271b6279412350d06c099ba7af
 
-Required workflow evidence:
-- validate-11.yml: Python tests, Node regression tests, browser tests, live-provider smoke results, source ZIP integrity and local server health.
-- desktop-11.yml: Windows Tauri build, sidecar packaging, NSIS installer, shortcut creation, app launch, /api/health, graceful WM_CLOSE, owned server shutdown and uninstall.
+LINUX SOURCE VALIDATION
+Workflow: .github/workflows/validate-11.yml
+Run ID: 52451798507
+Run URL: https://github.com/Lord-Retrospect/Context/actions/runs/52451798507
+Source branch commit: c6ef401d0b556d952f7933c689c9f72757427391
+Conclusion: success
+Python, JavaScript, Node, Chromium and Edge tests: passed
+Latest live provider result: Overpass unavailable because hosted runner returned [Errno 101] Network is unreachable; OurAirports remained live. Earlier run 52451265170 successfully reached Overpass HTTP 200 and returned representative mapped features.
+Validation ZIP: Context-1.1-validation.zip
+Validation ZIP size: 6,977,692 bytes
+Validation ZIP SHA-256: 5eac2cb36ef32fd2b143a94e8beb4db8c0bf88f3d0e6544a497bee86b4f96526
+Validation artifact: 18115229998
+Validation artifact name: Context-1.1-validation-153
+Artifact digest: sha256:9e1ad9abccf1b9a6bc0a043818c68b2e60e16d28c1673e90eaa7c79690e5c8c9
+Validation report and Chromium/Edge screenshots are included.
 
-Source limitations recorded:
-- ADS-B.lol receiver coverage is partial and rate-limited; no global coverage guarantee.
-- Tail-number lookup searches only live aircraft records returned for current visible map bounds; no global registry integrated.
-- OSM infrastructure coverage is uneven; no global completeness guarantee.
-- GEM and IEA GIS remain unintegrated candidates pending dataset-specific licence review.
-- Profile migration transfers localStorage settings and JSON-compatible IndexedDB records; binary cache payloads are excluded.
+WINDOWS DESKTOP BUILD
+Workflow: .github/workflows/desktop-11.yml
+Run ID: 52451265184
+Run URL: https://github.com/Lord-Retrospect/Context/actions/runs/52451265184
+Source branch commit: 49658b97363500ca752fbebb7e350823ca38197a
+Latest application-source change included: 6837b84b54cd90271b6279412350d06c099ba7af
+Conclusion: success
+Artifact ID: 18114414738
+Artifact name: Context-1.1-Windows-desktop-94
+Artifact size: 47,353,772 bytes
+Artifact ZIP digest: sha256:9a8dc82eae69dd0184290facab2d214cfe253810401feb2df252d4976846df8e
+Artifact contents:
+- Context 1.1_1.1.0_x64-setup.exe — 16,927,060 bytes
+- Context-1.1.exe — 14,627,328 bytes
+- Context-1.1-Windows-x64.zip — 23,694,606 bytes
+- CONTEXT_1.1_WINDOWS_VALIDATION.md
+- SHA256SUMS.txt
+
+Individual SHA-256 checksums:
+d9e36635689b31eea137bce878260ced589c75db5c3d6f787bb2ea09c1722f66  Context 1.1_1.1.0_x64-setup.exe
+b6c57d433256e0ac8d7f3b364c0c755c2444d1efadf9a63218c966721022447d  Context-1.1.exe
+0c2aead4dce1ec58754fafd64f6a0e2e6444677b0666fbfba99a6107b4dfb837  Context-1.1-Windows-x64.zip
+
+Windows hosted-runner evidence: Tauri/Rust build, NSIS installer, shortcut, app launch, local health, graceful owned-server shutdown, stable-port conflict handling, unrelated-service preservation, uninstall and shortcut removal all passed.
+
+SOURCE AND PROVIDER LIMITATIONS
+- ADS-B.lol is volunteer-receiver data with provider coverage and request limits; no global tail-number registry is integrated.
+- ADS-B.lol live retrieval was not exercised by the latest Actions smoke tests.
+- OSM coverage is uneven. A successful sample found no submarine cables, cable landing stations or IXPs in the selected test boxes. A later Overpass request failed due hosted-runner network unavailability; this is not a valid empty result.
+- OurAirports public-domain CSV was live and returned 52 London-area records including Heathrow.
+- GEM and IEA GIS remain unintegrated candidates pending dataset-specific licence review. GEM solar tracker has mixed licence records; CC BY-NC rows are not redistributed.
+- Browser-to-desktop profile transfer has source-level tests only; user-profile migration remains untested.
 
 User acceptance: NOT STARTED.
 Release approval: NOT GRANTED.
