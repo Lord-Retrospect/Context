@@ -255,7 +255,7 @@ try:
         assert page.locator("#empire-year").input_value() == "1991"
         page.locator("#empire-year").evaluate("(el)=>{el.value='1066';el.dispatchEvent(new Event('input',{bubbles:true}));}")
         assert page.locator("#empire-year").input_value() == "1066"
-        assert page.locator("#empire-date-label").inner_text().strip() == "1066"
+        assert page.locator("#empire-date-label").inner_text().strip() == "1066 CE"
         assert not bulk_acquisition_requests, f"Empire workspace must not start global infrastructure acquisition: {bulk_acquisition_requests}"
         assert not errors, errors
         print(json.dumps({"status": "passed", "version": health["version"],
