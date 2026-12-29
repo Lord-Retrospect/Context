@@ -19,5 +19,5 @@
 | C12-015 | Cluster outline colour and mixed-category icon grid | Implemented in source; CI/browser pending | Single-category outline uses category colour and icon is centred; mixed categories use a 4-column icon grid and neutral outline; event man-made groups included. `context_120_cluster.mjs` added. |
 | C12-016 | Windows installer clean install and upgrade preservation | Pending | Windows Actions workflow must complete; inspect logs and test artefact. |
 | C12-017 | Portable browser ZIP with bundled server, START.bat and visible console | Implemented in workflow; pending | Windows workflow packages console-enabled server and tests launch/health/data path/shutdown. |
-| C12-018 | Version branding and Context identity | Implemented in source; pending validation | 1.2 metadata; title/app/shortcut remains Context without version. |
+| C12-018 | Version branding and Context identity | Implemented in source; CI pending | Product/runtime version remains `1.2`; Tauri/Cargo semver metadata is `1.2.0`; main window title is `Context`; installer/shortcut identity remains Context. |
 | C12-019 | User acceptance and separate download approval | Pending | User tests build; large download requires separate explicit approval. |
