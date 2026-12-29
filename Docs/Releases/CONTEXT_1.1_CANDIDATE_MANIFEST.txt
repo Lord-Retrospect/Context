@@ -3,7 +3,7 @@ Status: BUILT AND AUTOMATED-VALIDATED CANDIDATE. USER ACCEPTANCE PENDING. NOT A 
 
 Repository: Lord-Retrospect/Context
 Development branch: context-1.1-dev
-Validation source commit: b14836a67cacb81e7654b7dd8f4414086ec4aa45. Subsequent documentation-only updates do not change Source/App.
+Validation source commit: 26c7033b4c53c219917039addbb989f2e0c0c661. Subsequent documentation-only updates do not change Source/App.
 Stable baseline branch: main (unchanged by 1.1 work)
 Stable baseline version: Context 1.0
 Stable baseline commit: 6e665c8bdd101ac531bac97af608b988169f37f1
@@ -16,18 +16,18 @@ Latest application-source change: 6837b84b54cd90271b6279412350d06c099ba7af
 
 LINUX SOURCE VALIDATION
 Workflow: .github/workflows/validate-11.yml
-Run ID: 52453610860
-Run URL: https://github.com/Lord-Retrospect/Context/actions/runs/52453610860
-Source branch commit: b14836a67cacb81e7654b7dd8f4414086ec4aa45
+Run ID: 52454805342
+Run URL: https://github.com/Lord-Retrospect/Context/actions/runs/52454805342
+Source branch commit: 26c7033b4c53c219917039addbb989f2e0c0c661
 Conclusion: success
 Python, JavaScript, Node, Chromium and Edge tests: passed
-Latest live provider result: Overpass HTTP 200 in 1.40 seconds with 266 elements in selected test boxes; OurAirports live with 52 London-area records. An earlier run 52451798507 had a transient hosted-runner network failure; the later run recovered.
+Latest live provider result: Overpass HTTP 200 with 266 elements in selected test boxes; OurAirports live with 52 London-area records. An earlier run 52451798507 had a transient hosted-runner network failure; later runs recovered.
 Validation ZIP: Context-1.1-validation.zip
 Validation ZIP size: 6,977,692 bytes
-Validation ZIP SHA-256: 8cf229113612eb3980a20cc6de65611515deda2292486691eea124994d7c39b9
-Validation artifact: 18117495082
-Validation artifact name: Context-1.1-validation-163
-Artifact digest: sha256:52758b2b881783622d739a79d73ae8c22e92fa14b50ca1adb4ba7fb3be2f21d3
+Validation ZIP SHA-256: 757622b34488e3bfc7947eae67f26abb702ad193036fe6fc106c11027fd44e3d
+Validation artifact: 18115589276
+Validation artifact name: Context-1.1-validation-171
+Artifact digest: sha256:e6c0b36037b37dfff4dc7d0ac11bd7bc1988eca8c4280cf131477c4abbbefd03
 Validation report and Chromium/Edge screenshots are included.
 
 WINDOWS DESKTOP BUILD
