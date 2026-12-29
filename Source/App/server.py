@@ -2689,9 +2689,10 @@ def attach_global_sample_estimate(preflight: dict[str, Any], sample: dict[str, A
             "required_free_disk_low_bytes": processing_low,
             "required_free_disk_high_bytes": processing_high,
             "estimate_confidence": "low",
-            "estimate_method": "High-overlap and no-overlap Taginfo count scenarios multiplied by measured per-feature Overpass JSON and SQLite/RTree sample ranges.",
+            "processing_headroom_percent": 25,
+            "estimate_method": "High-overlap and no-overlap Taginfo count scenarios multiplied by measured per-feature Overpass JSON and SQLite/RTree sample ranges; 25% working headroom added to temporary processing space.",
             "tag_count_scenario_note": "High-overlap scenario assumes all matching tags refer to the same records as far as possible (largest single-tag count); no-overlap scenario assumes none of the returned tag counts overlap (sum). These are scenarios, not mathematical bounds or unique-feature counts.",
-            "size_estimate_note": "LOW CONFIDENCE SCENARIO RANGE: extrapolated from four small regional samples. Tag counts overlap and may be incomplete; some tags are broader than Context's final feature selectors. The high-overlap and no-overlap scenarios are not guaranteed bounds. Payload is uncompressed Overpass JSON, not the future compressed global extract. SQLite/RTree size is sample-derived. No global download was started.",
+            "size_estimate_note": "LOW CONFIDENCE SCENARIO RANGE: extrapolated from four small regional samples. Tag counts overlap and may be incomplete; some tags are broader than Context's final feature selectors. The high-overlap and no-overlap scenarios are not guaranteed bounds. Payload is uncompressed Overpass JSON, not the future compressed global extract. SQLite/RTree size is sample-derived. Temporary processing space includes an assumed 25% working headroom; existing cache occupancy is not counted as free space. No global download was started.",
         })
         available = preflight.get("available_disk_bytes")
         if available is not None:
