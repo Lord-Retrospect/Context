@@ -54,7 +54,7 @@ async function exportContextProfile(){
    if(containsBinaryPayload(row.value)){skippedBinary++;continue;}
    try{rows.push(JSON.parse(JSON.stringify(row)));}catch{skippedBinary++;}
   }
-  const payload={schema:'context-profile-transfer',format_version:1,app_version:'1.2',exported_at:new Date().toISOString(),localStorage:localStorageEntries,indexedDb:{database:CACHE_DB,store:CACHE_STORE,rows},skipped_binary_records:skippedBinary};
+  const payload={schema:'context-profile-transfer',format_version:1,app_version:'1.2.1',exported_at:new Date().toISOString(),localStorage:localStorageEntries,indexedDb:{database:CACHE_DB,store:CACHE_STORE,rows},skipped_binary_records:skippedBinary};
   const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
   const url=URL.createObjectURL(blob),anchor=document.createElement('a');
   anchor.href=url;anchor.download='Context-1.2-profile-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
