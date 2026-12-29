@@ -10,7 +10,7 @@ const empire=html.indexOf('data-view="empire"');
 const events=html.indexOf('data-view="events"');
 assert.ok(statistics>=0&&empire>statistics&&events>empire,"Empire navigation must sit between Statistics and Events.");
 
-assert.ok(app.includes("const browserRows=await cacheAll()"),"Local-only map rendering must rehydrate the existing IndexedDB cache.");
+assert.ok(app.includes("const browserRows=await getCacheRowsSnapshot()"),"Local-only map rendering must rehydrate the existing IndexedDB cache.");
 assert.ok(app.includes("startsWith('infra:'+key+':')"),"Existing geographic tile records must be selected per infrastructure layer.");
 assert.ok(app.includes("for(const feature of [...(previousFeatures||[]),...(newFeatures||[])])"),"Feature merge must retain records when they leave the current viewport.");
 assert.ok(!app.includes("if(!infrastructureFeatureIntersectsViewport(feature,bbox))continue;"),"Viewport changes must not delete cached off-screen features.");
