@@ -43,6 +43,6 @@ assert.ok(app.includes("https://static-tiles.openhistoricalmap.org/{z}/{x}/{y}.p
 assert.ok(empire.includes("https://overpass-api.openhistoricalmap.org/api/interpreter")&&empire.includes("https://www.wikidata.org/wiki/Special:EntityData/"),"Empire details must use public OHM and Wikidata endpoints.");
 assert.ok(empire.includes('"P36"')&&empire.includes('"P35"')&&empire.includes('"P122"')&&empire.includes('"P150"')&&empire.includes('"P94"'),"Empire metadata must support capital, ruler, government, subordinate territories and coat of arms.");
 assert.ok(empire.includes("license_eligible")&&empire.includes("non.?commercial"),"Feature-specific non-commercial licences must suppress heraldry reuse.");
-assert.ok(html.includes('id="empire-year" min="-3000" max="1991"')&&html.includes('value="1991"'),"Empire timeline must default to 1991 and extend to ancient periods.");
+assert.ok(html.includes('id="empire-year" type="range" min="-3000" max="1991"')&&html.includes('value="1991"'),"Empire timeline must default to 1991 and extend to ancient periods.");
 assert.ok(html.includes('id="empire-emblem"')&&html.includes('id="empire-vassals"'),"Empire workspace must display verified heraldry and subordinate-entity details.");
 console.log(JSON.stringify({status:"passed",checks:20,coverage:"global-data fail-closed preflight, bounded sample scenarios, local-only infrastructure mode, OHM date-filtered map and Wikidata metadata"}));
