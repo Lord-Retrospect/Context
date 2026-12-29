@@ -68,7 +68,7 @@ async function importContextProfile(file){
  try{
   const payload=JSON.parse(await file.text());
   if(payload.schema!=='context-profile-transfer'||payload.format_version!==1)throw new Error('Unsupported profile transfer format.');
-  if(!['1.0','1.1','1.1.1','1.2'].includes(String(payload.app_version)))throw new Error('Only supported Context profile exports can be imported.');
+  if(!['1.0','1.1','1.1.1','1.2','1.2.1'].includes(String(payload.app_version)))throw new Error('Only supported Context profile exports can be imported.');
   const entries=Object.entries(payload.localStorage||{}).filter(([key,value])=>key.startsWith('context.')&&typeof value==='string');
   const rows=Array.isArray(payload.indexedDb?.rows)?payload.indexedDb.rows:[];
   const acceptedRows=rows.filter(row=>row&&typeof row.key==='string'&&!containsBinaryPayload(row.value));
