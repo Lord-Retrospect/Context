@@ -580,3 +580,31 @@
 .header-logo{width:76px;height:76px;object-fit:contain;display:block;border-radius:0;margin-left:8px;flex:none;background:transparent;padding:0}
 .brand{min-height:82px;gap:10px}
 @media(max-width:760px){.sidebar-logo{width:54px;height:54px}.header-logo{width:58px;height:58px}}
+
+/* Context 1.1.1 compact panel headings and diagnostics */
+.panel-heading-inline,.map-panel-heading-inline,.sync-heading-inline{display:flex;align-items:baseline;gap:10px;min-width:0}
+.panel-heading-inline .panel-kicker,.map-panel-heading-inline .panel-kicker,.sync-heading-inline .panel-kicker{margin:0;white-space:nowrap}
+.panel-heading-inline h2,.map-panel-heading-inline h2,.sync-heading-inline h2{margin:0;white-space:nowrap}
+.map-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.map-head-actions{gap:7px;flex-wrap:wrap}
+.sync-panel-head{align-items:center;gap:12px}
+.sync-heading-inline{align-items:center}
+.sync-heading-inline .panel-kicker{font-size:8px}
+.sync-heading-inline h2{font-size:14px}
+.sync-panel-head .sync-actions{margin-left:auto;display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.sync-description{margin:6px 0 0;color:var(--muted);font-size:10px;text-align:left}
+.weather-panel-head{align-items:center;gap:12px}
+.weather-location-search-inline{display:flex;align-items:center;gap:7px;margin:0 0 0 auto;min-width:260px;max-width:520px;flex:1}
+.weather-location-search-inline>label{white-space:nowrap;margin:0}
+.weather-location-search-inline>div{display:flex;gap:6px;flex:1;min-width:0}
+.weather-location-search-inline input{width:100%;min-width:0}
+.weather-location-search-inline small{display:none}
+.data-diagnostics-panel{padding:14px;margin:12px 0}
+.data-diagnostics-panel .panel-head p{margin:5px 0 0;color:var(--muted);font-size:10px}
+.diagnostics-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0}
+.data-diagnostics-log{max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#080c08;border:1px solid var(--line);border-radius:6px;padding:11px;color:#c5cfbc;font:10px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
+.context-splash{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;gap:16px;background:#050805;color:var(--gold2);font-size:10px;font-weight:800;letter-spacing:.2em;opacity:1;transition:opacity .35s ease}
+.context-splash img{width:160px;height:146px;object-fit:contain}
+.context-splash.hidden{opacity:0;pointer-events:none}
+@media(max-width:900px){.weather-panel-head{align-items:flex-start;flex-wrap:wrap}.weather-location-search-inline{margin:6px 0 0;flex-basis:100%;max-width:none}}
+@media(max-width:760px){.map-panel-head{align-items:flex-start;flex-wrap:wrap}.map-panel-heading-inline,.panel-heading-inline,.sync-heading-inline{flex-wrap:wrap;gap:5px}.map-head-actions{width:100%;gap:5px}.sync-panel-head{align-items:flex-start;flex-wrap:wrap}.sync-panel-head .sync-actions{margin-left:0;justify-content:flex-start}.weather-location-search-inline{flex-wrap:wrap}.weather-location-search-inline>div{min-width:0}.data-diagnostics-panel .panel-head{align-items:flex-start;flex-wrap:wrap}}
