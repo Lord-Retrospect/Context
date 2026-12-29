@@ -2688,7 +2688,7 @@ function initEmpireMap(){
  try{
   empireMap=new maplibregl.Map({container:host,style:MAP_STYLES.liberty,center:[0,22],zoom:1.55,attributionControl:false,transformRequest:mapResourceTransform});
   empireMap.addControl(new maplibregl.NavigationControl({showCompass:true}),'top-right');
-  empireMap.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'<a href="https://www.openhistoricalmap.org/copyright" target="_blank" rel="noopener">OpenHistoricalMap (CC0 unless otherwise noted)</a>'}),'bottom-right');
+  empireMap.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'OpenFreeMap © OpenMapTiles · Data from OpenStreetMap · OpenHistoricalMap contributors (CC0 unless otherwise noted) · Modern terrain: Natural Earth, GlobCover and GMTED2010'}),'bottom-right');
   empireMap.on('load',()=>{
    empireMap.addSource('empire-terrain',{type:'raster',tiles:['https://static-tiles.openhistoricalmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'Modern terrain reference from OpenHistoricalMap static tiles'});
    empireMap.addLayer({id:'empire-terrain-layer',type:'raster',source:'empire-terrain',paint:{'raster-opacity':0.22}});
