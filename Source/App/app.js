@@ -1930,26 +1930,25 @@ function selectAircraftFromFinder(key){
 async function loadAircraftRegistration(registration){
  if(state.aircraftRefreshInFlight)throw new Error('An aircraft request is already in progress.');
  state.aircraftRefreshInFlight=true;
- const now=Date.now(),dailyLimit=400,bucket=Math.floor(now/86400000),resetAt=new Date((bucket+1)*86400000),cacheKey='aircraft:registration:'+registration;
- const priorBudget=safeParse('context.aircraftRequestBudget',{}),budget={bucket,requests:Number(priorBudget.bucket)===bucket?Number(priorBudget.requests)||0:0,cursor:Number(priorBudget.cursor)||0};
+ const now=Date.now(),dailyLimit=400,cacheKey='aircraft:registration:'+registration;let budget=readAircraftRequestBudget(now);
  let cachedRecord=null,cachedPayload=null,cachedItems=[];
  const mergeItems=(items,savedAt)=>{const merged=new Map((state.feeds.aircraft||[]).map(item=>[assetKey(item),item]));for(const item of items){const normalized={...item,title:item.callsign||item.registration||'Aircraft',_contextSeenAt:savedAt,_registrationLookup:true};merged.set(assetKey(normalized),normalized);}state.feeds.aircraft=[...merged.values()].slice(0,15000);};
  const finish=(result,{cacheReused=false,providerErrors=[],successfulQueries=0}={})=>{
   const items=Array.isArray(result.items)?result.items:[],rateLimited=providerErrors.filter(error=>/429|rate.?limit|too many/i.test(String(error?.message||error?.status||error))).length;
   state.loaded.aircraft=true;state.aircraftLastAttemptAt=now;state.aircraftLastReturnedCount=items.length;if(items.length)state.aircraftLastUpdated=cacheReused?Number(cachedRecord?.savedAt)||now:now;state.aircraftRefreshFailures=providerErrors.length?1:0;
-  state.aircraftLastQuery={registration,radius:null,requestedAreas:1,queriedAreas:successfulQueries,cachedAreas:cacheReused?1:0,deferredAreas:0,coverageComplete:!providerErrors.length,providerBudgetLimit:dailyLimit,providerBudgetUsed:budget.requests,providerBudgetRemaining:Math.max(0,dailyLimit-budget.requests),successfulQueries,providerFailures:providerErrors.length,rateLimited,budgetResetsAt:resetAt.toISOString(),coverage:result.coverage||'Exact registration lookup; not a global aircraft registry.'};
-  if($('aircraft-live-status'))$('aircraft-live-status').textContent='Registration '+registration+' · '+items.length+' live matches · '+(cacheReused?'cache reused':'provider query successes '+successfulQueries)+' · '+providerErrors.length+' failures ('+rateLimited+' rate-limited) · Context allowance '+budget.requests+'/'+dailyLimit+' used · '+Math.max(0,dailyLimit-budget.requests)+' remaining · resets '+resetAt.toUTCString()+'.';
+  state.aircraftLastQuery={registration,radius:null,requestedAreas:1,queriedAreas:successfulQueries,cachedAreas:cacheReused?1:0,deferredAreas:0,coverageComplete:!providerErrors.length,providerBudgetLimit:dailyLimit,providerBudgetUsed:budget.requests,providerBudgetRemaining:budget.remaining,successfulQueries,providerFailures:providerErrors.length,rateLimited,providerBudgetNextReleaseAt:budget.nextReleaseAt?new Date(budget.nextReleaseAt).toISOString():null,coverage:result.coverage||'Exact registration lookup; not a global aircraft registry.'};
+  if($('aircraft-live-status'))$('aircraft-live-status').textContent='Registration '+registration+' · '+items.length+' live matches · '+(cacheReused?'cache reused':'provider query successes '+successfulQueries)+' · '+providerErrors.length+' failures ('+rateLimited+' rate-limited) · Context rolling 24h allowance '+budget.requests+'/'+dailyLimit+' used · '+budget.remaining+' remaining · next credit '+(budget.nextReleaseAt?new Date(budget.nextReleaseAt).toUTCString():'none scheduled')+'.';
   $('map-center-detail').textContent='Aircraft registration '+registration+' · '+(items.length?'record returned':'no live record returned')+' · '+(cacheReused?'cached snapshot':'ADS-B.lol registration endpoint');
   renderLayerControls();renderMap();renderEventStream();updateCacheStatus();return{...result,items,cache_reused:cacheReused,provider_errors:providerErrors};
  };
  try{
   cachedRecord=await cacheGet(cacheKey);cachedPayload=cachedRecord?.value?.payload||null;cachedItems=Array.isArray(cachedPayload?.items)?cachedPayload.items:[];
   if(cachedPayload&&now-Number(cachedRecord.savedAt||0)<120000){mergeItems(cachedItems,Number(cachedRecord.savedAt)||now);return finish(cachedPayload,{cacheReused:true,successfulQueries:0});}
-  if(budget.requests>=dailyLimit){
+  if(budget.remaining<=0){
    if(cachedPayload){mergeItems(cachedItems,Number(cachedRecord.savedAt)||now);return finish(cachedPayload,{cacheReused:true,providerErrors:['Context local daily aircraft request budget exhausted; serving cached registration data.'],successfulQueries:0});}
-   throw new Error('Context local aircraft request budget is exhausted until '+resetAt.toUTCString()+'.');
+   throw new Error('Context local rolling 24-hour aircraft request budget is exhausted; next credit '+(budget.nextReleaseAt?new Date(budget.nextReleaseAt).toUTCString():'not scheduled')+'.');
   }
-  budget.requests+=1;LOCAL.setItem('context.aircraftRequestBudget',JSON.stringify(budget));
+  budget=reserveAircraftRequestBudget(1,now,budget.cursor);if(!budget.allowed)throw new Error('Context local rolling 24-hour aircraft request budget is exhausted.');
   try{
    const result=await getJSON('/api/aircraft/registration?registration='+encodeURIComponent(registration));
    const items=Array.isArray(result.items)?result.items:[];
@@ -2062,6 +2061,16 @@ async function loadSatellites(force=false){
 window.__contextAircraftPreviewState=()=>state.map.previewCircle?{...state.map.previewCircle}:null;
 window.__contextClusterGroupKey=(item)=>mapClusterGroupKey(item,markerKind(item));
 window.__contextIconTest={markerKind,approvedIconId,ensureMapIcon,terrestrialEventLayer,temperatureExtremeKind,mapClusterGroupKey};
+function readAircraftRequestBudget(now=Date.now()){
+ const dailyLimit=400,stored=safeParse('context.aircraftRequestBudget',{});let timestamps=Array.isArray(stored.timestamps)?stored.timestamps.map(Number).filter(value=>Number.isFinite(value)&&value>now-86400000):[];
+ if(!Array.isArray(stored.timestamps)&&Number(stored.requests)>0){timestamps=Array(Math.min(dailyLimit,Math.max(0,Number(stored.requests)||0))).fill(now);LOCAL.setItem('context.aircraftRequestBudget',JSON.stringify({timestamps,cursor:Number(stored.cursor)||0}));}
+ return{timestamps,requests:timestamps.length,remaining:Math.max(0,dailyLimit-timestamps.length),nextReleaseAt:timestamps.length?Math.min(...timestamps)+86400000:null,cursor:Number(stored.cursor)||0};
+}
+function reserveAircraftRequestBudget(count=1,now=Date.now(),cursor){
+ const budget=readAircraftRequestBudget(now);if(count>budget.remaining)return{...budget,allowed:false};
+ budget.timestamps.push(...Array.from({length:count},()=>now));budget.requests=budget.timestamps.length;budget.remaining=Math.max(0,400-budget.requests);budget.nextReleaseAt=Math.min(...budget.timestamps)+86400000;if(Number.isFinite(cursor))budget.cursor=cursor;
+ LOCAL.setItem('context.aircraftRequestBudget',JSON.stringify({timestamps:budget.timestamps,cursor:budget.cursor}));return{...budget,allowed:true};
+}
 async function loadAircraft(options={}){
  if(!options.explicit&&!options.manual)return;
  if(state.aircraftRefreshInFlight)return;
@@ -2080,16 +2089,15 @@ async function loadAircraft(options={}){
    if(payload&&now-Number(record.savedAt||0)<cacheTtl){queryResults.push(payload);cachedCount++;}
    else pending.push(row.point);
   }
-  const priorBudget=safeParse('context.aircraftRequestBudget',{});
-  const bucket=Math.floor(now/86400000);
-  const budget={bucket,requests:Number(priorBudget.bucket)===bucket?Number(priorBudget.requests)||0:0,cursor:Number(priorBudget.cursor)||0};
-  const remaining=Math.max(0,dailyLimit-budget.requests);
+  let budget=readAircraftRequestBudget(now);
+  const remaining=budget.remaining;
   const selected=[];
   if(pending.length&&remaining>0){
    const start=budget.cursor%pending.length,take=Math.min(remaining,pending.length);
    for(let i=0;i<take;i++)selected.push(pending[(start+i)%pending.length]);
    budget.cursor=(start+take)%pending.length;
   }
+  if(selected.length){const reserved=reserveAircraftRequestBudget(selected.length,now,budget.cursor);if(reserved.allowed)budget=reserved;else selected.length=0;}
   let queriedCount=0,successfulQueries=0;
   for(let offset=0;offset<selected.length;offset+=4){
    const batch=await Promise.allSettled(selected.slice(offset,offset+4).map(async point=>{
@@ -2103,7 +2111,7 @@ async function loadAircraft(options={}){
     else providerErrors.push(String(result.reason?.message||result.reason));
    }
   }
-  budget.requests+=queriedCount;LOCAL.setItem('context.aircraftRequestBudget',JSON.stringify(budget));
+  budget=readAircraftRequestBudget(Date.now());
   const deferredCount=Math.max(0,pending.length-selected.length);
   const rawReturnedItems=queryResults.flatMap(result=>Array.isArray(result.items)?result.items:[]);const returnedItems=rawReturnedItems.filter(item=>{const kind=classifyAircraft(item);return kind==='aircraftUnknown'||kind.startsWith('aircraftMilitary');});
   const freshByKey=new Map();
@@ -2119,10 +2127,10 @@ async function loadAircraft(options={}){
    renderMap();return;
   }
   state.loaded.aircraft=true;state.aircraftLastReturnedCount=freshByKey.size;state.aircraftRefreshFailures=0;state.aircraftLastUpdated=freshByKey.size?now:(state.aircraftLastUpdated||now);
-  const rateLimited=providerErrors.filter(error=>/429|rate.?limit|too many/i.test(String(error?.message||error?.status||error))).length,resetAt=new Date((bucket+1)*86400000);state.aircraftLastQuery={lat:queryLat,lon:queryLon,radius,areas:plan.map(point=>point.key),requestedAreas:1,queriedAreas:queriedCount,cachedAreas:cachedCount,deferredAreas:deferredCount,coverageComplete:deferredCount===0,providerBudgetLimit:dailyLimit,providerBudgetUsed:budget.requests,providerBudgetRemaining:Math.max(0,dailyLimit-budget.requests),successfulQueries,providerFailures:providerErrors.length,rateLimited,budgetResetsAt:resetAt.toISOString()};
+  const rateLimited=providerErrors.filter(error=>/429|rate.?limit|too many/i.test(String(error?.message||error?.status||error))).length;state.aircraftLastQuery={lat:queryLat,lon:queryLon,radius,areas:plan.map(point=>point.key),requestedAreas:1,queriedAreas:queriedCount,cachedAreas:cachedCount,deferredAreas:deferredCount,coverageComplete:deferredCount===0,providerBudgetLimit:dailyLimit,providerBudgetUsed:budget.requests,providerBudgetRemaining:budget.remaining,successfulQueries,providerFailures:providerErrors.length,rateLimited,providerBudgetNextReleaseAt:budget.nextReleaseAt?new Date(budget.nextReleaseAt).toISOString():null};
   state.aircraftLastQueryZoom=state.map.instance?.getZoom?.()??state.map.zoom;scheduleNext();
   const coverageMessage=deferredCount?'QUERY DEFERRED — daily local request budget reached.':'Single 250 NM query area served from the provider or local cache; receiver coverage remains uneven.';
-  if($('aircraft-live-status'))$('aircraft-live-status').textContent=freshByKey.size+' aircraft records available · '+successfulQueries+' query successes / '+queriedCount+' requests · '+cachedCount+' cache reused · '+providerErrors.length+' provider failures ('+rateLimited+' rate-limited) · Context allowance '+budget.requests+'/'+dailyLimit+' used · '+Math.max(0,dailyLimit-budget.requests)+' remaining · resets '+resetAt.toUTCString()+' UTC · '+coverageMessage+' · ADS-B community networks.';
+  if($('aircraft-live-status'))$('aircraft-live-status').textContent=freshByKey.size+' aircraft records available · '+successfulQueries+' query successes / '+queriedCount+' requests · '+cachedCount+' cache reused · '+providerErrors.length+' provider failures ('+rateLimited+' rate-limited) · Context rolling 24h allowance '+budget.requests+'/'+dailyLimit+' used · '+budget.remaining+' remaining · next credit '+(budget.nextReleaseAt?new Date(budget.nextReleaseAt).toUTCString():'none scheduled')+' · '+coverageMessage+' · ADS-B community networks.';
   const followed=state.trackedAssetKey?state.feeds.aircraft.find(x=>assetKey(x)===state.trackedAssetKey):null;
   if(followed&&state.map.instance&&document.getElementById('view-overview')?.classList.contains('active'))state.map.instance.easeTo({center:[followed.lon,followed.lat],duration:500});
   const d={items:[...freshByKey.values()],count:freshByKey.size,source:'ADS-B community networks',coverage:'Single explicit query radius: 250 NM around '+queryLat.toFixed(3)+','+queryLon.toFixed(3)+'. Queried '+queriedCount+', cache reused '+cachedCount+', deferred '+deferredCount+'. Receiver coverage is not global.',provider_errors:providerErrors};
