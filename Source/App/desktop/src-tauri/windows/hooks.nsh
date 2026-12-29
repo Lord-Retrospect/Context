@@ -20,5 +20,7 @@ context_upgrade_install_dir_done:
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
+  Delete "$DESKTOP\Context.lnk"
   Delete "$DESKTOP\Context 1.1.1.lnk"
+  Delete "$DESKTOP\Context 1.1.lnk"
 !macroend
