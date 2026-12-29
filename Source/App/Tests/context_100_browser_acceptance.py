@@ -24,6 +24,10 @@ try:
     served_app_js = urllib.request.urlopen(BASE + "/app.js", timeout=5).read()
     local_app_js = (ROOT / "app.js").read_bytes()
     assert served_app_js == local_app_js, f"Static app.js response differs from source: served={len(served_app_js)} bytes/{hashlib.sha256(served_app_js).hexdigest()}, local={len(local_app_js)} bytes/{hashlib.sha256(local_app_js).hexdigest()}"
+    with urllib.request.urlopen(BASE + "/assets/context-map-icons.png", timeout=5) as atlas_response:
+        atlas_bytes = atlas_response.read()
+        assert atlas_response.status == 200 and len(atlas_bytes) > 1000, f"Approved icon atlas static response invalid: status={atlas_response.status}, bytes={len(atlas_bytes)}"
+        print(f"Approved icon atlas served: HTTP {atlas_response.status}, {len(atlas_bytes)} bytes, Content-Type={atlas_response.headers.get_content_type()}")
 
     with sync_playwright() as p:
         launch_options = {"headless": True, "args": ["--no-sandbox", "--disable-dev-shm-usage", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"]}
@@ -82,8 +86,15 @@ try:
             Path("artifacts").mkdir(parents=True,exist_ok=True)
             page.screenshot(path="artifacts/context_1_1_map_startup_failure.png",full_page=True)
             raise
-        page.wait_for_function("window.__contextIconDiagnostics && window.__contextIconDiagnostics.status==='complete'",
-                               timeout=30000)
+        try:
+            page.wait_for_function("window.__contextIconDiagnostics && ['complete','image-error'].includes(window.__contextIconDiagnostics.status)", timeout=30000)
+        except Exception as exc:
+            diagnostics = page.evaluate("""() => ({icon:window.__contextIconDiagnostics||null,early:window.__contextEarlyErrors||[],readyState:document.readyState,map:!!window.map})""")
+            raise AssertionError(f"Icon atlas initialisation did not reach a terminal state: {diagnostics}") from exc
+        icon_diagnostics = page.evaluate("window.__contextIconDiagnostics")
+        if icon_diagnostics.get("status") != "complete":
+            atlas_response = page.request.get(BASE + "/assets/context-map-icons.png")
+            raise AssertionError(f"Approved icon atlas failed in browser: diagnostics={icon_diagnostics}, HTTP={atlas_response.status}, content-type={atlas_response.headers.get('content-type')}")
 
         assert page.title() == "Context 1.1.1 — OSINT"
         assert page.locator("#infrastructure-import-panel").count() == 0
