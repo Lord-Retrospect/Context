@@ -205,7 +205,7 @@ fn main() {
             let version = fs::read_to_string(app_dir.join("VERSION.txt"))?;
             if version.trim() != "1.1.1" {
                 let message = format!(
-                    "The packaged application version is not Context 1.1 (found '{}').",
+                    "The packaged application version is not Context 1.1.1 (found '{}').",
                     version.trim()
                 );
                 write_log(&data_dir, &message);
@@ -232,7 +232,7 @@ fn main() {
                 write_log(
                     &data_dir,
                     &format!(
-                        "Using an existing Context 1.1 server on 127.0.0.1:{}; this desktop process does not own or stop it.",
+                        "Using an existing Context 1.1.1 server on 127.0.0.1:{}; this desktop process does not own or stop it.",
                         port
                     ),
                 );
@@ -287,7 +287,7 @@ fn main() {
                 write_log(
                     &data_dir,
                     &format!(
-                        "Starting Context 1.1 server on 127.0.0.1:{} using resources {}",
+                        "Starting Context 1.1.1 server on 127.0.0.1:{} using resources {}",
                         port,
                         app_dir.display()
                     ),
@@ -295,7 +295,7 @@ fn main() {
 
                 if !wait_for_health(port, Duration::from_secs(30)) {
                     let message = format!(
-                        "The Context 1.1 background server did not become ready within 30 seconds.\n\nThe application did not terminate any pre-existing process. Diagnostic logs: {}",
+                        "The Context 1.1.1 background server did not become ready within 30 seconds.\n\nThe application did not terminate any pre-existing process. Diagnostic logs: {}",
                         data_dir.join("logs").display()
                     );
                     write_log(&data_dir, &message);
@@ -335,7 +335,7 @@ fn main() {
                 "main",
                 WebviewUrl::External(local_url),
             )
-            .title("Context 1.1")
+            .title("Context 1.1.1")
             .inner_size(1440.0, 900.0)
             .min_inner_size(1024.0, 700.0)
             .resizable(true)
@@ -360,7 +360,7 @@ fn main() {
                 }
             });
 
-            write_log(&data_dir, "Context 1.1 desktop window opened successfully.");
+            write_log(&data_dir, "Context 1.1.1 desktop window opened successfully.");
             Ok(())
         });
 
