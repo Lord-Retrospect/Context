@@ -143,6 +143,9 @@ def list_extracts(index_fetcher: Callable[[str], dict[str, Any]] = _request_json
         "all_sizes_measured": bool(extracts) and all(x["size_bytes"] is not None for x in extracts),
         "available_disk_bytes": shutil.disk_usage(global_data.APP_DATA).free,
         "database_and_processing_space": "not_measured",
+        "temporary_processing_bytes": None,
+        "final_database_bytes": None,
+        "required_free_disk_bytes": None,
         "download_started": False,
     }
 
@@ -231,6 +234,8 @@ def import_pbf(path: Path, data_dir: Path, dataset_id: str,
     written = 0
     seen = 0
     for obj in processor:
+        if _cancel.is_set():
+            raise InterruptedError("Bulk acquisition was paused by the user.")
         seen += 1
         parsed = _feature_from_object(obj, factory)
         if parsed is None:
