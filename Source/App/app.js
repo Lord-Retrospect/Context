@@ -93,9 +93,10 @@ const MAP_TILE_CACHE_POLICY={
  nasa:{ttl:24*60*60*1000,label:'NASA GIBS satellite imagery',version:'date-keyed GIBS product'},
  gebco:{ttl:30*24*60*60*1000,label:'GEBCO bathymetry/elevation',version:'GEBCO latest WMS; revalidated monthly'},
  terrain:{ttl:30*24*60*60*1000,label:'Mapzen/AWS terrain tiles',version:'Terrarium tile URL; revalidated monthly'},
- openfreemap:{ttl:24*60*60*1000,label:'OpenFreeMap vector tiles, glyphs and sprites',version:'OpenFreeMap public resources; response-header revalidation'}
+ openfreemap:{ttl:24*60*60*1000,label:'OpenFreeMap vector tiles, glyphs and sprites',version:'OpenFreeMap public resources; response-header revalidation'},
+ openhistoricalmap:{ttl:24*60*60*1000,label:'OpenHistoricalMap historical boundary vector tiles',version:'OHM boundary tiles; response-header revalidation'}
 };
-function mapTileProvider(url){if(url.includes('tiles.openfreemap.org'))return'openfreemap';if(url.includes('gibs.earthdata.nasa.gov'))return'nasa';if(url.includes('wms.gebco.net'))return'gebco';if(url.includes('elevation-tiles-prod.s3.amazonaws.com'))return'terrain';return null;}
+function mapTileProvider(url){if(url.includes('tiles.openfreemap.org'))return'openfreemap';if(url.includes('vtiles.openhistoricalmap.org/maps/ohm_admin/'))return'openhistoricalmap';if(url.includes('gibs.earthdata.nasa.gov'))return'nasa';if(url.includes('wms.gebco.net'))return'gebco';if(url.includes('elevation-tiles-prod.s3.amazonaws.com'))return'terrain';return null;}
 function mapResourceTransform(url,resourceType){
  if(url.startsWith('https://tiles.openfreemap.org/fonts/')){
   const glyphPath=url.split('/fonts/')[1],parts=glyphPath?glyphPath.split('/'):[],fontPath=parts[0]||'';
@@ -105,6 +106,7 @@ function mapResourceTransform(url,resourceType){
    url=url.replace('/fonts/'+fontPath+'/','/fonts/'+encodeURIComponent(supported)+'/');
   }
  }
+ if(url.startsWith('https://vtiles.openhistoricalmap.org/maps/ohm_admin/')&&resourceType==='Tile')return{url:'ctxcache://tile/'+url};
  if(url.startsWith('https://tiles.openfreemap.org/')&&['Style','Source','Tile','Glyphs','SpriteImage','SpriteJSON'].includes(resourceType))return{url:'ctxcache://tile/'+url};
  return{url};
 }
@@ -192,7 +194,7 @@ function installPersistentMapTileCache(){
    }
    if(!response.ok)throw new Error(`Tile request failed: HTTP ${response.status}`);
    const mime=response.headers.get('content-type')||'';
-   const lowerMime=mime.toLowerCase(),isImage=lowerMime.startsWith('image/jpeg')||lowerMime.startsWith('image/png')||lowerMime.startsWith('image/webp')||lowerMime.startsWith('image/avif'),isVector=provider==='openfreemap'&&(lowerMime.includes('x-protobuf')||lowerMime.includes('vnd.mapbox-vector-tile')||lowerMime.includes('application/octet-stream')||lowerMime.includes('application/json'));if(!isImage&&!isVector)throw new Error(`Unexpected map resource content type: ${mime||'unknown'}`);
+   const lowerMime=mime.toLowerCase(),isImage=lowerMime.startsWith('image/jpeg')||lowerMime.startsWith('image/png')||lowerMime.startsWith('image/webp')||lowerMime.startsWith('image/avif'),isVector=(provider==='openfreemap'||provider==='openhistoricalmap')&&(lowerMime.includes('x-protobuf')||lowerMime.includes('vnd.mapbox-vector-tile')||lowerMime.includes('application/octet-stream')||lowerMime.includes('application/json'));if(!isImage&&!isVector)throw new Error(`Unexpected map resource content type: ${mime||'unknown'}`);
    let bytes=await response.arrayBuffer();
    if(provider==='openfreemap'&&remote.includes('/styles/')&&lowerMime.includes('application/json')){try{const definition=normalizeMapStyleDefinition(JSON.parse(new TextDecoder().decode(bytes)));bytes=new TextEncoder().encode(JSON.stringify(definition));}catch(error){throw new Error('OpenFreeMap style JSON could not be normalised: '+(error?.message||String(error)));}}
    if(!bytes.byteLength||bytes.byteLength>8*1024*1024)throw new Error('Tile response was empty or exceeded the 8 MB cache limit.');
