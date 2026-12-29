@@ -273,7 +273,7 @@ def load_empire_details(
         "head_of_state": None,
         "government": None,
         "subordinate_territories": None,
-        "subordinate_territories_note": "Wikidata P150 records are administrative containment claims, not necessarily vassalage; date qualifiers may be absent.",
+        "subordinate_territories_note": "Only date-qualified Wikidata P150 administrative subentities are listed. They are not confirmed vassals and the register may be incomplete.",
         "summary": tags.get("description") or tags.get("wikipedia"),
         "summary_note": "Wikidata or boundary descriptions are general entity descriptions; a dated historical summary may not be available.",
         "summary_source_url": None,
@@ -317,7 +317,7 @@ def load_empire_details(
         related_ids = []
         for prop in ("P36", "P35", "P122"):
             related_ids.extend(_qid_values(claims, prop, year, 4, require_date=True))
-        subordinate_ids = _qid_values(claims, "P150", year, 20)
+        subordinate_ids = _qid_values(claims, "P150", year, 20, require_date=True)
         emblem_values = _text_values(claims, "P94", year, require_date=True)
         emblem_check = commons_verifier(emblem_values[0]) if emblem_values and commons_verifier else ({"status": "verification_not_run", "license_eligible": False} if emblem_values else {"status": "not_date_qualified", "license_eligible": False})
         related_ids.extend(subordinate_ids)
