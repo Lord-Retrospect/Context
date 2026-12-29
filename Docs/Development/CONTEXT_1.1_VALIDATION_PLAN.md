@@ -7,7 +7,7 @@
 - Node classification, aircraft, event composite, infrastructure, desktop packaging and profile-transfer assertions — **passed**.
 - JavaScript syntax checks for app and local map/satellite modules — **passed**.
 - Required-file and exact version-label checks — **passed**.
-- Run: `52453610860`, source commit `b14836a67cacb81e7654b7dd8f4414086ec4aa45`.
+- Run: `52454805342`, source commit `26c7033b4c53c219917039addbb989f2e0c0c661`.
 
 ## Browser checks
 
@@ -67,10 +67,10 @@ This is hosted Windows-runner evidence. User testing on the target Windows PC an
 
 ### Linux source validation ZIP
 
-- Artifact: `18117495082`, `Context-1.1-validation-163`.
-- Source commit: `b14836a67cacb81e7654b7dd8f4414086ec4aa45`.
+- Artifact: `18115589276`, `Context-1.1-validation-171`.
+- Source commit: `26c7033b4c53c219917039addbb989f2e0c0c661`.
 - Archive: 139 files, 6,977,692 bytes.
-- SHA-256: `8cf229113612eb3980a20cc6de65611515deda2292486691eea124994d7c39b9`.
+- SHA-256: `757622b34488e3bfc7947eae67f26abb702ad193036fe6fc106c11027fd44e3d`.
 - Downloaded artifact SHA file matched; ZIP integrity passed.
 
 ### Windows desktop artefacts
