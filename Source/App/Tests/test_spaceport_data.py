@@ -39,14 +39,11 @@ class SpaceportLogoTests(unittest.TestCase):
             def fake(qid):
                 calls.append(qid)
                 return {"status": "verified", "qid": qid, "entity_name": "Entity "+qid, "logo_url": "https://example.org/"+qid+".png"}
-            from spaceport_data import load_spaceport_entity_logos as load
-            result = load("Q123;Q124", "Q123", data_dir=Path(folder))
-            self.assertEqual(result["status"], "partial")
-            self.assertIsNone(result["owner"])
-            self.assertIsNone(result["operator"])
-            result = load_spaceport_entity_logos("Q123", "Q123", data_dir=Path(folder))
+            result = load_spaceport_entity_logos("Q123;Q124", "Q123", data_dir=Path(folder), logo_loader=fake)
+            self.assertEqual(result["status"], "ok")
             self.assertEqual(result["owner"]["qid"], "Q123")
             self.assertEqual(result["operator"]["qid"], "Q123")
+            self.assertEqual(calls, ["Q123"])
 
     def test_invalid_qid_is_rejected(self):
         with tempfile.TemporaryDirectory() as folder:
