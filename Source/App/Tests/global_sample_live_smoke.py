@@ -22,6 +22,8 @@ def main():
         "regions": result.get("regions"),
         "bulk_download_started": False,
         "full_world_data_requested": False,
+        "approved_region_limit": 4,
+        "actual_region_count": len(result.get("regions") or []),
     }
     path = Path("Validation/global-sample-live-smoke.json")
     path.parent.mkdir(parents=True, exist_ok=True)
