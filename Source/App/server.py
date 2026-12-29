@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import global_data
+import bulk_acquisition
 import empire_data
 import spaceport_data
 
@@ -2298,7 +2299,15 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/global-data/status":
                 preflight = global_data.read_preflight()
                 cache = global_data.global_cache_status(DATA_DIR)
-                self.send_json({"status": "ok", "preflight": preflight, "cache": cache, "download_started": False}); return
+                acquisition = bulk_acquisition.read_state(DATA_DIR)
+                self.send_json({"status": "ok", "preflight": preflight, "cache": cache, "acquisition": acquisition, "download_started": bool(acquisition.get("download_started"))}); return
+            if path == "/api/global-data/catalog":
+                try:
+                    self.send_json(bulk_acquisition.list_extracts()); return
+                except Exception as exc:
+                    self.send_json({"status": "unavailable", "error": f"Geofabrik catalogue unavailable: {type(exc).__name__}: {str(exc)[:240]}", "download_started": False}, 502); return
+            if path == "/api/global-data/acquisition":
+                self.send_json(bulk_acquisition.read_state(DATA_DIR)); return
             if path == "/api/global-data/features":
                 raw_layers = (qs.get("layers") or qs.get("layer") or [""])[0]
                 raw_bbox = str((qs.get("bbox") or [""])[0])
@@ -2499,8 +2508,15 @@ class Handler(BaseHTTPRequestHandler):
                     result = attach_global_sample_estimate(result, previous_preflight["sample_measurement"])
                 self.send_json(result, 200 if result.get("status") in ("measured", "partial") else 503); return
             if path == "/api/global-data/start":
-                result, status = global_data.acquisition_not_included_response()
+                result = bulk_acquisition.start_acquisition(
+                    region_ids=payload.get("region_ids") if isinstance(payload.get("region_ids"), list) else [],
+                    confirm=payload.get("confirm") is True,
+                    data_dir=DATA_DIR,
+                )
+                status = 202 if result.get("status") == "started" else 409 if result.get("status") in {"blocked", "busy"} else 400
                 self.send_json(result, status); return
+            if path == "/api/global-data/pause":
+                self.send_json(bulk_acquisition.pause_acquisition()); return
             if path == "/api/diagnostics/client":
                 level = str(payload.get("level", "ERROR")).upper()[:12]
                 message = redact_diagnostic_text(payload.get("message", "Client diagnostic event"))
