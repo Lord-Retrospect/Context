@@ -1111,7 +1111,7 @@ function refreshInfrastructureVisibility(key){
 function renderLayerControls(){
  const host=$('map-layer-groups');if(!host)return;host.innerHTML='';
  const openState=safeParse('context.layerGroupsOpen',{});
- const saveAndRefresh=()=>{state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);persistMapSettings();LOCAL.setItem('context.aircraftFilters',JSON.stringify(state.aircraftFilters));LOCAL.setItem('context.militaryAircraftFilters',JSON.stringify(state.militaryAircraftFilters));LOCAL.setItem('context.orbitalTypes',JSON.stringify(state.orbitalTypes));renderLayerControls();renderMap();};
+ const saveAndRefresh=()=>{state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);persistMapSettings();LOCAL.setItem('context.aircraftFilters',JSON.stringify(state.aircraftFilters));LOCAL.setItem('context.militaryAircraftFilters',JSON.stringify(state.militaryAircraftFilters));LOCAL.setItem('context.orbitalTypes',JSON.stringify(state.orbitalTypes));renderLayerControls();renderMap();scheduleInfrastructurePrefetch([...INFRA_KEYS].filter(key=>state.layerEnabled[key]));};
  const makeLabel=(parent,{key,label,icon=null,checked=false,indeterminate=false,role='leaf',onChange})=>{
   const name=document.createElement('label');name.className='layer-setting-name';name.dataset.layerKey=key;name.dataset.layerRole=role;
   const check=document.createElement('input');check.type='checkbox';check.checked=!!checked;check.indeterminate=!!indeterminate;check.dataset.layerKey=key;check.dataset.layerRole=role;
