@@ -11,6 +11,8 @@ class GlobalSamplePreflightTests(unittest.TestCase):
     def test_sample_classifier_excludes_water_pipelines_and_storage(self):
         self.assertIsNone(server._sample_layer_for_tags({"man_made": "pipeline", "substance": "water"}))
         self.assertEqual(server._sample_layer_for_tags({"man_made": "pipeline", "substance": "gas"}), "energy-pipelines")
+        self.assertEqual(server._sample_layer_for_tags({"man_made": "petroleum_well", "resource": "oil"}), "energy-oil")
+        self.assertEqual(server._sample_layer_for_tags({"landuse": "quarry", "resource": "coal"}), "energy-coal")
         self.assertIsNone(server._sample_layer_for_tags({"man_made": "storage_tank", "content": "water"}))
         self.assertEqual(server._sample_layer_for_tags({"man_made": "storage_tank", "content": "crude_oil"}), "energy-storage-facilities")
 
