@@ -270,32 +270,33 @@ try:
         empire_vector_requests = []
         empire_terrain_requests = []
         empty_png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6WQAAAAASUVORK5CYII=")
-        # Keep the Empire test deterministic and offline: supply a minimal valid
+        # Keep the Empire test deterministic: supply a minimal valid
         # MapLibre style, then separately record its OHM boundary/terrain requests.
         page.route("https://tiles.openfreemap.org/styles/liberty",
                    lambda route: route.fulfill(status=200, content_type="application/json",
                        body='{"version":8,"sources":{},"layers":[{"id":"background","type":"background","paint":{"background-color":"#111111"}}]}'))
         page.route("https://vtiles.openhistoricalmap.org/maps/ohm_admin/**",
                    lambda route: (empire_vector_requests.append(route.request.url), route.fulfill(status=200, content_type="application/x-protobuf", body=b"")))
-        page.route("https://static-tiles.openhistoricalmap.org/**",
+        page.route("https://elevation-tiles-prod.s3.amazonaws.com/**",
                    lambda route: (empire_terrain_requests.append(route.request.url), route.fulfill(status=200, content_type="image/png", body=empty_png)))
         page.locator('[data-view="empire"]').click()
         try:
-            page.wait_for_function("document.querySelector('#empire-map-status')?.textContent.includes('Historical boundary tiles loaded')", timeout=12000)
+            page.wait_for_function("window.__contextEmpireMap && window.__contextEmpireMap.isStyleLoaded() && document.querySelector('#empire-map canvas')", timeout=12000)
         except Exception as error:
             diagnostics = page.evaluate("""() => ({
                 activeView: document.querySelector('#view-empire')?.className,
                 mapStatus: document.querySelector('#empire-map-status')?.textContent,
                 mapSize: (() => { const e=document.querySelector('#empire-map'); return e ? {width:e.clientWidth,height:e.clientHeight,display:getComputedStyle(e).display} : null; })(),
                 canvasCount: document.querySelectorAll('#empire-map canvas').length,
-                maplibreAvailable: !!window.maplibregl?.Map,
+                empireMapAvailable: !!window.__contextEmpireMap?.getStyle,
+                empireStyleLoaded: !!window.__contextEmpireMap?.isStyleLoaded?.(),
                 tileProtocolInstalled: !!window.__contextTileProtocolInstalled
             })""")
             raise AssertionError(f"Empire map did not finish initialisation: {diagnostics}; console={console_messages[-15:]}; page_errors={errors[-10:]}; failed_requests={failed_requests[-10:]}") from error
         page.locator("#empire-map canvas").wait_for(state="attached", timeout=10000)
         page.wait_for_timeout(800)
         assert empire_vector_requests, "Empire map did not request the OHM boundary vector source."
-        assert empire_terrain_requests, "Empire map did not request the modern terrain reference tiles."
+        assert empire_terrain_requests, "Empire map did not request the cached Mapzen DEM hillshade tiles."
         assert page.locator("#empire-year").input_value() == "1991"
         page.locator("#empire-year").evaluate("(el)=>{el.value='1066';el.dispatchEvent(new Event('input',{bubbles:true}));}")
         assert page.locator("#empire-year").input_value() == "1066"
