@@ -36,6 +36,8 @@ def copy_application_resources() -> None:
         RESOURCE_APP / "index.html",
         RESOURCE_APP / "app.js",
         RESOURCE_APP / "server.py",
+        RESOURCE_APP / "global_data.py",
+        RESOURCE_APP / "empire_data.py",
         RESOURCE_APP / "VERSION.txt",
         RESOURCE_APP / "assets" / "context-map-icons.png",
     ]
