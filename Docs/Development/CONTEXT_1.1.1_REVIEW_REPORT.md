@@ -1,0 +1,163 @@
+# Context 1.1.1 — review report and user-reported corrections
+
+**Prepared:** 29 December 2026  
+**Repository:** `Lord-Retrospect/Context`  
+**Source branch:** `context-1.1-dev`  
+**Next development branch:** `context-1.1.1-dev`  
+**Context 1.0 protected baseline:** `6e665c8bdd101ac531bac97af608b988169f37f1`  
+**1.1.1 branch base:** the reviewed Context 1.1 development candidate; no changes to `main`.
+
+## Executive finding
+
+Context 1.1 passed its recorded automated and hosted Windows packaging checks, but the user's installation has exposed material functional and presentation defects that were not caught by those checks. Context 1.1.1 is to be a focused corrective iteration, not a rewrite. Preserve the existing application architecture, approved logo/icon artwork, local data, browser launch path, desktop identity and profile.
+
+The user's live observations take precedence over static test assertions. In particular, the previous acceptance checklist marked some clustering and desktop-terminal criteria as passed or partially implemented when real-world behaviour was not adequately validated. Those claims must be corrected and retested.
+
+## A. User-reported corrections for 1.1.1
+
+### C111-01 — Context logo on the feature splash
+- Apply the approved Context logo to the feature splash/splash screen.
+- Do not redraw, approximate or substitute the logo.
+- **Interpretation:** "Featuring Solash" is treated as "feature splash/splash screen" [Inference]. Confirm if the user meant a different screen.
+
+### C111-02 — Compact Data Synchronization header
+- Put **LOCAL DATA CACHE** and **Data Synchronization** on the same horizontal line.
+- Put the status **Core-enabled layers in sync now** on that same line, aligned to the far right.
+- Keep the remaining content left-aligned.
+- Reduce excess vertical padding and dead space without hiding sync progress, estimates, downloaded/reused/failed counts or accessible status text.
+- Retain a responsive layout at narrow window widths.
+
+### C111-03 — Currency Market Terminal Y-axis title
+- Keep the X-axis title in its currently accepted position.
+- Put the Y-axis title outside the plotting area on the left.
+- Reserve sufficient left margin so the Y-axis title does not collide with Y-axis tick values.
+- Do not change chart data, scale, interactions, or the accepted X-axis layout.
+- Reproduce the reported right-side/inside-plot label in the actual 1.1 desktop/browser UI before selecting the precise correction. The current source renderer places the PRICE title at the top-left inside the SVG, so the observed UI and checked-in renderer need to be reconciled.
+
+### C111-04 — True composite terrestrial-event clusters
+- When different natural/terrestrial event types overlap geographically at the current zoom, render one composite cluster marker containing the approved icon for every represented event type.
+- The composite must be one selectable hit target, with an outlined cluster boundary and legible count treatment; icons must not obscure one another.
+- Selecting it must list each represented event type and provide access to every underlying event record.
+- Zooming in must separate groups when their geographic positions are no longer overlapping.
+- Do not include conflict records, manmade events, aircraft, orbital objects or infrastructure in natural-event composites.
+- Preserve source IDs, timestamps, coordinates, geometry and metadata; no record loss or duplication.
+
+### C111-05 — Composite orbital clusters for co-located objects
+- Apply equivalent cross-type composition to co-located space stations and spacecraft (and other tracked orbital classes where applicable).
+- If a spacecraft is at the same rendered position as a station, show a composite with both approved icons rather than two independently drawn icons that obscure each other.
+- Selection must list the represented object classes and all underlying objects.
+- Zooming or separating positions must restore independent selectable markers.
+- Preserve pinning, filters, tracking and original orbital records.
+
+### C111-06 — One-line panel/window headers
+Reduce header height and dead space by placing the requested title elements and controls on one horizontal line, with sensible responsive overflow:
+- Global Activity Map: **Interactive Geographic View**, **Global Activity Map**, projection label, Full Screen, +, −, My Location, Reset View.
+- Map controls: **Map Configuration** and **Map Controls** on one line.
+- Data Synchronization: header and status/actions on one line as described in C111-02.
+- Asset Discovery: **Asset Discovery**, **Non-Terrestrial Asset Finder**, **Open Finder** on one line.
+- Weather Search: one compact title row, followed by the coordinate/location input bar; remove the redundant second title line.
+- Preserve drag handles and keyboard accessibility. Do not force narrow screens to clip controls.
+
+### C111-07 — Installer upgrade over an existing installation
+- A Context 1.1.1 installer should upgrade the installed Context 1.1 application in place, without requiring the user to uninstall first.
+- Retain the same Tauri application identifier and per-user installation identity unless technical evidence requires a change.
+- Test installing 1.1.1 over 1.1, launching the upgraded app and checking that the desktop shortcut remains valid.
+- Verify preservation of WebView2 profile, settings, local cache, SQLite/application data and existing browser-launched Context data.
+- Keep a documented rollback/uninstall path.
+- Do not claim upgrade-in-place until the Windows Actions workflow has tested the actual upgrade sequence.
+
+### C111-08 — Hide the Windows terminal window
+- The desktop application must launch without a visible console/terminal window.
+- The Python server sidecar is already built with PyInstaller's `--noconsole`; the observed terminal may instead be the Tauri/Rust executable's console subsystem. This is a code-level lead, not yet a proven root cause.
+- Inspect the Windows executable subsystem and launcher behaviour; fix the actual source of the visible window.
+- Test cold start, repeated launch, startup failure, normal close and upgrade.
+
+### C111-09 — In-app diagnostics console on the Data page
+- Add a compact **Show Diagnostics / Hide Diagnostics** control on the Data page.
+- This should reveal/hide an in-app diagnostics/terminal-style panel containing relevant Context server and desktop diagnostic output (including timestamps and errors), not spawn a separate Windows command shell.
+- Keep logs local; do not expose credentials, shutdown tokens or sensitive paths unnecessarily.
+- Provide clear, bounded log retention and a way to copy/export diagnostic text if supported.
+- Hiding the panel must not stop the server or change data synchronisation.
+
+### C111-10 — Aircraft absent / viewport coverage
+- User reports that no aircraft appear in the installed 1.1 build.
+- Diagnose the full live path: map viewport → tile planner → request budget → local API → ADS-B provider → cache → filters/classification → marker/icon rendering.
+- Prioritise the currently visible viewport and ensure pan/zoom requests progressively cover newly visible areas.
+- Preserve the provider's maximum 250 NM per individual query where required; this is a per-request radius, not an acceptable cap on the total map coverage.
+- The current browser planner creates tiles across map bounds but the client has a daily limit of 400 requests. At a global zoom level, the viewport can contain substantially more tiles, so the 400-request limit can leave visible regions unqueried. The current selection/cursor policy must be reviewed; it can explain partial or absent coverage in some views.
+- Current server path uses ADS-B.lol as its live aircraft provider. Community receiver coverage is uneven and cannot prove global aircraft presence. Do not promise universal aircraft coverage.
+- Surface useful states: live results, no receiver coverage, provider unavailable/rate-limited, cached records, requests deferred by budget, and last successful update.
+- Add live smoke tests for the API where network access permits; mocks/static tests are insufficient.
+- Preserve aircraft pins, filters, country flags and detail panels.
+
+### C111-11 — Infrastructure layers missing from the user's view
+- User reports no visible Energy, Communications or Transport infrastructure layers/features.
+- Checked-in source contains the three infrastructure groups and their layer keys in the map-controls renderer, and `MVP_INFRASTRUCTURE_ENABLED=true`. The infrastructure checkboxes are not enabled by default unless previously saved; acquisition is scheduled when a user enables them.
+- First verify the actual installed 1.1 runtime: whether the three group headings and child checkboxes render under Map Controls, whether the groups are collapsed, whether saved settings override visibility, and whether enabled layers queue requests.
+- If headings are missing, correct the renderer/layout and add browser acceptance assertions for their presence.
+- If headings exist but no features appear, diagnose request scheduling, Overpass responses, tile/cache merge, visibility and feature geometry independently.
+- Test representative locations and record source status/counts. A successful Overpass request in a sample area is not evidence of global completeness.
+- Preserve the user's requested hierarchy and layer order. No transmission lines. No fabricated facilities.
+- Keep free/open data only; document OSM ODbL attribution, feature coverage, rate limits and source gaps.
+
+### C111-12 — Submarine cables and communications data
+- User specifically notes that submarine cables were not successfully integrated in 1.1.
+- The code includes a submarine-cable query path, but the 1.1 user-visible integration/coverage has not been demonstrated. The previous sample checks did not establish meaningful cable coverage.
+- Audit OSM tag coverage, query geometry, cache key, line rendering, map visibility, popup metadata and purple route styling.
+- Verify cable features in known cable corridors and at landing stations. If no valid public records are returned, show a clear coverage gap rather than drawing invented routes.
+- Do not substitute BGP logical connectivity for physical cable routes or infer traffic volumes.
+
+## B. 1.1 requirements not adequately completed or not proven
+
+These were already open or insufficiently validated in the Context 1.1 acceptance record and must remain open until retested:
+
+1. Natural-event composite display, selection, zoom separation and full underlying-record preservation.
+2. Map popups staying inside Context rather than navigating to external provider pages.
+3. Browser-profile export/import preserving JSON-compatible settings/cache records; binary exclusions need explicit reporting.
+4. Actual user-visible infrastructure layer discovery and feature loading; static source presence is not enough.
+5. Real submarine cable coverage and route metadata.
+6. Live aircraft availability and full viewport coverage under the no-key provider's request limits.
+7. Orbital co-location composites for stations and spacecraft.
+8. Actual Windows terminal-window suppression, despite the earlier hosted smoke test being marked passed.
+9. Installer upgrade-in-place and data/profile preservation from 1.1 to 1.1.1.
+10. User acceptance of the installed Windows build.
+
+## C. Source inspection findings
+
+The following are verified from the checked-in 1.1 development source at review time:
+
+- The app shell, favicon, header logo, sidebar logo and Windows icon preparation already use the approved Context outline logo. No dedicated splash-screen component was found in the inspected HTML/Tauri configuration.
+- The Data Synchronization header currently separates the LOCAL DATA CACHE kicker, Data synchronisation heading and right-side status/actions across multiple visual lines.
+- Map, Map Controls, Asset Discovery and Weather Search headers currently use multi-line kicker/title arrangements.
+- The terrestrial-event cluster implementation uses independent MapLibre cluster sources by event type and a nearby-cluster inspection routine. It is a partial attempt at cross-type selection, not yet demonstrated as one reliable composite glyph/hit target.
+- Orbital objects use separate cluster sources for space stations and spacecraft; there is no equivalent cross-source orbital composite selection path.
+- Aircraft requests are planned over the visible map bounds using 250 NM request tiles. The browser applies a 400-request daily budget, so complete coverage of a large global viewport is not possible in a single pass under that budget.
+- The live aircraft server endpoint currently calls ADS-B.lol and returns provider coverage/errors distinctly.
+- Energy, Communications and Transport groups and the server-side infrastructure query keys exist in source. Their controls are unchecked by default unless stored preferences enable them.
+- The desktop sidecar build uses PyInstaller `--noconsole`. The inspected Rust `main.rs` does not declare `windows_subsystem = "windows"`; this is a plausible source of the extra console window and requires a built-executable test.
+- The Tauri bundle uses product version 1.1.0, identifier `com.context.osint`, and per-user NSIS installation. Upgrade-in-place is not yet evidenced by a 1.1-over-1.0 installer test.
+
+## D. Implementation and validation sequence
+
+1. Reproduce the user's defects against the 1.1 Windows installer and browser-launched application; capture browser console, app logs, visible layer-control state and network/provider results.
+2. Add regression tests that fail against the known defects before correcting them.
+3. Correct the aircraft viewport request prioritisation and status reporting.
+4. Correct infrastructure group visibility/acquisition and submarine-cable data/rendering.
+5. Implement real cross-source natural-event and orbital composite clusters with stable selection and zoom separation.
+6. Compact the specified panel headers and correct the Market Terminal Y-axis title.
+7. Correct desktop console suppression and add the in-app diagnostics panel.
+8. Add the approved logo to the splash screen.
+9. Implement and test installer upgrade-in-place, including preservation of profile/cache/application data.
+10. Run the full established GitHub Actions validation: Python, JavaScript/Node, Chromium, Edge, live-provider smoke checks, Windows Tauri build, install/upgrade/launch/shutdown/uninstall, archive integrity and SHA-256.
+11. Update changelog, correction register, acceptance criteria, validation report and handover. Retain a versioned 1.1.1 candidate artifact; no release or merge to `main` without explicit approval.
+
+## E. Release and safety constraints
+
+- Continue only on `context-1.1.1-dev`; preserve `context-1.1-dev` and protected `main`.
+- No architecture rewrite or unrelated redesign.
+- No paid APIs, API keys, subscriptions or mandatory registration.
+- No invented infrastructure, cable routes, aircraft positions or metadata.
+- Keep all application data and approved artwork intact.
+- Automated tests, live-provider checks, browser tests, Windows package tests and user acceptance must be reported separately.
+- A successful build is not user acceptance.
+- Do not merge, publish, deploy or designate a final release without explicit approval.
