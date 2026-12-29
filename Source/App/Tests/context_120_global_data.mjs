@@ -20,7 +20,6 @@ assert.ok(preflight.includes("shutil.disk_usage"),"Preflight must measure availa
 assert.ok(preflight.includes("os.replace(temp_name"),"Preflight result must be written atomically.");
 assert.ok(preflight.toLowerCase().includes("never fetch geometry or bulk data")&&bulk.includes("confirm is not True"),"Preflight must remain metadata-only and bulk acquisition must require explicit confirmation.");
 assert.ok(server.includes('path == "/api/global-data/preflight"')&&server.includes('path == "/api/global-data/start"')&&server.includes('path == "/api/global-data/status"')&&server.includes('path == "/api/global-data/catalog"')&&server.includes('path == "/api/global-data/pause"'),"Preflight, catalogue, status, start and pause endpoints must exist.");
-s.assertOk = undefined;
 assert.ok(server.includes("run_global_data_sample_preflight")&&server.includes("SAMPLE_PREFLIGHT_REGIONS")&&server.includes("attach_global_sample_estimate"),"Manual preflight must measure only bounded regional samples and report low-confidence size/disk scenarios.");
 assert.ok(server.includes('payload.get("include_sample") is True')&&app.includes("include_sample:true"),"Only an explicit manual preflight action may run the bounded geometry samples; daily metadata refresh must remain sample-free.");
 assert.ok(server.includes("not guaranteed bounds")&&app.includes("global-data-required-space"),"The estimate must disclose scenario uncertainty and show required free disk.");
