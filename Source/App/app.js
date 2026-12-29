@@ -54,10 +54,10 @@ async function exportContextProfile(){
    if(containsBinaryPayload(row.value)){skippedBinary++;continue;}
    try{rows.push(JSON.parse(JSON.stringify(row)));}catch{skippedBinary++;}
   }
-  const payload={schema:'context-profile-transfer',format_version:1,app_version:'1.1.1',exported_at:new Date().toISOString(),localStorage:localStorageEntries,indexedDb:{database:CACHE_DB,store:CACHE_STORE,rows},skipped_binary_records:skippedBinary};
+  const payload={schema:'context-profile-transfer',format_version:1,app_version:'1.2',exported_at:new Date().toISOString(),localStorage:localStorageEntries,indexedDb:{database:CACHE_DB,store:CACHE_STORE,rows},skipped_binary_records:skippedBinary};
   const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
   const url=URL.createObjectURL(blob),anchor=document.createElement('a');
-  anchor.href=url;anchor.download='Context-1.1.1-profile-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+  anchor.href=url;anchor.download='Context-1.2-profile-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
   document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   if(status)status.textContent='Exported '+Object.keys(localStorageEntries).length+' settings and '+rows.length+' JSON-compatible cache records. '+skippedBinary+' binary cache records were excluded (map tiles may be re-downloaded). Source profile was not changed.';
  }catch(error){if(status)status.textContent='Profile export failed: '+String(error?.message||error);}
@@ -68,7 +68,7 @@ async function importContextProfile(file){
  try{
   const payload=JSON.parse(await file.text());
   if(payload.schema!=='context-profile-transfer'||payload.format_version!==1)throw new Error('Unsupported profile transfer format.');
-  if(!['1.0','1.1','1.1.1'].includes(String(payload.app_version)))throw new Error('Only Context 1.0 and 1.1 profile exports can be imported.');
+  if(!['1.0','1.1','1.1.1','1.2'].includes(String(payload.app_version)))throw new Error('Only Context 1.0 and 1.1 profile exports can be imported.');
   const entries=Object.entries(payload.localStorage||{}).filter(([key,value])=>key.startsWith('context.')&&typeof value==='string');
   const rows=Array.isArray(payload.indexedDb?.rows)?payload.indexedDb.rows:[];
   const acceptedRows=rows.filter(row=>row&&typeof row.key==='string'&&!containsBinaryPayload(row.value));
@@ -2462,3 +2462,38 @@ if(window.__TAURI__?.event?.listen){
   setInterval(loadCoreFeeds,5*60*1000);setInterval(()=>{if(state.loaded.satellites){const now=new Date();state.feeds.satellite=state.feeds.satellite.map(x=>x._tle?{...x,...orbitalPosition(x._tle,now)}:x);if(state.layerEnabled.satellite)renderMap();else updateTrackingControl();const tracked=state.trackedAssetKey?state.feeds.satellite.find(x=>assetKey(x)===state.trackedAssetKey):null;if(tracked&&state.map.instance&&document.getElementById('view-overview')?.classList.contains('active'))state.map.instance.easeTo({center:[tracked.lon,tracked.lat],duration:500});}},7000);
   setMapMode('pan');
 })();
+
+function globalDataBytesLabel(value){if(value===null||value===undefined||!Number.isFinite(Number(value)))return'Not measured';const n=Number(value);if(n<1024)return n+' B';if(n<1048576)return(n/1024).toFixed(1)+' KiB';if(n<1073741824)return(n/1048576).toFixed(1)+' MiB';return(n/1073741824).toFixed(2)+' GiB';}
+function renderGlobalDataPreflight(result){
+ const set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
+ if(!result){set('global-data-preflight-status','Preflight has not been run. No global download has started.');return;}
+ const low=result.matched_object_count_lower_bound,high=result.matched_object_count_upper_bound;
+ set('global-data-count-low',low===null||low===undefined?'—':fmt(low));
+ set('global-data-count-high',high===null||high===undefined?'—':fmt(high));
+ set('global-data-disk-free',globalDataBytesLabel(result.available_disk_bytes));
+ set('global-data-download-size',result.download_size_bytes===null?'Not measured':globalDataBytesLabel(result.download_size_bytes));
+ set('global-data-temp-size',result.temporary_processing_bytes===null?'Not measured':globalDataBytesLabel(result.temporary_processing_bytes));
+ set('global-data-final-size',result.final_database_bytes===null?'Not measured':globalDataBytesLabel(result.final_database_bytes));
+ set('global-data-preflight-note',result.size_estimate_note||'No byte estimate is available.');
+ const status=result.status==='unavailable'?'Source metadata unavailable':result.status==='partial'?'Partial tag metadata returned':'Tag metadata queried';
+ const freshness=result.source_freshness?' · Taginfo data through '+result.source_freshness:'';
+ set('global-data-preflight-status',status+freshness+'. No feature geometry was downloaded; no bulk download was started.');
+}
+async function initGlobalDataPreflight(){
+ const button=$('global-data-preflight-run');if(!button)return;
+ try{const initial=await getJSON('/api/global-data/status');if(initial.preflight)renderGlobalDataPreflight(initial.preflight);}catch(error){console.warn('Global-data preflight status unavailable:',error);}
+ button.addEventListener('click',async()=>{
+  button.disabled=true;button.textContent='CHECKING SOURCES…';
+  const status=$('global-data-preflight-status');if(status)status.textContent='Querying bounded Taginfo metadata. No geometry or bulk data is being downloaded.';
+  try{const result=await postJSON('/api/global-data/preflight',{});renderGlobalDataPreflight(result);}
+  catch(error){const result=error?.details;if(result)renderGlobalDataPreflight(result);else if(status)status.textContent='Preflight failed: '+String(error?.message||error)+'. No download was started.';}
+  finally{button.disabled=false;button.textContent='RUN SIZE PREFLIGHT';}
+ });
+}
+function initEmpireTimeline(){
+ const slider=$('empire-year');if(!slider)return;
+ const update=()=>{const year=String(Number(slider.value));const value=$('empire-year-value'),label=$('empire-date-label');if(value)value.textContent=year;if(label)label.textContent=year;};
+ slider.addEventListener('input',update);update();
+}
+initGlobalDataPreflight();
+initEmpireTimeline();
