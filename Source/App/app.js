@@ -2637,34 +2637,47 @@ if(window.__TAURI__?.event?.listen){
 })();
 
 function globalDataBytesLabel(value){if(value===null||value===undefined||!Number.isFinite(Number(value)))return'Not measured';const n=Number(value);if(n<1024)return n+' B';if(n<1048576)return(n/1024).toFixed(1)+' KiB';if(n<1073741824)return(n/1048576).toFixed(1)+' MiB';return(n/1073741824).toFixed(2)+' GiB';}
+function globalDataRangeLabel(low,high){if(low===null||low===undefined)return'Not measured';const lower=globalDataBytesLabel(low);return high===null||high===undefined?lower+' (upper scenario unavailable)':lower+' – '+globalDataBytesLabel(high)+' (low-confidence scenarios)';}
 function renderGlobalDataPreflight(result){
  const set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
  if(!result){set('global-data-preflight-status','Preflight has not been run. No global download has started.');return;}
- const low=result.matched_object_count_lower_bound,high=result.matched_object_count_upper_bound;
- set('global-data-count-low',low===null||low===undefined?'—':fmt(low));
- set('global-data-count-high',high===null||high===undefined?'—':fmt(high));
+ const highOverlap=result.tag_count_high_overlap_scenario,noOverlap=result.tag_count_no_overlap_scenario;
+ set('global-data-count-low',highOverlap===null||highOverlap===undefined?'—':fmt(highOverlap));
+ set('global-data-count-high',noOverlap===null||noOverlap===undefined?'—':fmt(noOverlap));
  set('global-data-disk-free',globalDataBytesLabel(result.available_disk_bytes));
- set('global-data-download-size',result.download_size_bytes===null?'Not measured':globalDataBytesLabel(result.download_size_bytes));
- set('global-data-temp-size',result.temporary_processing_bytes===null?'Not measured':globalDataBytesLabel(result.temporary_processing_bytes));
- set('global-data-final-size',result.final_database_bytes===null?'Not measured':globalDataBytesLabel(result.final_database_bytes));
+ if(result.sample_measurement){
+  const sample=result.sample_measurement;
+  set('global-data-download-size',globalDataRangeLabel(result.download_size_low_bytes,result.download_size_high_bytes));
+  set('global-data-temp-size',globalDataRangeLabel(result.temporary_processing_low_bytes,result.temporary_processing_high_bytes));
+  set('global-data-final-size',globalDataRangeLabel(result.final_database_low_bytes,result.final_database_high_bytes));
+  set('global-data-required-space',globalDataRangeLabel(result.required_free_disk_low_bytes,result.required_free_disk_high_bytes));
+  const jsonRate=sample.json_bytes_per_feature_min===null||sample.json_bytes_per_feature_min===undefined?'—':globalDataBytesLabel(sample.json_bytes_per_feature_min)+'–'+globalDataBytesLabel(sample.json_bytes_per_feature_max)+'/feature';
+  const dbRate=sample.sqlite_bytes_per_feature_min===null||sample.sqlite_bytes_per_feature_min===undefined?'—':globalDataBytesLabel(sample.sqlite_bytes_per_feature_min)+'–'+globalDataBytesLabel(sample.sqlite_bytes_per_feature_max)+'/feature';
+  set('global-data-sample-status',sample.successful_regions+'/4 sample regions · '+fmt(sample.sample_feature_count||0)+' features · JSON '+jsonRate+' · SQLite/RTree '+dbRate+' · '+(sample.confidence||'unknown')+' confidence');
+  window.__contextGlobalSampleMeasured=true;
+ }else if(!window.__contextGlobalSampleMeasured){
+  set('global-data-download-size','Not measured');set('global-data-temp-size','Not measured');set('global-data-final-size','Not measured');set('global-data-required-space','Not measured');
+  set('global-data-sample-status','Representative sample measurements have not been run.');
+ }
  set('global-data-local-db-size',globalDataBytesLabel(result.local_global_database_bytes));
  set('global-data-local-records',result.local_global_record_count===undefined?'—':fmt(result.local_global_record_count));
  set('global-data-local-index',result.local_global_spatial_index||'—');
- set('global-data-preflight-note',result.size_estimate_note||'No byte estimate is available.');
+ if(result.size_estimate_note)set('global-data-preflight-note',result.size_estimate_note);
  const status=result.status==='not_run'?'Preflight not run':result.status==='unavailable'?'Source metadata unavailable':result.status==='partial'?'Partial tag metadata returned':result.status==='measured'?'Tag metadata queried':'Preflight status unavailable';
  const freshness=result.source_freshness?' · Taginfo data through '+result.source_freshness:'';
- set('global-data-preflight-status',status+freshness+'. No feature geometry was downloaded; no bulk download was started.');
+ const sampleStatus=result.sample_measurement?' · '+result.sample_measurement.successful_regions+'/4 bounded sample regions':' · sample not run';
+ const diskStatus=result.disk_space_assessment?' · disk assessment: '+result.disk_space_assessment.replaceAll('_',' '):'';
+ set('global-data-preflight-status',status+freshness+sampleStatus+diskStatus+'. No global feature dataset was downloaded; only bounded samples were queried.');
 }
 async function initGlobalDataPreflight(){
  const button=$('global-data-preflight-run');if(!button)return;
- try{const initial=await getJSON('/api/global-data/status');const initialReport=initial.preflight||{status:'not_run',matched_object_count_lower_bound:null,matched_object_count_upper_bound:null,download_size_bytes:null,temporary_processing_bytes:null,final_database_bytes:null};initialReport.local_global_database_bytes=initial.cache?.database_bytes??0;initialReport.local_global_record_count=initial.cache?.record_count??0;initialReport.local_global_spatial_index=initial.cache?.spatial_index||'—';renderGlobalDataPreflight(initialReport);}catch(error){console.warn('Global-data preflight status unavailable:',error);}
+ try{const initial=await getJSON('/api/global-data/status');const initialReport=initial.preflight||{status:'not_run',tag_count_high_overlap_scenario:null,tag_count_no_overlap_scenario:null,download_size_bytes:null,temporary_processing_bytes:null,final_database_bytes:null};initialReport.local_global_database_bytes=initial.cache?.database_bytes??0;initialReport.local_global_record_count=initial.cache?.record_count??0;initialReport.local_global_spatial_index=initial.cache?.spatial_index||'—';renderGlobalDataPreflight(initialReport);}catch(error){console.warn('Global-data preflight status unavailable:',error);}
  button.addEventListener('click',async()=>{
-  button.disabled=true;button.textContent='CHECKING SOURCES…';
-  const status=$('global-data-preflight-status');if(status)status.textContent='Querying bounded Taginfo metadata. No geometry or bulk data is being downloaded.';
-  try{const result=await postJSON('/api/global-data/preflight',{});renderGlobalDataPreflight(result);}
-  catch(error){const result=error?.details;if(result)renderGlobalDataPreflight(result);else if(status)status.textContent='Preflight failed: '+String(error?.message||error)+'. No download was started.';}
-  finally{button.disabled=false;button.textContent='RUN SOURCE PREFLIGHT';scheduleInfrastructureSync();}
- });
+  button.disabled=true;button.textContent='SAMPLING 4 REGIONS…';
+  const status=$('global-data-preflight-status');if(status)status.textContent='Querying Taginfo metadata and four small representative geometry samples. No global download will start.';
+  try{const result=await postJSON('/api/global-data/preflight',{include_sample:true});renderGlobalDataPreflight(result);}
+  catch(error){const result=error?.details;if(result)renderGlobalDataPreflight(result);else if(status)status.textContent='Preflight failed: '+String(error?.message||error)+'. No global download was started.';}
+  finally{button.disabled=false;button.textContent='RUN PREFLIGHT + SAMPLE';scheduleInfrastructureSync();}
 }
 let empireMap=null,empireSelectedOsmId=null,empireSelectedName=null;
 function empireYearLabel(year){const value=Number(year);return value<0?Math.abs(value)+' BCE':value===0?'Year 0':value+' CE';}
