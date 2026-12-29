@@ -62,6 +62,21 @@ def initialize_global_cache(data_dir: Path | None = None) -> dict[str, Any]:
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_global_features_source ON global_features(layer,source,source_id)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_global_features_layer ON global_features(layer)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_global_features_bbox ON global_features(min_lon,max_lon,min_lat,max_lat)")
+        spatial_index = "bbox-btree"
+        try:
+            db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS global_features_rtree USING rtree(id,min_lon,max_lon,min_lat,max_lat)")
+            db.execute("""CREATE TRIGGER IF NOT EXISTS global_features_rtree_insert AFTER INSERT ON global_features BEGIN
+                INSERT OR REPLACE INTO global_features_rtree VALUES(new.rowid,new.min_lon,new.max_lon,new.min_lat,new.max_lat);
+            END""")
+            db.execute("""CREATE TRIGGER IF NOT EXISTS global_features_rtree_update AFTER UPDATE OF min_lon,max_lon,min_lat,max_lat ON global_features BEGIN
+                INSERT OR REPLACE INTO global_features_rtree VALUES(new.rowid,new.min_lon,new.max_lon,new.min_lat,new.max_lat);
+            END""")
+            db.execute("""CREATE TRIGGER IF NOT EXISTS global_features_rtree_delete AFTER DELETE ON global_features BEGIN
+                DELETE FROM global_features_rtree WHERE id=old.rowid;
+            END""")
+            spatial_index = "rtree"
+        except sqlite3.OperationalError:
+            spatial_index = "bbox-btree"
         db.execute("""CREATE TABLE IF NOT EXISTS global_sync_state (
             dataset_id TEXT PRIMARY KEY,
             source TEXT NOT NULL,
@@ -90,7 +105,7 @@ def initialize_global_cache(data_dir: Path | None = None) -> dict[str, Any]:
         )""")
         db.execute("INSERT OR REPLACE INTO global_cache_meta(key,value) VALUES('schema_version','1')")
         db.commit()
-    return {"database_path": str(path), "database_bytes": path.stat().st_size if path.exists() else 0, "schema_version": 1, "download_started": False}
+    return {"database_path": str(path), "database_bytes": path.stat().st_size if path.exists() else 0, "schema_version": 1, "spatial_index": spatial_index, "download_started": False}
 
 def _geometry_bounds(geometry: dict[str, Any]) -> tuple[float, float, float, float] | None:
     points: list[tuple[float, float]] = []
@@ -167,14 +182,25 @@ def query_global_features(layer: str, bbox: tuple[float, float, float, float], l
     with sqlite3.connect(path) as db:
         db.row_factory = sqlite3.Row
         layer_total = int(db.execute("SELECT COUNT(*) FROM global_features WHERE layer=?", (layer,)).fetchone()[0])
-        if west <= east:
-            where = "layer=? AND max_lon>=? AND min_lon<=? AND max_lat>=? AND min_lat<=?"
-            params = (layer, west, east, south, north)
+        has_rtree = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='global_features_rtree'").fetchone() is not None
+        if has_rtree:
+            if west <= east:
+                where = "f.layer=? AND r.max_lon>=? AND r.min_lon<=? AND r.max_lat>=? AND r.min_lat<=?"
+                params = (layer, west, east, south, north)
+            else:
+                where = "f.layer=? AND (r.max_lon>=? OR r.min_lon<=?) AND r.max_lat>=? AND r.min_lat<=?"
+                params = (layer, west, east, south, north)
+            matching_total = int(db.execute("SELECT COUNT(*) FROM global_features f JOIN global_features_rtree r ON r.id=f.rowid WHERE " + where, params).fetchone()[0])
+            rows = db.execute("SELECT f.geometry_json,f.properties_json FROM global_features f JOIN global_features_rtree r ON r.id=f.rowid WHERE " + where + " LIMIT ?", (*params, safe_limit)).fetchall()
         else:
-            where = "layer=? AND (max_lon>=? OR min_lon<=?) AND max_lat>=? AND min_lat<=?"
-            params = (layer, west, east, south, north)
-        matching_total = int(db.execute("SELECT COUNT(*) FROM global_features WHERE " + where, params).fetchone()[0])
-        rows = db.execute("SELECT geometry_json,properties_json FROM global_features WHERE " + where + " LIMIT ?", (*params, safe_limit)).fetchall()
+            if west <= east:
+                where = "layer=? AND max_lon>=? AND min_lon<=? AND max_lat>=? AND min_lat<=?"
+                params = (layer, west, east, south, north)
+            else:
+                where = "layer=? AND (max_lon>=? OR min_lon<=?) AND max_lat>=? AND min_lat<=?"
+                params = (layer, west, east, south, north)
+            matching_total = int(db.execute("SELECT COUNT(*) FROM global_features WHERE " + where, params).fetchone()[0])
+            rows = db.execute("SELECT geometry_json,properties_json FROM global_features WHERE " + where + " LIMIT ?", (*params, safe_limit)).fetchall()
     features = [{"type": "Feature", "geometry": json.loads(row["geometry_json"]), "properties": json.loads(row["properties_json"])} for row in rows]
     return {"type": "FeatureCollection", "features": features, "source": "local-global-cache", "records": len(features), "viewport_record_count": matching_total, "layer_record_count": layer_total, "truncated": matching_total > len(features), "cache_status": "populated" if layer_total else "empty"}
 
@@ -187,7 +213,8 @@ def global_cache_status(data_dir: Path | None = None) -> dict[str, Any]:
         per_layer = {row[0]: int(row[1]) for row in db.execute("SELECT layer,COUNT(*) FROM global_features GROUP BY layer").fetchall()}
         sync = [dict(zip(("dataset_id","source","source_version","last_checked_at","last_success_at","record_count","download_bytes","database_bytes","status","error"), row))
                 for row in db.execute("SELECT dataset_id,source,source_version,last_checked_at,last_success_at,record_count,download_bytes,database_bytes,status,error FROM global_sync_state ORDER BY dataset_id").fetchall()]
-    return {"database_path": str(path), "database_bytes": path.stat().st_size, "record_count": total, "records_by_layer": per_layer, "sync_state": sync, "schema_version": 1, "bulk_download_started": False}
+    has_rtree = any(row[0] == "global_features_rtree" for row in sqlite3.connect(path).execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall())
+    return {"database_path": str(path), "database_bytes": path.stat().st_size, "record_count": total, "records_by_layer": per_layer, "sync_state": sync, "schema_version": 1, "spatial_index": "rtree" if has_rtree else "bbox-btree", "bulk_download_started": False}
 
 # OSM tags in scope for the approved 1.2 infrastructure register.
 # Tag counts are used only for discovery/sizing bounds, never as feature data.
