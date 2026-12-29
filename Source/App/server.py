@@ -1263,10 +1263,7 @@ INFRA_LAYER_TAGS = {
     "seaports": ('nwr', '"landuse"="port"'), "power-plants": ('nwr', '"power"="plant"'), "substations": ('nwr', '"power"="substation"'),
     "renewables": ('nwr', '"generator:source"~"^(solar|wind|hydro|geothermal)$"'),
     "pipelines": ('way', '"man_made"="pipeline"'), "oil-facilities": ('nwr', '"industrial"~"^(oil|petroleum|gas)$"'),
-    "fuel-stations": ('nwr', '"amenity"="fuel"'), "submarine-cables": ('way', '"communication:line"~".+"'),
-    "cable-landings": ('nwr', '"telecom"="cable_landing_station"'), "fibre-networks": ('way', '"telecom"="line"'),
-    "internet-exchanges": ('nwr', '"telecom"="internet_exchange"'), "data-centres": ('nwr', '"telecom"="data_center"'),
-    "telecom-sites": ('nwr', '"man_made"="communications_tower"'),
+    "fuel-stations": ('nwr', '"amenity"="fuel"'),
     # Deferred infrastructure taxonomy retained for future reactivation.
     "ports-airports": ('nwr', '"aeroway"~"^(aerodrome|heliport|airstrip)$"'),
     "ports-seaports": ('nwr', '"landuse"="port"'), "ports-border-crossings": ('nwr', '"barrier"="border_control"'),
@@ -1278,10 +1275,7 @@ INFRA_LAYER_TAGS = {
     "energy-pipelines": ('way', '"man_made"="pipeline"'), "energy-refineries": ('nwr', '"industrial"="refinery"'),
     "energy-substations": ('nwr', '"power"="substation"'), "energy-lng-terminals": ('nwr', '"industrial"="lng_terminal"'),
     "energy-storage-facilities": ('nwr', '"man_made"="storage_tank"'),
-    "comms-data-centres": ('nwr', '"telecom"="data_center"'), "comms-telecom-towers": ('nwr', '"man_made"="communications_tower"'),
-    "comms-submarine-cables": ('way', '"communication:line"~".+"'),
-    "comms-cable-landing-stations": ('nwr', '"telecom"="cable_landing_station"'),
-    "comms-internet-exchanges": ('nwr', '"telecom"="internet_exchange"'),
+    "comms-data-centres": ('nwr', '"telecom"="data_center"'),
 }
 
 
@@ -1566,9 +1560,7 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
         raise ValueError("Infrastructure cache tiles are limited to 18° × 12°. Context subdivides larger views into reusable geographic tiles.")
     element_type, selector = INFRA_LAYER_TAGS[layer]
     bbox_text = f"{south:.5f},{west:.5f},{north:.5f},{east:.5f}"
-    if layer in {"submarine-cables", "comms-submarine-cables"}:
-        selectors = f'way["communication"="line"]["submarine"="yes"]({bbox_text});way["communication"="line"]["location"~"^(underwater|undersea)$"]({bbox_text});way["communication:line"]["location"~"^(underwater|undersea)$"]({bbox_text});way["seamark:type"="cable_submarine"]({bbox_text});'
-    elif layer in {"seaports", "ports-seaports"}:
+    if layer in {"seaports", "ports-seaports"}:
         selectors = f'nwr["industrial"="port"]({bbox_text});nwr["landuse"="port"]({bbox_text});nwr["harbour"~"."]({bbox_text});nwr["seamark:type"="harbour"]({bbox_text});'
     elif layer == "ports-border-crossings":
         selectors = f'nwr["barrier"="border_control"]({bbox_text});nwr["border_control"="yes"]({bbox_text});'
@@ -1593,12 +1585,6 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
         selectors = f'nwr["man_made"="storage_tank"]["content"~"."]({bbox_text});nwr["man_made"="storage_tank"]["substance"~"."]({bbox_text});nwr["storage"~"^(oil|gas|LNG|crude_oil|natural_gas)$"]({bbox_text});nwr["industrial"="tank_farm"]["content"~"."]({bbox_text});nwr["industrial"="tank_farm"]["substance"~"."]({bbox_text});'
     elif layer == "comms-data-centres":
         selectors = f'nwr["telecom"="data_center"]({bbox_text});nwr["building"="data_center"]({bbox_text});nwr["man_made"="data_centre"]({bbox_text});'
-    elif layer == "comms-telecom-towers":
-        selectors = f'nwr["man_made"="communications_tower"]({bbox_text});nwr["man_made"="mast"]["communication:mobile_phone"]({bbox_text});'
-    elif layer == "comms-internet-exchanges":
-        selectors = f'nwr["telecom"="internet_exchange"]({bbox_text});nwr["internet_exchange"="yes"]({bbox_text});'
-    elif layer == "comms-cable-landing-stations":
-        selectors = f'nwr["telecom"="cable_landing_station"]({bbox_text});'
     else:
         selectors = f'{element_type}[{selector}]({bbox_text});'
     query = f"[out:json][timeout:20];({selectors});out body geom;"
@@ -2039,7 +2025,7 @@ class Handler(BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
         try:
             if path == "/api/health":
-                self.send_json({"status": "ok", "app": "Context", "version": "1.1", "time": utc_now()}); return
+                self.send_json({"status": "ok", "app": "Context", "version": "1.1.1", "time": utc_now()}); return
             if path == "/api/sources":
                 self.send_json({"status": "ok", "count": len(SOURCES), "items": SOURCES}); return
             if path == "/api/infrastructure-imports":
@@ -2061,7 +2047,7 @@ class Handler(BaseHTTPRequestHandler):
                     "energy-wind", "energy-solar", "energy-hydro", "energy-bioenergy", "energy-geothermal",
                     "energy-oil", "energy-gas", "energy-coal", "energy-nuclear",
                     "energy-pipelines", "energy-refineries", "energy-substations", "energy-lng-terminals", "energy-storage-facilities",
-                    "comms-data-centres", "comms-telecom-towers", "comms-submarine-cables", "comms-cable-landing-stations", "comms-internet-exchanges"
+                    "comms-data-centres"
                 }
                 if layer not in allowed:
                     self.send_json({"status": "error", "error": "Unknown infrastructure layer."}, 400); return
