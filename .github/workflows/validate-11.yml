@@ -45,6 +45,10 @@ jobs:
       - name: Python syntax compilation
         run: python -m compileall -q Source/App
 
+      - name: JavaScript syntax validation
+        working-directory: Source/App
+        run: node --check app.js
+
       - name: Python unit and regression tests
         working-directory: Source/App
         run: python -m unittest discover -s Tests -p "test_*.py" -v
