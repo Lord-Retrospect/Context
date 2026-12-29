@@ -30,9 +30,9 @@ class EmpireDataTests(unittest.TestCase):
                     "claims": {
                         "P36": [claim("Q10", 1800, 1900), claim("Q11", 1901, 2000)],
                         "P35": [claim("Q20", 1900, 1995), claim("Q21", 1996, 2000)],
-                        "P122": [claim("Q30")],
+                        "P122": [claim("Q30", 1800, 2000)],
                         "P150": [claim("Q40")],
-                        "P94": [{"mainsnak": {"datavalue": {"value": "Example coat.svg"}}}],
+                        "P94": [{"mainsnak": {"datavalue": {"value": "Example coat.svg"}}, "qualifiers": {"P580": [{"datavalue": {"value": {"time": "+1800-01-01T00:00:00Z"}}}], "P582": [{"datavalue": {"value": {"time": "+2000-01-01T00:00:00Z"}}}]}}],
                     },
                     "sitelinks": {"enwiki": {"title": "Example Empire"}},
                 }}}
@@ -65,6 +65,27 @@ class EmpireDataTests(unittest.TestCase):
             self.assertEqual(result["administrative_seat"], "Example City")
             self.assertIsNone(result["head_of_state"])
             self.assertIsNone(result["wikidata_id"])
+
+    def test_undated_capital_ruler_government_and_heraldry_are_not_claimed_for_selected_year(self):
+        with tempfile.TemporaryDirectory() as folder:
+            payload = {"entities": {"Q124": {
+                "labels": {"en": {"value": "Undated Empire"}},
+                "claims": {
+                    "P36": [claim("Q10")], "P35": [claim("Q20")], "P122": [claim("Q30")],
+                    "P94": [{"mainsnak": {"datavalue": {"value": "Undated coat.svg"}}}],
+                },
+            }}}
+            result = load_empire_details(
+                1002, 1991, data_dir=Path(folder),
+                relation_fetcher=lambda _id: {"tags": {"name": "Undated Empire", "wikidata": "Q124"}},
+                entity_fetcher=lambda _qid: payload,
+                labels_fetcher=lambda ids: {qid: {"labels": {"en": {"value": qid}}} for qid in ids},
+            )
+            self.assertIsNone(result["administrative_seat"])
+            self.assertIsNone(result["head_of_state"])
+            self.assertIsNone(result["government"])
+            self.assertIsNone(result["emblem_url"])
+            self.assertFalse(result.get("heraldry_date_qualified", False))
 
     def test_noncommercial_feature_is_excluded_before_wikidata_lookup(self):
         with tempfile.TemporaryDirectory() as folder:
