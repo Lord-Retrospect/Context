@@ -154,7 +154,7 @@ Preserve all accepted existing functionality.
 ## 1.2.1 — corrective development candidate (29 December 2026)
 
 - Moved the Empire workspace navigation entry to between Statistics and Events.
-- Rehydrated previously stored infrastructure tile records from the browser IndexedDB cache when rendering the local-only map; merged these with local SQLite records and stopped dropping cached features merely because they move outside the current viewport.
+- Rehydrated previously stored infrastructure tile records from the browser IndexedDB cache when rendering the local-only map; layer enable now triggers an immediate local cache read, these records merge with SQLite results, and cached features are retained when they move outside the current viewport.
 - Added separate browser-cache and SQLite global-cache record counts/bytes to cache diagnostics. The global SQLite database remains empty until separately approved acquisition; no large download or viewport acquisition is included.
 - Added persistent NASA EONET response caching with explicit stale-data fallback when a verified TLS refresh fails. TLS certificate and hostname verification remain enabled.
 - Rewrote OpenFreeMap glyph font-stack requests to supported Noto Sans Regular/Bold stacks.
