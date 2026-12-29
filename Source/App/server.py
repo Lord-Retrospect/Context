@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import global_data
+import empire_data
 
 APP_DIR = Path(os.environ.get("CONTEXT_APP_DIR", Path(__file__).resolve().parent)).resolve()
 ROOT = APP_DIR  # Static application root; retained for existing path-safety checks.
@@ -2105,6 +2106,17 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
         try:
+            if path == "/api/empire/details":
+                try:
+                    osm_id = int((qs.get("osm_id") or ["0"])[0])
+                    year = int((qs.get("year") or ["1991"])[0])
+                    name = (qs.get("name") or [None])[0]
+                    result = empire_data.load_empire_details(osm_id, year, name=name)
+                    self.send_json(result); return
+                except ValueError as exc:
+                    self.send_json({"status": "error", "error": str(exc)}, 400); return
+                except Exception as exc:
+                    self.send_json({"status": "unavailable", "error": f"Historical metadata lookup failed: {type(exc).__name__}: {str(exc)[:240]}", "osm_id": (qs.get("osm_id") or [None])[0], "year": (qs.get("year") or ["1991"])[0]}, 502); return
             if path == "/api/global-data/status":
                 status = global_data.read_preflight()
                 self.send_json({"status": "not_run", "preflight": status, "download_started": False}); return
