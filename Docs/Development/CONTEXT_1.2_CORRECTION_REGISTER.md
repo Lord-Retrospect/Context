@@ -16,7 +16,7 @@
 | C12-012 | Do not display undated ruler/capital/government/heraldry as historical fact | Implemented in source; unit tests pending | Wikidata P35/P36/P122/P94 require date qualifiers; missing values remain blank. |
 | C12-013 | Exclude non-commercial/unverified feature and image licences | Partial | Empire feature gate and Commons logo filter implemented. Full source/licence audit remains. |
 | C12-014 | Aircraft query constraints and budget | Pending validation | Existing flow retained; full provider, budget persistence and UI acceptance required. |
-| C12-015 | Cluster outline colour and mixed-category icon grid | Pending audit | Must inspect current implementation and add regression/browser tests. |
+| C12-015 | Cluster outline colour and mixed-category icon grid | Implemented in source; CI/browser pending | Single-category outline uses category colour and icon is centred; mixed categories use a 4-column icon grid and neutral outline; event man-made groups included. `context_120_cluster.mjs` added. |
 | C12-016 | Windows installer clean install and upgrade preservation | Pending | Windows Actions workflow must complete; inspect logs and test artefact. |
 | C12-017 | Portable browser ZIP with bundled server, START.bat and visible console | Implemented in workflow; pending | Windows workflow packages console-enabled server and tests launch/health/data path/shutdown. |
 | C12-018 | Version branding and Context identity | Implemented in source; pending validation | 1.2 metadata; title/app/shortcut remains Context without version. |
