@@ -1831,21 +1831,10 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
             else:
                 status = "unknown"
         props["asset_status"] = str(status).strip().lower().replace(" ", "_")
-        props.update({"osm_type": element.get("type"), "osm_id": element.get("id"), "layer": layer, "source": "OpenStreetMap via Overpass", "source_url": "https://www.openstreetmap.org/copyright", "dataset": "OpenStreetMap", "licence": "Open Database License (ODbL) 1.0", "geometry_type": "Point" if element.get("type") == "node" else "LineString"})
-        if element.get("type") == "node" and "lat" in element and "lon" in element:
-            geom = {"type": "Point", "coordinates": [element["lon"], element["lat"]]}
-        elif element.get("geometry"):
-            coords = [[p["lon"], p["lat"]] for p in element["geometry"] if "lon" in p and "lat" in p]
-            if len(coords) < 2:
-                continue
-            if coords[0] == coords[-1] and len(coords) >= 4 and (tags.get("area") == "yes" or element.get("type") == "relation" or tags.get("landuse") or tags.get("building")):
-                geom = {"type": "Polygon", "coordinates": [coords]}
-            else:
-                geom = {"type": "LineString", "coordinates": coords}
-        elif element.get("center"):
-            geom = {"type": "Point", "coordinates": [element["center"]["lon"], element["center"]["lat"]]}
-        else:
+        geom = osm_element_geometry(element)
+        if not geom:
             continue
+        props.update({"osm_type": element.get("type"), "osm_id": element.get("id"), "layer": layer, "source": "OpenStreetMap via Overpass", "source_url": "https://www.openstreetmap.org/copyright", "dataset": "OpenStreetMap", "licence": "Open Database License (ODbL) 1.0", "geometry_type": geom.get("type")})
         features.append({"type": "Feature", "geometry": geom, "properties": props})
     geojson = {"type": "FeatureCollection", "features": features}
     geojson_bytes = len(json.dumps(geojson, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
