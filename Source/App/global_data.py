@@ -81,6 +81,16 @@ def initialize_global_cache(data_dir: Path | None = None) -> dict[str, Any]:
             spatial_index = "rtree"
         except sqlite3.OperationalError:
             spatial_index = "bbox-btree"
+        db.execute("""CREATE TABLE IF NOT EXISTS global_feature_datasets (
+            dataset_id TEXT NOT NULL,
+            feature_id TEXT NOT NULL,
+            PRIMARY KEY(dataset_id,feature_id)
+        )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS global_feature_dataset_seen (
+            dataset_id TEXT NOT NULL,
+            feature_id TEXT NOT NULL,
+            PRIMARY KEY(dataset_id,feature_id)
+        )""")
         db.execute("""CREATE TABLE IF NOT EXISTS global_sync_state (
             dataset_id TEXT PRIMARY KEY,
             source TEXT NOT NULL,
@@ -129,7 +139,7 @@ def _geometry_bounds(geometry: dict[str, Any]) -> tuple[float, float, float, flo
     lats = [point[1] for point in points]
     return min(lons), min(lats), max(lons), max(lats)
 
-def upsert_global_features(layer: str, feature_collection: dict[str, Any], source: str = "OpenStreetMap", data_dir: Path | None = None) -> dict[str, int]:
+def upsert_global_features(layer: str, feature_collection: dict[str, Any], source: str = "OpenStreetMap", data_dir: Path | None = None, dataset_id: str | None = None) -> dict[str, int]:
     """Transactional insertion primitive for a future separately approved acquisition pipeline."""
     if layer not in GLOBAL_LAYER_KEYS:
         raise ValueError("Layer is not in the approved Context global-cache register")
@@ -168,6 +178,9 @@ def upsert_global_features(layer: str, feature_collection: dict[str, Any], sourc
                  json.dumps(geometry, ensure_ascii=False, separators=(",", ":")),
                  json.dumps(properties, ensure_ascii=False, separators=(",", ":")),
                  *bounds, str(properties.get("timestamp") or properties.get("source_timestamp") or ""), now))
+            if dataset_id:
+                db.execute("INSERT OR IGNORE INTO global_feature_datasets(dataset_id,feature_id) VALUES(?,?)", (dataset_id, feature_id))
+                db.execute("INSERT OR IGNORE INTO global_feature_dataset_seen(dataset_id,feature_id) VALUES(?,?)", (dataset_id, feature_id))
             written += 1
         db.commit()
     return {"written": written, "database_bytes": path.stat().st_size if path.exists() else 0}
@@ -418,3 +431,31 @@ def acquisition_not_included_response() -> tuple[dict[str, Any], int]:
         "download_started": False,
         "user_approval_required": True,
     }, 409)
+
+
+def begin_global_dataset_refresh(dataset_id: str, data_dir: Path | None = None) -> None:
+    """Begin a snapshot refresh without deleting the last successful dataset."""
+    if not dataset_id:
+        raise ValueError("Dataset ID is required")
+    initialize_global_cache(data_dir)
+    with sqlite3.connect(_db_path(data_dir)) as db:
+        db.execute("DELETE FROM global_feature_dataset_seen WHERE dataset_id=?", (dataset_id,))
+        db.commit()
+
+
+def finish_global_dataset_refresh(dataset_id: str, data_dir: Path | None = None) -> dict[str, int]:
+    """Prune features removed upstream only after a complete successful snapshot import."""
+    path = _db_path(data_dir)
+    initialize_global_cache(data_dir)
+    with sqlite3.connect(path) as db:
+        db.execute("""DELETE FROM global_feature_datasets
+                      WHERE dataset_id=? AND feature_id NOT IN
+                      (SELECT feature_id FROM global_feature_dataset_seen WHERE dataset_id=?)""",
+                   (dataset_id, dataset_id))
+        db.execute("DELETE FROM global_feature_dataset_seen WHERE dataset_id=?", (dataset_id,))
+        db.execute("""DELETE FROM global_features
+                      WHERE source='Geofabrik / OpenStreetMap'
+                      AND NOT EXISTS (SELECT 1 FROM global_feature_datasets d WHERE d.feature_id=global_features.feature_id)""")
+        db.commit()
+        remaining = int(db.execute("SELECT COUNT(*) FROM global_feature_datasets WHERE dataset_id=?", (dataset_id,)).fetchone()[0])
+    return {"dataset_feature_count": remaining, "database_bytes": path.stat().st_size if path.exists() else 0}
