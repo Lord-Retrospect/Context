@@ -1,3 +1,42 @@
+# Current state — Context 1.2 development
+
+**Current application candidate:** Context 1.2 (not released; user acceptance pending).
+**Development branch:** `context-1.2-dev`.
+**Branch base:** `aea134301fa15d784bfcf44f81823dd1f777626a` (1.1.1 development baseline).
+**Recorded HEAD for this state update:** `4df1cd84ae3a72e71085cb2eab654d7218af529e`; later documentation/implementation commits may advance it.
+**Stable baseline:** Context 1.0, `main`, commit `6e665c8bdd101ac531bac97af608b988169f37f1`.
+**Large global download:** explicitly not authorised and not included. No global feature acquisition has started.
+**Release authority:** no merge, publication, deployment or final-release approval.
+
+## Context 1.2 progress
+- User approved 1.2 development on 29 December 2026 and explicitly stated that a completed build must not include or imply approval for a large download.
+- Persistent SQLite global-cache schema, source sync/acquisition state tables, RTree spatial index with B-tree fallback, transactional upsert and local bounding-box read endpoint have been added.
+- Infrastructure viewport requests are routed to local cache reads in 1.2 local-only mode. Existing browser cache features are merged, not destructively replaced.
+- Metadata-only Taginfo preflight reports tag-count bounds, available disk, current database size/record count and spatial-index type. Actual download/temp/final database byte estimates remain unknown.
+- Daily automatic check is metadata-only; it does not fetch feature geometry or start bulk acquisition.
+- Map Controls hierarchy and infrastructure tag/geometry improvements have been implemented in source.
+- Empire workspace uses dated OpenHistoricalMap administrative boundary polygons, modern terrain reference tiles and date-qualified Wikidata facts. The current layer is admin-level-2 boundaries, not yet an empire-only classification.
+- Spaceport details and Commons licence-verified owner/operator logo resolution are implemented in source; live image/CORS and marker behaviour still require browser validation.
+- Windows workflow now packages installer and portable browser ZIP and includes a portable launch/health/data-path/shutdown test.
+- Cluster requirements and aircraft constraints remain to be audited and validated.
+- No 1.2 artefacts or completed tests are claimed.
+
+## CI status
+- Validation run `52507668060`: pending at the last check.
+- Windows desktop run `52507668029`: pending at the last check.
+- Earlier desktop run `52505962413` failed before jobs were created due malformed YAML from an unindented PowerShell here-string. The YAML block was corrected; the newer runs above use the corrected workflow.
+- Recheck the latest run IDs and logs before claiming any test result.
+
+## Current governing documents
+- `Docs/Development/CONTEXT_1.2_IMPLEMENTATION_BRIEF.md`
+- `Docs/Development/CONTEXT_1.2_CORRECTION_REGISTER.md`
+- `Docs/Development/CONTEXT_1.2_ACCEPTANCE_CRITERIA.md`
+- `Docs/Development/CONTEXT_1.2_VALIDATION_REPORT.md` (initial pending report)
+
+The 1.1/1.1.1 status material below is retained as historical context and is superseded by this 1.2 section.
+
+---
+
 # Context — Current State and Source Baseline
 
 **As of:** 29 December 2026  
