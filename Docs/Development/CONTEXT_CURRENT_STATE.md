@@ -1,41 +1,62 @@
 # Current state — Context 1.2 development
 
-**Current application candidate:** Context 1.2 (not released; user acceptance pending).
-**Development branch:** `context-1.2-dev`.
-**Branch base:** `aea134301fa15d784bfcf44f81823dd1f777626a` (1.1.1 development baseline).
-**Recorded HEAD before this status refresh:** `c79571d50c1ee3a9f47ef7dc964c9dd8622ec8f6`; this status update will advance the branch again.
-**Stable baseline:** Context 1.0, `main`, commit `6e665c8bdd101ac531bac97af608b988169f37f1`.
-**Large global download:** explicitly not authorised and not included. No global feature acquisition has started.
-**Release authority:** no merge, publication, deployment or final-release approval.
+**Application:** Context 1.2 development candidate; not released.  
+**Application source commit used for the verified build:** `a3124c8bba89e8d36b297250e1a4c059e8747fa9`.  
+**Development branch:** `context-1.2-dev`.  
+**Stable baseline:** Context 1.0, `main`, commit `6e665c8bdd101ac531bac97af608b988169f37f1`.  
+**Automated validation:** Passed, run `52557594866`.  
+**Windows installer/portable build:** Passed, run `52557594918`.  
+**User acceptance:** Pending.  
+**Large global download:** Not authorised, not included, and not started.  
+**Release authority:** No merge, publication, deployment or final-release approval.
 
-## Context 1.2 progress
-- User approved 1.2 development on 29 December 2026 and explicitly stated that a completed build must not include or imply approval for a large download.
-- Persistent SQLite global-cache schema, source sync/acquisition state tables, RTree spatial index with B-tree fallback, transactional upsert and local bounding-box read endpoint have been added.
-- Infrastructure viewport requests are routed to local cache reads in 1.2 local-only mode. In-memory features are bounded to the current viewport; persisted cache records are not deleted.
-- Daily preflight reports Taginfo per-tag counts, available disk and local cache/index status. Manual preflight additionally measures four small regional samples and produces explicitly low-confidence high-overlap/no-overlap payload, database and free-disk scenarios.
-- The sample payload is uncompressed Overpass JSON, not the eventual compressed global extract; tag counts overlap and are not unique asset counts. Actual global download size and completeness remain unverified.
-- Daily automatic refresh is Taginfo metadata-only and reuses the last sample calibration; it does not repeat geometry sampling or start bulk acquisition. The global acquisition endpoint remains fail-closed.
-- Map Controls hierarchy and infrastructure tag/geometry improvements have been implemented in source.
-- Empire workspace uses dated OpenHistoricalMap boundaries filtered by the documented empire/union admin_level=1 tier and explicit imperial/subordinate border_type values. Wikidata capital/ruler/government/P94 claims are date-qualified; P94 images require Commons licence/attribution verification; Wikipedia lead extracts are attributed CC BY-SA 4.0. P150 is labelled administrative containment, not confirmed vassalage. The heraldry pattern currently applies to the selected boundary only; historical coverage and classification remain incomplete.
-- Spaceport details and Commons licence-verified owner/operator logo resolution are implemented in source; live image/CORS and marker behaviour still require browser validation.
-- Windows workflow now packages installer and portable browser ZIP and includes a portable launch/health/data-path/shutdown test.
-- Cluster styling source changes are implemented (category-coloured single-category outline, centred single icon, mixed-category icon grid); browser validation is pending. Aircraft provider restrictions, budget persistence and loading/progress still require focused validation.
-- Product/runtime version remains `1.2`; Tauri/Cargo semver metadata is `1.2.0`; the installed application window title is `Context`.
-- No 1.2 artefacts or completed tests are claimed.
+## Context 1.2 delivered scope
 
-## CI status
-- Validation run `52509341961`: failed at module-mode JavaScript syntax check due duplicate `source` declaration; fixed in `bab911ce321f920ec59b47b53b15efbe18dc9de0`. Python compile passed; Node/browser tests skipped.
-- Windows run `52509341878`: server resource staging and both server executables passed; Tauri failed because version `1.2` was not semver and Rust cache looked at repository root. Fixed with `1.2.0` and workspace path. No installer/portable ZIP produced.
-- Corrected-source runs: validation `52510288597` and Windows desktop `52510288736` were pending at the last check.
-- Recheck their latest status, jobs and logs before claiming any test result.
+- Map Controls hierarchy and approved infrastructure layer scope implemented.
+- Global persistent SQLite cache schema, RTree spatial index with fallback, transactional upsert and local bounding-box query path implemented.
+- Infrastructure viewport movement, zooming and toggles use local cache reads in 1.2 local-only mode.
+- Metadata preflight and four-region sample measurement implemented. The full-world acquisition endpoint remains fail-closed.
+- Empire workspace and 1991-default timeline implemented with dated OHM boundary filtering, linked Wikidata metadata and Commons reuse checks.
+- Spaceport records expose capability and operator/controller metadata; verified official logo resolution uses Wikidata/Commons and falls back when a logo cannot be verified.
+- Composite clustering refinements implemented: category-coloured single-category outline, centred single icon and mixed-category icon grid.
+- Aircraft query remains user-initiated, with provider radius capped at 250 NM and persistent app-level request-budget logic.
+- Windows installer and portable browser package produced; no global dataset is bundled.
 
-## Current governing documents
+## Verified validation results
+
+- Python syntax compilation, JavaScript syntax checks, Python unit/regression tests and Node regression tests passed.
+- Chromium and Microsoft Edge browser acceptance passed, including the Empire map/timeline interaction using controlled tile fixtures.
+- 53 approved atlas icons registered; event, orbital and conflict cluster fixtures passed at zoom levels 2, 6, 10 and 14.
+- Windows upgrade, app-data/SQLite/WebView2 preservation, portable launch/shutdown, clean install, launch and uninstall checks passed.
+- Live OSM/Overpass bounded query returned 266 records across six tested categories.
+- Live ADS-B.lol 250 NM query returned 508 aircraft; an exact registration query returned one live observation.
+- NASA and ESA logo metadata returned verified public-domain assets with attribution.
+- OHM Overpass returned 121 candidate relations, but TileJSON and terrain endpoints returned HTTP 403 from the hosted runner. The Empire UI passed with fixtures; live tile delivery remains unverified.
+- A separate bounded preflight run measured 885 features across four sample regions, approximately 1.06 MiB of JSON responses and 1.21 MiB of temporary SQLite/RTree data. Confidence is low; this is not a global-size estimate.
+
+## Verified build artifacts
+
+- Windows Actions run: `52557594918`; artifact `Context-1.2-Windows-desktop-231`, ID `18161310281`.
+- Outer artifact size: 75,159,132 bytes.
+- Outer artifact SHA-256: `0c4aacb46383f1994dd88eb4a49c13601ea08d8be8fa59df922c86d1355a8192`.
+- Installer SHA-256: `c95825a46d6596e2ee4f9c41c320cd57f403ce399424e9bef6b1dd2ac5ab0be9`.
+- Portable ZIP SHA-256: `694e8e44e57d3f927ed2da081fae761cfb570b7ea4861cc089e897dc78c629f5`.
+- Combined Windows ZIP SHA-256: `48abade3e4945ec2430ac71bb67c6bc5004a3a801fb8816a86a676b41bc5f902`.
+- Outer ZIP and nested ZIPs were independently checked; all three contained SHA-256 values matched.
+
+## Current limitations and next step
+
+- Actual global download size, final database/index size and worldwide completeness remain unverified. The user will review the preflight and decide whether a large download is authorised later.
+- OpenHistoricalMap tile/terrain delivery must be tested from the user's network; the hosted runner's 403 is not conclusive about user-side access.
+- User must install and test the Windows installer and portable package. Record feedback and correct defects before any release decision.
+- Do not merge, publish, deploy or mark the build user-accepted without explicit approval.
+
+## Governing documents
+
 - `Docs/Development/CONTEXT_1.2_IMPLEMENTATION_BRIEF.md`
 - `Docs/Development/CONTEXT_1.2_CORRECTION_REGISTER.md`
 - `Docs/Development/CONTEXT_1.2_ACCEPTANCE_CRITERIA.md`
-- `Docs/Development/CONTEXT_1.2_VALIDATION_REPORT.md` (initial pending report)
-
-The 1.1/1.1.1 status material below is retained as historical context and is superseded by this 1.2 section.
+- `Docs/Development/CONTEXT_1.2_VALIDATION_REPORT.md`
 
 ---
 
