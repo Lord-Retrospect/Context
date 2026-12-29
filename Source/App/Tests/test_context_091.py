@@ -96,6 +96,12 @@ class Context110Acceptance(unittest.TestCase):
   self.assertIn("1,.48,5,.58,9,.72,13,.88,16,1.0",self.js)
  def test_1111_aircraft_registration_only(self):
   self.assertIn("def load_aircraft_registration(registration: str)",self.server)
+  self.assertIn("AIRCRAFT_PROVIDER_ROLLING_24H_LIMIT = 400",self.server)
+  self.assertIn("CREATE TABLE IF NOT EXISTS aircraft_provider_requests",self.server)
+  self.assertIn("CREATE TABLE IF NOT EXISTS aircraft_provider_state",self.server)
+  self.assertIn("function readAircraftRequestBudget(now=Date.now())",self.js)
+  self.assertIn("now-86400000",self.js)
+  self.assertNotIn("Math.floor(now/86400000)",self.js)
   self.assertIn("https://api.adsb.lol/v2/reg/{registration}",self.server)
   self.assertIn('if path == "/api/aircraft/registration":',self.server)
   self.assertIn("/api/aircraft/registration?registration=",self.js)

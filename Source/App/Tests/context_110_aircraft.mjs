@@ -51,8 +51,13 @@ const flagStart=source.indexOf("function countryFlagEmoji(code){"),flagEnd=sourc
 const flagFn=new Function(source.slice(flagStart,flagEnd)+"\nreturn countryFlagEmoji;")();
 assert.equal(flagFn("US"),"🇺🇸");assert.equal(flagFn("USA"),"");
 assert.ok(source.includes("async function lookupAircraftRegistration()")&&source.includes("await loadAircraftRegistration(registration)"),"Tail-number lookup must search refreshed visible-map ADS-B records.");
-assert.ok(server.includes("AIRCRAFT_PROVIDER_DAILY_LIMIT = 450"),"Server-side provider safety budget must be active.");
-assert.ok(source.includes("dailyLimit=400"),"Client-side daily aircraft request budget must be active.");
+assert.ok(server.includes("AIRCRAFT_PROVIDER_ROLLING_24H_LIMIT = 400"),"Server-side provider rolling 24-hour safety budget must be active.");
+assert.ok(server.includes("CREATE TABLE IF NOT EXISTS aircraft_provider_requests"),"Server-side request accounting must persist across restarts.");
+assert.ok(server.includes("CREATE TABLE IF NOT EXISTS aircraft_provider_state"),"Provider cooldown must persist across restarts.");
+assert.ok(source.includes("dailyLimit=400"),"Client-side aircraft request budget must be 400.");
+assert.ok(source.includes("function readAircraftRequestBudget(now=Date.now())"),"Client request budget must use a rolling 24-hour window.");
+assert.ok(source.includes("now-86400000"),"Client request budget must expire credits after 24 hours.");
+assert.ok(!source.includes("Math.floor(now/86400000)"),"Client request budget must not reset at midnight UTC.");
 assert.ok(source.includes("window.__contextAircraftPreviewState"),"Aircraft hover preview state must be testable without making a request.");
 assert.ok(!source.includes("buildAircraftViewportPlan"),"Aircraft queries must not revert to viewport tiling.");
 assert.ok(source.includes("QUERY DEFERRED")&&source.includes("Single 250 NM query area"),"Aircraft query budget and single-area coverage status must be explicit.");
