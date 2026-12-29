@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from empire_data import load_empire_details
+from empire_data import load_empire_details, verify_commons_emblem
 
 
 def claim(qid, start=None, end=None):
@@ -17,7 +17,7 @@ def claim(qid, start=None, end=None):
 class EmpireDataTests(unittest.TestCase):
     def test_linked_wikidata_metadata_is_resolved_and_cached(self):
         with tempfile.TemporaryDirectory() as folder:
-            calls = {"relation": 0, "entity": 0, "labels": 0}
+            calls = {"relation": 0, "entity": 0, "labels": 0, "commons": 0}
             def relation(osm_id):
                 calls["relation"] += 1
                 return {"tags": {"name": "Example Empire", "wikidata": "Q123", "admin_level": "2", "start_date": "1800", "source:url": "https://example.org/source"}}
@@ -39,7 +39,10 @@ class EmpireDataTests(unittest.TestCase):
             def labels(ids):
                 calls["labels"] += 1
                 return {qid: {"labels": {"en": {"value": "Label "+qid}}} for qid in ids}
-            result = load_empire_details(999, 1991, data_dir=Path(folder), relation_fetcher=relation, entity_fetcher=entity, labels_fetcher=labels)
+            def commons(filename):
+                calls["commons"] += 1
+                return {"status": "verified", "license_eligible": True, "emblem_url": "https://upload.wikimedia.org/example/Example_coat.svg", "license": "CC BY-SA 4.0", "license_url": "https://creativecommons.org/licenses/by-sa/4.0/", "attribution": "Example artist", "commons_url": "https://commons.wikimedia.org/wiki/File:Example_coat.svg"}
+            result = load_empire_details(999, 1991, data_dir=Path(folder), relation_fetcher=relation, entity_fetcher=entity, labels_fetcher=labels, commons_verifier=commons)
             self.assertEqual(result["status"], "ok")
             self.assertEqual(result["name"], "Example Empire")
             self.assertEqual(result["administrative_seat"], "Label Q11")
@@ -47,11 +50,14 @@ class EmpireDataTests(unittest.TestCase):
             self.assertEqual(result["government"], "Label Q30")
             self.assertEqual(result["subordinate_territories"], ["Label Q40"])
             self.assertIn("Example Realm", result["aliases"])
-            self.assertIn("Special:FilePath/Example_coat.svg", result["emblem_url"])
+            self.assertEqual(result["emblem_url"], "https://upload.wikimedia.org/example/Example_coat.svg")
+            self.assertTrue(result["emblem_license_eligible"])
+            self.assertEqual(result["emblem_license"], "CC BY-SA 4.0")
+            self.assertEqual(result["emblem_attribution"], "Example artist")
             self.assertTrue(result["wikipedia_url"].endswith("/Example_Empire"))
-            second = load_empire_details(999, 1991, data_dir=Path(folder), relation_fetcher=relation, entity_fetcher=entity, labels_fetcher=labels)
+            second = load_empire_details(999, 1991, data_dir=Path(folder), relation_fetcher=relation, entity_fetcher=entity, labels_fetcher=labels, commons_verifier=commons)
             self.assertEqual(second["name"], result["name"])
-            self.assertEqual(calls, {"relation": 1, "entity": 1, "labels": 1})
+            self.assertEqual(calls, {"relation": 1, "entity": 1, "labels": 1, "commons": 1})
 
     def test_relation_without_wikidata_returns_source_tags_without_inventing_ruler(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -86,6 +92,48 @@ class EmpireDataTests(unittest.TestCase):
             self.assertIsNone(result["government"])
             self.assertIsNone(result["emblem_url"])
             self.assertFalse(result.get("heraldry_date_qualified", False))
+
+    def test_unlicensed_commons_emblem_is_withheld_without_excluding_open_boundary(self):
+        with tempfile.TemporaryDirectory() as folder:
+            payload = {"entities": {"Q125": {
+                "labels": {"en": {"value": "Open Boundary"}},
+                "claims": {"P94": [{"mainsnak": {"datavalue": {"value": "Restricted coat.svg"}}, "qualifiers": {"P580": [{"datavalue": {"value": {"time": "+1800-01-01T00:00:00Z"}}}]}}]},
+            }}}
+            result = load_empire_details(
+                1003, 1991, data_dir=Path(folder),
+                relation_fetcher=lambda _id: {"tags": {"name": "Open Boundary", "wikidata": "Q125"}},
+                entity_fetcher=lambda _qid: payload,
+                labels_fetcher=lambda ids: {qid: {"labels": {"en": {"value": qid}}} for qid in ids},
+                commons_verifier=lambda _filename: {"status": "excluded", "license_eligible": False, "license": "CC BY-NC-SA 4.0", "reason": "Non-commercial licence"},
+            )
+            self.assertTrue(result["license_eligible"])
+            self.assertFalse(result["emblem_license_eligible"])
+            self.assertIsNone(result["emblem_url"])
+            self.assertEqual(result["emblem_status"], "excluded")
+
+    def test_commons_emblem_verifier_requires_reusable_license_and_attribution(self):
+        from empire_data import verify_commons_emblem
+        def requester(_url):
+            return {"query": {"pages": {"1": {"imageinfo": [{
+                "thumburl": "https://upload.wikimedia.org/example/coat.png",
+                "descriptionurl": "https://commons.wikimedia.org/wiki/File:Coat.svg",
+                "extmetadata": {
+                    "LicenseShortName": {"value": "CC BY-SA 4.0"},
+                    "LicenseUrl": {"value": '<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>'},
+                    "Artist": {"value": "Example artist"},
+                },
+            }]}}}}
+        result = verify_commons_emblem("Coat.svg", requester=requester)
+        self.assertEqual(result["status"], "verified")
+        self.assertTrue(result["license_eligible"])
+        self.assertEqual(result["attribution"], "Example artist")
+        def no_attribution(_url):
+            payload = requester(_url)
+            payload["query"]["pages"]["1"]["imageinfo"][0]["extmetadata"]["Artist"]["value"] = ""
+            return payload
+        excluded = verify_commons_emblem("Coat.svg", requester=no_attribution)
+        self.assertEqual(excluded["status"], "excluded")
+        self.assertFalse(excluded["license_eligible"])
 
     def test_noncommercial_feature_is_excluded_before_wikidata_lookup(self):
         with tempfile.TemporaryDirectory() as folder:
