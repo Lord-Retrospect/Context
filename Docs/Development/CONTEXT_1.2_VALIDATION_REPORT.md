@@ -11,11 +11,15 @@ The user authorised development but explicitly stated that a completed build doe
 ## Automated Actions
 | Workflow | Run ID | Last observed status | Result |
 |---|---:|---|---|
-| Context 1.2 validation | 52507668060 | Pending | Not yet verified |
-| Context 1.2 Windows desktop build | 52507668029 | Pending | Not yet verified |
-| Earlier desktop attempt | 52505962413 | Failed before job creation | Workflow YAML contained an unindented PowerShell here-string; corrected before the newer run IDs |
+| Context 1.2 validation | 52509341961 | Failed | Python compile passed. Node module-mode syntax check failed because `ensureInfraGlyph` declared `source` twice. Fixed in commit `bab911ce321f920ec59b47b53b15efbe18dc9de0`. Node tests and browser tests were skipped. |
+| Context 1.2 Windows desktop build | 52509341878 | Failed | Resource staging and both PyInstaller server executables passed. Tauri failed because version `1.2` is not valid semver; Rust cache also looked for Cargo.toml at repository root. Fixed by setting Tauri/Cargo version to `1.2.0` and configuring Rust cache workspace `Source/App/desktop/src-tauri -> target`. Installer and package tests were skipped. |
+| Earlier desktop attempt | 52505962413 | Failed before job creation | Workflow YAML contained an unindented PowerShell here-string; corrected before the later run IDs. |
 
-No Python/Node/browser/installer test result is reported as passed until the relevant job logs and summaries are inspected.
+Verified from run 52509341961: `python -m compileall -q Source/App` passed. The module-mode JavaScript syntax check failed on a duplicate `source` declaration; that declaration has since been corrected. Node UI tests and browser acceptance did not run in that attempt.
+
+Verified from run 52509341878: resource staging, silent server sidecar build and console-enabled portable server build passed. Tauri packaging failed on invalid semver metadata. The Rust cache action was also configured against the repository root instead of the Tauri Cargo workspace. Both configuration defects have been corrected. The workflow uploaded only a 447-byte failure report; no installer or portable package was produced.
+
+A new CI run is required against the corrected source before any result can be marked passed.
 
 ## Implemented test coverage (not yet executed/verified)
 - Python unit tests: global cache schema and local bbox reads; OSM geometry conversion; Empire date qualifiers/BCE/licence exclusion; spaceport Commons logo/licence handling.
@@ -35,7 +39,7 @@ No Python/Node/browser/installer test result is reported as passed until the rel
 - User acceptance is pending.
 
 ## Artefacts
-No verified Context 1.2 installer, portable ZIP, checksum or release artifact exists at the time of this report.
+No verified Context 1.2 installer, portable ZIP or package checksum exists at the time of this report. The 447-byte Windows workflow failure-report artifact is diagnostic evidence only, not a distributable.
 
 ## Release authority
 Do not merge to `main`, publish, deploy or designate a final release. A future global data download requires separate explicit approval.
