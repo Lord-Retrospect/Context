@@ -40,7 +40,7 @@ try {
  assert.equal(await page.locator("#map-layer-groups [data-layer-key='temperature-extremes'] .layer-approved-icon").count(),1);
  assert.equal(await page.locator("#map-layer-groups .layer-setting:has([data-layer-key='temperature-extremes']) .layer-approved-icon").count(),2);
  const iconDiagnostics=await page.evaluate(()=>window.__contextIconDiagnostics);
- assert.equal(iconDiagnostics.status,"complete");assert.equal(iconDiagnostics.added.length,56);
+ assert.equal(iconDiagnostics.status,"complete");assert.equal(iconDiagnostics.added.length,53);
  const hotCluster=await page.evaluate(()=>window.__contextMap?.getLayoutProperty("context-event-cluster-temperature-hot-icon","icon-size"));
  const coldCluster=await page.evaluate(()=>window.__contextMap?.getLayoutProperty("context-event-cluster-temperature-cold-icon","icon-size"));
  assert.ok(hotCluster&&coldCluster);

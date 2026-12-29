@@ -39,7 +39,7 @@ class Context110Acceptance(unittest.TestCase):
  def test_cluster_icon_scale_and_atlas_validation(self):
   self.assertIn("1,.74,8,.78,16,.82",self.js)
   self.assertIn("image.naturalWidth!==640||image.naturalHeight!==1536",self.js)
-  self.assertIn("APPROVED_MAP_ICON_NAMES.length!==56",self.js)
+  self.assertIn("APPROVED_MAP_ICON_NAMES.length!==53",self.js)
   self.assertIn("iconCanvas.width=96;iconCanvas.height=96",self.js)
   self.assertIn("m.addImage(id,{width:96,height:96,data:output.data},{pixelRatio:2})",self.js)
   self.assertIn("const size=48,canvas=document.createElement('canvas')",self.js)

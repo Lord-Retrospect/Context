@@ -136,7 +136,7 @@ try:
 
         diagnostics = page.evaluate("window.__contextIconDiagnostics")
         assert diagnostics["status"] == "complete"
-        assert len(diagnostics["added"]) == 56
+        assert len(diagnostics["added"]) == 53
         icon_meta = page.evaluate("""() => {
           const im = window.__contextMap.getImage('ctx-approved-commercial');
           return {width: im && im.data && im.data.width, height: im && im.data && im.data.height,
