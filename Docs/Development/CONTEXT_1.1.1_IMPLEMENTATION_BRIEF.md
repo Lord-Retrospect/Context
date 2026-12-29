@@ -19,6 +19,8 @@ Implement the twelve correction groups C111-01 through C111-12 in the review rep
 - Infrastructure control visibility/acquisition diagnosis and submarine-cable integration.
 - Consistent approved iconography, zoom-responsive sizing, pointer hover, informative selectable clusters and member-level details for every infrastructure layer.
 - A true Save Now local-first acquisition workflow that persists complete available feature metadata across enabled layers, immediately renders cached records on revisits, and reports coverage, freshness, failures and provider limits.
+- Remove aircraft from persistent Map Controls and all automatic bulk map acquisition. Add a dedicated Global Activity Map Aircraft control with a hover-only 250 NM radius preview, explicit single-area requests and visible 400-request local allowance accounting.
+- Limit general map aircraft results to military and unknown classifications. Move commercial/private aircraft discovery to explicit Asset Finder tail-number lookup and user-initiated tracking.
 
 ## Non-goals
 - No rewrite, new architecture, paid data provider, external subscription, API key or mandatory account.
