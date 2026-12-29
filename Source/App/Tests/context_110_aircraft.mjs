@@ -31,7 +31,7 @@ assert.ok(source.includes("aircraftMilitaryOther:'Military · other role'"),"Aer
 assert.ok(source.includes("const w=1100,h=430")&&source.includes("bottom=165"),"Currency chart must reserve additional bottom clearance.");
 assert.ok(source.includes("top+plotH+bottom-12"),"Currency chart time-axis title must be offset below the tick labels.");
 assert.ok(source.includes("const MVP_INFRASTRUCTURE_ENABLED=true"),"Infrastructure acquisition must be enabled.");
-assert.ok(source.includes("if(key==='comms-submarine-cables')return '#9b70d6';"),"Submarine cable route colour must be purple.");
+assert.ok(!source.includes("comms-submarine-cables"),"Removed submarine cable routes must not have active styling.");
 assert.ok(source.includes("function countryFlagEmoji(code)"),"Operating-country flag helper must exist.");
 assert.ok(source.includes("operatingCountryCode")&&source.includes("flag_icon"),"Flags must be driven by explicit operating-country metadata.");
 assert.ok(source.includes("function aircraftMetadataConfidence(item)"),"Aircraft provenance confidence must be shown.");
@@ -50,7 +50,7 @@ assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",aircraft_type
 const flagStart=source.indexOf("function countryFlagEmoji(code){"),flagEnd=source.indexOf("\nfunction ensureCountryFlagIcon",flagStart);
 const flagFn=new Function(source.slice(flagStart,flagEnd)+"\nreturn countryFlagEmoji;")();
 assert.equal(flagFn("US"),"🇺🇸");assert.equal(flagFn("USA"),"");
-assert.ok(source.includes("async function lookupAircraftRegistration()")&&source.includes("await loadAircraft({silent:true})"),"Tail-number lookup must search refreshed visible-map ADS-B records.");
+assert.ok(source.includes("async function lookupAircraftRegistration()")&&source.includes("await loadAircraft({silent:true,includeCivil:true,explicit:true})"),"Tail-number lookup must search refreshed visible-map ADS-B records.");
 assert.ok(server.includes("AIRCRAFT_PROVIDER_DAILY_LIMIT = 450"),"Server-side provider safety budget must be active.");
 assert.ok(source.includes("dailyLimit=400"),"Client-side daily aircraft request budget must be active.");
 assert.ok(source.includes("QUERY DEFERRED")&&source.includes("Single 250 NM query area"),"Aircraft query budget and single-area coverage status must be explicit.");
