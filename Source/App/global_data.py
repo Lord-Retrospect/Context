@@ -7,8 +7,10 @@ reported as a lower/upper object-count interval.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import sqlite3
 import shutil
 import tempfile
 import time
@@ -22,6 +24,168 @@ from typing import Any
 APP_DATA = Path(os.environ.get("CONTEXT_DATA_DIR", Path(__file__).resolve().parent / "data")).resolve()
 PREFLIGHT_PATH = APP_DATA / "global-data-preflight.json"
 TAGINFO_URL = "https://taginfo.openstreetmap.org/api/4/tags/list"
+
+GLOBAL_DB_NAME = "context-global.sqlite3"
+GLOBAL_LAYER_KEYS = {
+    "comms-data-centres",
+    "energy-solar", "energy-wind", "energy-hydro", "energy-bioenergy", "energy-geothermal",
+    "energy-oil", "energy-gas", "energy-coal", "energy-nuclear",
+    "energy-pipelines", "energy-refineries", "energy-substations", "energy-lng-terminals", "energy-storage-facilities",
+    "ports-airports", "ports-seaports", "ports-border-crossings", "ports-spaceports",
+}
+
+def _db_path(data_dir: Path | None = None) -> Path:
+    return Path(data_dir or APP_DATA).resolve() / GLOBAL_DB_NAME
+
+def initialize_global_cache(data_dir: Path | None = None) -> dict[str, Any]:
+    """Create the persistent local global-feature cache schema; never acquire remote data."""
+    path = _db_path(data_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(path) as db:
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("""CREATE TABLE IF NOT EXISTS global_features (
+            feature_id TEXT PRIMARY KEY,
+            layer TEXT NOT NULL,
+            source TEXT NOT NULL,
+            source_id TEXT NOT NULL,
+            osm_type TEXT,
+            osm_id TEXT,
+            geometry_json TEXT NOT NULL,
+            properties_json TEXT NOT NULL,
+            min_lon REAL NOT NULL,
+            min_lat REAL NOT NULL,
+            max_lon REAL NOT NULL,
+            max_lat REAL NOT NULL,
+            source_timestamp TEXT,
+            updated_at TEXT NOT NULL
+        )""")
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_global_features_source ON global_features(layer,source,source_id)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_global_features_layer ON global_features(layer)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_global_features_bbox ON global_features(min_lon,max_lon,min_lat,max_lat)")
+        db.execute("""CREATE TABLE IF NOT EXISTS global_sync_state (
+            dataset_id TEXT PRIMARY KEY,
+            source TEXT NOT NULL,
+            source_version TEXT,
+            last_checked_at TEXT,
+            last_success_at TEXT,
+            record_count INTEGER NOT NULL DEFAULT 0,
+            download_bytes INTEGER,
+            database_bytes INTEGER,
+            status TEXT NOT NULL DEFAULT 'not_acquired',
+            error TEXT
+        )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS global_acquisition_runs (
+            run_id TEXT PRIMARY KEY,
+            dataset_id TEXT NOT NULL,
+            status TEXT NOT NULL,
+            started_at TEXT NOT NULL,
+            finished_at TEXT,
+            bytes_received INTEGER NOT NULL DEFAULT 0,
+            records_received INTEGER NOT NULL DEFAULT 0,
+            error TEXT
+        )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS global_cache_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        )""")
+        db.execute("INSERT OR REPLACE INTO global_cache_meta(key,value) VALUES('schema_version','1')")
+        db.commit()
+    return {"database_path": str(path), "database_bytes": path.stat().st_size if path.exists() else 0, "schema_version": 1, "download_started": False}
+
+def _geometry_bounds(geometry: dict[str, Any]) -> tuple[float, float, float, float] | None:
+    points: list[tuple[float, float]] = []
+    def walk(value: Any) -> None:
+        if isinstance(value, (list, tuple)):
+            if len(value) >= 2 and isinstance(value[0], (int, float)) and isinstance(value[1], (int, float)):
+                lon, lat = float(value[0]), float(value[1])
+                if -180 <= lon <= 180 and -90 <= lat <= 90:
+                    points.append((lon, lat))
+                return
+            for child in value:
+                walk(child)
+    walk(geometry.get("coordinates"))
+    if not points:
+        return None
+    lons = [point[0] for point in points]
+    lats = [point[1] for point in points]
+    return min(lons), min(lats), max(lons), max(lats)
+
+def upsert_global_features(layer: str, feature_collection: dict[str, Any], source: str = "OpenStreetMap", data_dir: Path | None = None) -> dict[str, int]:
+    """Transactional insertion primitive for a future separately approved acquisition pipeline."""
+    if layer not in GLOBAL_LAYER_KEYS:
+        raise ValueError("Layer is not in the approved Context global-cache register")
+    features = feature_collection.get("features") or []
+    path = _db_path(data_dir)
+    initialize_global_cache(data_dir)
+    now = _utc_now()
+    written = 0
+    with sqlite3.connect(path) as db:
+        db.execute("BEGIN IMMEDIATE")
+        for feature in features:
+            if not isinstance(feature, dict) or feature.get("type") != "Feature":
+                continue
+            geometry = feature.get("geometry")
+            properties = feature.get("properties") or {}
+            if not isinstance(geometry, dict) or not isinstance(properties, dict):
+                continue
+            bounds = _geometry_bounds(geometry)
+            if not bounds:
+                continue
+            osm_type = str(properties.get("osm_type") or "")
+            osm_id = str(properties.get("osm_id") or "")
+            source_id = f"{osm_type}/{osm_id}" if osm_type and osm_id else str(properties.get("source_id") or "")
+            if not source_id:
+                source_id = hashlib.sha256(json.dumps([geometry, properties], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            feature_id = hashlib.sha256(f"{layer}|{source}|{source_id}".encode()).hexdigest()
+            db.execute("""INSERT INTO global_features(
+                feature_id,layer,source,source_id,osm_type,osm_id,geometry_json,properties_json,
+                min_lon,min_lat,max_lon,max_lat,source_timestamp,updated_at
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(feature_id) DO UPDATE SET
+                geometry_json=excluded.geometry_json, properties_json=excluded.properties_json,
+                min_lon=excluded.min_lon, min_lat=excluded.min_lat, max_lon=excluded.max_lon,
+                max_lat=excluded.max_lat, source_timestamp=excluded.source_timestamp, updated_at=excluded.updated_at""",
+                (feature_id, layer, source, source_id, osm_type or None, osm_id or None,
+                 json.dumps(geometry, ensure_ascii=False, separators=(",", ":")),
+                 json.dumps(properties, ensure_ascii=False, separators=(",", ":")),
+                 *bounds, str(properties.get("timestamp") or properties.get("source_timestamp") or ""), now))
+            written += 1
+        db.commit()
+    return {"written": written, "database_bytes": path.stat().st_size if path.exists() else 0}
+
+def query_global_features(layer: str, bbox: tuple[float, float, float, float], limit: int = 5000, data_dir: Path | None = None) -> dict[str, Any]:
+    """Read cached features intersecting a viewport. This function performs no network access."""
+    if layer not in GLOBAL_LAYER_KEYS:
+        raise ValueError("Layer is not in the approved Context global-cache register")
+    west, south, east, north = map(float, bbox)
+    if not (-180 <= west <= 180 and -180 <= east <= 180 and -90 <= south <= 90 and -90 <= north <= 90 and south <= north):
+        raise ValueError("Invalid global-cache viewport bounds")
+    path = _db_path(data_dir)
+    if not path.exists():
+        return {"type": "FeatureCollection", "features": [], "source": "local-global-cache", "records": 0, "cache_status": "empty"}
+    with sqlite3.connect(path) as db:
+        db.row_factory = sqlite3.Row
+        if west <= east:
+            rows = db.execute("""SELECT geometry_json,properties_json FROM global_features
+                WHERE layer=? AND max_lon>=? AND min_lon<=? AND max_lat>=? AND min_lat<=? LIMIT ?""",
+                (layer, west, east, south, north, max(1, min(int(limit), 20000)))).fetchall()
+        else:
+            rows = db.execute("""SELECT geometry_json,properties_json FROM global_features
+                WHERE layer=? AND (max_lon>=? OR min_lon<=?) AND max_lat>=? AND min_lat<=? LIMIT ?""",
+                (layer, west, east, south, north, max(1, min(int(limit), 20000)))).fetchall()
+    features = [{"type": "Feature", "geometry": json.loads(row["geometry_json"]), "properties": json.loads(row["properties_json"])} for row in rows]
+    return {"type": "FeatureCollection", "features": features, "source": "local-global-cache", "records": len(features), "cache_status": "populated" if features else "empty"}
+
+def global_cache_status(data_dir: Path | None = None) -> dict[str, Any]:
+    path = _db_path(data_dir)
+    if not path.exists():
+        initialize_global_cache(data_dir)
+    with sqlite3.connect(path) as db:
+        total = int(db.execute("SELECT COUNT(*) FROM global_features").fetchone()[0])
+        per_layer = {row[0]: int(row[1]) for row in db.execute("SELECT layer,COUNT(*) FROM global_features GROUP BY layer").fetchall()}
+        sync = [dict(zip(("dataset_id","source","source_version","last_checked_at","last_success_at","record_count","download_bytes","database_bytes","status","error"), row))
+                for row in db.execute("SELECT dataset_id,source,source_version,last_checked_at,last_success_at,record_count,download_bytes,database_bytes,status,error FROM global_sync_state ORDER BY dataset_id").fetchall()]
+    return {"database_path": str(path), "database_bytes": path.stat().st_size, "record_count": total, "records_by_layer": per_layer, "sync_state": sync, "schema_version": 1, "bulk_download_started": False}
 
 # OSM tags in scope for the approved 1.2 infrastructure register.
 # Tag counts are used only for discovery/sizing bounds, never as feature data.
@@ -121,6 +285,7 @@ def build_preflight(data_dir: Path | None = None, count_fetcher=_fetch_tag_count
     directory = Path(data_dir or APP_DATA).resolve()
     directory.mkdir(parents=True, exist_ok=True)
     disk = shutil.disk_usage(directory)
+    cache = global_cache_status(directory)
     result: dict[str, Any] = {
         "status": "measured",
         "created_at": _utc_now(),
@@ -138,6 +303,9 @@ def build_preflight(data_dir: Path | None = None, count_fetcher=_fetch_tag_count
         "final_database_bytes": None,
         "spatial_index_bytes": None,
         "available_disk_bytes": disk.free,
+        "local_global_database_bytes": cache["database_bytes"],
+        "local_global_record_count": cache["record_count"],
+        "local_global_records_by_layer": cache["records_by_layer"],
         "required_disk_bytes": None,
         "size_estimate_status": "incomplete",
         "size_estimate_note": (
