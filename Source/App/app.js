@@ -2053,7 +2053,7 @@ async function loadAircraft(options={}){
  if(state.aircraftRefreshInFlight)return;
  state.aircraftRefreshInFlight=true;
  const host=$('aircraft-list');
- if(!options.silent){$('aircraft-results-panel')?.setAttribute('open','');if(!state.loaded.aircraft||!state.feeds.aircraft.length)host.innerHTML='<div class="empty-state">Planning ADS-B queries across the visible map bounds…</div>';}
+ if(!options.silent){$('aircraft-results-panel')?.setAttribute('open','');if(!state.loaded.aircraft||!state.feeds.aircraft.length)host.innerHTML='<div class="empty-state">Planning one explicit 250 NM query area around the map centre…</div>';}
  const scheduleNext=()=>{const failures=Number(state.aircraftRefreshFailures)||0;state.aircraftNextRefreshAt=Date.now()+(failures?Math.min(300000,30000*Math.pow(2,Math.min(failures,4))):30000);};
  const {lat,lon}=state.map,radius=250,now=Date.now(),cacheTtl=120000,dailyLimit=400;
  try{
@@ -2101,17 +2101,17 @@ async function loadAircraft(options={}){
   state.aircraftLastAttemptAt=now;
   if(!freshByKey.size&&providerErrors.length&&state.loaded.aircraft&&state.feeds.aircraft.length){
    state.aircraftLastReturnedCount=0;state.aircraftRefreshFailures=(Number(state.aircraftRefreshFailures)||0)+1;scheduleNext();
-   if($('aircraft-live-status'))$('aircraft-live-status').textContent='ADS-B refresh failed across '+queriedCount+' queried viewport tiles; '+cachedCount+' cached tiles reused and '+deferredCount+' tiles remain unqueried. Retaining '+state.feeds.aircraft.length+' recent positions.';
+   if($('aircraft-live-status'))$('aircraft-live-status').textContent='The explicit 250 NM aircraft query failed. Context local allowance: '+budget.requests+'/'+dailyLimit+' used · '+Math.max(0,dailyLimit-budget.requests)+' remaining · '+providerErrors.length+' provider failures. Retaining '+state.feeds.aircraft.length+' recent positions.';
    renderMap();return;
   }
   state.loaded.aircraft=true;state.aircraftLastReturnedCount=freshByKey.size;state.aircraftRefreshFailures=0;state.aircraftLastUpdated=freshByKey.size?now:(state.aircraftLastUpdated||now);
-  state.aircraftLastQuery={lat:queryLat,lon:queryLon,radius,areas:plan.map(point=>point.key),requestedAreas:1,queriedAreas:queriedCount,cachedAreas:cachedCount,deferredAreas:deferredCount,coverageComplete:deferredCount===0,providerBudgetRemaining:Math.max(0,dailyLimit-budget.requests)};
+  const rateLimited=providerErrors.filter(error=>/429|rate.?limit|too many/i.test(String(error?.message||error?.status||error))).length,resetAt=new Date((bucket+1)*86400000);state.aircraftLastQuery={lat:queryLat,lon:queryLon,radius,areas:plan.map(point=>point.key),requestedAreas:1,queriedAreas:queriedCount,cachedAreas:cachedCount,deferredAreas:deferredCount,coverageComplete:deferredCount===0,providerBudgetLimit:dailyLimit,providerBudgetUsed:budget.requests,providerBudgetRemaining:Math.max(0,dailyLimit-budget.requests),providerFailures:providerErrors.length,rateLimited,budgetResetsAt:resetAt.toISOString()};
   state.aircraftLastQueryZoom=state.map.instance?.getZoom?.()??state.map.zoom;scheduleNext();
   const coverageMessage=deferredCount?'QUERY DEFERRED — daily local request budget reached.':'Single 250 NM query area served from the provider or local cache; receiver coverage remains uneven.';
-  if($('aircraft-live-status'))$('aircraft-live-status').textContent=freshByKey.size+' aircraft records available · '+queriedCount+' tiles queried · '+cachedCount+' cached tiles reused · '+deferredCount+' tiles unqueried · '+coverageMessage+' · ADS-B community networks · '+Math.max(0,dailyLimit-budget.requests)+' local requests remain in this daily budget.';
+  if($('aircraft-live-status'))$('aircraft-live-status').textContent=freshByKey.size+' aircraft records available · '+queriedCount+' query areas queried · '+cachedCount+' cache reused · '+providerErrors.length+' provider failures ('+rateLimited+' rate-limited) · Context allowance '+budget.requests+'/'+dailyLimit+' used · '+Math.max(0,dailyLimit-budget.requests)+' remaining · resets '+resetAt.toLocaleString()+' UTC · '+coverageMessage+' · ADS-B community networks.';
   const followed=state.trackedAssetKey?state.feeds.aircraft.find(x=>assetKey(x)===state.trackedAssetKey):null;
   if(followed&&state.map.instance&&document.getElementById('view-overview')?.classList.contains('active'))state.map.instance.easeTo({center:[followed.lon,followed.lat],duration:500});
-  const d={items:[...freshByKey.values()],count:freshByKey.size,source:'ADS-B community networks',coverage:'Viewport tile plan: '+plan.length+' areas; queried '+queriedCount+', cached '+cachedCount+', unqueried '+deferredCount+'. Each upstream query is at most 250 NM; receiver coverage is not global.',provider_errors:providerErrors};
+  const d={items:[...freshByKey.values()],count:freshByKey.size,source:'ADS-B community networks',coverage:'Single explicit query radius: 250 NM around '+queryLat.toFixed(3)+','+queryLon.toFixed(3)+'. Queried '+queriedCount+', cache reused '+cachedCount+', deferred '+deferredCount+'. Receiver coverage is not global.',provider_errors:providerErrors};
   host.dataset.loaded='1';if(!options.silent)host.replaceChildren();
   if(!options.silent&&!d.items.length)host.innerHTML='<div class="empty-state">No aircraft positions were returned for the queried viewport tiles. This reflects community receiver coverage and query limits, not proof that no aircraft are present.<br><small>Cached tiles: '+cachedCount+' · Queried tiles: '+queriedCount+' · Unqueried tiles: '+deferredCount+' · Provider: '+escapeHTML(d.source)+' · '+escapeHTML(providerErrors.join(' · '))+'</small></div>';
   if(!options.silent)for(const item of state.feeds.aircraft.slice(0,150)){
