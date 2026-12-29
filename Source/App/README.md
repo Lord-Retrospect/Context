@@ -1,9 +1,9 @@
-# Context 1.1.1 — local OSINT application
+# Context 1.2 — local OSINT application
 
 **Status:** Development and validation candidate. Not a final release. User acceptance remains pending.
 
 ## Application identity
-- Exact version: **Context 1.1.1**.
+- Exact version: **Context 1.2**.
 - Local browser origin: `http://127.0.0.1:8787`.
 - Windows desktop identity: `com.context.osint` (preserved for in-place upgrade compatibility).
 - The application is local-first and does not require a Context account or subscription.
@@ -25,7 +25,7 @@
 - Comms Infrastructure: Data Centres only
 - Ports: Air (airports and airfields), Sea (seaports and harbours), Land (land border crossings)
 
-Submarine cable routes, cable landing stations, Internet Exchange Points and telecom towers/mobile infrastructure are removed from the 1.1.1 layer taxonomy. Existing records are not deleted where shared with another supported feature. Energy transmission lines are not included.
+Submarine cable routes, cable landing stations, Internet Exchange Points and telecom towers/mobile infrastructure are removed from the 1.2 layer taxonomy. Existing records are not deleted where shared with another supported feature. Energy transmission lines are not included.
 
 ## Aircraft retrieval
 Aircraft are not a persistent Map Controls layer and are not acquired automatically on startup, map movement or Save Now. The dedicated Aircraft map control issues one explicit 250-nautical-mile query around the map centre. General map results include military and unknown classifications only. Commercial/private aircraft discovery is available only through explicit Asset Finder registration/tail-number lookup and user-initiated tracking. Context's local daily request allowance is 400; it is not a provider-guaranteed quota.
@@ -40,7 +40,7 @@ OpenStreetMap data is subject to ODbL attribution/share-alike obligations and pu
 - No synthetic route geometry or unverified facility relationships are to be presented as fact.
 
 ## Data preservation and desktop upgrades
-Preserve the existing application identity, WebView2 profile, local origin, settings, SQLite database, IndexedDB cache, imported infrastructure files and user data during upgrades. Do not clear site data or reset databases. The 1.1.1 upgrade-in-place test remains an acceptance requirement and is not yet reported as passed.
+Preserve the existing application identity, WebView2 profile, local origin, settings, SQLite database, IndexedDB cache, imported infrastructure files and user data during upgrades. Do not clear site data or reset databases. The 1.2 upgrade-in-place test remains an acceptance requirement and is not yet reported as passed.
 
 ## Release control
-A successful build or automated test run is not user acceptance. Do not merge to `main`, publish a GitHub Release, deploy or designate 1.1.1 as final without explicit user approval.
+A successful build or automated test run is not user acceptance. Do not merge to `main`, publish a GitHub Release, deploy or designate 1.2 as final without explicit user approval.
