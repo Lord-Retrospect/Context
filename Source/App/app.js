@@ -2685,8 +2685,8 @@ let empireMap=null,empireSelectedOsmId=null,empireSelectedName=null;
 function empireYearLabel(year){const value=Number(year);return value<0?Math.abs(value)+' BCE':value===0?'Year 0':value+' CE';}
 const EMPIRE_BOUNDARY_TYPES=['empire','caliphate','principate','sultanate','khanate','colony','protectorate','dominion','possession','overseas_territory','viceroyalty','eyalet','governorate','captaincy_general','kingdom'];
 function empireDateFilter(year){
- const activeStart=['any',['!', ['has','start_decdate']],['==',['get','start_decdate'],null],['<=',['get','start_decdate'],Number(year)]];
- const activeEnd=['any',['!', ['has','end_decdate']],['==',['get','end_decdate'],null],['>=',['get','end_decdate'],Number(year)]];
+ const activeStart=['all',['has','start_decdate'],['!=',['get','start_decdate'],null],['<=',['to-number',['get','start_decdate'],999999],Number(year)]];
+ const activeEnd=['any',['!', ['has','end_decdate']],['==',['get','end_decdate'],null],['>=',['to-number',['get','end_decdate'],-999999],Number(year)]];
  const empireOrSubordinate=['any',['==',['to-number',['get','admin_level'],0],1],['in',['get','border_type'],['literal',EMPIRE_BOUNDARY_TYPES]]];
  return ['all',['==',['geometry-type'],'Polygon'],['==',['get','type'],'administrative'],empireOrSubordinate,activeStart,activeEnd];
 }
