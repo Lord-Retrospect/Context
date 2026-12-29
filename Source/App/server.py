@@ -138,7 +138,7 @@ SOURCES = [
     {"name": "NASA GIBS", "category": "Satellite imagery", "access": "Public WMTS; no key", "coverage": "Global imagery products", "url": "https://nasa-gibs.github.io/gibs-api-docs/", "licence": "NASA ESDIS acknowledgement retained; product-specific temporal and resolution limits; Context uses a 24-hour local revalidation window."},
     {"name": "Terrain Tiles (Mapzen / AWS Open Data)", "category": "Terrain elevation", "access": "Public S3 tiles; no key", "coverage": "Global bare-earth terrain tiles", "url": "https://registry.opendata.aws/terrain-tiles/", "licence": "Mapzen dataset credits and underlying-source attribution required; Context uses a 30-day local revalidation window; see Tilezen attribution guidance."},
     {"name": "GEBCO 2026 WMS", "category": "Bathymetry and elevation", "access": "Public WMS; no key", "coverage": "Global ocean depth and land elevation visualisation", "url": "https://www.gebco.net/data-products/gebco-web-services/web-map-service", "licence": "GEBCO_2026 Grid is public domain; acknowledge GEBCO Bathymetric Compilation Group 2026 (2026), DOI 10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa. Context uses a 30-day local revalidation window. Not for navigation or safety at sea."},
-    {"name": "OpenStreetMap / Geofabrik regional extracts", "category": "Candidate offline infrastructure source (not integrated)", "access": "Free downloadable regional extracts; not currently acquired by Context 1.2.2", "coverage": "Regional extracts; mapping completeness varies", "url": "https://download.geofabrik.de/", "licence": "ODbL 1.0; attribution and share-alike obligations apply."},
+    {"name": "OpenStreetMap / Geofabrik regional extracts", "category": "Bulk offline infrastructure source", "access": "Free public PBF regional extracts; no key; resumable downloads are user-initiated", "coverage": "Regional extracts; mapping completeness varies; top-level extracts may be large", "url": "https://download.geofabrik.de/", "licence": "ODbL 1.0; attribution and share-alike obligations apply."},
     {"name": "Global Energy Monitor", "category": "Candidate energy infrastructure source (not integrated)", "access": "Free public downloads; no data imported into Context 1.2.2", "coverage": "Global tracker coverage; inclusion thresholds and dataset-specific limitations apply", "url": "https://globalenergymonitor.org/download-data", "licence": "Dataset-specific terms must be verified for each tracker and underlying source before integration or redistribution."},
 
 
@@ -2300,6 +2300,8 @@ class Handler(BaseHTTPRequestHandler):
                 preflight = global_data.read_preflight()
                 cache = global_data.global_cache_status(DATA_DIR)
                 acquisition = bulk_acquisition.read_state(DATA_DIR)
+                cache["bulk_download_started"] = bool(acquisition.get("download_started"))
+                cache["bulk_acquisition_status"] = acquisition.get("status", "not_started")
                 self.send_json({"status": "ok", "preflight": preflight, "cache": cache, "acquisition": acquisition, "download_started": bool(acquisition.get("download_started"))}); return
             if path == "/api/global-data/catalog":
                 try:
