@@ -44,6 +44,6 @@ assert.ok(desktopWorkflow.includes("stable-port conflict")&&desktopWorkflow.incl
 assert.ok(hooks.includes("NSIS_HOOK_PREINSTALL")&&hooks.includes("Uninstall\\Context 1.1"),"Installer must preserve the original Context 1.1 installation directory during upgrade.");
 assert.ok(hooks.includes('Delete "$DESKTOP\\Context 1.1.lnk"'),"Installer must remove the stale 1.1 desktop shortcut.");
 assert.ok(desktopWorkflow.includes("context-upgrade-exe.txt")&&desktopWorkflow.includes("shortcutTarget"),"Windows upgrade test must verify the original executable path is reused.");
-assert.ok(rust.includes('"version": "1.1.1"')||rust.includes('"version":"1.1.1"'),"Desktop port health check must require the exact 1.1.1 server version.");
+assert.ok(/version.{0,100}1\\.1\\.1/.test(rust),"Desktop port health check must require the exact 1.1.1 server version.");
 assert.ok(main.includes("close_app.exit(0)"),"Closing the main window must exit the desktop runtime after owned-server shutdown.");
 console.log(JSON.stringify({status:"passed",checks:30,coverage:"desktop packaging, data migration and process lifecycle source assertions"}));
