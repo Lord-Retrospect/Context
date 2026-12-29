@@ -933,7 +933,7 @@ function ensureInfraGlyph(key,color){
   return;
  }
  const aliases={'energy-oil':'energy-oil-fields','energy-gas':'energy-gas-fields','energy-coal':'energy-coal-mines'};
- const sprite=aliases[key]||key,id='ctx-approved-'+sprite,source=`infra-${key}`,layer=`${source}-symbol`,spaceport=key==='ports-spaceports',logoLayer=`${source}-entity-logo`;
+ const sprite=aliases[key]||key,id='ctx-approved-'+sprite,layer=`${source}-symbol`,spaceport=key==='ports-spaceports',logoLayer=`${source}-entity-logo`;
  registerApprovedMapIcons().then(()=>{
   if(!m||!mapStyleReady(m)||!m.getSource(source))return;
   const iconAvailable=m.hasImage(id);
