@@ -1327,6 +1327,7 @@ INFRA_LAYER_TAGS = {
     "fuel-stations": ('nwr', '"amenity"="fuel"'),
     # Deferred infrastructure taxonomy retained for future reactivation.
     "ports-airports": ('nwr', '"aeroway"~"^(aerodrome|airfield|heliport|helipad|airstrip)$"'),
+    "ports-spaceports": ('nwr', '"aeroway"="spaceport"'),
     "ports-seaports": ('nwr', '"landuse"="port"'), "ports-border-crossings": ('nwr', '"barrier"="border_control"'),
     "energy-wind": ('nwr', '"generator:source"="wind"'), "energy-solar": ('nwr', '"generator:source"="solar"'),
     "energy-hydro": ('nwr', '"generator:source"="hydro"'), "energy-bioenergy": ('nwr', '"generator:source"~"^(biomass|biogas)$"'),
@@ -1625,6 +1626,8 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
         selectors = f'nwr["industrial"="port"]({bbox_text});nwr["landuse"="port"]({bbox_text});nwr["harbour"~"."]({bbox_text});nwr["seamark:type"="harbour"]({bbox_text});'
     elif layer == "ports-border-crossings":
         selectors = f'nwr["barrier"="border_control"]({bbox_text});nwr["border_control"="yes"]({bbox_text});'
+    elif layer == "ports-spaceports":
+        selectors = f'nwr["aeroway"="spaceport"]({bbox_text});'
     elif layer in {"energy-wind","energy-solar","energy-hydro","energy-bioenergy","energy-geothermal"}:
         source = {"energy-wind":"wind","energy-solar":"solar","energy-hydro":"hydro","energy-bioenergy":"biomass|biogas","energy-geothermal":"geothermal"}[layer]
         selectors = f'nwr["power"~"^(plant|generator)$"]["generator:source"~"^({source})$"]({bbox_text});nwr["power"="plant"]["plant:source"~"^({source})$"]({bbox_text});'
@@ -1645,7 +1648,7 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     elif layer == "energy-storage-facilities":
         selectors = f'nwr["man_made"="storage_tank"]["content"~"."]({bbox_text});nwr["man_made"="storage_tank"]["substance"~"."]({bbox_text});nwr["storage"~"^(oil|gas|LNG|crude_oil|natural_gas)$"]({bbox_text});nwr["industrial"="tank_farm"]["content"~"."]({bbox_text});nwr["industrial"="tank_farm"]["substance"~"."]({bbox_text});'
     elif layer == "comms-data-centres":
-        selectors = f'nwr["telecom"="data_center"]({bbox_text});nwr["building"="data_center"]({bbox_text});nwr["man_made"="data_centre"]({bbox_text});'
+        selectors = f'nwr["telecom"="data_center"]({bbox_text});nwr["building"="data_center"]({bbox_text});nwr["man_made"="data_centre"]({bbox_text});nwr["industrial"="data_centre"]({bbox_text});'
     else:
         selectors = f'{element_type}[{selector}]({bbox_text});'
     query = f"[out:json][timeout:20];({selectors});out body geom;"
@@ -2131,7 +2134,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/infrastructure-import":
                 layer = (qs.get("layer") or [""])[0]
                 allowed = {
-                    "ports-airports", "ports-seaports", "ports-border-crossings",
+                    "ports-airports", "ports-seaports", "ports-border-crossings", "ports-spaceports",
                     "energy-wind", "energy-solar", "energy-hydro", "energy-bioenergy", "energy-geothermal",
                     "energy-oil", "energy-gas", "energy-coal", "energy-nuclear",
                     "energy-pipelines", "energy-refineries", "energy-substations", "energy-lng-terminals", "energy-storage-facilities",
