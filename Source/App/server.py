@@ -865,14 +865,17 @@ def load_aircraft_registration(registration: str) -> dict[str, Any]:
     url = f"https://api.adsb.lol/v2/reg/{registration}"
     try:
         data = fetch_adsb_lol_json(url, timeout=35)
-    except urllib.error.HTTPError as exc:
-        retry_after = exc.headers.get("Retry-After") if exc.headers else None
-        if exc.code == 404:
+    except Exception as exc:
+        message = str(exc)
+        if re.search(r"HTTP 404\\b", message):
             return {"status": "empty", "source": "ADS-B.lol", "source_url": url,
                     "retrieved_at": utc_now(), "count": 0, "items": [],
                     "coverage": f"No live aircraft returned for registration {registration}; this is not a registry validation.",
                     "provider_errors": [], "registration": registration}
-        raise RuntimeError(f"ADS-B.lol registration lookup returned HTTP {exc.code}; Retry-After: {retry_after or 'not supplied'}.")
+        retry_match = re.search(r"Retry-After:\\s*([^; ]+)", message, re.IGNORECASE)
+        if "HTTP 429" in message:
+            raise RuntimeError(f"ADS-B.lol registration lookup was rate-limited; Retry-After: {retry_match.group(1) if retry_match else 'not supplied'}.") from exc
+        raise
     rows = data.get("ac") or data.get("aircraft") or []
     items = _normalize_aircraft(rows, "ADS-B.lol")
     return {"status": "live" if items else "empty", "source": "ADS-B.lol",

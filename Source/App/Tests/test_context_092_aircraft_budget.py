@@ -78,6 +78,14 @@ class AircraftProviderBudgetTests(unittest.TestCase):
         self.assertEqual(result["items"][0]["registration"], "N123AB")
         self.assertIn("not a global aircraft registry", result["coverage"])
 
+    def test_registration_404_is_reported_as_no_live_match(self):
+        _, server = load_server_module(self.data_dir, "registration-404")
+        server.fetch_adsb_lol_json = lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("HTTP 404 from api.adsb.lol"))
+        result = server.load_aircraft_registration("N123AB")
+        self.assertEqual(result["status"], "empty")
+        self.assertEqual(result["items"], [])
+        self.assertIn("not a registry validation", result["coverage"])
+
     def test_invalid_registration_is_rejected_before_provider_request(self):
         _, server = load_server_module(self.data_dir, "invalid-registration")
         called = []
