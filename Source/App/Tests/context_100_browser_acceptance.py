@@ -43,6 +43,10 @@ try:
         console_messages = []
         failed_requests = []
         style_routes = []
+        runtime_exceptions = []
+        cdp = page.context.new_cdp_session(page)
+        cdp.send("Runtime.enable")
+        cdp.on("Runtime.exceptionThrown", lambda event: runtime_exceptions.append(event.get("exceptionDetails", {})))
         page.on("pageerror", lambda e: errors.append({"message": str(e), "stack": getattr(e, "stack", None)}))
         page.on("console", lambda msg: console_messages.append({"type": msg.type, "text": msg.text}))
         page.on("requestfailed", lambda req: failed_requests.append({"url": req.url, "failure": req.failure}))
@@ -69,7 +73,7 @@ try:
         except Exception:
             diagnostic = page.evaluate("""() => { const m=window.__contextMap; const el=document.querySelector('#map-stage'); return {mapExists:!!m,styleLoaded:m?.isStyleLoaded?.()||false,loaded:m?.loaded?.()||false,style:m?.getStyle?.()?.name||null,styleLayers:m?.getStyle?.()?.layers?.length||0,container:el?{width:el.clientWidth,height:el.clientHeight}:null,iconDiagnostics:window.__contextIconDiagnostics||null}; }""")
             early_errors = page.evaluate("window.__contextEarlyErrors || []")
-            print(json.dumps({"map_startup_diagnostics":diagnostic,"page_errors":errors,"early_errors":early_errors,"console":console_messages[-40:],"failed_requests":failed_requests[-40:],"intercepted_styles":style_routes},indent=2))
+            print(json.dumps({"map_startup_diagnostics":diagnostic,"page_errors":errors,"early_errors":early_errors,"runtime_exceptions":runtime_exceptions[-20:],"console":console_messages[-40:],"failed_requests":failed_requests[-40:],"intercepted_styles":style_routes},indent=2))
             Path("artifacts").mkdir(parents=True,exist_ok=True)
             page.screenshot(path="artifacts/context_1_1_map_startup_failure.png",full_page=True)
             raise
