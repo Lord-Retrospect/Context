@@ -11,7 +11,7 @@ from spaceport_data import load_spaceport_entity_logo
 def main():
     results = []
     with tempfile.TemporaryDirectory(prefix="context-spaceport-logo-smoke-") as folder:
-        for qid in ("Q23548", "Q18013"):  # NASA and European Space Agency
+        for qid in ("Q23548", "Q42262"):  # NASA and European Space Agency
             result = load_spaceport_entity_logo(qid, data_dir=Path(folder))
             if result.get("status") not in {"verified", "excluded", "no_verified_logo"}:
                 raise RuntimeError(f"Unexpected live logo resolver status for {qid}: {result.get('status')}")
