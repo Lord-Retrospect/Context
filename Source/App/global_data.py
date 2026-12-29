@@ -335,9 +335,12 @@ def build_preflight(data_dir: Path | None = None, count_fetcher=_fetch_tag_count
         "source": "OpenStreetMap Taginfo API v4",
         "source_freshness": None,
         "tag_count_rows": len({(key, value) for _, key, value in TAG_REGISTER}),
+        "tag_count_rows_returned": 0,
+        "tag_counts_complete": False,
         "tag_counts": {},
         "matched_object_count_lower_bound": None,
         "matched_object_count_upper_bound": None,
+        "matched_object_count_known_tag_sum": None,
         "download_size_bytes": None,
         "download_size_label": "Not yet measurable from Taginfo metadata",
         "temporary_processing_bytes": None,
@@ -365,13 +368,18 @@ def build_preflight(data_dir: Path | None = None, count_fetcher=_fetch_tag_count
         counts = metadata.get("counts") or {}
         result["tag_counts"] = counts
         present = [int(v) for v in counts.values() if int(v) > 0]
+        expected_pairs = len({(key, value) for _, key, value in TAG_REGISTER})
+        result["tag_count_rows_returned"] = len(counts)
+        result["tag_counts_complete"] = len(counts) >= expected_pairs
         if present:
-            # Max count is a conservative lower bound; sum is an upper bound before deduplication.
             result["matched_object_count_lower_bound"] = max(present)
-            result["matched_object_count_upper_bound"] = sum(present)
+            result["matched_object_count_known_tag_sum"] = sum(present)
+            if result["tag_counts_complete"]:
+                # Sum is only an upper bound before deduplication when every requested pair was returned.
+                result["matched_object_count_upper_bound"] = sum(present)
         result["source_freshness"] = metadata.get("data_until")
         result["taginfo_response_bytes"] = metadata.get("response_bytes")
-        result["status"] = "partial" if len(counts) < len(TAG_REGISTER) else "measured"
+        result["status"] = "measured" if result["tag_counts_complete"] else "partial"
     except (OSError, urllib.error.URLError, TimeoutError, ValueError, RuntimeError) as exc:
         result["status"] = "unavailable"
         result["source_error"] = f"{type(exc).__name__}: {str(exc)[:300]}"
