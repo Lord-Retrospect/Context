@@ -215,6 +215,7 @@ def fetch_wikipedia_summary(title: str, requester: Callable[[str], dict[str, Any
         "extract": extract[:1800] if extract else None,
         "url": content_url if isinstance(content_url, str) and content_url.startswith("https://") else None,
         "license": "CC BY-SA 4.0",
+        "attribution": "Wikipedia contributors",
     }
 
 def load_empire_details(
@@ -277,6 +278,7 @@ def load_empire_details(
         "summary_note": "Wikidata or boundary descriptions are general entity descriptions; a dated historical summary may not be available.",
         "summary_source_url": None,
         "summary_source_license": None,
+        "summary_attribution": None,
         "historical_claims_note": "Capital, ruler, government and heraldry are displayed only when the Wikidata statement has date qualifiers matching the selected year.",
         "wikidata_id": qid,
         "emblem_url": None,
@@ -343,6 +345,7 @@ def load_empire_details(
             "summary_note": "Wikipedia lead extract (CC BY-SA 4.0); it is a short overview, not a complete year-specific history." if (wiki_summary or {}).get("extract") else result["summary_note"],
             "summary_source_url": (wiki_summary or {}).get("url"),
             "summary_source_license": (wiki_summary or {}).get("license"),
+            "summary_attribution": (wiki_summary or {}).get("attribution"),
             "emblem_url": emblem_check.get("emblem_url") if emblem_check.get("status") == "verified" else None,
             "emblem_license_eligible": bool(emblem_check.get("license_eligible")),
             "emblem_status": emblem_check.get("status"),
