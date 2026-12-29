@@ -34,6 +34,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
 
+import global_data
+
 APP_DIR = Path(os.environ.get("CONTEXT_APP_DIR", Path(__file__).resolve().parent)).resolve()
 ROOT = APP_DIR  # Static application root; retained for existing path-safety checks.
 DATA_DIR = Path(os.environ.get("CONTEXT_DATA_DIR", APP_DIR / "data")).resolve()
@@ -2101,7 +2103,6 @@ class Handler(BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
         try:
             if path == "/api/global-data/status":
-                import global_data
                 status = global_data.read_preflight()
                 self.send_json({"status": "not_run", "preflight": status, "download_started": False}); return
             if path == "/api/diagnostics/logs":
@@ -2281,11 +2282,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             payload = self.read_json()
             if path == "/api/global-data/preflight":
-                import global_data
                 result = global_data.build_preflight()
                 self.send_json(result, 200 if result.get("status") in ("measured", "partial") else 503); return
             if path == "/api/global-data/start":
-                import global_data
                 result, status = global_data.acquisition_not_included_response()
                 self.send_json(result, status); return
             if path == "/api/diagnostics/client":
