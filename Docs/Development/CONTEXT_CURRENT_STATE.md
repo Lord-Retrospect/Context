@@ -1,3 +1,47 @@
+# Current state — Context 1.2.1 corrective development
+
+**Application:** Context 1.2.1 corrective candidate; not released.  
+**Baseline:** Context 1.2 candidate, `context-1.2-dev`, commit `89d882cbb2e1f318fd9e709b1d8675b981d58540`.  
+**Development branch:** `context-1.2.1-dev`.  
+**Stable release baseline:** Context 1.0, `main`, commit `6e665c8bdd101ac531bac97af608b988169f37f1`.  
+**User acceptance:** Pending.  
+**Large global download:** Not authorised, not included and not started.  
+**Release approval:** Not granted.
+
+## User-reported 1.2 defects and corrective work
+
+The user reported that Empire timeline overlays did not remain visible, infrastructure features disappeared after zoom/pan, ports data was incomplete, aircraft queries showed zero over Florida, NASA EONET failed TLS certificate validation, OpenFreeMap glyph requests returned 404, and OHM static raster terrain requests returned 404.
+
+The 1.2.1 correction branch currently includes:
+- Empire navigation moved to between Statistics and Events.
+- Infrastructure loader rehydrates existing `infra:` IndexedDB tile-cache records and merges them with SQLite local-global-cache results.
+- Infrastructure feature merging no longer discards previously cached records when the viewport changes. MapLibre performs viewport clipping at render time.
+- Cache diagnostics distinguish existing browser tile-cache features from SQLite global-cache record counts and database size.
+- NASA EONET successful responses are persisted to disk. A verified TLS/provider failure serves the last successful payload as stale, clearly marked; with no saved data it reports unavailable. Certificate and hostname verification remain enabled.
+- OpenFreeMap glyph requests are mapped to supported Noto Sans Regular/Bold stacks.
+- Empire timeline status reports the number of rendered date-qualified boundary polygons for the selected year/current view.
+- Empire Terrain Shading uses the same cached Mapzen Terrarium DEM hillshade source as the main map instead of OHM static raster tiles.
+- Aircraft query diagnostics distinguish raw provider results, military/unknown eligible records and commercial/private records intentionally excluded from the general query.
+- A Florida 250 NM ADS-B.lol live smoke test has been added.
+- No full-world dataset is downloaded or bundled. No viewport-based geographic acquisition is enabled.
+
+## Data-coverage limitation
+
+The 1.2.1 corrections restore records already present in the user's browser IndexedDB cache and read any existing records in the SQLite global cache. They do not populate missing global data. The 1.2 global SQLite database was intentionally left empty pending separate download approval. Layers without cached records will remain empty until an explicitly approved acquisition populates them. Cache diagnostics now distinguish these cases.
+
+## Validation status
+
+The first 1.2.1 validation run `52579786144` failed only in three inherited tests that still asserted the 1.2 version string. Those stale assertions were updated to 1.2.1 and a new validation/Windows build pair is running on the latest branch commit. No claim of full validation is made until those runs complete.
+
+## Governing corrective documents
+
+- `Docs/Development/CONTEXT_1.2.1_CORRECTION_REGISTER.md`
+- `Docs/Development/CONTEXT_1.2_VALIDATION_REPORT.md` (previous 1.2 candidate evidence)
+- `Docs/Development/CONTEXT_1.2_IMPLEMENTATION_BRIEF.md`
+- `Docs/Development/CONTEXT_1.2_ACCEPTANCE_CRITERIA.md`
+
+---
+
 # Current state — Context 1.2 development
 
 **Application:** Context 1.2 development candidate; not released.  
