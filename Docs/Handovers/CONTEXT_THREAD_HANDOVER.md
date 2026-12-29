@@ -1,87 +1,81 @@
-# New Thread Handover --- Context 0.5
+# Context 1.1 — development handover
 
-Continue the Context application project. This thread is the authorised
-0.5 implementation thread.
+**Current branch:** `context-1.1-dev`  
+**Stable baseline:** Context 1.0 release `v1.0`, commit `6e665c8bdd101ac531bac97af608b988169f37f1`.  
+**Release status:** Built development/validation candidate. User acceptance pending. No release approval.
 
 ## Read these records first
 
-1.  `CONTEXT_MASTER_DESIGN.md` --- project purpose, architecture,
-    history, decisions and detailed requirements.
-2.  `CONTEXT_CURRENT_STATE.md` --- exact current baseline and open
-    defects.
-3.  `CONTEXT_CHANGELOG.md` --- evidence-limited release chronology.
-4.  `CONTEXT_0.5_IMPLEMENTATION_BRIEF.md` --- authorised work and
-    acceptance requirements.
-5.  `CONTEXT_RELEASE_MANIFEST.txt` --- baseline metadata and validation
-    caveats.
+1. `Docs/Development/CONTEXT_1.1_MANDATE.md` — recovered full 1.1 mandate from the preceding development thread.
+2. `Docs/Development/CONTEXT_1.1_IMPLEMENTATION_STATUS.md` — implemented work, actual validation results and limitations.
+3. `Docs/Development/CONTEXT_1.1_CORRECTION_REGISTER.md` — requirement-by-requirement status.
+4. `Docs/Development/CONTEXT_1.1_ACCEPTANCE_CRITERIA.md` — user acceptance checklist.
+5. `Docs/Development/CONTEXT_1.1_SOURCE_ASSESSMENT.md` — free/open source findings and live provider evidence.
+6. `Docs/Development/CONTEXT_1.1_VALIDATION_PLAN.md` — test evidence and reporting boundaries.
+7. `Docs/Releases/CONTEXT_1.1_CANDIDATE_MANIFEST.txt` — artifact IDs, hashes and workflow runs.
+8. `Docs/Development/CONTEXT_CURRENT_STATE.md` and `CONTEXT_CHANGELOG.md` — current project state and chronology.
 
-## Source archive
+## GitHub source of truth
 
-The current source baseline is the user's existing `Context_0.4.5.zip`,
-also held in Project Library and independently backed up on the user's
-computer. The user intends to upload one ZIP containing all historical
-builds and the latest release. Use that consolidated archive as the
-source recovery package when it becomes available.
+- Repository: `Lord-Retrospect/Context` (public).
+- Work branch: `context-1.1-dev`.
+- Protected baseline: `main`, still at 1.0 commit `6e665c8bdd101ac531bac97af608b988169f37f1`.
+- Source tree: `Source/App`.
+- Latest application-source change in the validated candidate: `6837b84b54cd90271b6279412350d06c099ba7af`.
+- Do not reset, recreate or rebase the development branch. Continue from its current HEAD.
+- Do not merge to `main`, publish a GitHub Release, deploy or designate a final release without explicit user approval.
 
-Do not ask the user to upload each version separately. Do not assume the
-Library's metadata record provides raw source bytes. The Files
-materialisation attempt for the 0.4.5 Library ZIP returned:
-`This Project file does not have an authorized raw-byte materialization path.`
+## Verified candidate artefacts
 
-The recorded 0.4.5 sidecar SHA-256 is:
-`3974c619b5bc30d90cdbe50fc2aa25ea8769ac408615cca6bd0408462263dd15` This
-has not been independently recomputed from archive bytes in this
-conversation. Recompute it once actual bytes are available.
+### Windows desktop installer and package
 
-## Mandatory operating rules
+- Actions run: [52451265184](https://github.com/Lord-Retrospect/Context/actions/runs/52451265184)
+- Artifact ID: `18114414738`, name `Context-1.1-Windows-desktop-94`.
+- Contains the NSIS setup executable, standalone executable, Windows ZIP package, validation report and SHA256SUMS.
+- Installer SHA-256: `d9e36635689b31eea137bce878260ced589c75db5c3d6f787bb2ea09c1722f66`.
+- Executable SHA-256: `b6c57d433256e0ac8d7f3b364c0c755c2444d1efadf9a63218c966721022447d`.
+- Windows ZIP SHA-256: `0c2aead4dce1ec58754fafd64f6a0e2e6444677b0666fbfba99a6107b4dfb837`.
+- All three checksum entries were verified against the downloaded Actions artifact; the inner Windows ZIP passed integrity testing.
 
--   Do not start implementation without actual source bytes.
--   Inspect the source before changing it. Do not rebuild from the prose
-    specification if source is available.
--   Preserve the user's local SQLite data and browser
-    IndexedDB/localStorage.
--   Keep `http://127.0.0.1:8787` and the same Edge profile.
--   Never clear cache or run a full resynchronisation as an upgrade
-    workaround.
--   Preserve accepted functionality and layout.
--   Do not invent data, provider success, tests or checksums.
--   Separate implemented, automated-test, live-provider and
-    user-acceptance status.
--   Use complete single-line PowerShell commands only when giving
-    terminal instructions.
--   User wants one acceptance checklist page at a time. Record each
-    response, then produce a consolidated report and obtain explicit
-    approval before any subsequent build.
--   0.5 scope is already authorised; do not ask the user to re-approve
-    the listed changes.
--   If source inspection exposes a destructive migration or material
-    conflict, stop and explain before proceeding.
+### Source validation ZIP
 
-## First actions
+- Actions run: [52451798507](https://github.com/Lord-Retrospect/Context/actions/runs/52451798507)
+- Artifact ID: `18115229998`, name `Context-1.1-validation-153`.
+- ZIP SHA-256: `5eac2cb36ef32fd2b143a94e8beb4db8c0bf88f3d0e6544a497bee86b4f96526`.
+- 139 files, 6,977,692 bytes; downloaded checksum matched and ZIP integrity passed.
+- Chromium and Edge screenshots are included.
 
-1.  Locate and inspect the consolidated historical ZIP supplied by the
-    user, if attached.
-2.  Inventory archive contents and identify exact 0.4.5 folder/archive.
-3.  Recompute SHA-256 and compare with recorded sidecar.
-4.  Read historical README/build reports/data-source registers.
-5.  Inspect actual source architecture, persistence and cache schema.
-6.  Produce a concise source inspection report and implementation plan
-    before edits.
-7.  Implement only the 0.5 brief.
-8.  Package and report 0.5 with explicit test boundaries.
+Use the artifact links on the corresponding Actions run pages to download. Artifact retention is 30 days from upload; download and keep a local copy before expiry.
 
-## Critical defects to fix
+## What has passed
 
--   `infraMoveTimer is not defined` during map movement/resize.
--   Overpass geographic synchronisation remains too slow/unreliable;
-    valid cache must be reused and only failed/incomplete work retried.
--   Statistics CO₂ per capita and energy-use indicators remain broken;
-    graph selection is not correctly coupled to country/World.
--   Three of four detailed event reports cannot resize.
--   `/api/fx-currencies` returns HTTP 400.
--   Exchange WebSockets report BFCache lifecycle failures.
--   Commodity download progress needs remaining-time estimates wherever
-    measurable.
+- Python syntax and unit/regression suite.
+- JavaScript syntax, Node classification/infrastructure/clustering/desktop/UI assertions.
+- Chromium and Microsoft Edge browser acceptance.
+- Aircraft visible-bounds viewport planner fixtures, including a global viewport.
+- Live OurAirports public-domain CSV check.
+- Earlier live Overpass smoke test: HTTP 200, 266 mapped elements in selected test areas.
+- Tauri/Rust build, PyInstaller sidecar, NSIS installer, desktop shortcut, launch, local health, graceful close, owned server shutdown, saved-port conflict handling, preservation of an unrelated process, uninstall and shortcut removal.
+- Source ZIP and Windows package integrity/checksum verification.
 
-The complete requirements and acceptance conditions are in
-`CONTEXT_0.5_IMPLEMENTATION_BRIEF.md`.
+## Important limitations before user acceptance
+
+- Latest Overpass attempt in run `52451798507` failed because the hosted runner reported `[Errno 101] Network is unreachable`; this was not treated as an empty dataset. Earlier Overpass runs succeeded. OurAirports remained live.
+- OSM returned zero cable, cable-landing and IXP features in the selected sample boxes. Global completeness is not established.
+- No global aircraft registration/tail-number registry is integrated. ADS-B.lol coverage is receiver-dependent and provider-limited; its live retrieval was not tested in the latest run.
+- Browser-to-desktop profile export/import has source-level tests only. It has not been exercised against the user's existing Edge profile or binary IndexedDB cache.
+- Hosted Windows testing does not replace testing on the user's Windows PC.
+- User acceptance is pending.
+
+## User testing handover
+
+1. Download the Windows desktop artifact from Actions run `52451265184`.
+2. Verify the installer or package SHA-256 against the manifest before running it.
+3. Install using the NSIS setup executable. Test first launch, map startup, standard window controls, server lifecycle, restart and uninstall.
+4. Keep the existing browser-launched Context profile and data intact. The desktop profile is separate; use the in-app profile export/import only after reviewing the stated JSON-compatible IndexedDB limitations.
+5. Work through `CONTEXT_1.1_ACCEPTANCE_CRITERIA.md` and record failures with screenshots and exact steps. Do not clear existing cache or force a full resync as a troubleshooting shortcut.
+6. Return findings for correction on `context-1.1-dev`. Keep all fixes focused and rerun GitHub Actions.
+
+## Release authority
+
+This candidate is not user-accepted and not a final release. Do not merge, publish, deploy or mark final without explicit user approval.
