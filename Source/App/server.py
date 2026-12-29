@@ -2499,7 +2499,7 @@ def _sample_layer_for_tags(tags: dict[str, Any]) -> str | None:
         ("telecom", "data_centre"), ("telecom", "data_center"),
     )):
         return "comms-data-centres"
-    renewable = str(tags.get("plant:source") or tags.get("generator:source") or "").lower()
+    renewable = str(tags.get("plant:source") or tags.get("generator:source") or tags.get("resource") or "").lower()
     if renewable in ("solar", "photovoltaic"):
         return "energy-solar"
     if renewable == "wind":
@@ -2510,7 +2510,7 @@ def _sample_layer_for_tags(tags: dict[str, Any]) -> str | None:
         return "energy-bioenergy"
     if renewable in ("geothermal", "geothermic"):
         return "energy-geothermal"
-    nonrenewable = str(tags.get("plant:source") or tags.get("generator:source") or "").lower()
+    nonrenewable = str(tags.get("plant:source") or tags.get("generator:source") or tags.get("resource") or "").lower()
     if nonrenewable in ("oil", "petroleum", "crude_oil"):
         return "energy-oil"
     if nonrenewable in ("gas", "natural_gas"):
