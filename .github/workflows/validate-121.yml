@@ -1,0 +1,258 @@
+name: Context 1.2.1 validation
+
+on:
+  push:
+    branches:
+      - context-1.2.1-dev
+    paths:
+      - "Source/App/**"
+      - "Docs/**"
+      - ".github/workflows/validate-121.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: context-121-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Linux tests, browser acceptance and candidate package
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out development branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install test dependencies
+        run: python -m pip install --upgrade pip pillow playwright
+
+      - name: Install Chromium and system dependencies
+        run: python -m playwright install --with-deps chromium msedge
+
+      - name: Python syntax compilation
+        run: python -m compileall -q Source/App
+
+      - name: JavaScript syntax validation
+        working-directory: Source/App
+        run: |
+          node --check app.js
+          cp app.js /tmp/context-app-module.mjs
+          node --check /tmp/context-app-module.mjs
+          node --check vendor/maplibre-gl.mjs
+          node --check vendor/maplibre-gl-worker.mjs
+          node --check vendor/satellite-js.js
+
+      - name: Python unit and regression tests
+        working-directory: Source/App
+        run: python -m unittest discover -s Tests -p "test_*.py" -v
+
+      - name: Node classification, clustering and source regression tests
+        working-directory: Source/App
+        run: |
+          node Tests/context_086_clustering.mjs
+          node Tests/context_100_regressions.mjs
+          node Tests/context_110_aircraft.mjs
+          node Tests/context_110_infrastructure.mjs
+          node Tests/context_110_desktop.mjs
+          node Tests/context_110_ui.mjs
+          node Tests/context_120_global_data.mjs
+          node Tests/context_120_cluster.mjs
+          node Tests/context_120_empire.mjs
+          node Tests/context_121_resilience.mjs
+          node Tests/terrestrial_event_classification.mjs
+          node Tests/test_satellite_omm.mjs
+
+      - name: Chromium browser acceptance and viewport planner tests
+        working-directory: Source/App
+        env:
+          CONTEXT_SCREENSHOT_DIR: ${{ github.workspace }}/artifacts/screenshots/chromium
+        run: python Tests/context_100_browser_acceptance.py
+
+      - name: Microsoft Edge browser acceptance and viewport planner tests
+        working-directory: Source/App
+        env:
+          CONTEXT_BROWSER_CHANNEL: msedge
+          CONTEXT_SCREENSHOT_DIR: ${{ github.workspace }}/artifacts/screenshots/edge
+        run: python Tests/context_100_browser_acceptance.py
+
+      - name: Live OpenStreetMap infrastructure smoke test
+        id: live_provider
+        continue-on-error: true
+        working-directory: Source/App
+        run: python Tests/infrastructure_live_smoke.py
+      - name: Bounded global sample preflight smoke test (commit-gated)
+        id: global_sample
+        if: contains(github.event.head_commit.message, 'sample preflight smoke')
+        continue-on-error: true
+        working-directory: Source/App
+        run: python Tests/global_sample_live_smoke.py
+
+      - name: Live NASA EONET event API and TLS smoke test
+        id: eonet_live
+        continue-on-error: true
+        working-directory: Source/App
+        run: python Tests/eonet_live_smoke.py
+
+      - name: Live OpenHistoricalMap Empire source smoke test
+        id: empire_live
+        continue-on-error: true
+        working-directory: Source/App
+        run: python Tests/empire_live_smoke.py
+
+      - name: Live Wikidata and Commons spaceport logo smoke test
+        id: spaceport_live
+        continue-on-error: true
+        working-directory: Source/App
+        run: python Tests/spaceport_live_smoke.py
+
+      - name: Live ADS-B.lol aircraft API smoke test
+        id: adsb_live
+        continue-on-error: true
+        working-directory: Source/App
+        run: python Tests/aircraft_live_smoke.py
+
+      - name: Verify and package Context 1.2.1 candidate
+        shell: bash
+        env:
+          OSM_OUTCOME: ${{ steps.live_provider.outcome }}
+          SAMPLE_OUTCOME: ${{ steps.global_sample.outcome }}
+          EMPIRE_OUTCOME: ${{ steps.empire_live.outcome }}
+          SPACEPORT_OUTCOME: ${{ steps.spaceport_live.outcome }}
+          ADSB_OUTCOME: ${{ steps.adsb_live.outcome }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          test "$(tr -d '\r\n' < Source/App/VERSION.txt)" = "1.2.1"
+          test -s Source/App/app.js
+          test -s Source/App/index.html
+          test -s Source/App/server.py
+          test -s Source/App/global_data.py
+          test -s Source/App/empire_data.py
+          test -s Source/App/spaceport_data.py
+          test -s Source/App/Tests/spaceport_live_smoke.py
+          test -s Source/App/Tests/eonet_live_smoke.py
+          test -s Source/App/Tests/context_121_resilience.mjs
+          test -s Source/App/Tests/global_sample_live_smoke.py
+          test -s Source/App/empire_data.py
+          test -s Source/App/assets/context-map-icons.png
+          python - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          root = Path("Source/App/Validation")
+          root.mkdir(parents=True, exist_ok=True)
+          def read(name):
+              path = root / name
+              if not path.exists():
+                  return None
+              try:
+                  return json.loads(path.read_text(encoding="utf-8"))
+              except Exception as exc:
+                  return {"status": "unreadable", "error": str(exc)}
+          empire = read("empire-live-smoke.json")
+          osm = read("infrastructure-live-smoke.json")
+          sample = read("global-sample-live-smoke.json")
+          spaceport = read("spaceport-live-smoke.json")
+          aircraft = read("aircraft-live-smoke.json")
+          def resolved(evidence, fallback):
+              status = (evidence or {}).get("status")
+              return status if status else fallback
+          checks = [
+              {"name": "OpenStreetMap infrastructure / OurAirports", "status": resolved(osm, os.environ.get("OSM_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("OSM_OUTCOME", "unknown"), "evidence": osm},
+              {"name": "Bounded global sample preflight", "status": resolved(sample, os.environ.get("SAMPLE_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("SAMPLE_OUTCOME", "unknown"), "evidence": sample},
+              {"name": "OpenHistoricalMap", "status": (empire or {}).get("status", os.environ.get("EMPIRE_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("EMPIRE_OUTCOME", "unknown"), "evidence": empire},
+              {"name": "Wikidata / Commons spaceport logos", "status": resolved(spaceport, os.environ.get("SPACEPORT_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("SPACEPORT_OUTCOME", "unknown"), "evidence": spaceport},
+              {"name": "ADS-B.lol aircraft", "status": resolved(aircraft, os.environ.get("ADSB_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("ADSB_OUTCOME", "unknown"), "evidence": aircraft},
+          ]
+          report = {
+              "checked_at": datetime.now(timezone.utc).isoformat(),
+              "scope": "Bounded live-provider smoke tests only. No full-world acquisition or user cache access.",
+              "checks": checks,
+          }
+          (root / "live-provider-checks.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+          summary = [
+              "# Live provider results",
+              f"- OSM infrastructure / OurAirports: {checks[0]['status']}.",
+              f"- Bounded global sample preflight: {checks[1]['status']}; successful regions: {(sample or {}).get('successful_regions', 'not measured')}; sample features: {(sample or {}).get('sample_feature_count', 'not measured')}.",
+              f"- OpenHistoricalMap: {checks[2]['status']}; vector-tile, Overpass and terrain details are in empire-live-smoke.json.",
+              f"- Wikidata / Commons spaceport logos: {checks[3]['status']}.",
+              f"- ADS-B.lol aircraft: {checks[4]['status']}.",
+              "- No full-world dataset download was started or included.",
+          ]
+          (root / "live-provider-summary.md").write_text("\n".join(summary) + "\n", encoding="utf-8")
+          PY
+          (cd Source/App && zip -qr "$GITHUB_WORKSPACE/dist/Context-1.2.1-validation.zip" . -x "Tests/*" "__pycache__/*" "*.pyc" "data/*" "logs/*" "desktop/resources/*" "desktop/src-tauri/target/*" "desktop/src-tauri/binaries/*")
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive=Path("dist/Context-1.2.1-validation.zip")
+          with ZipFile(archive) as z:
+              bad=z.testzip()
+              assert bad is None, f"Corrupt ZIP member: {bad}"
+              names=set(z.namelist())
+              required={"app.js","index.html","server.py","global_data.py","empire_data.py","spaceport_data.py","VERSION.txt","assets/context-map-icons.png","START.bat"}
+              missing=required-names
+              assert not missing, f"Missing package files: {sorted(missing)}"
+              assert all(not n.startswith("/") and ".." not in Path(n).parts for n in names), "Unsafe archive path"
+              assert len(names)>50, f"Unexpectedly small package: {len(names)} files"
+              print(f"ZIP integrity passed: {len(names)} files, {archive.stat().st_size} bytes")
+          PY
+          sha256sum dist/Context-1.2.1-validation.zip | tee dist/Context-1.2.1-validation.zip.sha256
+          ZIP_SHA=$(cut -d ' ' -f1 dist/Context-1.2.1-validation.zip.sha256)
+          {
+            echo "# Context 1.2.1 validation candidate"
+            echo
+            echo "- Source branch: ${GITHUB_REF_NAME}"
+            echo "- Source commit: ${GITHUB_SHA}"
+            echo "- Actions run: ${GITHUB_RUN_ID}"
+            echo "- ZIP SHA-256: ${ZIP_SHA}"
+            echo "- Linux unit, syntax, Node and browser checks: passed (this step runs only after their success)."
+            cat Source/App/Validation/live-provider-summary.md
+            echo "- Workflow step outcomes: OSM=${{ steps.live_provider.outcome }}, sample=${{ steps.global_sample.outcome }}, OHM=${{ steps.empire_live.outcome }}, spaceport=${{ steps.spaceport_live.outcome }}, ADS-B.lol=${{ steps.adsb_live.outcome }}."
+            echo "- Bulk global-data acquisition: not included; no large download was started or packaged."
+            echo "- User acceptance: pending."
+            echo "- Release approval: not granted; this is a development validation candidate."
+            echo
+            echo "The live provider smoke test is an availability snapshot, not a guarantee of ongoing service or complete geographic coverage."
+          } > dist/CONTEXT_1.2.1_VALIDATION_REPORT.md
+
+      - name: Summarise live provider checks
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Live provider checks"
+            if [[ -f Source/App/Validation/live-provider-summary.md ]]; then
+              cat Source/App/Validation/live-provider-summary.md
+            else
+              echo "Provider evidence summary was not generated."
+            fi
+            echo ""
+            echo "Raw workflow outcomes: OSM=${{ steps.live_provider.outcome }}, sample=${{ steps.global_sample.outcome }}, OHM=${{ steps.empire_live.outcome }}, EONET=${{ steps.eonet_live.outcome }}, spaceport=${{ steps.spaceport_live.outcome }}, ADS-B.lol=${{ steps.adsb_live.outcome }}."
+            echo "Provider smoke checks are supplementary; partial, skipped, failed or continued-on-error checks are not full passes."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload validation candidate and screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: Context-1.2.1-validation-${{ github.run_number }}
+          path: |
+            dist/Context-1.2.1-validation.zip
+            dist/Context-1.2.1-validation.zip.sha256
+            dist/CONTEXT_1.2.1_VALIDATION_REPORT.md
+            artifacts/screenshots/
+          if-no-files-found: error
+          retention-days: 30
