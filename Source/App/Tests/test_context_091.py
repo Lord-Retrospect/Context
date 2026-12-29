@@ -106,6 +106,8 @@ class Context110Acceptance(unittest.TestCase):
   self.assertIn('if path == "/api/aircraft/registration":',self.server)
   self.assertIn("/api/aircraft/registration?registration=",self.js)
   self.assertNotIn("includeCivil:true",self.js)
+  self.assertIn("discarded_civilian_count",self.js)
+  self.assertIn("do not disk-cache raw civilian observations",self.server)
  def test_1111_diagnostics_splash_and_chart_axis(self):
   self.assertIn('id="data-diagnostics-panel"',self.html)
   self.assertIn('id="toggle-data-diagnostics"',self.html)

@@ -2169,8 +2169,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(cached("rss-" + re.sub(r"[^a-zA-Z0-9_-]", "", q.lower())[:60] + "-" + window, 900, lambda: load_publisher_rss(q, window))); return
             if path == "/api/aircraft":
                 lat = float((qs.get("lat") or ["0"])[0]); lon = float((qs.get("lon") or ["0"])[0]); radius = int((qs.get("radius") or ["100"])[0])
-                key = f"aircraft-{round(lat,1)}-{round(lon,1)}-{radius}"
-                self.send_json(cached(key, 30, lambda: load_aircraft(lat, lon, radius))); return
+                # The client filters to military/unknown before persistence; do not disk-cache raw civilian observations here.
+                self.send_json(load_aircraft(lat, lon, radius)); return
             if path == "/api/aircraft/registration":
                 registration = (qs.get("registration") or [""])[0].strip().upper()
                 if not re.fullmatch(r"[A-Z0-9-]{2,12}", registration):

@@ -2086,8 +2086,12 @@ async function loadAircraft(options={}){
   let cachedCount=0;
   for(const row of cacheRows){
    const record=row.cached,payload=record?.value?.payload;
-   if(payload&&now-Number(record.savedAt||0)<cacheTtl){queryResults.push(payload);cachedCount++;}
-   else pending.push(row.point);
+   if(payload&&now-Number(record.savedAt||0)<cacheTtl){
+    const rawItems=Array.isArray(payload.items)?payload.items:[],allowedItems=rawItems.filter(item=>{const kind=classifyAircraft(item);return kind==='aircraftUnknown'||kind.startsWith('aircraftMilitary');});
+    const safePayload={...payload,items:allowedItems,count:allowedItems.length,provider_count:Number(payload.provider_count)||rawItems.length,discarded_civilian_count:Math.max(0,rawItems.length-allowedItems.length)};
+    if(allowedItems.length!==rawItems.length)await cachePut('aircraft:'+row.point.key,{payload:safePayload,source:payload.source||'ADS-B community networks',radius_nm:radius});
+    queryResults.push(safePayload);cachedCount++;
+   }else pending.push(row.point);
   }
   let budget=readAircraftRequestBudget(now);
   const remaining=budget.remaining;
@@ -2102,8 +2106,10 @@ async function loadAircraft(options={}){
   for(let offset=0;offset<selected.length;offset+=4){
    const batch=await Promise.allSettled(selected.slice(offset,offset+4).map(async point=>{
     const result=await getJSON('/api/aircraft?lat='+encodeURIComponent(point.lat)+'&lon='+encodeURIComponent(point.lon)+'&radius='+radius);
-    await cachePut('aircraft:'+point.key,{payload:result,source:result.source||'ADS-B community networks',radius_nm:radius});
-    return result;
+    const rawItems=Array.isArray(result.items)?result.items:[],allowedItems=rawItems.filter(item=>{const kind=classifyAircraft(item);return kind==='aircraftUnknown'||kind.startsWith('aircraftMilitary');});
+    const safeResult={...result,items:allowedItems,count:allowedItems.length,provider_count:rawItems.length,discarded_civilian_count:Math.max(0,rawItems.length-allowedItems.length)};
+    await cachePut('aircraft:'+point.key,{payload:safeResult,source:result.source||'ADS-B community networks',radius_nm:radius});
+    return safeResult;
    }));
    for(let i=0;i<batch.length;i++){
     const result=batch[i];queriedCount++;
