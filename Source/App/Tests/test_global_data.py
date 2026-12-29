@@ -26,7 +26,9 @@ class GlobalDataPreflightTests(unittest.TestCase):
             result = build_preflight(Path(folder), count_fetcher=fake_counts)
             self.assertEqual(result["status"], "partial")
             self.assertEqual(result["matched_object_count_lower_bound"], 120)
-            self.assertEqual(result["matched_object_count_upper_bound"], 124)
+            self.assertIsNone(result["matched_object_count_upper_bound"])
+            self.assertEqual(result["matched_object_count_known_tag_sum"], 124)
+            self.assertFalse(result["tag_counts_complete"])
             self.assertIsNone(result["download_size_bytes"])
             self.assertIsNone(result["final_database_bytes"])
             self.assertGreater(result["available_disk_bytes"], 0)
@@ -87,6 +89,8 @@ class GlobalDataPreflightTests(unittest.TestCase):
     def test_tag_register_has_spaceport_and_approved_core_categories(self):
         tags = {(key, value) for _, key, value in TAG_REGISTER}
         self.assertIn(("aeroway", "spaceport"), tags)
+        self.assertIn(("disused:aeroway", "spaceport"), tags)
+        self.assertIn(("construction:aeroway", "spaceport"), tags)
         self.assertIn(("industrial", "data_centre"), tags)
         self.assertIn(("barrier", "border_control"), tags)
 
