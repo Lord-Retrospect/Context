@@ -362,6 +362,7 @@ def load_empire_details(
             ),
         })
     result["references"] = [url for url in (result.get("ohm_url"), result.get("wikidata_url"), result.get("wikipedia_url"), result.get("source_reference_url"), result.get("emblem_commons_url"), result.get("emblem_license_url"), result.get("summary_source_url")) if isinstance(url, str) and url.startswith("https://")]
+    result["cache_schema_version"] = CACHE_SCHEMA_VERSION
     stored = dict(result)
     stored["_cached_at"] = time.time()
     _atomic_json(cache_path, stored)
