@@ -32,8 +32,10 @@ Ports/Space is the spaceport layer. It must identify spaceports themselves, not 
 Submarine cable routes, cable landing stations, Internet Exchange Points, telecom towers/mobile infrastructure and power transmission lines are excluded. Data Centres is standalone; there is no Comms Infrastructure parent group.
 
 ## Infrastructure sources and geometry
+- Basemap styles use the public OpenFreeMap vector-tile service with OpenMapTiles/OpenStreetMap attribution; no API key is configured.
 - OpenStreetMap features are subject to ODbL attribution/share-alike obligations and public Overpass instance policies.
 - OurAirports airport/airfield CSV data is public domain.
+- Historical boundaries use OpenHistoricalMap vector tiles (Public Domain unless otherwise noted); its terrain overlay is modern reference data, not historical terrain.
 - Tag coverage includes nodes, closed ways and relation geometries; the implementation now converts closed ways and multipolygon relations into polygon geometry.
 - OSM source coverage is uneven. Missing features do not prove that an asset does not exist.
 - Source tags, ownership/operator fields, lifecycle states and feature provenance are retained where present.
