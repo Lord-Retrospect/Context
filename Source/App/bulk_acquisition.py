@@ -206,10 +206,10 @@ def _feature_from_object(obj: Any, factory: Any) -> tuple[str, dict[str, Any], s
             osm_id = int(obj.orig_id())
         else:
             return None
-    except Exception:
-        return None
+    except Exception as exc:
+        raise RuntimeError(f"Unable to assemble geometry for tagged OSM {getattr(obj, 'id', 'unknown')}: {type(exc).__name__}: {str(exc)[:160]}") from exc
     if not isinstance(geometry, dict) or not geometry.get("coordinates"):
-        return None
+        raise RuntimeError(f"Tagged OSM object {getattr(obj, 'id', 'unknown')} produced no usable geometry.")
     properties = {
         "osm_type": osm_type,
         "osm_id": osm_id,
