@@ -2516,7 +2516,8 @@ def _sample_layer_for_tags(tags: dict[str, Any]) -> str | None:
         return "energy-coal"
     if nonrenewable == "nuclear":
         return "energy-nuclear"
-    if has("man_made", "pipeline") or str(tags.get("substance", "")).lower() in ("gas", "natural_gas", "oil", "crude_oil", "petroleum"):
+    pipeline_substance = str(tags.get("substance") or tags.get("content") or "").lower()
+    if has("man_made", "pipeline") and pipeline_substance in ("gas", "natural_gas", "oil", "crude_oil", "petroleum", "fuel", "diesel", "petrol", "kerosene", "aviation_fuel", "hydrogen"):
         return "energy-pipelines"
     if has("industrial", "refinery") or (has("man_made", "works") and str(tags.get("product", "")).lower() in ("petroleum", "oil")):
         return "energy-refineries"
@@ -2524,7 +2525,9 @@ def _sample_layer_for_tags(tags: dict[str, Any]) -> str | None:
         return "energy-substations"
     if has("industrial", "lng_terminal") or str(tags.get("content", "")).lower() in ("lng", "liquefied natural gas"):
         return "energy-lng-terminals"
-    if has("man_made", "storage_tank") or has("building", "storage_tank") or has("industrial", "tank_farm") or has("industrial", "storage"):
+    storage_content = str(tags.get("content") or tags.get("substance") or "").lower()
+    energy_storage_contents = ("lng", "liquefied natural gas", "gas", "natural gas", "oil", "crude oil", "petroleum", "fuel", "diesel", "petrol", "kerosene", "aviation fuel", "hydrogen")
+    if has("industrial", "tank_farm") or has("industrial", "storage") or ((has("man_made", "storage_tank") or has("building", "storage_tank")) and storage_content in energy_storage_contents):
         return "energy-storage-facilities"
     if str(tags.get("aeroway", "")).lower() in ("aerodrome", "airfield", "heliport", "helipad", "airstrip"):
         return "ports-airports"
@@ -2640,8 +2643,8 @@ def attach_global_sample_estimate(preflight: dict[str, Any], sample: dict[str, A
     preflight["required_free_disk_bytes"] = None
     preflight["required_free_disk_low_bytes"] = None
     preflight["required_free_disk_high_bytes"] = None
-    count_low = preflight.get("matched_object_count_lower_bound")
-    count_high = preflight.get("matched_object_count_upper_bound")
+    count_low = preflight.get("tag_count_high_overlap_scenario")
+    count_high = preflight.get("tag_count_no_overlap_scenario")
     json_min = sample.get("json_bytes_per_feature_min")
     json_max = sample.get("json_bytes_per_feature_max")
     db_min = sample.get("sqlite_bytes_per_feature_min")
@@ -2667,8 +2670,9 @@ def attach_global_sample_estimate(preflight: dict[str, Any], sample: dict[str, A
             "required_free_disk_low_bytes": processing_low,
             "required_free_disk_high_bytes": processing_high,
             "estimate_confidence": "low",
-            "estimate_method": "Taginfo count bounds multiplied by measured per-feature Overpass JSON and SQLite/RTree sample ranges.",
-            "size_estimate_note": "LOW CONFIDENCE: extrapolated from four small regional samples. Tag counts may overlap or be incomplete. Payload is uncompressed Overpass JSON, not the future compressed global extract. SQLite/RTree size is sample-derived. No global download was started.",
+            "estimate_method": "High-overlap and no-overlap Taginfo count scenarios multiplied by measured per-feature Overpass JSON and SQLite/RTree sample ranges.",
+            "tag_count_scenario_note": "High-overlap scenario assumes all matching tags refer to the same records as far as possible (largest single-tag count); no-overlap scenario assumes none of the returned tag counts overlap (sum). These are scenarios, not mathematical bounds or unique-feature counts.",
+            "size_estimate_note": "LOW CONFIDENCE SCENARIO RANGE: extrapolated from four small regional samples. Tag counts overlap and may be incomplete; some tags are broader than Context's final feature selectors. The high-overlap and no-overlap scenarios are not guaranteed bounds. Payload is uncompressed Overpass JSON, not the future compressed global extract. SQLite/RTree size is sample-derived. No global download was started.",
         })
         available = preflight.get("available_disk_bytes")
         if available is not None:
