@@ -174,7 +174,7 @@ def load_empire_details(
     feature_license = str(tags.get("license") or "").strip()
     license_lower = feature_license.lower()
     license_eligible = not feature_license or (
-        not re.search(r"non.?commercial|\\bNC\\b|proprietary|all rights reserved", feature_license, re.I)
+        not re.search(r"non.?commercial|\bNC\b|proprietary|all rights reserved", feature_license, re.I)
         and bool(re.search(r"cc0|public domain|cc[- ]?by|odbl", license_lower, re.I))
     )
     result: dict[str, Any] = {
