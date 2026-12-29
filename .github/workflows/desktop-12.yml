@@ -191,7 +191,7 @@ jobs:
           $webviewDir = Join-Path $env:LOCALAPPDATA "com.context.osint/webview"
           if (!(Test-Path (Join-Path $dataDir "context-upgrade-sentinel.txt"))) { throw "Application data was not preserved by the in-place upgrade." }
           if (!(Test-Path (Join-Path $webviewDir "context-upgrade-sentinel.txt"))) { throw "WebView2 profile was not preserved by the in-place upgrade." }
-          python -c "import sqlite3,sys; db=sqlite3.connect(sys.argv[1]); row=db.execute('SELECT marker FROM context_upgrade_marker WHERE marker=?', ('context-1.1-upgrade-test',)).fetchone(); db.close(); assert row, 'SQLite marker missing after upgrade'" (Join-Path $dataDir "context.sqlite3")
+          python -c "import sqlite3,sys; db=sqlite3.connect(sys.argv[1]); row=db.execute('SELECT marker FROM context_upgrade_marker WHERE marker=?', ('context-1.1.1-upgrade-test',)).fetchone(); db.close(); assert row, 'SQLite marker missing after upgrade'" (Join-Path $dataDir "context.sqlite3")
           $shortcut = Join-Path $env:USERPROFILE "Desktop/Context.lnk"
           if (!(Test-Path $shortcut)) { throw "Version-independent Context desktop shortcut was not created by the installer." }
           foreach ($oldName in @("Context 1.1.lnk","Context 1.1.1.lnk","Context 1.2.lnk")) {
@@ -201,9 +201,11 @@ jobs:
           $shortcutTarget = $shell.CreateShortcut($shortcut).TargetPath
           if (!(Test-Path $shortcutTarget)) { throw "Context 1.2 desktop shortcut target does not exist: $shortcutTarget" }
           $baselineExePath = (Get-Content (Join-Path $dataDir "context-upgrade-exe.txt") -Raw).Trim()
-          if ([IO.Path]::GetFullPath($shortcutTarget) -ne [IO.Path]::GetFullPath($baselineExePath)) { throw "The in-place upgrade changed the executable installation path: baseline=$baselineExePath candidate=$shortcutTarget" }
+          $expectedExePath = Join-Path $env:LOCALAPPDATA "Context/Context.exe"
+          if ([IO.Path]::GetFullPath($shortcutTarget) -ne [IO.Path]::GetFullPath($expectedExePath)) { throw "The version-independent Context shortcut does not target the current Context installation: expected=$expectedExePath candidate=$shortcutTarget" }
+          if (!(Test-Path $baselineExePath)) { Write-Output "The legacy versioned installation directory was replaced by the current version-independent Context directory." }
           $exe = Get-Item $shortcutTarget
-          Write-Output "Upgrade reused the original executable path: $($exe.FullName)"
+          Write-Output "Upgrade installed the current Context executable and updated the version-independent shortcut: $($exe.FullName)"
           $env:CONTEXT_NO_DIALOG = "1"
           $process = Start-Process -FilePath $exe.FullName -PassThru
           $log = $null
