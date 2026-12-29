@@ -2619,6 +2619,11 @@ def run_global_data_sample_preflight() -> dict[str, Any]:
                 before_bytes = db_path.stat().st_size if db_path.exists() else 0
                 for layer, features in grouped.items():
                     global_data.upsert_global_features(layer, {"type": "FeatureCollection", "features": features}, data_dir=sample_dir)
+                # SQLite uses WAL mode; checkpoint committed sample records before
+                # measuring the main database file, otherwise the measured delta can
+                # incorrectly be zero while all growth remains in the temporary WAL.
+                with sqlite3.connect(db_path) as sample_db:
+                    sample_db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
                 cache_status = global_data.global_cache_status(sample_dir)
                 after_bytes = db_path.stat().st_size if db_path.exists() else 0
                 db_delta = max(0, after_bytes - before_bytes)
