@@ -335,7 +335,7 @@ fn main() {
                 "main",
                 WebviewUrl::External(local_url),
             )
-            .title("Context 1.2")
+            .title("Context")
             .inner_size(1440.0, 900.0)
             .min_inner_size(1024.0, 700.0)
             .resizable(true)
