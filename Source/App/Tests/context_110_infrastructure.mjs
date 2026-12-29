@@ -9,15 +9,17 @@ assert.ok(app.includes("const MVP_INFRASTRUCTURE_ENABLED=true"));
 assert.ok(app.indexOf("const INFRA_KEYS=")<app.indexOf("const state = {"),"Infrastructure keys must be initialised before saved layer state references them.");
 assert.ok(app.includes("Object.fromEntries([...INFRA_KEYS].map("),"Infrastructure keys are a Set and must be expanded before mapping saved layer values.");
 const energy=app.indexOf("{title:'Energy Infrastructure'");
-const comms=app.indexOf("{title:'Communications Infrastructure'");
-const transport=app.indexOf("{title:'Transport Infrastructure'");
-assert.ok(energy>=0&&comms>energy&&transport>comms,"Layer order must be Energy, Comms, Transport.");
+const comms=app.indexOf("{title:'Comms Infrastructure'");
+const transport=app.indexOf("{title:'Ports'");
+assert.ok(energy>=0&&comms>energy&&transport>comms,"Layer order must be Energy, Comms, Ports.");
+assert.ok(app.includes("{title:'Air',keys:['ports-airports']}")&&app.includes("{title:'Sea',keys:['ports-seaports']}")&&app.includes("{title:'Land',keys:['ports-border-crossings']}"),"Ports must contain Air, Sea and Land groups.");
+assert.ok(!app.includes("comms-telecom-towers")&&!app.includes("comms-submarine-cables")&&!app.includes("comms-cable-landing-stations")&&!app.includes("comms-internet-exchanges"),"Removed communications layers must not remain in app source.");
 for(const key of [
  "ports-airports","ports-seaports","ports-border-crossings",
  "energy-wind","energy-solar","energy-hydro","energy-bioenergy","energy-geothermal",
  "energy-oil","energy-gas","energy-coal","energy-nuclear",
  "energy-pipelines","energy-refineries","energy-substations","energy-lng-terminals","energy-storage-facilities",
- "comms-data-centres","comms-internet-exchanges","comms-telecom-towers","comms-submarine-cables","comms-cable-landing-stations"
+ "comms-data-centres"
 ]){
  assert.ok(app.includes("'"+key+"'")||server.includes('"'+key+'"'),"Missing infrastructure layer "+key);
 }
@@ -28,9 +30,9 @@ assert.ok(!server.toLowerCase().includes("adsb.fi"),"Non-commercial ADS-B.fi mus
 assert.ok(server.includes('nwr["barrier"="border_control"]'),"Land border crossings must use explicit border-control tags.");
 assert.ok(server.includes('aerodrome|airfield|heliport|helipad|airstrip'),"Airport query must include airfields and airstrips.");
 assert.ok(server.includes('way["man_made"="pipeline"]["substance"~"^(gas|natural_gas|oil|crude_oil|petroleum)$"]'),"Pipelines must include explicitly tagged oil and gas routes.");
-assert.ok(server.includes('way["communication"="line"]["submarine"="yes"]'),"Submarine cable acquisition must use actual mapped line geometry.");
+assert.ok(!server.includes('"comms-submarine-cables"'),"Submarine cable routes must not be acquired.");
 assert.ok(server.includes('out body geom'),"Infrastructure routes must retain provider geometry.");
-assert.ok(app.includes("if(key==='comms-submarine-cables')return '#9b70d6';"),"Submarine cables must render purple.");
+assert.ok(!app.includes("comms-submarine-cables"),"Removed communications layers must not remain in the map UI.");
 assert.ok(app.includes("'#36bd73'")&&app.includes("'#ed9b42'")&&app.includes("'#a7aa9e'"),"Pipeline colours must distinguish active, inactive/construction and unknown status.");
 for(const field of ["Consortium","Construction company","Linked facilities (source-provided)","Connection evidence","Diameter","Pressure","Direction","Fibre pairs","Repairs","Outages","Stored resource type"]){
  assert.ok(app.includes(field),"Infrastructure popup missing field: "+field);
@@ -40,5 +42,5 @@ assert.ok(app.includes("['Licence',props.licence]"),"Licence metadata must be di
 assert.ok(!server.toLowerCase().includes("peeringdb"),"PeeringDB is excluded because its use policy is not suitable.");
 assert.ok(!server.includes('"power-lines"')&&!app.includes("'power-lines'"),"Transmission lines must not be acquired or exposed as an infrastructure layer.");
 assert.ok(!server.includes("straightLine")&&!server.includes("straight_line"),"No synthetic straight-line infrastructure geometry may be generated.");
-assert.ok(html.includes("CONTEXT 1.1"),"Visible app identity must be Context 1.1.");
+assert.ok(html.includes("CONTEXT 1.1.1"),"Visible app identity must be Context 1.1.1.");
 console.log(JSON.stringify({status:"passed",checks:24,coverage:"static source and taxonomy assertions"}));
