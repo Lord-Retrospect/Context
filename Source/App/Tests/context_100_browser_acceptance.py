@@ -255,9 +255,21 @@ try:
           input.checked = true;
           input.dispatchEvent(new Event('change', {bubbles: true}));
         }""")
-        page.wait_for_function("""() => window.__contextMap &&
-          window.__contextMap.getSource('infra-ports-airports') &&
-          window.__contextMap.querySourceFeatures('infra-ports-airports').some(f => Number(f.properties.osm_id) === 900001)""", timeout=15000)
+        page.wait_for_function("window.__contextMapDebug && window.__contextMapDebug().layerEnabled['ports-airports'] === true", timeout=5000)
+        try:
+            page.wait_for_function("""() => window.__contextMap &&
+              window.__contextMap.getSource('infra-ports-airports') &&
+              window.__contextMap.querySourceFeatures('infra-ports-airports').some(f => Number(f.properties.osm_id) === 900001)""", timeout=15000)
+        except Exception:
+            debug = page.evaluate("""() => { const d=window.__contextMapDebug?.()||{}; return {
+              loaded:d.loaded, styleLoaded:d.styleLoaded, styleDefinitionReady:d.styleDefinitionReady,
+              layerEnabled:d.layerEnabled?.['ports-airports'], infrastructureCounts:d.infrastructureCounts,
+              infrastructureSources:d.infrastructureSources, browserCacheRows:d.browserCacheRows,
+              cacheDetail:document.querySelector('#cache-detail')?.textContent,
+              syncStatus:document.querySelector('#cache-sync-status')?.textContent
+            }; }""")
+            print("IndexedDB cache restoration diagnostics:", json.dumps(debug))
+            raise
         page.evaluate("window.__contextMap.jumpTo({center:[180,0],zoom:6})")
         page.wait_for_timeout(700)
         page.evaluate("window.__contextMap.jumpTo({center:[25,5],zoom:4})")
