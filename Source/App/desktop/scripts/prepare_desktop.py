@@ -37,6 +37,7 @@ def copy_application_resources() -> None:
         RESOURCE_APP / "app.js",
         RESOURCE_APP / "server.py",
         RESOURCE_APP / "global_data.py",
+        RESOURCE_APP / "bulk_acquisition.py",
         RESOURCE_APP / "empire_data.py",
         RESOURCE_APP / "spaceport_data.py",
         RESOURCE_APP / "VERSION.txt",
