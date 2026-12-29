@@ -50,5 +50,5 @@ assert.ok(desktopWorkflow.includes("52479407086")&&desktopWorkflow.includes("181
 assert.ok(desktopWorkflow.includes("context-upgrade-exe.txt")&&desktopWorkflow.includes("expectedExePath")&&desktopWorkflow.includes("version-independent Context shortcut"),"Windows upgrade test must verify the current version-independent executable path and shortcut target.");
 assert.ok(rust.includes('"version": \\"1.2\\"')||rust.includes('1.2'),"Desktop server health check must require Context 1.2.");
 assert.ok(rust.includes('.title("Context")')&&!rust.includes('.title("Context 1.2")'),"The installed application window title must be Context without a version suffix.");
-assert.ok(rust.includes("close_app.exit(0)"),"Closing the main window must exit the desktop runtime after owned-server shutdown.");
+assert.ok(rust.includes("app_handle.exit(0)")&&rust.includes("api.prevent_close()")&&rust.includes("thread::spawn(move ||"),"Closing the main window must exit the desktop runtime after owned-server shutdown.");
 console.log(JSON.stringify({status:"passed",checks:31,coverage:"desktop packaging, profile/data preservation and process lifecycle source assertions"}));
