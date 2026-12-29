@@ -95,6 +95,12 @@ jobs:
         working-directory: Source/App
         run: python Tests/bulk_acquisition_live_smoke.py
 
+      - name: Live Empire timeline overlay browser test
+        id: empire_browser
+        continue-on-error: true
+        working-directory: Source/App
+        run: python Tests/empire_overlay_browser_smoke.py
+
       - name: Live OpenStreetMap infrastructure smoke test
         id: live_provider
         continue-on-error: true
@@ -146,6 +152,7 @@ jobs:
           SPACEPORT_OUTCOME: ${{ steps.spaceport_live.outcome }}
           ADSB_OUTCOME: ${{ steps.adsb_live.outcome }}
           BULK_CATALOGUE_OUTCOME: ${{ steps.bulk_catalogue.outcome }}
+          EMPIRE_BROWSER_OUTCOME: ${{ steps.empire_browser.outcome }}
         run: |
           set -euo pipefail
           mkdir -p dist
@@ -157,6 +164,7 @@ jobs:
           test -s Source/App/bulk_acquisition.py
           test -s Source/App/Tests/test_bulk_acquisition.py
           test -s Source/App/Tests/bulk_acquisition_live_smoke.py
+          test -s Source/App/Tests/empire_overlay_browser_smoke.py
           test -s Source/App/empire_data.py
           test -s Source/App/spaceport_data.py
           test -s Source/App/Tests/spaceport_live_smoke.py
@@ -184,6 +192,7 @@ jobs:
           osm = read("infrastructure-live-smoke.json")
           sample = read("global-sample-live-smoke.json")
           bulk_catalogue = read("bulk-acquisition-live-smoke.json")
+          empire_browser = read("empire-overlay-browser-smoke.json")
           spaceport = read("spaceport-live-smoke.json")
           aircraft = read("aircraft-live-smoke.json")
           def resolved(evidence, fallback):
@@ -196,6 +205,7 @@ jobs:
               {"name": "Wikidata / Commons spaceport logos", "status": resolved(spaceport, os.environ.get("SPACEPORT_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("SPACEPORT_OUTCOME", "unknown"), "evidence": spaceport},
               {"name": "ADS-B.lol aircraft", "status": resolved(aircraft, os.environ.get("ADSB_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("ADSB_OUTCOME", "unknown"), "evidence": aircraft},
               {"name": "Geofabrik catalogue / extract sizes", "status": resolved(bulk_catalogue, os.environ.get("BULK_CATALOGUE_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("BULK_CATALOGUE_OUTCOME", "unknown"), "evidence": bulk_catalogue},
+              {"name": "Empire overlay browser rendering", "status": resolved(empire_browser, os.environ.get("EMPIRE_BROWSER_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("EMPIRE_BROWSER_OUTCOME", "unknown"), "evidence": empire_browser},
           ]
           report = {
               "checked_at": datetime.now(timezone.utc).isoformat(),
@@ -211,6 +221,7 @@ jobs:
               f"- Wikidata / Commons spaceport logos: {checks[3]['status']}.",
               f"- ADS-B.lol aircraft: {checks[4]['status']}.",
               f"- Geofabrik catalogue: {checks[5]['status']}; measured payload: {(bulk_catalogue or {}).get('total_download_bytes', 'not measured')}.",
+              f"- Empire overlay browser rendering: {checks[6]['status']}; initial visible features: {(empire_browser or {}).get('initial_render', {}).get('count', 'not measured')}; after timeline scrub: {(empire_browser or {}).get('after_timeline_scrub', {}).get('count', 'not measured')}.",
               "- No full-world dataset download was started or included.",
           ]
           (root / "live-provider-summary.md").write_text("\n".join(summary) + "\n", encoding="utf-8")
@@ -263,7 +274,7 @@ jobs:
               echo "Provider evidence summary was not generated."
             fi
             echo ""
-            echo "Raw workflow outcomes: OSM=${{ steps.live_provider.outcome }}, sample=${{ steps.global_sample.outcome }}, OHM=${{ steps.empire_live.outcome }}, EONET=${{ steps.eonet_live.outcome }}, fonts=${{ steps.font_live.outcome }}, spaceport=${{ steps.spaceport_live.outcome }}, ADS-B.lol=${{ steps.adsb_live.outcome }}."
+            echo "Raw workflow outcomes: OSM=${{ steps.live_provider.outcome }}, sample=${{ steps.global_sample.outcome }}, OHM=${{ steps.empire_live.outcome }}, Empire browser=${{ steps.empire_browser.outcome }}, Geofabrik=${{ steps.bulk_catalogue.outcome }}, EONET=${{ steps.eonet_live.outcome }}, fonts=${{ steps.font_live.outcome }}, spaceport=${{ steps.spaceport_live.outcome }}, ADS-B.lol=${{ steps.adsb_live.outcome }}."
             echo "Provider smoke checks are supplementary; partial, skipped, failed or continued-on-error checks are not full passes."
           } >> "$GITHUB_STEP_SUMMARY"
 
