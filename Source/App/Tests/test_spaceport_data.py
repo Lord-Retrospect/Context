@@ -42,7 +42,7 @@ class SpaceportLogoTests(unittest.TestCase):
                     "LicenseUrl": {"value": "<a href='https://creativecommons.org/licenses/by-sa/4.0/'>CC BY-SA</a>"},
                     "Artist": {"value": "<a href='/wiki/User:Artist'>Example Artist</a>"},
                 },
-            }]}}}
+            }]}}}}
         result = _entity_logo("Q123", requester=requester)
         self.assertEqual(result["status"], "verified")
         self.assertEqual(result["entity_name"], "Example Space Agency")
@@ -65,7 +65,7 @@ class SpaceportLogoTests(unittest.TestCase):
                     "LicenseUrl": {"value": "https://creativecommons.org/licenses/by-nc-sa/4.0/"},
                     "Artist": {"value": "Example Artist"},
                 },
-            }]}}}
+            }]}}}}
         result = _entity_logo("Q123", requester=requester)
         self.assertEqual(result["status"], "excluded")
         self.assertNotIn("logo_url", result)
@@ -81,7 +81,7 @@ class SpaceportLogoTests(unittest.TestCase):
     def test_owner_and_operator_logos_are_resolved_and_deduplicated(self):
         with tempfile.TemporaryDirectory() as folder:
             calls = []
-            def fake(qid):
+            def fake(qid, data_dir=None):
                 calls.append(qid)
                 return {"status": "verified", "qid": qid, "entity_name": "Entity "+qid, "logo_url": "https://example.org/"+qid+".png"}
             result = load_spaceport_entity_logos("Q123;Q124", "Q123", data_dir=Path(folder), logo_loader=fake)
