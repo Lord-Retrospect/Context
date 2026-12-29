@@ -19,7 +19,7 @@ The 1.2.1 correction branch currently includes:
 - Cache diagnostics distinguish existing browser tile-cache features from SQLite global-cache record counts and database size.
 - NASA EONET successful responses are persisted to disk. A verified TLS/provider failure serves the last successful payload as stale, clearly marked; with no saved data it reports unavailable. Certificate and hostname verification remain enabled.
 - OpenFreeMap glyph requests are mapped to supported Noto Sans Regular/Bold stacks.
-- Empire timeline status reports the number of rendered date-qualified boundary polygons for the selected year/current view.
+- Empire timeline status reports the number of rendered date-qualified boundary polygons for the selected year/current view; OHM boundary vector tiles are persisted in the IndexedDB tile cache and reused across timeline filtering/restarts.
 - Empire Terrain Shading uses the same cached Mapzen Terrarium DEM hillshade source as the main map instead of OHM static raster tiles.
 - Aircraft query diagnostics distinguish raw provider results, military/unknown eligible records and commercial/private records intentionally excluded from the general query.
 - A Florida 250 NM ADS-B.lol live smoke test has been added.
