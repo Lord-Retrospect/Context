@@ -1681,6 +1681,32 @@ function renderLayerPopup(props,layer){
  const popup=new maplibregl.Popup({closeButton:true,maxWidth:'360px'}).setLngLat(state.map.lastPopupLngLat||[state.map.lon,state.map.lat]).setHTML(html).addTo(state.map.instance);
  return popup;
 }
+function applySpaceportMapLogo(properties,logoUrl,qid){
+ const map=state.map.instance;if(!map||!logoUrl||!qid)return;
+ const imageId='ctx-spaceport-logo-'+String(qid).replace(/[^A-Za-z0-9_-]/g,'');
+ const image=new Image();image.crossOrigin='anonymous';image.referrerPolicy='no-referrer';
+ image.onload=()=>{
+  try{
+   if(!map.hasImage(imageId))map.addImage(imageId,image,{pixelRatio:2});
+   const collection=state.infrastructure['ports-spaceports'];
+   if(!collection?.features)return;
+   const targetType=String(properties?.osm_type||''),targetId=String(properties?.osm_id||'');
+   let changed=false;
+   for(const feature of collection.features){
+    const p=feature.properties||{};
+    if(targetId&&String(p.osm_id||'')===targetId&&(!targetType||String(p.osm_type||'')===targetType)){
+     p.entity_logo_id=imageId;p.entity_logo_verified=true;p.entity_logo_qid=qid;changed=true;break;
+    }
+   }
+   if(changed){
+    const source=map.getSource('infra-ports-spaceports');if(source)source.setData(collection);
+    ensureInfraGlyph('ports-spaceports',state.layerColors['ports-spaceports']||'#b6b6b6');
+   }
+  }catch(error){console.warn('Verified spaceport logo marker could not be applied:',error);}
+ };
+ image.onerror=()=>console.warn('Verified spaceport logo image could not be loaded for map marker.');
+ image.src=logoUrl;
+}
 async function loadSpaceportLogos(popup,properties){
  const host=popup?.getElement?.()?.querySelector('.spaceport-logo-panel');if(!host)return;
  const ownerQid=properties?.['owner:wikidata']||'',operatorQid=properties?.['operator:wikidata']||'';
@@ -1704,6 +1730,8 @@ async function loadSpaceportLogos(popup,properties){
    panel.append(block);
   }
   if(!panel.childElementCount)panel.textContent='No verified controlling/operating entity logo was found. The neutral map marker remains.';
+  const markerLogo=result?.owner?.status==='verified'?result.owner:(result?.operator?.status==='verified'?result.operator:null);
+  if(markerLogo)applySpaceportMapLogo(properties,markerLogo.logo_url,markerLogo.qid);
  }catch(error){const panel=popup?.getElement?.()?.querySelector('.spaceport-logo-panel');if(panel)panel.textContent='Entity-logo verification unavailable: '+String(error?.message||error)+'. The neutral map marker remains.';}
 }
 
