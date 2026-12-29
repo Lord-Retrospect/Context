@@ -2543,7 +2543,7 @@ def _build_global_sample_query(bbox: tuple[float, float, float, float]) -> bytes
     west, south, east, north = bbox
     bbox_text = f"{south},{west},{north},{east}"
     pairs = sorted({(str(key), str(value)) for _, key, value in global_data.TAG_REGISTER})
-    broad_pairs = {("man_made", "pipeline"), ("man_made", "storage_tank"), ("building", "storage_tank"), ("man_made", "works")}
+    broad_pairs = {("man_made", "pipeline"), ("man_made", "storage_tank"), ("building", "storage_tank"), ("man_made", "works"), ("man_made", "storage"), ("industrial", "storage")}
     selectors = [
         f'nwr["{key}"="{value}"]({bbox_text});'
         for key, value in pairs
@@ -2556,6 +2556,8 @@ def _build_global_sample_query(bbox: tuple[float, float, float, float]) -> bytes
         f'nwr["man_made"="pipeline"]["content"~"^({resource_pattern})$"]({bbox_text});',
         f'nwr["man_made"="storage_tank"]["content"~"^({resource_pattern})$"]({bbox_text});',
         f'nwr["building"="storage_tank"]["content"~"^({resource_pattern})$"]({bbox_text});',
+        f'nwr["industrial"="storage"]["content"~"^({resource_pattern})$"]({bbox_text});',
+        f'nwr["man_made"="storage"]["content"~"^({resource_pattern})$"]({bbox_text});',
         f'nwr["man_made"="works"]["product"~"^(petroleum|oil)$"]({bbox_text});',
     ))
     query = f"[out:json][timeout:45][maxsize:{MAX_OVERPASS_RESPONSE_BYTES}];\n(\n" + "\n".join(selectors) + "\n);\nout body geom;"
