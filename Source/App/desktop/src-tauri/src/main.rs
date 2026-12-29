@@ -348,17 +348,36 @@ fn main() {
             let close_shutdown = shutting_down.clone();
             let close_token = token.clone();
             let close_app = app.handle().clone();
+            let close_data_dir = data_dir.clone();
             window.on_window_event(move |event| {
-                if matches!(event, WindowEvent::CloseRequested { .. }) {
-                    close_shutdown.store(true, Ordering::SeqCst);
-                    if let Some(child) = close_child.lock().unwrap().take() {
-                        let _ = request_graceful_shutdown(port, &close_token);
-                        let stopped = wait_for_port_close(port, Duration::from_secs(3));
-                        if !stopped {
-                            let _ = child.kill();
-                        }
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    // Do not block the WebView/UI event thread while waiting for the
+                    // owned server to acknowledge shutdown. Keep the window open until
+                    // cleanup finishes, then exit the Tauri event loop.
+                    api.prevent_close();
+                    if close_shutdown.swap(true, Ordering::SeqCst) {
+                        return;
                     }
-                    close_app.exit(0);
+                    let child_slot = close_child.clone();
+                    let shutdown_token = close_token.clone();
+                    let app_handle = close_app.clone();
+                    let log_dir = close_data_dir.clone();
+                    thread::spawn(move || {
+                        write_log(&log_dir, "Desktop close requested; stopping only the server process owned by this window.");
+                        if let Some(child) = child_slot.lock().unwrap().take() {
+                            let acknowledged = request_graceful_shutdown(port, &shutdown_token);
+                            write_log(&log_dir, &format!("Owned server graceful-shutdown acknowledgement: {}.", acknowledged));
+                            let stopped = wait_for_port_close(port, Duration::from_secs(3));
+                            if !stopped {
+                                write_log(&log_dir, "Owned server did not stop after graceful request; terminating its sidecar process group.");
+                                let _ = child.kill();
+                            }
+                        } else {
+                            write_log(&log_dir, "No owned server process to stop; existing server remains untouched.");
+                        }
+                        write_log(&log_dir, "Desktop shutdown cleanup complete; exiting Context.");
+                        app_handle.exit(0);
+                    });
                 }
             });
 
