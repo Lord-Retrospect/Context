@@ -168,7 +168,14 @@ try:
             {id:'spacecraft',iconKind:'spacecraft'}],80,4);
           map.jumpTo({center:[45,4],zoom:2});
         }""")
-        page.wait_for_timeout(1400)
+        page.wait_for_function("""() => {
+          const map=window.__contextMap;
+          if(!map)return false;
+          const has=(id,predicate)=>{try{return map.querySourceFeatures(id).some(predicate);}catch{return false;}};
+          return has('context-event-cluster-composite',f=>f.properties.point_count&&f.properties['temperature-hot']>0&&f.properties['temperature-cold']>0)
+            &&has('context-asset-cluster-orbital-composite',f=>f.properties.point_count&&f.properties['space-station']>0&&f.properties.spacecraft>0)
+            &&has('context-event-cluster-conflict',f=>f.properties.point_count);
+        }""", timeout=20000)
         composite_clusters = page.evaluate("""async () => {
           const map=window.__contextMap;
           try {
