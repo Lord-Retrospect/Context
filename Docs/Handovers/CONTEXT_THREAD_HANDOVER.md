@@ -1,3 +1,48 @@
+# Current handover — Context 1.2 development
+
+**Date:** 29 December 2026  
+**Branch:** `context-1.2-dev`  
+**Base:** `aea134301fa15d784bfcf44f81823dd1f777626a`  
+**Recorded HEAD at handover update:** pending final verification after this documentation commit.  
+**User authorisation:** development approved; large global download explicitly not approved.
+
+## Immediate operating boundary
+Do not include or start a large global data download. The 1.2 candidate contains a metadata-only preflight and persistent local-cache architecture, but no global feature acquisition. Any future download requires a separate measured preflight and explicit user approval.
+
+## Implemented source work
+- Global SQLite cache schema, RTree spatial index/fallback, transactional upsert, local bbox query endpoint.
+- Infrastructure map reads from local cache only; legacy browser cache is merged rather than discarded.
+- Taginfo metadata preflight and daily metadata-only refresh; byte-size estimates remain unknown.
+- Expanded OSM tag selectors and relation/closed-way geometry handling.
+- Empire map/timeline with OHM dated admin-level-2 boundary polygons, terrain reference overlay, date-qualified Wikidata facts and feature licence gate.
+- Spaceport capability popup and Wikidata P154/Commons licence-verified entity logo resolver; verified logo can replace neutral marker.
+- Windows workflow extension for installer and portable browser ZIP.
+
+## Known incomplete work
+1. Validate live Taginfo and OpenHistoricalMap/Overpass sources; verify CORS, imagery and Commons logo marker rendering.
+2. Empire map currently displays date-filtered admin-level-2 polygons, not only empires. Add reliable empire classification and verify historical coverage.
+3. Audit and fix the agreed single-category/mixed-category cluster visuals and selection/zoom behaviour.
+4. Revalidate aircraft query restrictions, request budget persistence, loading/progress and provider response.
+5. Run Python, Node, browser, live-provider and Windows installer/portable workflows; inspect logs and artefacts.
+6. Verify app/window/shortcut identity and full 1.2 version metadata.
+7. Update validation report with actual results; distinguish automated/live/manual checks.
+8. Obtain user testing. Do not infer user acceptance from green CI.
+
+## Latest Actions runs at time of this handover
+- Validation: `52507668060` (pending at last check).
+- Windows desktop: `52507668029` (pending at last check).
+- Earlier desktop run `52505962413` had no jobs because the workflow YAML contained an unindented PowerShell here-string. This was corrected before the two pending runs. Confirm the latest run results and logs.
+
+## Governing documents
+- `Docs/Development/CONTEXT_1.2_IMPLEMENTATION_BRIEF.md`
+- `Docs/Development/CONTEXT_1.2_CORRECTION_REGISTER.md`
+- `Docs/Development/CONTEXT_1.2_ACCEPTANCE_CRITERIA.md`
+- `Docs/Development/CONTEXT_1.2_VALIDATION_REPORT.md`
+
+The previous 1.1/1.1.1 handover material remains below for historical continuity and is superseded by this section.
+
+---
+
 # Context 1.1 — development handover
 
 **Current branch:** `context-1.1-dev`  
