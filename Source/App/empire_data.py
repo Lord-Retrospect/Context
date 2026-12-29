@@ -1,0 +1,231 @@
+"""Historical polity metadata retrieval for the Context 1.2 Empire workspace.
+
+Geometry is served as viewport vector tiles by OpenHistoricalMap. This module
+retrieves only one selected boundary relation's tags and its linked Wikidata
+entity; it does not download a global historical dataset.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any, Callable
+
+OHM_OVERPASS = "https://overpass-api.openhistoricalmap.org/api/interpreter"
+WIKIDATA_ENTITY = "https://www.wikidata.org/wiki/Special:EntityData/"
+WIKIDATA_API = "https://www.wikidata.org/w/api.php"
+USER_AGENT = "Context/1.2 (local historical map; contact via project repository)"
+DATA_DIR = Path(os.environ.get("CONTEXT_DATA_DIR", Path(__file__).resolve().parent / "data")).resolve()
+
+def _request_json(url: str, data: bytes | None = None, timeout: int = 25) -> dict[str, Any]:
+    request = urllib.request.Request(url, data=data, headers={
+        "User-Agent": USER_AGENT,
+        "Accept": "application/json",
+        "Content-Type": "application/x-www-form-urlencoded" if data else "application/json",
+    })
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        if response.status != 200:
+            raise RuntimeError(f"Source returned HTTP {response.status}")
+        raw = response.read(8_000_000)
+    payload = json.loads(raw.decode("utf-8-sig"))
+    if not isinstance(payload, dict):
+        raise ValueError("Source returned a non-object JSON response")
+    return payload
+
+def fetch_ohm_relation(osm_id: int) -> dict[str, Any]:
+    query = f"[out:json][timeout:20];relation({int(osm_id)});out tags;"
+    body = urllib.parse.urlencode({"data": query}).encode("utf-8")
+    payload = _request_json(OHM_OVERPASS, body)
+    elements = payload.get("elements") or []
+    relation = next((row for row in elements if row.get("type") == "relation"), None)
+    if not relation:
+        raise LookupError(f"OpenHistoricalMap relation {osm_id} was not found")
+    return {"tags": relation.get("tags") or {}, "version": relation.get("version"), "timestamp": relation.get("timestamp")}
+
+def fetch_wikidata_entity(qid: str) -> dict[str, Any]:
+    return _request_json(WIKIDATA_ENTITY + urllib.parse.quote(qid) + ".json")
+
+def fetch_wikidata_labels(qids: list[str]) -> dict[str, Any]:
+    if not qids:
+        return {}
+    params = urllib.parse.urlencode({
+        "action": "wbgetentities", "ids": "|".join(qids[:40]),
+        "props": "labels|descriptions", "languages": "en", "format": "json",
+    })
+    payload = _request_json(WIKIDATA_API + "?" + params)
+    return payload.get("entities") or {}
+
+def _qid(value: Any) -> str | None:
+    if isinstance(value, dict):
+        value = value.get("id")
+    match = re.fullmatch(r"Q[1-9][0-9]*", str(value or ""))
+    return match.group(0) if match else None
+
+def _year_from_time(value: Any) -> int | None:
+    if isinstance(value, dict):
+        value = value.get("time")
+    match = re.match(r"^[+-](\d{1,6})-", str(value or ""))
+    return int(match.group(1)) if match else None
+
+def _claim_values(claims: dict[str, Any], prop: str, year: int, limit: int = 20) -> list[Any]:
+    result = []
+    for statement in claims.get(prop, []) or []:
+        if statement.get("rank") == "deprecated":
+            continue
+        qualifiers = statement.get("qualifiers") or {}
+        start_values = qualifiers.get("P580") or []
+        end_values = qualifiers.get("P582") or []
+        starts = [_year_from_time(item.get("datavalue", {}).get("value")) for item in start_values]
+        ends = [_year_from_time(item.get("datavalue", {}).get("value")) for item in end_values]
+        starts = [value for value in starts if value is not None]
+        ends = [value for value in ends if value is not None]
+        if starts and max(starts) > year:
+            continue
+        if ends and min(ends) < year:
+            continue
+        value = (statement.get("mainsnak") or {}).get("datavalue", {}).get("value")
+        if value is not None:
+            result.append(value)
+        if len(result) >= limit:
+            break
+    return result
+
+def _text_values(claims: dict[str, Any], prop: str, year: int) -> list[str]:
+    values = _claim_values(claims, prop, year)
+    return [str(value.get("text")) for value in values if isinstance(value, dict) and value.get("text")]
+
+def _qid_values(claims: dict[str, Any], prop: str, year: int, limit: int = 20) -> list[str]:
+    values = _claim_values(claims, prop, year, limit)
+    return [qid for qid in (_qid(value) for value in values) if qid]
+
+def _entity_item(payload: dict[str, Any], qid: str) -> dict[str, Any]:
+    entities = payload.get("entities") or {}
+    return entities.get(qid) or {}
+
+def _label(item: dict[str, Any]) -> str | None:
+    return (item.get("labels") or {}).get("en", {}).get("value")
+
+def _description(item: dict[str, Any]) -> str | None:
+    return (item.get("descriptions") or {}).get("en", {}).get("value")
+
+def _image_url(filename: str | None) -> str | None:
+    if not filename:
+        return None
+    return "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(filename.replace(" ", "_"), safe="()!,'")
+
+def _first_text_claim(claims: dict[str, Any], prop: str, year: int) -> str | None:
+    values = _text_values(claims, prop, year)
+    return values[0] if values else None
+
+def _atomic_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(payload, stream, ensure_ascii=False, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp_name, path)
+    except Exception:
+        try:
+            os.unlink(temp_name)
+        except OSError:
+            pass
+        raise
+
+def load_empire_details(
+    osm_id: int,
+    year: int,
+    name: str | None = None,
+    data_dir: Path | None = None,
+    relation_fetcher: Callable[[int], dict[str, Any]] = fetch_ohm_relation,
+    entity_fetcher: Callable[[str], dict[str, Any]] = fetch_wikidata_entity,
+    labels_fetcher: Callable[[list[str]], dict[str, Any]] = fetch_wikidata_labels,
+) -> dict[str, Any]:
+    if int(osm_id) <= 0:
+        raise ValueError("A positive OpenHistoricalMap relation ID is required")
+    year = int(year)
+    if not 0 <= year <= 2026:
+        raise ValueError("Historical year must be between 0 and 2026")
+    directory = Path(data_dir or DATA_DIR).resolve()
+    cache_path = directory / "empire" / f"{int(osm_id)}-{year}.json"
+    try:
+        cached = json.loads(cache_path.read_text(encoding="utf-8"))
+        if time.time() - float(cached.get("_cached_at", 0)) < 86400:
+            return {key: value for key, value in cached.items() if key != "_cached_at"}
+    except (OSError, ValueError, TypeError):
+        pass
+
+    relation = relation_fetcher(int(osm_id))
+    tags = relation.get("tags") or {}
+    qid_match = re.search(r"Q[1-9][0-9]*", str(tags.get("wikidata") or ""))
+    qid = qid_match.group(0) if qid_match else None
+    result: dict[str, Any] = {
+        "status": "partial",
+        "osm_id": int(osm_id),
+        "name": str(tags.get("name") or name or f"Historical territory {osm_id}")[:240],
+        "year": year,
+        "start_date": tags.get("start_date"),
+        "end_date": tags.get("end_date"),
+        "admin_level": tags.get("admin_level"),
+        "boundary_type": tags.get("type") or tags.get("boundary"),
+        "territory_note": "Boundary geometry and its effective date come from OpenHistoricalMap vector tiles.",
+        "historical_name": tags.get("official_name") or tags.get("name"),
+        "aliases": [value for value in (tags.get("alt_name"), tags.get("old_name"), tags.get("short_name")) if value],
+        "administrative_seat": tags.get("capital") or tags.get("admin_centre"),
+        "head_of_state": tags.get("head_of_state") or tags.get("leader"),
+        "government": tags.get("government"),
+        "subordinate_territories": tags.get("subdivision") or tags.get("subordinate"),
+        "summary": tags.get("description") or tags.get("wikipedia"),
+        "wikidata_id": qid,
+        "emblem_url": _image_url(tags.get("coat_of_arms") or tags.get("flag")),
+        "logo_url": _image_url(tags.get("logo")),
+        "wikipedia_url": None,
+        "wikidata_url": f"https://www.wikidata.org/wiki/{qid}" if qid else None,
+        "ohm_url": f"https://www.openhistoricalmap.org/relation/{int(osm_id)}",
+        "source": "OpenHistoricalMap (CC0 unless the individual feature specifies another licence)",
+        "source_license": tags.get("license") or "CC0 default; verify feature-specific licence tags",
+        "source_tags": {key: tags[key] for key in ("wikidata", "wikipedia", "source", "source:name", "source:url", "license") if tags.get(key)},
+    }
+    if qid:
+        entity_payload = entity_fetcher(qid)
+        entity = _entity_item(entity_payload, qid)
+        claims = entity.get("claims") or {}
+        related_ids = []
+        for prop in ("P36", "P35", "P122"):
+            related_ids.extend(_qid_values(claims, prop, year, 4))
+        subordinate_ids = _qid_values(claims, "P150", year, 20)
+        emblem_values = _text_values(claims, "P94", year)
+        logo_values = _text_values(claims, "P154", year)
+        related_ids.extend(subordinate_ids)
+        labels_payload = labels_fetcher(list(dict.fromkeys(related_ids)))
+        label_for = lambda value: _label(labels_payload.get(value, {})) or value
+        capitals = _qid_values(claims, "P36", year, 4)
+        rulers = _qid_values(claims, "P35", year, 4)
+        governments = _qid_values(claims, "P122", year, 4)
+        result.update({
+            "status": "ok",
+            "historical_name": _first_text_claim(claims, "P1448", year) or result["historical_name"] or _label(entity),
+            "aliases": list(dict.fromkeys(result["aliases"] + [entry.get("value") for entry in (entity.get("aliases") or {}).get("en", []) if entry.get("value")]))[:30],
+            "administrative_seat": label_for(capitals[0]) if capitals else result["administrative_seat"],
+            "head_of_state": label_for(rulers[0]) if rulers else result["head_of_state"],
+            "government": label_for(governments[0]) if governments else result["government"],
+            "subordinate_territories": [label_for(value) for value in subordinate_ids] if subordinate_ids else result["subordinate_territories"],
+            "summary": _description(entity) or result["summary"],
+            "emblem_url": _image_url(emblem_values[0]) if emblem_values else result["emblem_url"],
+            "logo_url": _image_url(logo_values[0]) if logo_values else result["logo_url"],
+            "wikipedia_url": (
+                "https://en.wikipedia.org/wiki/" + urllib.parse.quote((entity.get("sitelinks") or {}).get("enwiki", {}).get("title", "").replace(" ", "_"))
+                if (entity.get("sitelinks") or {}).get("enwiki", {}).get("title") else None
+            ),
+        })
+    result["references"] = [url for url in (result.get("ohm_url"), result.get("wikidata_url"), result.get("wikipedia_url")) if url]
+    stored = dict(result)
+    stored["_cached_at"] = time.time()
+    _atomic_json(cache_path, stored)
+    return result
