@@ -192,7 +192,7 @@
 
 
       <section class="panel global-data-preflight-panel" id="global-data-preflight-panel">
-        <div class="panel-head"><div><div class="panel-kicker">GLOBAL DATASET · PREFLIGHT ONLY</div><h2>Global data acquisition estimate</h2><p>Check source metadata, matching-tag counts and available disk space before any future acquisition. This Context 1.2 candidate does not contain or start a large global download.</p></div><button class="btn primary small" id="global-data-preflight-run" type="button">RUN SIZE PREFLIGHT</button></div>
+        <div class="panel-head"><div><div class="panel-kicker">GLOBAL DATASET · PREFLIGHT ONLY</div><h2>Global data acquisition preflight</h2><p>Check source metadata, matching-tag counts and available disk space before any future acquisition. This Context 1.2 candidate does not contain or start a large global download.</p></div><button class="btn primary small" id="global-data-preflight-run" type="button">RUN SOURCE PREFLIGHT</button></div>
         <div class="global-data-preflight-status" id="global-data-preflight-status" role="status" aria-live="polite">Preflight has not been run. No global download has started.</div>
         <div class="global-data-preflight-grid">
           <div><span>TAG-MATCH COUNT LOWER BOUND</span><b id="global-data-count-low">—</b></div>
@@ -200,7 +200,9 @@
           <div><span>AVAILABLE DISK SPACE</span><b id="global-data-disk-free">—</b></div>
           <div><span>DOWNLOAD SIZE</span><b id="global-data-download-size">Not measured</b></div>
           <div><span>TEMPORARY PROCESSING SPACE</span><b id="global-data-temp-size">Not measured</b></div>
-          <div><span>FINAL DATABASE / INDEX</span><b id="global-data-final-size">Not measured</b></div>
+          <div><span>ESTIMATED FINAL DATABASE / INDEX</span><b id="global-data-final-size">Not measured</b></div>
+          <div><span>CURRENT LOCAL GLOBAL DATABASE</span><b id="global-data-local-db-size">—</b></div>
+          <div><span>CURRENT LOCAL GLOBAL RECORDS</span><b id="global-data-local-records">—</b></div>
         </div>
         <p class="small-status" id="global-data-preflight-note">Tag counts are not unique feature counts or byte sizes. A representative geometry extraction and measured database/index calibration are required for a defensible size estimate.</p>
         <p class="small-status">Bulk acquisition is deliberately disabled in this validation candidate. Running this preflight does not download feature geometry, alter the existing cache or authorise a later download. A separate explicit approval will be required.</p>
