@@ -1,38 +1,42 @@
 # Context 1.1 — correction and implementation register
 
 **Branch:** `context-1.1-dev`  
-**Baseline:** Context 1.0 published release `v1.0`, source commit `6e665c8bdd101ac531bac97af608b988169f37f1`.  
-**Development status:** Source changes are in progress. Actions validation and Windows package build are pending. User acceptance has not started.
+**Baseline:** Context 1.0 release `v1.0`, commit `6e665c8bdd101ac531bac97af608b988169f37f1`.  
+**Status:** Automated validation and Windows desktop build/lifecycle checks passed. User acceptance remains pending.
 
-| ID | Requirement / correction | Current implementation record | Verification state |
+| ID | Requirement / correction | Implementation and evidence | Verification state |
 |---|---|---|---|
-| C11-001 | Preserve Context 1.0 architecture, features and approved assets | Baseline source was extracted from the verified 1.0 release ZIP into `Source/App`; changes are incremental. | Source inventory verified; regression suite pending. |
-| C11-002 | Enable and order energy, communications and transport layers | Layer hierarchy and all requested subtypes are present; transport excludes transmission lines. | Static layer test pending in Actions. |
-| C11-003 | Airports and airfields coverage | OSM supplemented by OurAirports public-domain daily CSV; duplicates filtered; closed records labelled. | Live CSV/Heathrow smoke test pending. |
-| C11-004 | Seaports, harbours and border crossings | OSM queries use explicit port/harbour and border-control tags. | Live Overpass smoke test pending; coverage incomplete by design. |
-| C11-005 | Pipelines and energy facilities | OSM mapped geometries only; status colours distinguish operational, inactive/decommissioned/construction and unknown. | Static tests pending; source coverage remains uneven. |
-| C11-006 | Submarine cables and communications assets | OSM mapped submarine ways and explicit landing stations, data centres, IXPs and towers. No inferred routes or logical AS substitution. | Static/live provider tests pending; global completeness not claimed. |
-| C11-007 | Source policy and licence compliance | OSM ODbL metadata added; OurAirports public-domain source added; PeeringDB and ADS-B.fi removed; GEM/IEA retained as unintegrated candidates. | Source assessment recorded; legal review remains user's responsibility for redistribution/commercial deployment. |
-| C11-008 | Terrestrial event composite clusters | Nearby category clusters are visually offset as a composite; selection gathers nearby categories and underlying records; terrestrial clusters now split through zoom 10. Conflict and manmade events remain excluded. | Static assertions and browser acceptance pending. |
-| C11-009 | Full visible-map aircraft coverage | Viewport tiling, cache reuse, pan/zoom refresh and partial coverage messaging are present; per-request radius remains provider-bounded at 250 NM. | Aircraft tests and browser acceptance pending. Provider coverage and daily budgets remain limits. |
-| C11-010 | Tail-number search | Search refreshes and checks ADS-B.lol aircraft currently returned for visible map bounds. Unverified remote registration endpoint removed. | Source-level test pending. No global tail-number registry is integrated. |
-| C11-011 | F-5 and Stratotanker classification | F-5 type codes classify as fighter; KC-135/K35R/K35E classify as aerial-refuelling tanker and use existing military-other icon; unknown remains unknown. | Regression tests pending. |
-| C11-012 | Aircraft details, confidence and flags | Normalised source fields and metadata confidence states are retained; operating-country flag is shown only for explicit operating-country code; registration country remains separate. | Static regression and live data checks pending. Feed may not provide operator-country metadata for every aircraft. |
-| C11-013 | Dropdown ordering | Radius units ordered m/km/mi; event categories reorganised logically; time windows remain shortest-to-longest; infrastructure hierarchy uses requested order. | Static/UI review pending. |
-| C11-014 | Currency chart X-axis spacing | Existing chart bottom clearance retained in 1.1 source; chart regression assertion present. | Browser viewport review pending. |
-| C11-015 | Data sync ETA and payload size | Existing progress estimator reports estimated remaining payload and time, with downloaded/reused/failed counts. | Browser acceptance pending; estimates remain estimates. |
-| C11-016 | Standalone Windows desktop application | Tauri 2 shell, PyInstaller server sidecar, WebView2 window, stable per-user loopback port, single-instance guard, token-protected graceful shutdown, process-group cleanup and diagnostics added. | Rust/Tauri compilation, NSIS build and Windows lifecycle test pending. |
-| C11-017 | Desktop profile/data continuity | Export/import tool transfers `context.*` localStorage entries and JSON-compatible IndexedDB rows; binary payloads are excluded. Desktop WebView2 profile is stored in per-user app data and persists across updates. | Browser/desktop migration test pending. Browser and desktop profiles are separate until manually transferred. |
-| C11-018 | Windows installer and shortcut | NSIS installer/uninstaller and shortcut hooks added; WebView2 bootstrapper configured. | Windows Actions build/install/uninstall smoke test pending. |
-| C11-019 | Build, package, checksum and evidence | Linux validation workflow and Windows desktop workflow added; versioned source ZIP, executable, installer, SHA-256 and reports are configured as Actions artefacts. | Workflow runs pending. No build artefact is yet verified. |
-| C11-020 | Release control | Work remains on `context-1.1-dev`; no merge, publication, deployment or final-release designation authorised. | Protected. User approval required. |
+| C11-001 | Preserve Context 1.0 architecture, features and approved assets | Verified 1.0 release archive bootstrapped into `Source/App`; incremental changes only. | Baseline archive hash, extraction and inventory verified. Python/Node/browser regression suites pass; user regression still required. |
+| C11-002 | Energy, communications and transport hierarchy | Requested subgroups and layer keys present; transmission lines removed. | Static Node tests pass; UI browser startup passes. |
+| C11-003 | Airports and airfields | OSM plus OurAirports public-domain CSV; deduplication and source metadata. | Live OurAirports query passed: 52 records in London-area test box, Heathrow present. |
+| C11-004 | Seaports, harbours and border crossings | Explicit OSM port/harbour and border-control queries. | Earlier Overpass smoke run returned 2 ports and 11 border crossings in selected test boxes. Not a global coverage claim. |
+| C11-005 | Pipelines and energy facilities | OSM geometry; pipeline status styling; storage resource metadata. | Earlier Overpass sample returned 133 gas pipeline elements and 103 storage elements in selected German test box; static tests pass. |
+| C11-006 | Submarine cables and communications assets | OSM submarine way geometry, cable landing stations, IXPs, data centres and towers; no logical AS substitution or synthetic routes. | Static tests pass. Earlier sample returned 9 data centres but zero cables, landing stations and IXPs in their selected boxes. Latest Overpass run was unavailable due hosted-runner network failure. Coverage gaps remain. |
+| C11-007 | Free/open source policy and licensing | OSM ODbL metadata and OurAirports public-domain source; PeeringDB/ADS-B.fi removed; GEM/IEA not imported. | Source assessment documented. GEM solar mixed licence explicitly recorded; no commercial-use assumption. |
+| C11-008 | Natural-event composite clusters | Nearby natural event categories rendered as composite icon groups; conflict and manmade event groups excluded; individual record list retained. | Node regression and Chromium/Edge browser acceptance pass for map startup, cluster layers and zoom fixtures. Full live multi-event record review remains user test. |
+| C11-009 | Full visible-map aircraft coverage | Viewport planner tiles the visible bounds; cache reuse, pan/zoom refresh and partial-coverage messaging. | Chromium/Edge viewport planner tests pass for local and global bounds, including more than 100 global tiles. ADS-B live provider was not tested in the current run; provider limits remain. |
+| C11-010 | Tail-number search | Search restricted to live aircraft records returned for visible map bounds; no unverified registration endpoint or global registry claim. | Node/source regression tests pass. Global tail-number coverage remains unavailable. |
+| C11-011 | F-5 and Stratotanker classification | F-5 fighter type codes; KC-135/K35R/K35E aerial-refuelling role; existing military-other marker class; unknown remains unknown. | Aircraft classification regression tests pass. Role wording distinguishes aerial refuelling from Special Mission. |
+| C11-012 | Aircraft details, confidence and flags | Source fields and confidence states retained; operating country separate from registration country; flag only for explicit operating-country code. | Node/source regression tests pass. Live operator-country completeness not established. |
+| C11-013 | Dropdown ordering | Measurable options shortest-to-longest; logical group hierarchy. | Static regression tests pass. |
+| C11-014 | Currency chart X-axis spacing | Chart height/bottom margin and title offset adjusted without changing data/scaling. | Python regression and browser acceptance suite pass. |
+| C11-015 | Data sync ETA and payload size | Existing estimator shows estimated payload/time and downloaded/reused/failed counts. | Static/browser regression suite passes; estimates are not guaranteed actual durations. |
+| C11-016 | Standalone Windows desktop application | Tauri 2 window and Python sidecar; stable loopback origin, single-instance guard, authenticated graceful shutdown and diagnostics. | Windows build and hosted lifecycle smoke test pass. User's own Windows environment remains untested. |
+| C11-017 | Desktop profile/data continuity | Export/import for localStorage and JSON-compatible IndexedDB entries; binary payloads excluded; WebView2 profile persists per user. | Source-level tests pass. Full migration of user's existing browser profile remains untested. |
+| C11-018 | Windows installer and shortcut | NSIS installer/uninstaller, WebView2 configuration and desktop shortcut. | Windows runner installed, launched, health-checked and uninstalled app; shortcut creation/removal passed. |
+| C11-019 | Build, package, checksum and evidence | Linux source ZIP and Windows installer/executable/package ZIP generated. | Linux ZIP integrity and SHA verified; Windows artifact downloaded, all three SHA checks matched, inner ZIP integrity passed. Artifact IDs and run IDs in candidate manifest. |
+| C11-020 | Release control | All work remains on `context-1.1-dev`; `main` remains at 1.0. | Protected. User acceptance and release approval still required. |
 
 ## Outstanding limitations / blockers
 
-1. No verified open global aircraft tail-number registry is integrated. Search is limited to the live aircraft feed for the current map bounds.
-2. ADS-B.lol is volunteer-receiver data with provider request limits; very large viewports may be partial.
-3. OSM infrastructure coverage is uneven. No complete open global cable, data-centre, IXP, telecom-tower, pipeline, seaport or border-crossing dataset has been verified.
-4. GEM and IEA GIS sources remain candidates pending dataset-specific terms and coverage review.
-5. The desktop build has not yet been compiled or tested on a Windows runner.
-6. Browser-to-desktop profile transfer has not yet been exercised end-to-end.
+1. No global tail-number registry is integrated; live aircraft coverage depends on ADS-B.lol receiver coverage and provider request limits.
+2. ADS-B.lol live-provider retrieval was not included in the latest Actions smoke test.
+3. OSM infrastructure coverage is uneven. Cable, landing-station and IXP counts were zero in selected smoke-test boxes; further open sources may be needed.
+4. GEM and IEA GIS remain unintegrated pending dataset-specific licence and coverage checks.
+5. Browser-to-desktop profile migration has not been tested against the user's existing browser profile.
+6. The hosted Windows installer/lifecycle tests do not constitute user acceptance on the user's machine.
 7. User acceptance is pending.
+
+## Release authority
+
+Do not merge to `main`, publish a GitHub Release, deploy or designate a final release without explicit user approval.
