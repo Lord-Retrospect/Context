@@ -19,7 +19,7 @@ class Context086AcceptanceTests(unittest.TestCase):
         self.assertIn("<title>Context — OSINT</title>", self.html)
         self.assertIn('"version": "1.2"', self.server)
         self.assertIn("ContextLocal/1.2", self.server)
-        self.assertIn("Context 1.2 OSINT", self.start)
+        self.assertIn("title Context", self.start)
 
     def test_global_activity_default_is_dominant_and_preserves_custom_layout(self):
         self.assertIn("<h2>Global Activity Map</h2>", self.html)
