@@ -1,3 +1,49 @@
+# Current handover — Context 1.2.2 development
+
+**Branch:** `context-1.2.2-dev`  
+**Baseline:** `93df38eb6211ab11311bce658d9c39acfdc09f7d`  
+**Branch creation:** `a69c5865ac7ace5475d25b1584f26dadedaaf9bb`  
+**Development:** in progress; no release approval.
+
+## Read these records first
+1. `Docs/Development/CONTEXT_1.2.2_IMPLEMENTATION_BRIEF.md`
+2. `Docs/Development/CONTEXT_1.2.2_CORRECTION_REGISTER.md`
+3. `Docs/Development/CONTEXT_1.2.2_ACCEPTANCE_CRITERIA.md`
+4. `Docs/Development/CONTEXT_CURRENT_STATE.md`
+5. `Docs/Development/CONTEXT_CHANGELOG.md`
+
+## Current changes
+- Empire identity confirmed; navigation order unchanged.
+- Regional OSM infrastructure bulk acquisition implemented in source with Geofabrik catalogue, explicit confirmation, resumable PBF transfer, PyOsmium streaming parser, provider MD5 check when available, local SHA-256 and SQLite/RTree cache import.
+- Dataset ownership and safe snapshot pruning added to preserve overlapping regional data.
+- Data-page acquisition controls, progress and pause actions added.
+- Application and desktop package metadata advanced to 1.2.2.
+- Dedicated Linux validation and Windows desktop workflows created.
+
+## Immediate next steps
+1. Inspect latest 1.2.2 Actions runs, failed steps and logs; correct failures and rerun.
+2. Confirm PyOsmium installation/import and Windows PyInstaller collection.
+3. Validate catalogue results and PBF size metadata without downloading regional PBF files in CI.
+4. Verify browser interaction for catalogue selection, explicit confirmation, progress and pause.
+5. Diagnose and reproduce Empire timeline overlay disappearance in Chromium and Edge; fix before candidate acceptance.
+6. Run the actual regional PBF import only as a separately user-confirmed test after its measured payload and available disk are reviewed. Temporary location-index and final DB growth are not yet benchmarked.
+7. Complete the source-by-source offline readiness register for non-OSM datasets. Do not claim all Context data is offline until those sources are implemented and verified.
+8. Verify Windows installer/portable artefacts, checksums and retained validation evidence.
+9. Keep user acceptance pending until the user tests the candidate.
+
+## Important boundaries
+- No full-world or regional PBF download has been started by development or CI.
+- No paid data providers or API keys introduced.
+- Do not re-enable automatic viewport Overpass acquisition.
+- Do not merge, publish, deploy or designate a final release without separate approval.
+
+## Validation findings
+- Initial 1.2.2 validation runs failed three inherited tests that expected version 1.2.1 in `test_context_086.py`, `test_context_090.py` and `test_context_091.py`. These assertions were updated to 1.2.2; the rerun is pending.
+- Empire overlay browser defect remains open.
+- Geofabrik catalogue live smoke, actual PBF parsing/import and Windows build are not yet confirmed.
+
+---
+
 # Current handover — Context 1.2 development
 
 **Date:** 29 December 2026  
