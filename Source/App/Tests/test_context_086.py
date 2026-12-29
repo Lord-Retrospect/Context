@@ -104,8 +104,9 @@ class Context086AcceptanceTests(unittest.TestCase):
         self.assertIn("/api/global-data/status", self.js)
         self.assertIn("GLOBAL_INFRASTRUCTURE_LOCAL_ONLY", self.js)
         self.assertIn("no global feature dataset was downloaded", self.js)
-        self.assertNotIn("function scheduleInfrastructurePrefetch", self.js)
-        self.assertNotIn("function loadInfrastructureTile", self.js)
+        self.assertIn("function scheduleInfrastructurePrefetch", self.js)
+        local_reader = self.js[self.js.index("async function runInfrastructurePrefetchOnce"):self.js.index("async function runInfrastructurePrefetchOnce")+220]
+        self.assertIn("if(GLOBAL_INFRASTRUCTURE_LOCAL_ONLY)return await loadLocalGlobalCacheViewport(requestedLayers)", local_reader)
         self.assertNotIn("indexedDB.deleteDatabase", self.js)
         self.assertNotIn("localStorage.clear(", self.js)
         self.assertNotIn("LOCAL.clear(", self.js)
