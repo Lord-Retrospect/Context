@@ -35,8 +35,8 @@
 
 - Source retrieval run `52387225118`: success; verified-source artifact `18086634185`.
 - Source bootstrap run `52387673886`: success; source extracted into `Source/App`.
-- Linux/browser validation run `52451798507`: success; Python, JavaScript, Node, Chromium and Edge checks passed; source ZIP 139 files, 6,977,692 bytes; ZIP SHA-256 `5eac2cb36ef32fd2b143a94e8beb4db8c0bf88f3d0e6544a497bee86b4f96526`; artifact `18115229998`.
-- Latest Overpass attempt in run `52451798507`: hosted runner reported `[Errno 101] Network is unreachable`; OurAirports remained live. Earlier run `52451265170` returned Overpass HTTP 200 with 266 mapped elements in representative test boxes.
+- Linux/browser validation run `52453610860`: success; Python, JavaScript, Node, Chromium and Edge checks passed; source ZIP 139 files, 6,977,692 bytes; ZIP SHA-256 `8cf229113612eb3980a20cc6de65611515deda2292486691eea124994d7c39b9`; artifact `18117495082`.
+- Latest Overpass run `52453610860`: HTTP 200, 266 mapped elements in representative test boxes; OurAirports returned 52 London-area records. Run `52451798507` had a transient hosted-runner network failure; run `52453610860` recovered.
 - Windows desktop run `52451265184`: success; Tauri/Rust and sidecar build, NSIS installer, install/launch/health/shortcut, graceful shutdown, saved-port conflict protection, unrelated process preservation and uninstall passed; artifact `18114414738`.
 - Windows installer, executable and package ZIP checksums matched the downloaded artifact's `SHA256SUMS.txt`; inner ZIP integrity passed.
 - Source and Windows artifacts, exact hashes and run IDs are recorded in `Docs/Releases/CONTEXT_1.1_CANDIDATE_MANIFEST.txt`.
