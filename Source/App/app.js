@@ -1308,12 +1308,12 @@ async function updateCacheStatus(){
   const sqliteLabel=Object.entries(globalByLayer).map(([k,n])=>(LAYER_LABELS[k]||k)+': '+fmt(n)+' SQLite').join(' · ');
   const viewport=visibleTiles.length?Object.entries(coverage).map(([k,set])=>(LAYER_LABELS[k]||k)+' '+set.size+'/'+visibleTiles.length+' visible tiles').join(' · '):'Map viewport unavailable';
   const eventCounts='Events: '+Object.entries(state.feeds).map(([k,v])=>(LAYER_LABELS[k]||k)+' '+v.length).join(' · ');
-  d.textContent=(infra.length?infra.length+' browser infrastructure tile/layer sets · '+fmt(featureCount)+' browser features · '+label+'.':'No browser infrastructure tile records are stored.')+' Global SQLite: '+fmt(globalRecordCount)+' records ('+(sqliteLabel||'no layer records')+') · '+bytesMB(globalDbBytes)+' database file. '+(globalStatus?.bulk_download_started?'Global acquisition has been recorded as started.':'No global bulk acquisition has been started.')+' Visible-map browser-cache coverage: '+(viewport||'0 cached tiles for the current view')+'. '+tiles.length+' cached imagery/elevation tiles ('+bytesMB(tileBytes)+'). '+eventCounts+'.';
+  d.textContent=(infra.length?infra.length+' browser infrastructure tile/layer sets · '+fmt(featureCount)+' browser features · '+label+'.':'No browser infrastructure tile records are stored.')+' Global SQLite: '+fmt(globalRecordCount)+' records ('+(sqliteLabel||'no layer records')+') · '+bytesMB(globalDbBytes)+' database file. '+(globalStatus?.bulk_download_started?'Global acquisition has been recorded as started.':'No global bulk acquisition has been started.')+' Visible-map browser-cache coverage: '+(viewport||'0 cached tiles for the current view')+'. '+tiles.length+' cached map resources ('+bytesMB(tileBytes)+'). '+eventCounts+'.';
  }
  const set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
  set('cache-size-total',bytesMB(totalBytes)+' measured browser + SQLite cache payload');
  set('cache-size-infra',bytesMB(infraBytes+globalDbBytes)+' · '+infra.length+' browser sets · '+fmt(featureCount)+' browser features · '+fmt(globalRecordCount)+' SQLite records');
- const uniqueInfraTiles=new Set(infra.map(x=>String(x.key).split(':').slice(2).join(':'))).size;set('cache-size-tiles',uniqueInfraTiles+' infrastructure tiles · '+tiles.length+' raster overlay tiles');
+ const uniqueInfraTiles=new Set(infra.map(x=>String(x.key).split(':').slice(2).join(':'))).size;set('cache-size-tiles',uniqueInfraTiles+' infrastructure tiles · '+tiles.length+' cached map resources');
  const categoryKeys=new Set([...Object.keys(perLayer),...Object.keys(globalByLayer)]);
  set('cache-feature-categories',[...categoryKeys].map(k=>(LAYER_LABELS[k]||k)+': browser '+fmt(perLayer[k]?.features||0)+' · SQLite '+fmt(globalByLayer[k]||0)).join(' · ')||'No cached features yet');
  const datasetStorage={};
@@ -1321,7 +1321,7 @@ async function updateCacheStatus(){
  for(const row of tiles){const key=row.value.provider||'overlay';datasetStorage[key]=(datasetStorage[key]||0)+(row.value.byteLength||row.value.bytes?.byteLength||0);}
  if(globalDbBytes)datasetStorage['Global SQLite database']=globalDbBytes;
  set('cache-storage-by-dataset',Object.entries(datasetStorage).map(([k,n])=>(LAYER_LABELS[k]||MAP_TILE_CACHE_POLICY[k]?.label||k)+': '+bytesMB(n)).join(' · ')||'No geographic cache records yet');
- set('cache-size-overlays',bytesMB(tileBytes)+' · '+tiles.length+' imagery / terrain tiles');
+ set('cache-size-overlays',bytesMB(tileBytes)+' · '+tiles.length+' basemap / vector / glyph / terrain resources');
  set('cache-last-sync-data',LOCAL.getItem('context.cacheLastSync')?new Date(Number(LOCAL.getItem('context.cacheLastSync'))).toLocaleString():'Not yet synced');
  set('cache-last-attempt',LOCAL.getItem('context.cacheLastAttempt')?new Date(Number(LOCAL.getItem('context.cacheLastAttempt'))).toLocaleString():'Not yet attempted');
  set('cache-failed-count',failed.length+' failed or incomplete tile/layer checks');
