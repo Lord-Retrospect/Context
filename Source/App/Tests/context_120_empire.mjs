@@ -16,7 +16,7 @@ assert.ok(app.includes("empireApplyHeraldry(imageUrl,data.emblem_license_eligibl
 assert.ok(app.includes("data.license_eligible===false"),"Boundary data licence exclusion must remain independent of emblem licence.");
 assert.ok(empire.includes("def verify_commons_emblem")&&empire.includes("_allowed_license(license_name)")&&empire.includes("emblem_license_eligible"),"Commons heraldry must be checked for reuse licence and attribution.");
 assert.ok(empire.includes("def fetch_wikipedia_summary")&&empire.includes("CC BY-SA 4.0")&&empire.includes("summary_source_license"),"Historical summaries must carry Wikipedia attribution/licence metadata.");
-assert.ok(empire.includes("P150 records are administrative containment claims, not necessarily vassalage"),"Administrative subentities must not be misrepresented as confirmed vassals.");
+assert.ok(empire.includes("Only date-qualified Wikidata P150 administrative subentities are listed")&&empire.includes("not confirmed vassals"),"Administrative subentities must not be misrepresented as confirmed vassals.");
 assert.ok(server.includes("commons_verifier=empire_data.verify_commons_emblem")&&server.includes("wikipedia_fetcher=empire_data.fetch_wikipedia_summary"),"Empire details API must enable Commons and Wikipedia verification.");
 assert.ok(html.includes('id="empire-year" min="-3000" max="1991"')&&html.includes('value="1991"'),"Empire timeline must default to 1991 and retain the documented lower navigation bound.");
 assert.ok(html.includes("STANDARD MAP · TERRAIN SHADING")&&html.includes("SUBORDINATE TERRITORIES (WIKIDATA P150)"),"Empire page must identify the standard/terrain map and accurately label P150 subentities.");
