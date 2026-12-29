@@ -20,7 +20,7 @@ for (const subtype of ["Cargo","Bomber","Fighter","Drone","Other"]) assert.ok(mi
 const atlas = js.slice(js.indexOf("const APPROVED_MAP_ICON_INDEX="), js.indexOf("function registerApprovedMapIcons()"));
 assert.ok(!/aircraftMilitary(?:Cargo|Bomber|Fighter|Drone|Other):2/.test(atlas), "Military subtype must not reuse atlas cell 2");
 assert.ok(js.includes("APPROVED_MAP_ICON_NAMES"));
-const approvedNames = [...js.matchAll(/const APPROVED_MAP_ICON_NAMES=\[(.*?)\];/s)][0][1];
+const approvedNames = [...js.matchAll(/const APPROVED_MAP_ICON_NAMES=\[(.*?)\];/gs)][0][1];
 assert.equal((approvedNames.match(/"[^"]+"/g)||[]).length,53,"Approved icon atlas register must contain exactly the 53 retained layer and asset icons.");
 for (const removed of ["comms-submarine-cables","comms-landing-stations","comms-telecom-towers"]) assert.ok(!approvedNames.includes(removed),"Removed communications icon must not be registered: "+removed);
 
