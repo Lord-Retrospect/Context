@@ -16,7 +16,7 @@ class Context086AcceptanceTests(unittest.TestCase):
 
     def test_release_identity(self):
         self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "1.2")
-        self.assertIn("<title>Context 1.2 — OSINT</title>", self.html)
+        self.assertIn("<title>Context — OSINT</title>", self.html)
         self.assertIn('"version": "1.2"', self.server)
         self.assertIn("ContextLocal/1.2", self.server)
         self.assertIn("Context 1.2 OSINT", self.start)
