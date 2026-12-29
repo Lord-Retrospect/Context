@@ -3,7 +3,7 @@
 **Current application candidate:** Context 1.2 (not released; user acceptance pending).
 **Development branch:** `context-1.2-dev`.
 **Branch base:** `aea134301fa15d784bfcf44f81823dd1f777626a` (1.1.1 development baseline).
-**Recorded HEAD for this state update:** `4df1cd84ae3a72e71085cb2eab654d7218af529e`; later documentation/implementation commits may advance it.
+**Recorded HEAD before this status refresh:** `c79571d50c1ee3a9f47ef7dc964c9dd8622ec8f6`; this status update will advance the branch again.
 **Stable baseline:** Context 1.0, `main`, commit `6e665c8bdd101ac531bac97af608b988169f37f1`.
 **Large global download:** explicitly not authorised and not included. No global feature acquisition has started.
 **Release authority:** no merge, publication, deployment or final-release approval.
@@ -19,13 +19,14 @@
 - Spaceport details and Commons licence-verified owner/operator logo resolution are implemented in source; live image/CORS and marker behaviour still require browser validation.
 - Windows workflow now packages installer and portable browser ZIP and includes a portable launch/health/data-path/shutdown test.
 - Cluster styling source changes are implemented (category-coloured single-category outline, centred single icon, mixed-category icon grid); browser validation is pending. Aircraft provider restrictions, budget persistence and loading/progress still require focused validation.
+- Product/runtime version remains `1.2`; Tauri/Cargo semver metadata is `1.2.0`; the installed application window title is `Context`.
 - No 1.2 artefacts or completed tests are claimed.
 
 ## CI status
 - Validation run `52509341961`: failed at module-mode JavaScript syntax check due duplicate `source` declaration; fixed in `bab911ce321f920ec59b47b53b15efbe18dc9de0`. Python compile passed; Node/browser tests skipped.
 - Windows run `52509341878`: server resource staging and both server executables passed; Tauri failed because version `1.2` was not semver and Rust cache looked at repository root. Fixed with `1.2.0` and workspace path. No installer/portable ZIP produced.
-- A new run against corrected source is required.
-- Recheck the latest run IDs and logs before claiming any test result.
+- Corrected-source runs: validation `52510288597` and Windows desktop `52510288736` were pending at the last check.
+- Recheck their latest status, jobs and logs before claiming any test result.
 
 ## Current governing documents
 - `Docs/Development/CONTEXT_1.2_IMPLEMENTATION_BRIEF.md`
