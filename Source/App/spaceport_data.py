@@ -68,7 +68,11 @@ def _entity_logo(qid: str) -> dict[str, Any]:
     license_url_html = str((metadata.get("LicenseUrl") or {}).get("value") or "")
     license_url_match = re.search(r"""href=["'](https?://[^"']+)""", license_url_html)
     license_url = html.unescape(license_url_match.group(1)) if license_url_match else None
-    if not info.get("thumburl") or not _allowed_license(license_name):
+    artist = _clean((metadata.get("Artist") or {}).get("value"))
+    credit = _clean((metadata.get("Credit") or {}).get("value"))
+    attribution = artist or credit or _clean((metadata.get("Attribution") or {}).get("value"))
+    needs_attribution = bool(re.search(r"cc by", license_name, re.I)) and not bool(re.search(r"public domain|cc0", license_name, re.I))
+    if not info.get("thumburl") or not _allowed_license(license_name) or (needs_attribution and not attribution):
         return {
             "status": "excluded",
             "qid": qid,
@@ -77,7 +81,8 @@ def _entity_logo(qid: str) -> dict[str, Any]:
             "commons_url": info.get("descriptionurl"),
             "license": license_name or "not stated",
             "license_url": license_url or None,
-            "reason": "No reusable verified logo licence was established.",
+            "attribution": attribution or None,
+            "reason": "No reusable verified logo licence and attribution were established.",
         }
     return {
         "status": "verified",
@@ -88,6 +93,7 @@ def _entity_logo(qid: str) -> dict[str, Any]:
         "wikidata_url": f"https://www.wikidata.org/wiki/{qid}",
         "license": license_name,
         "license_url": license_url or None,
+        "attribution": attribution or None,
         "filename": filename,
     }
 
