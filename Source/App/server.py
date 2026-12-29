@@ -819,7 +819,7 @@ def fetch_adsb_lol_json(url: str, timeout: int = 25) -> Any:
     except Exception as exc:
         message = str(exc)
         if "HTTP 429" in message:
-            match = re.search(r"Retry-After:\\s*([^; ]+)", message, re.IGNORECASE)
+            match = re.search(r"Retry-After:\s*([^; ]+)", message, re.IGNORECASE)
             delay = 300
             if match:
                 value = match.group(1)
@@ -867,7 +867,7 @@ def load_aircraft_registration(registration: str) -> dict[str, Any]:
         data = fetch_adsb_lol_json(url, timeout=35)
     except Exception as exc:
         message = str(exc)
-        if re.search(r"HTTP 404\\b", message):
+        if re.search(r"HTTP 404\b", message):
             return {"status": "empty", "source": "ADS-B.lol", "source_url": url,
                     "retrieved_at": utc_now(), "count": 0, "items": [],
                     "coverage": f"No live aircraft returned for registration {registration}; this is not a registry validation.",
