@@ -2727,7 +2727,7 @@ async function loadEmpireSelection(feature,year){
   empireSetText('empire-aliases',data.aliases);
   empireSetText('empire-vassals',data.subordinate_territories);
   if(detailsBox){const parts=[data.summary,data.summary_note,data.historical_claims_note,data.subordinate_territories_note].filter(Boolean);detailsBox.textContent=parts.join(' ')+(data.wikidata_id?' Linked Wikidata entity: '+data.wikidata_id+'.':' No linked Wikidata entity was supplied by this boundary record.');}
-  const source=$('empire-sources');if(source)source.textContent='Source: '+(data.source||'OpenHistoricalMap')+' · Boundary licence: '+(data.source_license||'not specified')+' · Heraldry: '+(data.emblem_license||data.emblem_status||'not verified')+' · Summary: '+(data.summary_source_license||'Wikidata description')+' · Status: '+(data.status||'partial');
+  const source=$('empire-sources');if(source)source.textContent='Source: '+(data.source||'OpenHistoricalMap')+' · Boundary licence: '+(data.source_license||'not specified')+' · Heraldry: '+(data.emblem_license||data.emblem_status||'not verified')+(data.emblem_attribution?' · Heraldry credit: '+data.emblem_attribution:'')+' · Summary: '+(data.summary_source_license||'Wikidata description')+(data.summary_attribution?' · '+data.summary_attribution:'')+' · Status: '+(data.status||'partial');
   empireAddLinks(data.references||[]);
   const emblem=$('empire-emblem'),imageUrl=data.emblem_url||data.logo_url;
   if(emblem){emblem.hidden=true;emblem.removeAttribute('src');if(imageUrl&&data.emblem_license_eligible){emblem.onload=()=>{emblem.hidden=false;};emblem.onerror=()=>{emblem.hidden=true;};emblem.src=imageUrl;empireApplyHeraldry(imageUrl,data.emblem_license_eligible);}}
