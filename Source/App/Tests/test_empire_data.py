@@ -99,6 +99,26 @@ class EmpireDataTests(unittest.TestCase):
             self.assertIsNone(result["emblem_url"])
             self.assertFalse(result.get("heraldry_date_qualified", False))
 
+    def test_legacy_cache_without_verified_heraldry_schema_is_reloaded(self):
+        import json
+        import time
+        with tempfile.TemporaryDirectory() as folder:
+            cache_dir = Path(folder) / "empire"
+            cache_dir.mkdir(parents=True)
+            (cache_dir / "1004-1991.json").write_text(json.dumps({
+                "_cached_at": time.time(),
+                "status": "ok",
+                "license_eligible": True,
+                "emblem_url": "https://commons.wikimedia.org/wiki/Special:FilePath/Unverified.svg",
+            }), encoding="utf-8")
+            result = load_empire_details(
+                1004, 1991, data_dir=Path(folder),
+                relation_fetcher=lambda _id: {"tags": {"name": "Legacy cache boundary"}},
+            )
+            self.assertEqual(result["historical_name"], "Legacy cache boundary")
+            self.assertIsNone(result["emblem_url"])
+            self.assertEqual(result["cache_schema_version"], 2)
+
     def test_unlicensed_commons_emblem_is_withheld_without_excluding_open_boundary(self):
         with tempfile.TemporaryDirectory() as folder:
             payload = {"entities": {"Q125": {
