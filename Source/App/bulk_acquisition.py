@@ -1,0 +1,419 @@
+"""Resumable bulk acquisition of approved OpenStreetMap infrastructure extracts.
+
+Geofabrik provides free regional OSM PBF extracts. This module stages one
+non-overlapping top-level extract at a time, verifies it, and imports only the
+approved Context infrastructure tags into the existing SQLite cache. It never
+starts automatically: the caller must explicitly confirm a selected set.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import sqlite3
+import threading
+import time
+import urllib.error
+import urllib.request
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+import global_data
+
+INDEX_URL = "https://download.geofabrik.de/index-v1-nogeom.json"
+USER_AGENT = "Context/1.2.2 (local open-data bulk acquisition; OSM attribution retained)"
+CHUNK_BYTES = 1024 * 1024
+MAX_RESPONSE_BYTES = 8_000_000
+STATE_NAME = "bulk-acquisition-state.json"
+STAGING_DIR = "bulk/osm"
+LAYER_BY_TAG = {
+    ("Data Centres", "industrial", "data_centre"): "comms-data-centres",
+    ("Data Centres", "industrial", "data_center"): "comms-data-centres",
+    ("Data Centres", "man_made", "data_centre"): "comms-data-centres",
+    ("Data Centres", "man_made", "data_center"): "comms-data-centres",
+    ("Data Centres", "building", "data_center"): "comms-data-centres",
+    ("Data Centres", "building", "data_centre"): "comms-data-centres",
+    ("Data Centres", "telecom", "data_center"): "comms-data-centres",
+    ("Data Centres", "telecom", "data_centre"): "comms-data-centres",
+}
+_VALUE_LAYER = {
+    "solar": "energy-solar", "wind": "energy-wind", "hydro": "energy-hydro",
+    "biomass": "energy-bioenergy", "biogas": "energy-bioenergy",
+    "geothermal": "energy-geothermal", "oil": "energy-oil",
+    "petroleum": "energy-oil", "gas": "energy-gas", "natural_gas": "energy-gas",
+    "coal": "energy-coal", "nuclear": "energy-nuclear",
+}
+
+_lock = threading.RLock()
+_worker: threading.Thread | None = None
+_cancel = threading.Event()
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _state_path(data_dir: Path) -> Path:
+    return Path(data_dir).resolve() / STATE_NAME
+
+
+def _write_state(data_dir: Path, payload: dict[str, Any]) -> None:
+    global_data._atomic_json(_state_path(data_dir), payload)
+
+
+def read_state(data_dir: Path | None = None) -> dict[str, Any]:
+    directory = Path(data_dir or global_data.APP_DATA).resolve()
+    try:
+        value = json.loads(_state_path(directory).read_text(encoding="utf-8"))
+        return value if isinstance(value, dict) else {"status": "not_started"}
+    except (OSError, ValueError):
+        return {"status": "not_started", "download_started": False}
+
+
+def _request_json(url: str, timeout: int = 45) -> dict[str, Any]:
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        raw = response.read(MAX_RESPONSE_BYTES + 1)
+    if len(raw) > MAX_RESPONSE_BYTES:
+        raise ValueError("Geofabrik index exceeded the safe response-size limit")
+    payload = json.loads(raw.decode("utf-8-sig"))
+    if not isinstance(payload, dict):
+        raise ValueError("Geofabrik returned an invalid index")
+    return payload
+
+
+def _head_size(url: str, timeout: int = 30) -> int | None:
+    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            value = response.headers.get("Content-Length")
+            return int(value) if value and value.isdigit() else None
+    except (OSError, urllib.error.URLError, TimeoutError, ValueError):
+        return None
+
+
+def list_extracts(index_fetcher: Callable[[str], dict[str, Any]] = _request_json,
+                  size_fetcher: Callable[[str], int | None] = _head_size) -> dict[str, Any]:
+    """Return top-level, non-overlapping Geofabrik extracts and measured PBF sizes."""
+    payload = index_fetcher(INDEX_URL)
+    features = payload.get("features") or []
+    extracts = []
+    for feature in features:
+        props = feature.get("properties") or {}
+        parent = props.get("parent")
+        urls = props.get("urls") or {}
+        url = urls.get("pbf")
+        extract_id = str(props.get("id") or feature.get("id") or "")
+        if parent not in (None, "") or not extract_id or not isinstance(url, str) or not url.startswith("https://download.geofabrik.de/"):
+            continue
+        size = size_fetcher(url)
+        extracts.append({
+            "id": extract_id,
+            "name": str(props.get("name") or extract_id),
+            "url": url,
+            "size_bytes": size,
+            "size_status": "measured" if size is not None else "unknown",
+            "source": "Geofabrik / OpenStreetMap",
+            "license": "ODbL 1.0; attribution required",
+        })
+    extracts.sort(key=lambda row: row["id"])
+    return {
+        "status": "measured" if extracts and all(x["size_bytes"] is not None for x in extracts) else "partial",
+        "source": INDEX_URL,
+        "created_at": _now(),
+        "extracts": extracts,
+        "total_download_bytes": sum(x["size_bytes"] or 0 for x in extracts) if extracts and all(x["size_bytes"] is not None for x in extracts) else None,
+        "all_sizes_measured": bool(extracts) and all(x["size_bytes"] is not None for x in extracts),
+        "download_started": False,
+    }
+
+
+def _layer_for_tags(tags: dict[str, str]) -> set[str]:
+    layers: set[str] = set()
+    for category, key, value in global_data.TAG_REGISTER:
+        if tags.get(key) != value:
+            continue
+        mapped = LAYER_BY_TAG.get((category, key, value))
+        if mapped:
+            layers.add(mapped)
+        elif category in ("Renewable energy", "Non-renewable energy"):
+            layer = _VALUE_LAYER.get(value)
+            if layer:
+                layers.add(layer)
+        elif category == "Energy transfer/support":
+            if key == "man_made" and value == "pipeline":
+                layers.add("energy-pipelines")
+            elif key == "industrial" and value == "refinery":
+                layers.add("energy-refineries")
+            elif key == "power" and value == "substation":
+                layers.add("energy-substations")
+            elif key == "industrial" and value == "lng_terminal":
+                layers.add("energy-lng-terminals")
+            elif value in {"tank_farm", "storage", "storage_tank"}:
+                layers.add("energy-storage-facilities")
+        elif category == "Ports / Air":
+            layers.add("ports-airports")
+        elif category == "Ports / Sea":
+            layers.add("ports-seaports")
+        elif category == "Ports / Land":
+            layers.add("ports-border-crossings")
+        elif category == "Ports / Space":
+            layers.add("ports-spaceports")
+    return layers
+
+
+def _feature_from_object(obj: Any, factory: Any) -> tuple[str, dict[str, Any], str] | None:
+    tags = {str(tag.k): str(tag.v) for tag in obj.tags}
+    layers = _layer_for_tags(tags)
+    if not layers:
+        return None
+    try:
+        if obj.is_node():
+            if not obj.location.valid():
+                return None
+            geometry = json.loads(factory.create_point(obj.location))
+            osm_type, osm_id = "node", int(obj.id)
+        elif obj.is_way():
+            if obj.is_closed() or len(obj.nodes) < 2:
+                return None
+            geometry = json.loads(factory.create_linestring(obj))
+            osm_type, osm_id = "way", int(obj.id)
+        elif obj.is_area():
+            geometry = json.loads(factory.create_multipolygon(obj))
+            osm_type = "way" if obj.from_way() else "relation"
+            osm_id = int(obj.orig_id())
+        else:
+            return None
+    except Exception:
+        return None
+    if not isinstance(geometry, dict) or not geometry.get("coordinates"):
+        return None
+    properties = {
+        "osm_type": osm_type,
+        "osm_id": osm_id,
+        "name": tags.get("name") or tags.get("name:en") or "",
+        "tags": tags,
+        "source": "Geofabrik / OpenStreetMap",
+    }
+    return geometry, properties, osm_type
+
+
+def import_pbf(path: Path, data_dir: Path, progress: Callable[[int, int], None] | None = None,
+               batch_size: int = 500) -> dict[str, Any]:
+    """Stream a regional PBF into the persistent SQLite cache; no whole-file GeoJSON load."""
+    try:
+        import osmium
+    except ImportError as exc:
+        raise RuntimeError("The PyOsmium parser is not installed in this Context build.") from exc
+    processor = osmium.FileProcessor(str(path)).with_locations("sparse_file_array").with_areas()
+    factory = osmium.geom.GeoJSONFactory()
+    batches: dict[str, list[dict[str, Any]]] = {}
+    written = 0
+    seen = 0
+    for obj in processor:
+        seen += 1
+        parsed = _feature_from_object(obj, factory)
+        if parsed is None:
+            continue
+        geometry, properties, _ = parsed
+        for layer in _layer_for_tags(properties["tags"]):
+            batches.setdefault(layer, []).append({
+                "type": "Feature", "geometry": geometry, "properties": properties,
+            })
+            if len(batches[layer]) >= batch_size:
+                result = global_data.upsert_global_features(
+                    layer, {"type": "FeatureCollection", "features": batches[layer]},
+                    source="Geofabrik / OpenStreetMap", data_dir=data_dir,
+                )
+                written += result["written"]
+                batches[layer].clear()
+        if progress and seen % 100_000 == 0:
+            progress(seen, written)
+    for layer, features in batches.items():
+        if features:
+            result = global_data.upsert_global_features(
+                layer, {"type": "FeatureCollection", "features": features},
+                source="Geofabrik / OpenStreetMap", data_dir=data_dir,
+            )
+            written += result["written"]
+    if progress:
+        progress(seen, written)
+    return {"objects_scanned": seen, "features_written": written,
+            "database_bytes": global_data.global_cache_status(data_dir)["database_bytes"]}
+
+
+def _download_resumable(url: str, destination: Path, expected_size: int | None,
+                        progress: Callable[[int], None]) -> tuple[int, str]:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    partial = destination.with_suffix(destination.suffix + ".part")
+    offset = partial.stat().st_size if partial.exists() else 0
+    if expected_size is not None and offset > expected_size:
+        partial.unlink()
+        offset = 0
+    headers = {"User-Agent": USER_AGENT}
+    if offset:
+        headers["Range"] = f"bytes={offset}-"
+    request = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(request, timeout=90) as response:
+        append = offset > 0 and response.status == 206
+        if not append:
+            offset = 0
+        mode = "ab" if append else "wb"
+        total = offset
+        with partial.open(mode) as stream:
+            while True:
+                if _cancel.is_set():
+                    raise InterruptedError("Bulk acquisition was paused by the user.")
+                chunk = response.read(CHUNK_BYTES)
+                if not chunk:
+                    break
+                stream.write(chunk)
+                total += len(chunk)
+                progress(total)
+            stream.flush()
+            os.fsync(stream.fileno())
+    if expected_size is not None and total != expected_size:
+        raise IOError(f"Extract size mismatch: expected {expected_size} bytes, received {total}.")
+    digest = hashlib.sha256()
+    with partial.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(CHUNK_BYTES), b""):
+            digest.update(chunk)
+    os.replace(partial, destination)
+    return total, digest.hexdigest()
+
+
+def _verify_md5(url: str, file_path: Path) -> dict[str, Any]:
+    request = urllib.request.Request(url + ".md5", headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            text = response.read(4096).decode("ascii", "replace")
+        match = re.search(r"\b([a-fA-F0-9]{32})\b", text)
+        if not match:
+            return {"status": "unavailable", "verified": False}
+        digest = hashlib.md5()
+        with file_path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(CHUNK_BYTES), b""):
+                digest.update(chunk)
+        valid = digest.hexdigest().lower() == match.group(1).lower()
+        return {"status": "passed" if valid else "failed", "verified": valid}
+    except (OSError, urllib.error.URLError, TimeoutError):
+        return {"status": "unavailable", "verified": False}
+
+
+def _set_sync_state(data_dir: Path, dataset_id: str, **values: Any) -> None:
+    global_data.initialize_global_cache(data_dir)
+    allowed = {"source", "source_version", "last_checked_at", "last_success_at", "record_count",
+               "download_bytes", "database_bytes", "status", "error"}
+    fields = {key: value for key, value in values.items() if key in allowed}
+    with sqlite3.connect(global_data._db_path(data_dir)) as db:
+        existing = db.execute("SELECT dataset_id FROM global_sync_state WHERE dataset_id=?", (dataset_id,)).fetchone()
+        if existing:
+            assignments = ",".join(f"{key}=?" for key in fields)
+            db.execute(f"UPDATE global_sync_state SET {assignments} WHERE dataset_id=?", (*fields.values(), dataset_id))
+        else:
+            row = {"dataset_id": dataset_id, **fields}
+            columns = ",".join(row)
+            placeholders = ",".join("?" for _ in row)
+            db.execute(f"INSERT INTO global_sync_state({columns}) VALUES({placeholders})", tuple(row.values()))
+        db.commit()
+
+
+def _run_worker(data_dir: Path, extracts: list[dict[str, Any]], total_bytes: int) -> None:
+    started = time.time()
+    state = {"status": "running", "started_at": _now(), "finished_at": None,
+             "download_started": True, "total_bytes": total_bytes, "downloaded_bytes": 0,
+             "current_extract": None, "extracts": [], "objects_scanned": 0,
+             "features_written": 0, "error": None, "source": "Geofabrik / OpenStreetMap"}
+    _write_state(data_dir, state)
+    completed_bytes = 0
+    try:
+        for extract in extracts:
+            if _cancel.is_set():
+                raise InterruptedError("Bulk acquisition was paused by the user.")
+            extract_id = extract["id"]
+            destination = data_dir / STAGING_DIR / f"{extract_id.replace('/', '_')}.osm.pbf"
+            state["current_extract"] = extract["name"]
+            state["extracts"].append({"id": extract_id, "name": extract["name"], "status": "downloading"})
+            _write_state(data_dir, state)
+
+            def download_progress(value: int) -> None:
+                state["downloaded_bytes"] = completed_bytes + value
+                state["progress_percent"] = round(100 * state["downloaded_bytes"] / total_bytes, 2) if total_bytes else None
+                _write_state(data_dir, state)
+
+            received, sha256 = _download_resumable(extract["url"], destination, extract["size_bytes"], download_progress)
+            verification = _verify_md5(extract["url"], destination)
+            if verification["status"] == "failed":
+                raise IOError(f"Geofabrik checksum failed for {extract_id}; staged file was retained for diagnosis.")
+            _set_sync_state(data_dir, extract_id, source="Geofabrik / OpenStreetMap",
+                            source_version=extract.get("last_update"), last_checked_at=_now(),
+                            download_bytes=received, status="processing", error=None)
+            imported = import_pbf(destination, data_dir,
+                                  progress=lambda objects, written: state.update(
+                                      objects_scanned=state["objects_scanned"] + objects,
+                                      features_written=state["features_written"] + written))
+            completed_bytes += received
+            _set_sync_state(data_dir, extract_id, source="Geofabrik / OpenStreetMap",
+                            source_version=extract.get("last_update"), last_checked_at=_now(),
+                            last_success_at=_now(), record_count=imported["features_written"],
+                            download_bytes=received, database_bytes=imported["database_bytes"],
+                            status="complete", error=None)
+            state["extracts"][-1].update({"status": "complete", "download_bytes": received,
+                                          "sha256": sha256, "provider_checksum": verification,
+                                          "imported": imported})
+            state["downloaded_bytes"] = completed_bytes
+            _write_state(data_dir, state)
+            destination.unlink(missing_ok=True)
+        state.update({"status": "complete", "finished_at": _now(), "current_extract": None,
+                      "progress_percent": 100, "elapsed_seconds": round(time.time() - started, 1)})
+    except InterruptedError as exc:
+        state.update({"status": "paused", "error": str(exc), "finished_at": _now()})
+    except Exception as exc:
+        state.update({"status": "failed", "error": f"{type(exc).__name__}: {str(exc)[:500]}",
+                      "finished_at": _now()})
+    finally:
+        _write_state(data_dir, state)
+
+
+def start_acquisition(region_ids: list[str], confirm: bool, data_dir: Path | None = None,
+                      catalog_fetcher: Callable[[], dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Start explicitly confirmed selected regional extracts in a background worker."""
+    global _worker
+    directory = Path(data_dir or global_data.APP_DATA).resolve()
+    if confirm is not True:
+        return {"status": "blocked", "code": "confirmation_required", "download_started": False}
+    with _lock:
+        if _worker and _worker.is_alive():
+            return {"status": "busy", "download_started": False, "message": "A bulk acquisition is already running."}
+        catalog = (catalog_fetcher or list_extracts)()
+        wanted = {str(value) for value in region_ids}
+        selected = [item for item in catalog["extracts"] if item["id"] in wanted]
+        if not wanted or len(selected) != len(wanted):
+            return {"status": "error", "code": "invalid_extract_selection", "download_started": False}
+        if any(item["size_bytes"] is None for item in selected):
+            return {"status": "blocked", "code": "download_size_unknown", "download_started": False}
+        total_bytes = sum(int(item["size_bytes"]) for item in selected)
+        free_bytes = shutil.disk_usage(directory).free
+        safety_headroom = max(5 * 1024**3, int(total_bytes * 0.10))
+        if free_bytes < total_bytes + safety_headroom:
+            return {"status": "blocked", "code": "insufficient_disk_space", "download_started": False,
+                    "download_bytes": total_bytes, "available_disk_bytes": free_bytes,
+                    "minimum_download_headroom_bytes": safety_headroom,
+                    "database_and_processing_space": "not_measured"}
+        _cancel.clear()
+        _worker = threading.Thread(target=_run_worker, args=(directory, selected, total_bytes),
+                                   name="ContextBulkAcquisition", daemon=True)
+        _worker.start()
+        return {"status": "started", "download_started": True, "selected_extracts": [x["id"] for x in selected],
+                "download_bytes": total_bytes, "available_disk_bytes": free_bytes,
+                "database_and_processing_space": "not_measured",
+                "warning": "The measured PBF payload does not include temporary location-index or final SQLite database growth."}
+
+
+def pause_acquisition() -> dict[str, Any]:
+    _cancel.set()
+    return {"status": "pause_requested", "download_started": True}
