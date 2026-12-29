@@ -9,10 +9,10 @@ const capability=JSON.parse(read("desktop/src-tauri/capabilities/default.json"))
 const prepare=read("desktop/scripts/prepare_desktop.py");
 const startBatch=read("START.bat");
 const hooks=read("desktop/src-tauri/windows/hooks.nsh");
-const desktopWorkflow=read("../../.github/workflows/desktop-12.yml");
+const desktopWorkflow=read("../../.github/workflows/desktop-121.yml");
 assert.equal(config.productName,"Context");
 assert.equal(config.mainBinaryName,"Context");
-assert.equal(config.version,"1.2.0");
+assert.equal(config.version,"1.2.1");
 assert.equal(config.bundle.windows.webviewInstallMode.type,"downloadBootstrapper");
 assert.equal(config.bundle.windows.nsis.installMode,"currentUser");
 assert.equal(config.bundle.windows.nsis.startMenuFolder,"Context");
@@ -33,7 +33,7 @@ assert.ok(rust.includes("desktop.log")&&rust.includes("context-server.log"),"Dia
 assert.ok(server.includes('os.environ.get("CONTEXT_APP_DIR"')&&server.includes('os.environ.get("CONTEXT_DATA_DIR"'),"Packaged server must separate read-only app resources from writable user data.");
 assert.ok(server.includes('os.environ.get("CONTEXT_PORT"')&&server.includes("CONTEXT_SHUTDOWN_TOKEN"),"Server must support a selected stable port and authenticated shutdown.");
 assert.ok(server.includes('path == "/api/shutdown"')&&server.includes("secrets.compare_digest"),"Server shutdown endpoint must require a local secret token.");
-assert.ok(server.includes('"version": "1.2"'),"Server health must report exact 1.2 version.");
+assert.ok(server.includes('"version": "1.2.1"'),"Server health must report exact 1.2 version.");
 assert.ok(app.includes("async function exportContextProfile()")&&app.includes("async function importContextProfile(file)"),"Browser-to-desktop profile migration must be available.");
 assert.ok(html.includes('id="export-context-profile"')&&html.includes('id="import-context-profile-file"'),"Profile migration controls must be visible.");
 assert.ok(prepare.includes("context-logo-outline.png"),"Desktop icons must be derived from the approved outline logo.");
@@ -45,10 +45,10 @@ assert.ok(hooks.includes('CreateShortCut "$DESKTOP\\Context.lnk"')&&hooks.includ
 assert.ok(hooks.includes('Delete "$DESKTOP\\Context 1.1.1.lnk"'),"Upgrade must remove the stale 1.1.1 desktop shortcut.");
 assert.ok(hooks.includes('Uninstall\\Context 1.1'),"Installer must preserve the original Context 1.1 installation directory during upgrade.");
 assert.ok(desktopWorkflow.includes("stable-port conflict")&&desktopWorkflow.includes("unrelated service"),"Windows lifecycle validation must preserve unrelated processes.");
-assert.ok(desktopWorkflow.includes("--console")&&desktopWorkflow.includes("Context-1.2-Portable.zip")&&desktopWorkflow.includes("Launch and validate portable browser package"),"Windows workflow must build and launch-test the self-contained portable ZIP.");
+assert.ok(desktopWorkflow.includes("--console")&&desktopWorkflow.includes("Context-1.2.1-Portable.zip")&&desktopWorkflow.includes("Launch and validate portable browser package"),"Windows workflow must build and launch-test the self-contained portable ZIP.");
 assert.ok(desktopWorkflow.includes("52479407086")&&desktopWorkflow.includes("18126769722"),"Upgrade test must use the recorded 1.1.1 baseline installer artifact.");
 assert.ok(desktopWorkflow.includes("context-upgrade-exe.txt")&&desktopWorkflow.includes("expectedExePath")&&desktopWorkflow.includes("version-independent Context shortcut"),"Windows upgrade test must verify the current version-independent executable path and shortcut target.");
-assert.ok(rust.includes('"version": \\"1.2\\"')||rust.includes('1.2'),"Desktop server health check must require Context 1.2.");
-assert.ok(rust.includes('.title("Context")')&&!rust.includes('.title("Context 1.2")'),"The installed application window title must be Context without a version suffix.");
+assert.ok(rust.includes('"version": \\"1.2.1\\"')||rust.includes('1.2'),"Desktop server health check must require Context 1.2.1.");
+assert.ok(rust.includes('.title("Context")')&&!rust.includes('.title("Context 1.2.1")'),"The installed application window title must be Context without a version suffix.");
 assert.ok(rust.includes("app_handle.exit(0)")&&rust.includes("api.prevent_close()")&&rust.includes("thread::spawn(move ||"),"Closing the main window must exit the desktop runtime after owned-server shutdown.");
 console.log(JSON.stringify({status:"passed",checks:31,coverage:"desktop packaging, profile/data preservation and process lifecycle source assertions"}));
