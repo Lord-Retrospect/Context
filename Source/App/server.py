@@ -2219,15 +2219,18 @@ class Handler(BaseHTTPRequestHandler):
                 cache = global_data.global_cache_status(DATA_DIR)
                 self.send_json({"status": "ok", "preflight": preflight, "cache": cache, "download_started": False}); return
             if path == "/api/global-data/features":
-                layer = str((qs.get("layer") or [""])[0])
+                raw_layers = (qs.get("layers") or qs.get("layer") or [""])[0]
                 raw_bbox = str((qs.get("bbox") or [""])[0])
                 try:
                     bbox = tuple(float(value) for value in raw_bbox.split(","))
                     if len(bbox) != 4:
                         raise ValueError("bbox must contain west,south,east,north")
                     limit = min(20000, max(1, int((qs.get("limit") or ["5000"])[0])))
-                    result = global_data.query_global_features(layer, bbox, limit=limit, data_dir=DATA_DIR)
-                    self.send_json(result); return
+                    layers = [value for value in str(raw_layers).split(",") if value]
+                    if not layers:
+                        raise ValueError("At least one approved cache layer is required")
+                    results = {layer: global_data.query_global_features(layer, bbox, limit=limit, data_dir=DATA_DIR) for layer in layers[:24]}
+                    self.send_json({"status": "ok", "source": "local-global-cache", "layers": results, "download_started": False}); return
                 except ValueError as exc:
                     self.send_json({"status": "error", "error": str(exc)}, 400); return
             if path == "/api/diagnostics/logs":
