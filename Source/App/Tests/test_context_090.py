@@ -13,15 +13,15 @@ class Context090Acceptance(unittest.TestCase):
   cls.css=(APP/"styles.css").read_text(encoding="utf-8")
   cls.server=(APP/"server.py").read_text(encoding="utf-8")
  def test_version_and_infrastructure(self):
-  self.assertEqual((APP/"VERSION.txt").read_text().strip(),"1.1")
+  self.assertEqual((APP/"VERSION.txt").read_text().strip(),"1.1.1")
   self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=true",self.js)
   self.assertIn("['in',['geometry-type'],['literal',['Point','MultiPoint']]]",self.js)
   self.assertIn("filter:['in',['geometry-type'],['literal',['LineString','MultiLineString']]]",self.js)
   self.assertIn("filter:['in',['geometry-type'],['literal',['Polygon','MultiPolygon']]]",self.js)
   self.assertNotIn("filter:['in',['geometry-type'],'Point','MultiPoint']",self.js)
-  self.assertIn("makeDetails('Transport Infrastructure'",self.js)
+  self.assertIn("makeDetails('Ports'",self.js)
   self.assertIn("makeDetails('Energy Infrastructure'",self.js)
-  self.assertIn("makeDetails('Communications Infrastructure'",self.js)
+  self.assertIn("makeDetails('Comms Infrastructure'",self.js)
   self.assertNotIn("refresh-data-cache",self.html)
   self.assertIn("1,.72,3,.88,6,1.08,10,1.32,15,1.55",self.js)
   self.assertIn("1,.74,8,.78,16,.82",self.js)
@@ -30,11 +30,11 @@ class Context090Acceptance(unittest.TestCase):
   self.assertIn("grid-template-columns:minmax(0,1fr)",self.css)
   self.assertIn("overflow-x:hidden",self.css)
   self.assertIn("preserveDeferredInfrastructureCache",self.js)
-  self.assertIn("if(key==='comms-submarine-cables')return '#9b70d6';",self.js)
+  self.assertNotIn("comms-submarine-cables",self.js)
   self.assertNotIn("Infrastructure remains excluded.",self.js)
   self.assertNotIn('path.startswith("/api/infrastructure")',self.server)
   self.assertIn('if path == "/api/infrastructure":',self.server)
-  keys=["ports-airports","ports-seaports","ports-border-crossings","energy-wind","energy-solar","energy-hydro","energy-bioenergy","energy-geothermal","energy-oil","energy-gas","energy-coal","energy-nuclear","energy-pipelines","energy-refineries","energy-substations","energy-lng-terminals","energy-storage-facilities","comms-data-centres","comms-telecom-towers","comms-submarine-cables","comms-cable-landing-stations","comms-internet-exchanges"]
+  keys=["ports-airports","ports-seaports","ports-border-crossings","energy-wind","energy-solar","energy-hydro","energy-bioenergy","energy-geothermal","energy-oil","energy-gas","energy-coal","energy-nuclear","energy-pipelines","energy-refineries","energy-substations","energy-lng-terminals","energy-storage-facilities","comms-data-centres"]
   for key in keys:self.assertIn('"'+key+'"',self.server)
  def test_events_and_conflicts(self):
   self.assertIn('id="events-unified-stream"',self.html)

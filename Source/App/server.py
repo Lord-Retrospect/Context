@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Context 1.1 — local-first OSINT dashboard.
+"""Context 1.1.1 — local-first OSINT dashboard.
 
 Only Python's standard library is required. The server binds to loopback only.
 Public data sources are proxied with caching and explicit attribution metadata.
@@ -54,7 +54,7 @@ OWID_CO2_SOURCE_URL = "https://ourworldindata.org/grapher/co2"
 OWID_CO2_LOCK = threading.Lock()
 HOST = os.environ.get("CONTEXT_HOST", "127.0.0.1")
 PORT = int(os.environ.get("CONTEXT_PORT", "8787"))
-USER_AGENT = "ContextLocal/1.1 (personal research dashboard; local installation)"
+USER_AGENT = "ContextLocal/1.1.1 (personal research dashboard; local installation)"
 CACHE: dict[str, dict[str, Any]] = {}
 CACHE_LOCK = threading.RLock()
 # Avoid repeatedly hitting an unavailable optional CelesTrak group during one server run.
@@ -1999,7 +1999,7 @@ init_db()
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ContextLocal/1.1"
+    server_version = "ContextLocal/1.1.1"
 
     def log_message(self, fmt: str, *args):
         print(f"[{utc_now()}] {self.address_string()} {fmt % args}")
@@ -2209,7 +2209,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     print("=" * 58)
-    print(" CONTEXT 1.1 — LOCAL OSINT DASHBOARD")
+    print(" CONTEXT 1.1.1 — LOCAL OSINT DASHBOARD")
     print(f" Local address: http://{HOST}:{PORT}")
     print(" Stop with Ctrl+C. The server is bound to this computer only.")
     print("=" * 58)

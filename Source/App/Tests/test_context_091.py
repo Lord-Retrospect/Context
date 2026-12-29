@@ -8,17 +8,17 @@ class Context110Acceptance(unittest.TestCase):
  def setUpClass(cls):
   cls.js=(APP/'app.js').read_text(encoding='utf-8'); cls.server=(APP/'server.py').read_text(encoding='utf-8'); cls.html=(APP/'index.html').read_text(encoding='utf-8')
  def test_version_and_active_layer_catalogue(self):
-  self.assertEqual((APP/'VERSION.txt').read_text().strip(),'1.1')
-  self.assertIn('<title>Context 1.1 — OSINT</title>',self.html)
+  self.assertEqual((APP/'VERSION.txt').read_text().strip(),'1.1.1')
+  self.assertIn('<title>Context 1.1.1 — OSINT</title>',self.html)
   self.assertIn('const MVP_INFRASTRUCTURE_ENABLED=true',self.js)
-  self.assertIn("makeDetails('Transport Infrastructure'",self.js)
+  self.assertIn("makeDetails('Ports'",self.js)
   self.assertIn("makeDetails('Energy Infrastructure'",self.js)
-  self.assertIn("makeDetails('Communications Infrastructure'",self.js)
+  self.assertIn("makeDetails('Comms Infrastructure'",self.js)
   self.assertIn("'ports-airports'",self.js)
   self.assertIn("'energy-pipelines'",self.js)
-  self.assertIn("'comms-submarine-cables'",self.js)
+  self.assertNotIn("comms-submarine-cables",self.js)
   self.assertNotIn('refresh-data-cache',self.html)
-  self.assertIn('CONTEXT 1.1',self.html)
+  self.assertIn('CONTEXT 1.1.1',self.html)
  def test_category_specific_icons_and_no_generic_fallback(self):
   self.assertIn("'event-severe-storms':'weather'",self.js)
   self.assertIn("'natural-event':null",self.js)
@@ -53,11 +53,13 @@ class Context110Acceptance(unittest.TestCase):
    for i in range(56):
     x=(i%5)*128; y=(i//5)*128
     self.assertIsNotNone(rgba.crop((x,y,x+128,y+128)).getbbox(),f'empty icon cell {i}')
-  for name in ['commercial','private','military','cargo','bomber','fighter','drone','special-mission','satellite-navigation','satellite-communications','satellite-military','satellite-science','satellite-weather','satellite-unknown','conflict','event-snow','event-drought','event-tsunami','event-landslide','event-manmade','event-water-colour','event-dust-haze','event-sea-lake-ice','event-temperature-hot','event-temperature-cold','energy-solar','energy-wind','energy-hydro','ports-airports','ports-seaports','ports-border-crossings','comms-data-centres','comms-telecom-towers']:
+  for name in ['commercial','private','military','cargo','bomber','fighter','drone','special-mission','satellite-navigation','satellite-communications','satellite-military','satellite-science','satellite-weather','satellite-unknown','conflict','event-snow','event-drought','event-tsunami','event-landslide','event-manmade','event-water-colour','event-dust-haze','event-sea-lake-ice','event-temperature-hot','event-temperature-cold','energy-solar','energy-wind','energy-hydro','ports-airports','ports-seaports','ports-border-crossings','comms-data-centres']:
    self.assertIn('"'+name+'"',self.js)
   self.assertIn("(spriteIndex%5)*30",self.js)
   self.assertIn("background-position:-'+(i%5)*18",self.js)
-  self.assertIn("makeDetails('Aircraft','aircraft'",self.js)
+  self.assertNotIn("makeDetails('Aircraft','aircraft'",self.js)
+  self.assertIn('id="aircraft-query"',self.html)
+  self.assertIn("radiusKm:250*1.852",self.js)
   self.assertIn("makeDetails('Tracked Orbital Objects','satellite'",self.js)
   self.assertIn("makeDetails('Satellites','orbital-satellites'",self.js)
  def test_backend_reactivates_infrastructure_and_preserves_cache(self):
