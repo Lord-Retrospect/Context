@@ -89,15 +89,7 @@ jobs:
           Copy-Item -Path "Source/App/desktop/resources/app/*" -Destination (Join-Path $portableRoot "app") -Recurse -Force
           Copy-Item "Source/App/START.bat" (Join-Path $portableRoot "START.bat")
           Copy-Item $env:RUNNER_TEMP/context-portable-server/context-server.exe (Join-Path $portableRoot "context-server.exe")
-          @"
-Context 1.2 portable browser package
-1. Extract the complete folder.
-2. Run START.bat. The bundled server requires no separately installed Python.
-3. The browser opens after the local Context health endpoint responds.
-4. Keep the console open for diagnostics. Close it to stop the portable server.
-5. Application data is stored in the portable folder's data directory.
-No global bulk dataset is included or downloaded by this package.
-"@ | Set-Content (Join-Path $portableRoot "README.txt")
+          @("Context 1.2 portable browser package","1. Extract the complete folder.","2. Run START.bat. The bundled server requires no separately installed Python.","3. The browser opens after the local Context health endpoint responds.","4. Keep the console open for diagnostics. Close it to stop the portable server.","5. Application data is stored in the portable folder's data directory.","No global bulk dataset is included or downloaded by this package.") | Set-Content (Join-Path $portableRoot "README.txt")
           Compress-Archive -Path (Join-Path $portableRoot "*") -DestinationPath artifacts/Context-1.2-Portable.zip -Force
           $portableCheck = Join-Path $env:RUNNER_TEMP "Context-1.2-Portable-Check"
           Expand-Archive -Path artifacts/Context-1.2-Portable.zip -DestinationPath $portableCheck -Force
