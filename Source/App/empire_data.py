@@ -69,8 +69,11 @@ def _qid(value: Any) -> str | None:
 def _year_from_time(value: Any) -> int | None:
     if isinstance(value, dict):
         value = value.get("time")
-    match = re.match(r"^[+-](\d{1,6})-", str(value or ""))
-    return int(match.group(1)) if match else None
+    match = re.match(r"^([+-])(\d+)-", str(value or ""))
+    if not match:
+        return None
+    year = int(match.group(2))
+    return -year if match.group(1) == "-" else year
 
 def _claim_values(claims: dict[str, Any], prop: str, year: int, limit: int = 20) -> list[Any]:
     result = []
