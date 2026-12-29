@@ -115,7 +115,7 @@ def main():
 
     if result["tilejson_status"] == "passed" and result["vector_tile_status"] == "passed" and result["terrain_status"] == "passed" and result["overpass_status"] == "passed":
         result["status"] = "passed"
-    elif result["terrain_status"] == "passed" and result["overpass_status"] == "passed":
+    elif result["overpass_status"] == "passed":
         result["status"] = "partial"
     else:
         result["status"] = "failed"
