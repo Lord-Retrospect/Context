@@ -118,3 +118,9 @@ Preserve all accepted existing functionality.
 - Updated app/server/Tauri version metadata to 1.1.1 and added release-build Windows subsystem configuration.
 - Added branch-specific 1.1.1 Actions workflows and updated the infrastructure/aircraft regression assertions.
 - This is an in-progress development candidate. Full UI, clustering, cache, diagnostics, upgrade, browser/provider and packaging validation remain outstanding; user acceptance and release approval are pending.
+
+
+## 1.1.1 implementation record (29 December 2026)
+- Source commit `34a5e3075d444fb7cba3e7b5b358d5c6e3bb54ce` reapplies the 1.1.1 layer taxonomy, explicit aircraft query flow and 1.1.1 version metadata on the current branch tree.
+- Workflow/test commit `8fe6d2fed23d08d6088bbdf21f5e7d72db7b614a` adds branch-specific Linux validation and Windows packaging workflows.
+- Run `52466759357` is the current validation attempt. The earlier run `52466237382` failed at the infrastructure layer-order test; this was traced to an incorrect base-tree selection and corrected before the current run.

@@ -21,8 +21,8 @@
 
 1. `.github/workflows/retrieve-10-source.yml`: verified 1.0 release archive and uploaded source artifact. Successful run ID `52387225118`; artifact ID `18086634185`.
 2. `.github/workflows/bootstrap-11-source.yml`: extracts verified source to `Source/App` and commits it on the 1.1 branch. Run ID `52387673886`; check its final conclusion.
-3. `.github/workflows/validate-11.yml`: Python, Node, browser, live-provider and source ZIP validation.
-4. `.github/workflows/desktop-11.yml`: Windows PyInstaller sidecar, Tauri 2 build, NSIS installer, shortcut, launch/health, graceful shutdown and uninstall validation.
+3. `.github/workflows/validate-111.yml`: Python, Node, browser, live-provider and source ZIP validation.
+4. `.github/workflows/desktop-111.yml`: Windows PyInstaller sidecar, Tauri 2 build, NSIS installer, shortcut, launch/health, graceful shutdown and uninstall validation.
 
 Earlier 1.1 Actions runs failed and exposed specific defects. The missing `sys` import, outdated aerial-refuelling role assertion, desktop resource staging requirement and PowerShell report quoting have been corrected. Recheck the latest run IDs, steps and logs before declaring any check successful.
 
@@ -36,9 +36,9 @@ OurAirports is integrated as a public-domain airport/airfield point supplement. 
 
 ## Required next steps
 
-1. Read the latest branch head and verify it is still `context-1.1-dev`.
-2. Check the current `validate-11.yml` and `desktop-11.yml` runs. Read every failed step's logs.
-3. Correct only evidenced failures; keep changes focused and commit on `context-1.1-dev`.
+1. Read the latest branch head and verify it is still `context-1.1.1-dev`.
+2. Check the current `validate-111.yml` and `desktop-111.yml` runs. Read every failed step's logs.
+3. Correct only evidenced failures; keep changes focused and commit on `context-1.1.1-dev`.
 4. Wait for required checks to finish; rerun after corrections.
 5. Verify the source candidate ZIP, Windows executable, NSIS installer, SHA-256 and validation reports from Actions artefacts.
 6. Confirm package contents, extraction, app launch, health endpoint, server shutdown and uninstall evidence.
@@ -47,4 +47,4 @@ OurAirports is integrated as a public-domain airport/airfield point supplement. 
 
 ## Release authority
 
-Do not merge into `main`, publish a GitHub Release, deploy, or call 1.1 final without explicit user approval. The user will download and test the candidate.
+Do not merge into `main`, publish a GitHub Release, deploy, or call 1.1.1 final without explicit user approval. The user will download and test the candidate.

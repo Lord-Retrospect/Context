@@ -1,4 +1,4 @@
-name: Context 1.1.1.1 Windows desktop build
+name: Context 1.1.1 Windows desktop build
 
 on:
   push:

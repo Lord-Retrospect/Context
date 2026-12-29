@@ -223,8 +223,9 @@ understanding the lifecycle.
 
 - Active development branch: `context-1.1.1-dev`.
 - Context 1.1.1 is a development/validation candidate only; no merge to `main`, publication, deployment or final-release approval has been granted.
-- Source implementation commit: `2bc7fd54aa7616c89b650ec644bdc51378c11187`.
-- 1.1.1 workflow/test commit: `012989b320cff4d779ff55bf344cad0ae5c09986`; subsequent refinements: `2edc455c8f85cac55009cef1275fb882b4ad12eb` and `2efada90d57728ae63ad02686c4f52e018dc11b3`.
+- Latest source implementation commit: `34a5e3075d444fb7cba3e7b5b358d5c6e3bb54ce`.
+- Latest test/workflow commit: `8fe6d2fed23d08d6088bbdf21f5e7d72db7b614a`.
+- Documentation/status commit: `f7c461e09c0a011e48c8804f10d5c150a2b64b34`.
 - User-approved layer taxonomy: Comms Infrastructure contains Data Centres only. Remove submarine cables, cable landing stations, IXPs and telecom towers/mobile infrastructure. Rename Transport Infrastructure to Ports with Air (airports/airfields), Sea (seaports/harbours) and Land (border crossings).
 - Aircraft are removed from persistent Map Controls. A dedicated map control issues one explicit 250 NM query; general map results are restricted to military and unknown classifications. Civil aircraft lookup remains an explicit Asset Finder action.
 - Initial desktop workflow run: `52466126803` (queued/in progress at last inspection); validation workflow status has not yet been confirmed.

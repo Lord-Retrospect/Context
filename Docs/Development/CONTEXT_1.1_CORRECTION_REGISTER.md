@@ -1,8 +1,8 @@
-# Context 1.1 — correction and implementation register
+# Context 1.1.1 — correction and implementation register
 
-**Branch:** `context-1.1-dev`  
+**Branch:** `context-1.1.1-dev`  
 **Baseline:** Context 1.0 release `v1.0`, commit `6e665c8bdd101ac531bac97af608b988169f37f1`.  
-**Status:** Automated validation and Windows desktop build/lifecycle checks passed. User acceptance remains pending.
+**Status:** 1.1.1 implementation and validation in progress. No 1.1.1 acceptance or release claim is made.
 
 | ID | Requirement / correction | Implementation and evidence | Verification state |
 |---|---|---|---|
@@ -40,3 +40,11 @@
 ## Release authority
 
 Do not merge to `main`, publish a GitHub Release, deploy or designate a final release without explicit user approval.
+
+## Context 1.1.1 user-approved layer changes
+
+- **Comms Infrastructure:** Data Centres only. Submarine cable routes, cable landing stations, IXPs and telecom towers/mobile infrastructure are removed from the active layer and acquisition taxonomy.
+- **Ports:** renamed from Transport Infrastructure, with Air (airports and airfields), Sea (seaports and harbours) and Land (land border crossings).
+- **Energy Infrastructure:** retained under the approved Renewable, Non-renewable and Energy Transfer/Support hierarchy.
+- Existing cache records are not destructively deleted where they are shared with another supported feature.
+- Source and regression tests updated; full Actions, browser, provider and Windows packaging validation remains pending.
