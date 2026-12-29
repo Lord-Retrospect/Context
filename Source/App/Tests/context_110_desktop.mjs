@@ -37,7 +37,7 @@ assert.ok(server.includes('"version": "1.2"'),"Server health must report exact 1
 assert.ok(app.includes("async function exportContextProfile()")&&app.includes("async function importContextProfile(file)"),"Browser-to-desktop profile migration must be available.");
 assert.ok(html.includes('id="export-context-profile"')&&html.includes('id="import-context-profile-file"'),"Profile migration controls must be visible.");
 assert.ok(prepare.includes("context-logo-outline.png"),"Desktop icons must be derived from the approved outline logo.");
-assert.ok(prepare.includes('"global_data.py"')&&prepare.includes('"empire_data.py"'),"Desktop resources must include the 1.2 preflight and Empire modules.");
+assert.ok(prepare.includes('"global_data.py"')&&prepare.includes('"empire_data.py"')&&prepare.includes('"spaceport_data.py"'),"Desktop resources must include the 1.2 preflight and Empire modules.");
 assert.ok(startBatch.includes('if exist "%~dp0context-server.exe"')&&startBatch.includes('set "CONTEXT_APP_DIR=%~dp0app"')&&startBatch.includes('set "CONTEXT_DATA_DIR=%~dp0data"'),"Portable START.bat must run the bundled server and use a portable data directory.");
 assert.ok(startBatch.includes("CONTEXT_PORT=8787")&&startBatch.includes("api/health")&&startBatch.includes("Start-Process 'http://127.0.0.1:8787'"),"Portable START.bat must wait for local health before opening the browser.");
 assert.ok(prepare.includes('"data"'),"User data must not be bundled into read-only application resources.");
