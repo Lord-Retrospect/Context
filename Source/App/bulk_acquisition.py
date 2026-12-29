@@ -379,8 +379,8 @@ def _run_worker(data_dir: Path, extracts: list[dict[str, Any]], total_bytes: int
             imported = import_pbf(destination, data_dir, dataset_id=extract_id, progress=import_progress)
             completed_bytes += received
             _set_sync_state(data_dir, extract_id, source="Geofabrik / OpenStreetMap",
-                            source_version=extract.get("last_update"), last_checked_at=_now(),
-                            source_version=extract.get("source_version"), last_success_at=_now(), record_count=imported["dataset_feature_count"],
+                            source_version=extract.get("source_version"), last_checked_at=_now(),
+                            last_success_at=_now(), record_count=imported["dataset_feature_count"],
                             download_bytes=received, database_bytes=imported["database_bytes"],
                             status="complete", error=None)
             state["extracts"][-1].update({"status": "complete", "download_bytes": received,
