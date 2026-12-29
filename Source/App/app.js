@@ -896,7 +896,8 @@ function ensureInfraGlyph(key,color){
  const sprite=aliases[key]||key,id='ctx-approved-'+sprite,source=`infra-${key}`,layer=`${source}-symbol`;
  registerApprovedMapIcons().then(()=>{
   if(!m||!mapStyleReady(m)||!m.hasImage(id)||!m.getSource(source))return;
-  if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']]],layout:{'icon-image':id,'icon-size':['interpolate',['linear'],['zoom'],1,1.014,5,1.30,10,1.755,16,2.21],'icon-allow-overlap':true,'icon-ignore-placement':true}});
+  if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']]],layout:{'icon-image':id,'icon-size':['interpolate',['linear'],['zoom'],1,.48,5,.58,9,.72,13,.88,16,1.0],'icon-allow-overlap':true,'icon-ignore-placement':true}});
+  const clusterIconLayer=`${source}-cluster-icon`;if(!m.getLayer(clusterIconLayer))m.addLayer({id:clusterIconLayer,type:'symbol',source,filter:['has','point_count'],layout:{'icon-image':id,'icon-size':['interpolate',['linear'],['zoom'],1,.52,8,.64,16,.78],'icon-offset':[0,-.58],'icon-allow-overlap':true,'icon-ignore-placement':true}});
   m.setLayoutProperty(layer,'visibility',state.layerEnabled[key]?'visible':'none');
   const point=`${source}-point`;if(m.getLayer(point))m.setLayoutProperty(point,'visibility','none');
  }).catch(error=>console.warn('Infrastructure catalogue icon registration failed',key,error));
@@ -921,9 +922,9 @@ function addInfrastructureLayers(key,fc,replace=true){
  if(!m.getLayer(fillId))m.addLayer({id:fillId,type:'fill',source:sourceId,filter:['in',['geometry-type'],['literal',['Polygon','MultiPolygon']]],paint:{'fill-color':color,'fill-opacity':opacity*.28,'fill-outline-color':color}});
  else{m.setPaintProperty(fillId,'fill-color',color);m.setPaintProperty(fillId,'fill-opacity',opacity*.28);}
  if(!m.getLayer(pointId))m.addLayer({id:pointId,type:'circle',source:sourceId,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']]],paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,4,12,8,16,11],'circle-color':color,'circle-stroke-color':'#10150f','circle-stroke-width':1.8,'circle-opacity':opacity}});
- if(!m.getLayer(clusterId))m.addLayer({id:clusterId,type:'circle',source:sourceId,filter:['has','point_count'],paint:{'circle-color':'#c8a64b','circle-opacity':.94,'circle-stroke-color':'#11150f','circle-stroke-width':2,'circle-radius':['step',['get','point_count'],15,10,19,50,24,200,30]}});
- if(!m.getLayer(clusterCountId))m.addLayer({id:clusterCountId,type:'symbol',source:sourceId,filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':12,'text-allow-overlap':true},paint:{'text-color':'#11150f'}});
- const visibility=state.layerEnabled[key]?'visible':'none';for(const id of[lineId,pointId,fillId,clusterId,clusterCountId])if(m.getLayer(id))m.setLayoutProperty(id,'visibility',visibility);
+ if(!m.getLayer(clusterId))m.addLayer({id:clusterId,type:'circle',source:sourceId,filter:['has','point_count'],paint:{'circle-color':'#080b08','circle-opacity':0,'circle-stroke-color':color,'circle-stroke-opacity':1,'circle-stroke-width':2.4,'circle-radius':['interpolate',['linear'],['zoom'],2,15,6,18,10,22,14,26]}});
+ if(!m.getLayer(clusterCountId))m.addLayer({id:clusterCountId,type:'symbol',source:sourceId,filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':['interpolate',['linear'],['zoom'],2,10,10,12,16,14],'text-offset':[0,1.35],'text-allow-overlap':true},paint:{'text-color':'#f5f5f0','text-halo-color':'#080b08','text-halo-width':1.2}});
+ const visibility=state.layerEnabled[key]?'visible':'none';for(const id of[lineId,pointId,fillId,clusterId,clusterCountId,`${sourceId}-cluster-icon`])if(m.getLayer(id))m.setLayoutProperty(id,'visibility',visibility);
  ensureInfraGlyph(key,color);
  const symbolId=`${sourceId}-symbol`;if(m.getLayer(symbolId))m.setLayoutProperty(symbolId,'visibility',visibility);
 }
@@ -1622,14 +1623,15 @@ function renderLayerPopup(props,layer){
 
 function bindInfrastructureClicks(){
  const m=state.map.instance;if(!m||m.__contextInfrastructureClicksBound)return;m.__contextInfrastructureClicksBound=true;
- m.on('click',e=>{
-  const clusterLayers=[...INFRA_KEYS].map(k=>`infra-${k}-clusters`).filter(id=>m.getLayer(id));
+ m.on('click',async e=>{
+  const clusterLayers=[...INFRA_KEYS].flatMap(k=>[`infra-${k}-clusters`,`infra-${k}-cluster-icon`,`infra-${k}-cluster-count`]).filter(id=>m.getLayer(id));
   const cluster=m.queryRenderedFeatures(e.point,{layers:clusterLayers})[0];
-  if(cluster){const source=m.getSource(cluster.layer.source);if(source?.getClusterExpansionZoom){source.getClusterExpansionZoom(cluster.properties.cluster_id,(error,zoom)=>{if(!error)m.easeTo({center:cluster.geometry.coordinates,zoom:Math.min(zoom,15)});});}return;}
+  if(cluster){const source=m.getSource(cluster.layer.source),clusterCount=Number(cluster.properties.point_count)||0,layerKey=String(cluster.layer.source||'').replace(/^infra-/,'').replace(/-clusters$/,'');if(!source)return;const leaves=[];try{for(let offset=0;offset<clusterCount;offset+=500){const limit=Math.min(500,clusterCount-offset),batch=await new Promise((resolve,reject)=>{try{const result=source.getClusterLeaves(cluster.properties.cluster_id,limit,offset);if(result&&typeof result.then==='function')result.then(resolve).catch(reject);else source.getClusterLeaves(cluster.properties.cluster_id,limit,offset,(error,items)=>error?reject(error):resolve(items||[]));}catch(error){reject(error);}});leaves.push(...batch);if(batch.length<limit)break;}}catch(error){notify('Could not retrieve every record in this infrastructure cluster.');return;}const records=leaves.map((feature,index)=>{const p=feature.properties||{},name=p.name||p.operator||p.ref||p.brand||`OSM ${p.osm_type||''} ${p.osm_id||''}`;return `<button type="button" class="cluster-record" data-infra-cluster-index="${index}"><span>${escapeHTML(name)}</span><small>${escapeHTML(p.amenity||p.man_made||p.power||p.industrial||p.natural||p.landuse||'Infrastructure record')}</small></button>`;}).join('');const popup=new maplibregl.Popup({closeButton:true,maxWidth:'360px'}).setLngLat(cluster.geometry.coordinates).setHTML(`<div class="cluster-inspector"><b>${clusterCount} infrastructure records</b><div class="cluster-record-list">${records||'<small>No individual records returned.</small>'}</div><button type="button" class="btn subtle small" data-infra-cluster-zoom>ZOOM TO CLUSTER</button></div>`);popup.addTo(m);popup.getElement().querySelectorAll('[data-infra-cluster-index]').forEach(button=>button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const feature=leaves[Number(button.dataset.infraClusterIndex)];if(feature){popup.remove();renderLayerPopup({...feature.properties,geometry_type:feature.geometry?.type},layerKey);}}));popup.getElement().querySelector('[data-infra-cluster-zoom]')?.addEventListener('click',()=>{source.getClusterExpansionZoom(cluster.properties.cluster_id,(error,zoom)=>{if(!error){popup.remove();m.easeTo({center:cluster.geometry.coordinates,zoom:Math.min(zoom,16)});}});});return;}
   const ids=[...INFRA_KEYS].flatMap(k=>[`infra-${k}-line`,`infra-${k}-point`,`infra-${k}-fill`,`infra-${k}-symbol`]).filter(id=>m.getLayer(id));
   if(!ids.length)return;const f=m.queryRenderedFeatures(e.point,{layers:ids})[0];if(!f)return;
   state.map.lastPopupLngLat=e.lngLat.toArray();renderLayerPopup({...f.properties,geometry_type:f.geometry?.type},f.properties?.layer||String(f.layer?.source||'').replace(/^infra-/,''));
  });
+ const hoverLayers=[...INFRA_KEYS].flatMap(k=>[`infra-${k}-line`,`infra-${k}-point`,`infra-${k}-fill`,`infra-${k}-symbol`,`infra-${k}-clusters`,`infra-${k}-cluster-icon`,`infra-${k}-cluster-count`]).filter(id=>m.getLayer(id));for(const id of hoverLayers){m.on('mouseenter',id,()=>{m.getCanvas().style.cursor='pointer';});m.on('mouseleave',id,()=>{m.getCanvas().style.cursor=state.map.mode==='radius'?'crosshair':'grab';});}
 }
 // ---------- Data feeds ----------
 function normalise(kind, result) { state.feeds[kind] = Array.isArray(result.items) ? result.items : []; return result; }

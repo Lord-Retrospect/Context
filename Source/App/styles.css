@@ -608,3 +608,5 @@
 .context-splash.hidden{opacity:0;pointer-events:none}
 @media(max-width:900px){.weather-panel-head{align-items:flex-start;flex-wrap:wrap}.weather-location-search-inline{margin:6px 0 0;flex-basis:100%;max-width:none}}
 @media(max-width:760px){.map-panel-head{align-items:flex-start;flex-wrap:wrap}.map-panel-heading-inline,.panel-heading-inline,.sync-heading-inline{flex-wrap:wrap;gap:5px}.map-head-actions{width:100%;gap:5px}.sync-panel-head{align-items:flex-start;flex-wrap:wrap}.sync-panel-head .sync-actions{margin-left:0;justify-content:flex-start}.weather-location-search-inline{flex-wrap:wrap}.weather-location-search-inline>div{min-width:0}.data-diagnostics-panel .panel-head{align-items:flex-start;flex-wrap:wrap}}
+
+.cluster-record-list{max-height:50vh;overflow:auto;display:grid;gap:4px}.cluster-inspector{max-height:65vh;overflow:auto}
