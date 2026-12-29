@@ -4,9 +4,10 @@ import json
 from datetime import datetime, timezone
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+from pathlib import Path
 
 BASE = "https://api.adsb.lol"
-HEADERS = {"User-Agent": "Context-1.1.1-live-provider-smoke/1.0", "Accept": "application/json"}
+HEADERS = {"User-Agent": "Context-1.2-live-provider-smoke/1.0", "Accept": "application/json"}
 
 
 def request_json(url):
@@ -30,9 +31,9 @@ def main():
     if status != 200:
         raise SystemExit(f"ADS-B.lol point smoke failed: HTTP {status}; payload={point}")
     aircraft = point.get("ac") or []
-    print(json.dumps({"timestamp_utc": timestamp, "test": "general-point", "url": point_url,
-                      "http_status": status, "returned_aircraft": len(aircraft),
-                      "provider_timestamp": point.get("now"), "result": "response received"}, sort_keys=True))
+    checks = [{"timestamp_utc": timestamp, "test": "general-point", "url": point_url,
+               "http_status": status, "returned_aircraft": len(aircraft),
+               "provider_timestamp": point.get("now"), "result": "response received"}]
 
     registration = "G-KELS"
     registration_url = f"{BASE}/v2/reg/{registration}"
@@ -41,9 +42,14 @@ def main():
         raise SystemExit(f"ADS-B.lol registration smoke failed: HTTP {reg_status}; payload={reg}")
     reg_items = reg.get("ac") or []
     result = "live observation returned" if reg_status == 200 and reg_items else "no current live observation (not a registry validation)"
-    print(json.dumps({"timestamp_utc": timestamp, "test": "exact-registration", "url": registration_url,
-                      "http_status": reg_status, "registration": registration,
-                      "returned_aircraft": len(reg_items), "result": result}, sort_keys=True))
+    checks.append({"timestamp_utc": timestamp, "test": "exact-registration", "url": registration_url,
+                   "http_status": reg_status, "registration": registration,
+                   "returned_aircraft": len(reg_items), "result": result})
+    evidence = {"status": "passed", "provider": BASE, "checks": checks, "bulk_download_started": False}
+    path = Path("Validation/aircraft-live-smoke.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(evidence, indent=2), encoding="utf-8")
+    print(json.dumps(evidence, indent=2))
 
 
 if __name__ == "__main__":
