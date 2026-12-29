@@ -77,6 +77,7 @@ class Context110Acceptance(unittest.TestCase):
   self.assertIn("context-event-cluster-composite",self.js)
   self.assertIn("context-asset-cluster-orbital-composite",self.js)
   self.assertIn("clusterProperties",self.js)
+  self.assertIn("icon:approvedIconId(iconKind)",self.js)
   self.assertIn("getClusterLeaves(id,limit,offset)",self.js)
   self.assertIn("items.map((item,index)=>",self.js)
  def test_1111_cache_indexing_and_provenance(self):
