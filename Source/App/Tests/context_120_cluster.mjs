@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
+assert.ok(app.includes("const EVENT_COMPOSITE_GROUPS=MAP_CLUSTER_GROUPS.filter(group=>group.event&&group.kind!=='conflict-event')"),"All Terrestrial Event categories, including man-made events, must participate in composite clustering; Conflict Records remain separate.");
+assert.ok(app.includes("const ORBITAL_COMPOSITE_GROUPS=MAP_CLUSTER_GROUPS.filter(group=>!group.event&&group.kind==='satellite')"),"Space stations, spacecraft and all satellite subgroups must share the Orbital Objects composite cluster.");
+assert.ok(app.includes("const strokeExpression=['case',...strokeCases]")&&app.includes("'circle-stroke-color':strokeExpression"),"Single-category composite cluster outlines must use their category colour; mixed clusters use the neutral outline.");
+assert.ok(app.includes("const singleFilter=['all',['has','point_count']")&&app.includes("'icon-offset':[0,-.58]"),"Single-category cluster icons must be centred.");
+assert.ok(app.includes("const mixedFilter=['all',['has','point_count']")&&app.includes("['>',activeCount,1]"),"Mixed-category clusters must show multiple component icons only when more than one category is present.");
+assert.ok(app.includes("const column=index%4,row=Math.floor(index/4)")&&app.includes("icon-offset':offset"),"Mixed-category component icons must use a grid layout rather than stacking.");
+assert.ok(app.includes("const fallbackLayer=sourceId+'-fallback-icon'"),"Unclassified composite clusters must retain a visible fallback icon rather than becoming numeric-only markers.");
+assert.ok(app.includes("'circle-stroke-color':color")&&app.includes("circle-stroke-width':2.4"),"Single-layer infrastructure clusters must retain their category-coloured outline.");
+console.log(JSON.stringify({status:"passed",checks:8,scope:"composite event/orbital cluster outlines, centered single icons, mixed-category grid and fallback"}));
