@@ -71,18 +71,21 @@ Validation still required:
 ## 5. Empire workspace
 Implemented in source:
 - Workspace and interactive year slider, default 1991, technical lower bound 3000 BCE.
-- OpenHistoricalMap administrative boundary polygon vector tiles, date-filtered by `start_decdate` and `end_decdate`.
+- OpenHistoricalMap administrative boundary vector tiles are filtered by recorded start/end dates, including the documented empire/union tier (`admin_level=1`) and explicit imperial/subordinate `border_type` values.
 - Standard map style with a modern terrain reference raster overlay.
 - Selecting a boundary queries its OHM OSM element and linked Wikidata record.
 - Capital, head of state, government and coat of arms are displayed only when relevant Wikidata statements are date-qualified for the selected year.
-- Wikidata P150 subordinate administrative-entity claims are labelled with a warning: they are not necessarily vassals and may lack date qualifiers.
+- P94 heraldry is displayed only after Commons reuse-licence and attribution verification. Unverified or restricted images are withheld.
+- A short English Wikipedia lead extract is shown when available, with CC BY-SA 4.0 and Wikipedia-contributor attribution.
+- Wikidata P150 subordinate administrative-entity claims are labelled as administrative containment, not confirmed vassalage; date qualifiers may be absent.
 - Feature-specific non-commercial, proprietary or unverified licences block metadata/heraldry reuse.
 - Missing data remains blank; no historical fact is inferred.
 
-Known limitation:
-- The current map filters administrative-level-2 polygons. It does not yet identify only empires. It may display other historical polities/states. Empire-specific classification and historical coverage require additional data-source work.
+Known limitations:
+- The map filter follows OHM's documented empire/union and `border_type` conventions; it is not a complete curated catalogue of every empire. Some subordinate boundary types can also describe polities outside an empire, and historical coverage is incomplete.
+- The heraldry pattern is applied to the selected boundary; other visible boundaries retain neutral shading.
 - The 3000 BCE lower bound is a UI/technical limit, not proof that all earlier records are unavailable.
-- A current entity emblem is not used as historical heraldry unless the Wikidata claim is date-qualified.
+- Missing end dates remain uncertain; a boundary with no recorded end date may be displayed after its recorded start date but is not asserted to be continuously active.
 
 ## 6. Aircraft
 Existing dedicated on-demand aircraft workflow is retained. The 1.2 candidate must revalidate:
