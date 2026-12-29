@@ -101,7 +101,7 @@ def _remote_md5(url: str, timeout: int = 20) -> str | None:
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             text = response.read(4096).decode("ascii", "replace")
-        match = re.search(r"\\b([a-fA-F0-9]{32})\\b", text)
+        match = re.search(r"\b([a-fA-F0-9]{32})\b", text)
         return match.group(1).lower() if match else None
     except (OSError, urllib.error.URLError, TimeoutError):
         return None
