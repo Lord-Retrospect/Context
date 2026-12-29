@@ -1310,13 +1310,12 @@ async function updateCacheStatus(){
  set('cache-size-total',bytesMB(totalBytes)+' measured browser + SQLite cache payload');
  set('cache-size-infra',bytesMB(infraBytes+globalDbBytes)+' · '+infra.length+' browser sets · '+fmt(featureCount)+' browser features · '+fmt(globalRecordCount)+' SQLite records');
  const uniqueInfraTiles=new Set(infra.map(x=>String(x.key).split(':').slice(2).join(':'))).size;set('cache-size-tiles',uniqueInfraTiles+' infrastructure tiles · '+tiles.length+' raster overlay tiles');
- const categoryCounts={...Object.fromEntries(Object.entries(perLayer).map(([k,v])=>[k,v.features]))};
- for(const [key,count] of Object.entries(globalByLayer))categoryCounts[key]=(categoryCounts[key]||0)+Number(count||0);
- set('cache-feature-categories',Object.entries(categoryCounts).map(([k,v])=>(LAYER_LABELS[k]||k)+': '+fmt(v)).join(' · ')||'No cached features yet');
+ const categoryKeys=new Set([...Object.keys(perLayer),...Object.keys(globalByLayer)]);
+ set('cache-feature-categories',[...categoryKeys].map(k=>(LAYER_LABELS[k]||k)+': browser '+fmt(perLayer[k]?.features||0)+' · SQLite '+fmt(globalByLayer[k]||0)).join(' · ')||'No cached features yet');
  const datasetStorage={};
  for(const row of infra){const key=String(row.key).split(':')[1]||'other';datasetStorage[key]=(datasetStorage[key]||0)+(Number(row.value.cache_bytes)||new TextEncoder().encode(JSON.stringify(row.value.geojson)).length);}
  for(const row of tiles){const key=row.value.provider||'overlay';datasetStorage[key]=(datasetStorage[key]||0)+(row.value.byteLength||row.value.bytes?.byteLength||0);}
- for(const [key,count] of Object.entries(globalByLayer))if(Number(count)>0)datasetStorage[key]=(datasetStorage[key]||0)+globalDbBytes*(Number(count)/Math.max(1,globalRecordCount));
+ if(globalDbBytes)datasetStorage['Global SQLite database']=globalDbBytes;
  set('cache-storage-by-dataset',Object.entries(datasetStorage).map(([k,n])=>(LAYER_LABELS[k]||MAP_TILE_CACHE_POLICY[k]?.label||k)+': '+bytesMB(n)).join(' · ')||'No geographic cache records yet');
  set('cache-size-overlays',bytesMB(tileBytes)+' · '+tiles.length+' imagery / terrain tiles');
  set('cache-last-sync-data',LOCAL.getItem('context.cacheLastSync')?new Date(Number(LOCAL.getItem('context.cacheLastSync'))).toLocaleString():'Not yet synced');
