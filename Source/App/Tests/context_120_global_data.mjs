@@ -8,6 +8,8 @@ const empire=readFileSync(new URL("../empire_data.py",import.meta.url),"utf8");
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 
 assert.ok(preflight.includes("bulk_download_included_in_candidate"),"Preflight must explicitly state bulk acquisition is excluded from this candidate.");
+assert.ok(preflight.includes("def initialize_global_cache")&&preflight.includes("def upsert_global_features")&&preflight.includes("def query_global_features"),"A persistent local global-feature cache and transactional insertion primitive must exist.");
+assert.ok(preflight.includes("global_sync_state")&&preflight.includes("global_acquisition_runs"),"Cache schema must retain source freshness and acquisition run state.");
 assert.ok(preflight.includes('"download_size_bytes": None')&&preflight.includes('"final_database_bytes": None'),"Tag counts must not be presented as byte-size estimates.");
 assert.ok(preflight.includes("matched_object_count_lower_bound")&&preflight.includes("matched_object_count_upper_bound"),"Tag count overlap must be expressed as bounds.");
 assert.ok(preflight.includes("shutil.disk_usage"),"Preflight must measure available disk space.");
@@ -15,6 +17,9 @@ assert.ok(preflight.includes("os.replace(temp_name"),"Preflight result must be w
 assert.ok(preflight.includes("never fetch geometry or bulk data")&&preflight.includes("bulk_acquisition_not_included"),"The candidate must fail closed for global bulk downloads.");
 assert.ok(server.includes('path == "/api/global-data/preflight"')&&server.includes('path == "/api/global-data/start"')&&server.includes('path == "/api/global-data/status"'),"Preflight, status and guarded start endpoints must exist.");
 assert.ok(server.includes('path == "/api/empire/details"')&&server.includes("empire_data.load_empire_details"),"Empire details must be retrieved through the local server.");
+assert.ok(server.includes('path == "/api/global-data/features"')&&server.includes("global_data.query_global_features"),"Viewport features must be read from the local SQLite cache.");
+assert.ok(app.includes("loadLocalGlobalCacheViewport")&&app.includes("return await loadLocalGlobalCacheViewport(requestedLayers)"),"Infrastructure map rendering must use local cache reads rather than external Overpass calls.");
+assert.ok(app.includes("Daily global-data metadata freshness check completed")&&app.includes("24*60*60*1000"),"The automatic 24-hour check must remain metadata-only in this candidate.");
 assert.ok(app.includes("GLOBAL_INFRASTRUCTURE_LOCAL_ONLY=true")&&app.includes("mode:'local-global-cache-only'"),"Infrastructure viewport acquisition must be disabled.");
 assert.ok(app.includes("https://vtiles.openhistoricalmap.org/maps/ohm_admin/{z}/{x}/{y}")&&app.includes("'source-layer':'boundaries'"),"Empire must use the verified OHM administrative boundary polygon vector tileset.");
 assert.ok(app.includes("start_decdate")&&app.includes("end_decdate")&&app.includes("empireDateFilter"),"Empire boundaries must be filtered by their effective dates.");
