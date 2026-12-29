@@ -1736,7 +1736,14 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     elif layer == "ports-border-crossings":
         selectors = f'nwr["barrier"="border_control"]({bbox_text});nwr["border_control"="yes"]({bbox_text});nwr["crossing"="border"]({bbox_text});'
     elif layer == "ports-spaceports":
-        selectors = f'nwr["aeroway"="spaceport"]({bbox_text});'
+        selectors = (
+            f'nwr["aeroway"="spaceport"]({bbox_text});'
+            f'nwr["disused:aeroway"="spaceport"]({bbox_text});'
+            f'nwr["abandoned:aeroway"="spaceport"]({bbox_text});'
+            f'nwr["construction:aeroway"="spaceport"]({bbox_text});'
+            f'nwr["proposed:aeroway"="spaceport"]({bbox_text});'
+            f'nwr["planned:aeroway"="spaceport"]({bbox_text});'
+        )
     elif layer in {"energy-wind","energy-solar","energy-hydro","energy-bioenergy","energy-geothermal"}:
         source = {"energy-wind":"wind","energy-solar":"solar","energy-hydro":"hydro","energy-bioenergy":"biomass|biogas","energy-geothermal":"geothermal"}[layer]
         selectors = f'nwr["power"~"^(plant|generator)$"]["generator:source"~"(^|;)({source})(;|$)"]({bbox_text});nwr["power"="plant"]["plant:source"~"(^|;)({source})(;|$)"]({bbox_text});nwr["power"="plant"]["generator:source"~"(^|;)({source})(;|$)"]({bbox_text});'
@@ -1820,13 +1827,19 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     features = []
     for element in elements:
         tags = element.get("tags") or {}
-        props = {k: tags.get(k) for k in ("name", "operator", "operator:wikidata", "brand", "owner", "owner:wikidata", "owners", "icao", "iata", "icao_code", "iata_code", "gps_code", "local_code", "ref:icao", "ref:iata", "consortium", "network", "users", "ref", "manufacturer", "design", "cable_design", "cable_type", "construction_company", "construction:company", "contractor", "voltage", "frequency", "cables", "usage", "services", "service", "substance", "content", "resource", "resource_type", "storage", "storage_resource", "commodity", "connection_basis", "connection_evidence", "location", "wikidata", "wikipedia", "wikimedia_commons", "image", "logo", "website", "route", "telecom", "communication", "communication:line", "telecom:medium", "submarine", "seamark:type", "seamark:harbour:category", "power", "generator:source", "plant:source", "industrial", "amenity", "aeroway", "railway", "highway", "man_made", "building", "internet_exchange", "status", "operational_status", "operational", "pipeline:status", "disused", "abandoned", "construction", "construction:state", "start", "end", "from", "to", "destination", "origin", "connects", "endpoints", "landing_points", "linked_facilities", "connected_facilities", "facility", "facilities", "capabilities", "launch_site", "launch_complex", "launch_complexes", "launchpad", "landing_facility", "landing_facilities", "reentry_facility", "training_facility", "training_facilities", "mission_control", "mission_control_centre", "production_site", "refinery", "storage_facility", "power_station", "length", "length_km", "capacity", "diameter", "pressure", "direction", "flow_direction", "fibre_pairs", "fiber_pairs", "technology", "country", "countries", "repairs", "repair", "repair_status", "repair_date", "outage", "outage_status", "services_carried", "commissioning_date", "commissioned", "opening_date", "closed", "rfs", "ready_for_service", "start_year", "pipeline_status", "feedstock", "feedstock_source", "source_of_supply", "product", "start_date", "end_date", "description", "border_type", "crossing", "license") if tags.get(k)}
+        props = {k: tags.get(k) for k in ("name", "operator", "operator:wikidata", "brand", "owner", "owner:wikidata", "owners", "icao", "iata", "icao_code", "iata_code", "gps_code", "local_code", "ref:icao", "ref:iata", "consortium", "network", "users", "ref", "manufacturer", "design", "cable_design", "cable_type", "construction_company", "construction:company", "contractor", "voltage", "frequency", "cables", "usage", "services", "service", "substance", "content", "resource", "resource_type", "storage", "storage_resource", "commodity", "connection_basis", "connection_evidence", "location", "wikidata", "wikipedia", "wikimedia_commons", "image", "logo", "website", "route", "telecom", "communication", "communication:line", "telecom:medium", "submarine", "seamark:type", "seamark:harbour:category", "power", "generator:source", "plant:source", "industrial", "amenity", "aeroway", "railway", "highway", "man_made", "building", "internet_exchange", "status", "operational_status", "operational", "pipeline:status", "disused", "abandoned", "construction", "construction:state", "start", "end", "from", "to", "destination", "origin", "connects", "endpoints", "landing_points", "linked_facilities", "connected_facilities", "facility", "facilities", "capabilities", "launch_site", "launch_complex", "launch_complexes", "launchpad", "landing_facility", "landing_facilities", "reentry_facility", "disused:aeroway", "abandoned:aeroway", "construction:aeroway", "proposed:aeroway", "planned:aeroway", "training_facility", "training_facilities", "mission_control", "mission_control_centre", "production_site", "refinery", "storage_facility", "power_station", "length", "length_km", "capacity", "diameter", "pressure", "direction", "flow_direction", "fibre_pairs", "fiber_pairs", "technology", "country", "countries", "repairs", "repair", "repair_status", "repair_date", "outage", "outage_status", "services_carried", "commissioning_date", "commissioned", "opening_date", "closed", "rfs", "ready_for_service", "start_year", "pipeline_status", "feedstock", "feedstock_source", "source_of_supply", "product", "start_date", "end_date", "description", "border_type", "crossing", "license") if tags.get(k)}
         status = tags.get("operational_status") or tags.get("pipeline:status") or tags.get("status")
         if not status:
-            if tags.get("construction") or tags.get("construction:state"):
+            if tags.get("construction") or tags.get("construction:state") or tags.get("construction:aeroway"):
                 status = "under_construction"
-            elif tags.get("disused") == "yes" or tags.get("abandoned") == "yes":
+            elif tags.get("planned:aeroway") == "spaceport":
+                status = "planned"
+            elif tags.get("proposed:aeroway") == "spaceport":
+                status = "proposed"
+            elif tags.get("disused") == "yes" or tags.get("disused:aeroway") == "spaceport":
                 status = "disused"
+            elif tags.get("abandoned") == "yes" or tags.get("abandoned:aeroway") == "spaceport":
+                status = "abandoned"
             elif tags.get("operational") == "yes":
                 status = "operational"
             else:
