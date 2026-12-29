@@ -1,0 +1,154 @@
+name: Context 1.2 validation
+
+on:
+  push:
+    branches:
+      - context-1.2-dev
+    paths:
+      - "Source/App/**"
+      - "Docs/**"
+      - ".github/workflows/validate-12.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: context-12-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Linux tests, browser acceptance and candidate package
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out development branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install test dependencies
+        run: python -m pip install --upgrade pip pillow playwright
+
+      - name: Install Chromium and system dependencies
+        run: python -m playwright install --with-deps chromium msedge
+
+      - name: Python syntax compilation
+        run: python -m compileall -q Source/App
+
+      - name: JavaScript syntax validation
+        working-directory: Source/App
+        run: |
+          node --check app.js
+          cp app.js /tmp/context-app-module.mjs
+          node --check /tmp/context-app-module.mjs
+          node --check vendor/maplibre-gl.mjs
+          node --check vendor/maplibre-gl-worker.mjs
+          node --check vendor/satellite-js.js
+
+      - name: Python unit and regression tests
+        working-directory: Source/App
+        run: python -m unittest discover -s Tests -p "test_*.py" -v
+
+      - name: Node classification, clustering and source regression tests
+        working-directory: Source/App
+        run: |
+          node Tests/context_086_clustering.mjs
+          node Tests/context_100_regressions.mjs
+          node Tests/context_110_aircraft.mjs
+          node Tests/context_110_infrastructure.mjs
+          node Tests/context_110_desktop.mjs
+          node Tests/context_110_ui.mjs
+          node Tests/terrestrial_event_classification.mjs
+          node Tests/test_satellite_omm.mjs
+
+      - name: Chromium browser acceptance and viewport planner tests
+        working-directory: Source/App
+        env:
+          CONTEXT_SCREENSHOT_DIR: ${{ github.workspace }}/artifacts/screenshots/chromium
+        run: python Tests/context_100_browser_acceptance.py
+
+      - name: Microsoft Edge browser acceptance and viewport planner tests
+        working-directory: Source/App
+        env:
+          CONTEXT_BROWSER_CHANNEL: msedge
+          CONTEXT_SCREENSHOT_DIR: ${{ github.workspace }}/artifacts/screenshots/edge
+        run: python Tests/context_100_browser_acceptance.py
+
+      - name: Live OpenStreetMap infrastructure smoke test
+        id: live_provider
+        continue-on-error: true
+        working-directory: Source/App
+        run: python Tests/infrastructure_live_smoke.py
+      - name: Live ADS-B.lol aircraft API smoke test
+        id: adsb_live
+        continue-on-error: true
+        working-directory: Source/App
+        run: python Tests/aircraft_live_smoke.py
+
+      - name: Verify and package Context 1.2 candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          test "$(tr -d '\r\n' < Source/App/VERSION.txt)" = "1.2"
+          test -s Source/App/app.js
+          test -s Source/App/index.html
+          test -s Source/App/server.py
+          test -s Source/App/global_data.py
+          test -s Source/App/assets/context-map-icons.png
+          (cd Source/App && zip -qr "$GITHUB_WORKSPACE/dist/Context-1.2-validation.zip" . -x "Tests/*" "__pycache__/*" "*.pyc" "data/*" "logs/*" "desktop/resources/*" "desktop/src-tauri/target/*" "desktop/src-tauri/binaries/*")
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive=Path("dist/Context-1.2-validation.zip")
+          with ZipFile(archive) as z:
+              bad=z.testzip()
+              assert bad is None, f"Corrupt ZIP member: {bad}"
+              names=set(z.namelist())
+              required={"app.js","index.html","server.py","global_data.py","VERSION.txt","assets/context-map-icons.png","START.bat"}
+              missing=required-names
+              assert not missing, f"Missing package files: {sorted(missing)}"
+              assert all(not n.startswith("/") and ".." not in Path(n).parts for n in names), "Unsafe archive path"
+              assert len(names)>50, f"Unexpectedly small package: {len(names)} files"
+              print(f"ZIP integrity passed: {len(names)} files, {archive.stat().st_size} bytes")
+          PY
+          sha256sum dist/Context-1.2-validation.zip | tee dist/Context-1.2-validation.zip.sha256
+          ZIP_SHA=$(cut -d ' ' -f1 dist/Context-1.2-validation.zip.sha256)
+          {
+            echo "# Context 1.2 validation candidate"
+            echo
+            echo "- Source branch: ${GITHUB_REF_NAME}"
+            echo "- Source commit: ${GITHUB_SHA}"
+            echo "- Actions run: ${GITHUB_RUN_ID}"
+            echo "- ZIP SHA-256: ${ZIP_SHA}"
+            echo "- Linux unit, syntax, Node and browser checks: passed (this step runs only after their success)."
+            echo "- Live OSM provider smoke test outcome: ${{ steps.live_provider.outcome }}."
+            echo "- Live ADS-B.lol aircraft smoke test outcome: ${{ steps.adsb_live.outcome }}."
+            echo "- Bulk global-data acquisition: not included; no large download was started or packaged."
+            echo "- User acceptance: pending."
+            echo "- Release approval: not granted; this is a development validation candidate."
+            echo
+            echo "The live provider smoke test is an availability snapshot, not a guarantee of ongoing service or complete geographic coverage."
+          } > dist/CONTEXT_1.2_VALIDATION_REPORT.md
+
+      - name: Upload validation candidate and screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: Context-1.2-validation-${{ github.run_number }}
+          path: |
+            dist/Context-1.2-validation.zip
+            dist/Context-1.2-validation.zip.sha256
+            dist/CONTEXT_1.2_VALIDATION_REPORT.md
+            artifacts/screenshots/
+          if-no-files-found: error
+          retention-days: 30
