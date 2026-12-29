@@ -7,6 +7,7 @@ const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 
 assert.ok(app.includes("const MVP_INFRASTRUCTURE_ENABLED=true"));
 assert.ok(app.indexOf("const INFRA_KEYS=")<app.indexOf("const state = {"),"Infrastructure keys must be initialised before saved layer state references them.");
+assert.ok(app.includes("Object.fromEntries([...INFRA_KEYS].map("),"Infrastructure keys are a Set and must be expanded before mapping saved layer values.");
 const energy=app.indexOf("{title:'Energy Infrastructure'");
 const comms=app.indexOf("{title:'Communications Infrastructure'");
 const transport=app.indexOf("{title:'Transport Infrastructure'");
