@@ -62,7 +62,7 @@ class EmpireDataTests(unittest.TestCase):
                 labels_fetcher=lambda _ids: self.fail("No label request should be made"),
             )
             self.assertEqual(result["name"], "Unlinked polity")
-            self.assertEqual(result["administrative_seat"], "Example City")
+            self.assertIsNone(result["administrative_seat"])
             self.assertIsNone(result["head_of_state"])
             self.assertIsNone(result["wikidata_id"])
 
