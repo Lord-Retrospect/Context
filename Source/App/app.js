@@ -1298,9 +1298,13 @@ async function loadLocalGlobalCacheViewport(requestedLayers){
  let records=0,loaded=0;
  for(const key of active){
   const cached=result.layers?.[key];if(!cached)continue;
-  const previous=state.infrastructure[key],previousCount=previous?.features?.length||0;
-  if(Number(cached.layer_record_count)>0||!previousCount)state.infrastructure[key]=cached;
-  else retainedLegacy.push(key);
+  const previous=state.infrastructure[key],previousFeatures=previous?.features||[],previousCount=previousFeatures.length;
+  if(Number(cached.layer_record_count)>0||!previousCount){
+   const byId=new Map();
+   for(const feature of previousFeatures){const p=feature.properties||{},id=p.osm_type&&p.osm_id?String(p.osm_type)+':'+String(p.osm_id):String(p.id||JSON.stringify(feature.geometry));byId.set(id,feature);}
+   for(const feature of cached.features||[]){const p=feature.properties||{},id=p.osm_type&&p.osm_id?String(p.osm_type)+':'+String(p.osm_id):String(p.id||JSON.stringify(feature.geometry));byId.set(id,feature);}
+   state.infrastructure[key]={type:'FeatureCollection',features:[...byId.values()]};
+  }else retainedLegacy.push(key);
   const geojson=state.infrastructure[key]||{type:'FeatureCollection',features:[]};
   const featureCount=geojson.features?.length||0;records+=featureCount;loaded++;
   if(cached.truncated)truncated.push(key);
