@@ -66,6 +66,23 @@ class EmpireDataTests(unittest.TestCase):
             self.assertIsNone(result["head_of_state"])
             self.assertIsNone(result["wikidata_id"])
 
+    def test_noncommercial_feature_is_excluded_before_wikidata_lookup(self):
+        with tempfile.TemporaryDirectory() as folder:
+            result = load_empire_details(
+                1001, 1991, data_dir=Path(folder),
+                relation_fetcher=lambda _id: {"tags": {"name": "Restricted boundary", "license": "CC BY-NC-SA"}},
+                entity_fetcher=lambda _qid: self.fail("Restricted feature must not trigger Wikidata reuse"),
+                labels_fetcher=lambda _ids: self.fail("Restricted feature must not trigger label reuse"),
+            )
+            self.assertEqual(result["status"], "excluded")
+            self.assertFalse(result["license_eligible"])
+            self.assertIn("licence", result["excluded_reason"])
+
+    def test_bce_wikidata_time_qualifiers_are_supported(self):
+        from empire_data import _year_from_time
+        self.assertEqual(_year_from_time("-00000000753-01-01T00:00:00Z"), -753)
+        self.assertEqual(_year_from_time("+00000001991-01-01T00:00:00Z"), 1991)
+
     def test_invalid_relation_and_year_are_rejected(self):
         with self.assertRaises(ValueError):
             load_empire_details(0, 1991)
