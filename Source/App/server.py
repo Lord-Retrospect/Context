@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Context 1.2 — local-first OSINT dashboard.
+"""Context 1.2.1 — local-first OSINT dashboard.
 
 Only Python's standard library is required. The server binds to loopback only.
 Public data sources are proxied with caching and explicit attribution metadata.
@@ -59,7 +59,7 @@ OWID_CO2_SOURCE_URL = "https://ourworldindata.org/grapher/co2"
 OWID_CO2_LOCK = threading.Lock()
 HOST = os.environ.get("CONTEXT_HOST", "127.0.0.1")
 PORT = int(os.environ.get("CONTEXT_PORT", "8787"))
-USER_AGENT = "ContextLocal/1.2 (personal research dashboard; local installation)"
+USER_AGENT = "ContextLocal/1.2.1 (personal research dashboard; local installation)"
 CACHE: dict[str, dict[str, Any]] = {}
 CACHE_LOCK = threading.RLock()
 # Avoid repeatedly hitting an unavailable optional CelesTrak group during one server run.
@@ -118,7 +118,7 @@ SOURCES = [
     {"name": "World Bank Indicators API", "category": "Statistics", "access": "Public API; no key", "coverage": "Global", "url": "https://datahelpdesk.worldbank.org/knowledgebase/articles/889392-about-the-indicators-api", "licence": "CC BY 4.0 with World Bank-specific dispute provisions; attribution displayed."},
     {"name": "Our World in Data / Global Carbon Project", "category": "Statistics", "access": "Public CSV; no key", "coverage": "Global annual territorial fossil-fuel and industrial CO2 per capita", "url": "https://ourworldindata.org/grapher/co2", "licence": "CC BY 4.0 for the Global Carbon Budget data; cite the Global Carbon Project and Our World in Data, and retain original-source attribution."},
     {"name": "IEA Energy Statistics Data Browser", "category": "Statistics", "access": "Public data browser; no key for the referenced series", "coverage": "Global and country energy-use statistics", "url": "https://www.iea.org/data-and-statistics/data-tools/energy-statistics-data-browser", "licence": "CC BY 4.0; retain IEA attribution. Total energy use in Context is derived from per-capita energy use and same-year population."},
-    {"name": "IEA Africa Electricity Grids Explorer", "category": "Candidate electricity-grid infrastructure source (not integrated)", "access": "Public GIS explorer; underlying downloadable data and reuse terms not verified for Context 1.2", "coverage": "African electricity-grid mapping; asset scope and completeness vary", "url": "https://www.iea.org/data-and-statistics/data-tools/africa-electricity-grids-explorer", "licence": "Not integrated until the underlying dataset licence, attribution and redistribution terms are verified."},
+    {"name": "IEA Africa Electricity Grids Explorer", "category": "Candidate electricity-grid infrastructure source (not integrated)", "access": "Public GIS explorer; underlying downloadable data and reuse terms not verified for Context 1.2.1", "coverage": "African electricity-grid mapping; asset scope and completeness vary", "url": "https://www.iea.org/data-and-statistics/data-tools/africa-electricity-grids-explorer", "licence": "Not integrated until the underlying dataset licence, attribution and redistribution terms are verified."},
     {"name": "GDELT Project", "category": "News research", "access": "Public API; no key", "coverage": "International news coverage", "url": "https://www.gdeltproject.org/", "licence": "Free access; attribution and original publisher links retained. Article text is not republished."},
     {"name": "UCDP Candidate Events Dataset", "category": "Conflict events", "access": "Public CSV download; no key", "coverage": "Global; monthly candidate events", "url": "https://ucdp.uu.se/downloads/index.html", "licence": "CC BY 4.0; cite Davies, Pettersson & Öberg (2026), Journal of Peace Research, DOI 10.1093/jopres/xjag046. Candidate status is labelled."},
     {"name": "CelesTrak", "category": "Orbital elements", "access": "Public GP/OMM data; no key", "coverage": "Space stations and 100-or-so brightest satellites", "url": "https://celestrak.org/NORAD/elements/", "licence": "Public orbital element data; source credit and responsible request rates."},
@@ -137,8 +137,8 @@ SOURCES = [
     {"name": "NASA GIBS", "category": "Satellite imagery", "access": "Public WMTS; no key", "coverage": "Global imagery products", "url": "https://nasa-gibs.github.io/gibs-api-docs/", "licence": "NASA ESDIS acknowledgement retained; product-specific temporal and resolution limits; Context uses a 24-hour local revalidation window."},
     {"name": "Terrain Tiles (Mapzen / AWS Open Data)", "category": "Terrain elevation", "access": "Public S3 tiles; no key", "coverage": "Global bare-earth terrain tiles", "url": "https://registry.opendata.aws/terrain-tiles/", "licence": "Mapzen dataset credits and underlying-source attribution required; Context uses a 30-day local revalidation window; see Tilezen attribution guidance."},
     {"name": "GEBCO 2026 WMS", "category": "Bathymetry and elevation", "access": "Public WMS; no key", "coverage": "Global ocean depth and land elevation visualisation", "url": "https://www.gebco.net/data-products/gebco-web-services/web-map-service", "licence": "GEBCO_2026 Grid is public domain; acknowledge GEBCO Bathymetric Compilation Group 2026 (2026), DOI 10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa. Context uses a 30-day local revalidation window. Not for navigation or safety at sea."},
-    {"name": "OpenStreetMap / Geofabrik regional extracts", "category": "Candidate offline infrastructure source (not integrated)", "access": "Free downloadable regional extracts; not currently acquired by Context 1.2", "coverage": "Regional extracts; mapping completeness varies", "url": "https://download.geofabrik.de/", "licence": "ODbL 1.0; attribution and share-alike obligations apply."},
-    {"name": "Global Energy Monitor", "category": "Candidate energy infrastructure source (not integrated)", "access": "Free public downloads; no data imported into Context 1.2", "coverage": "Global tracker coverage; inclusion thresholds and dataset-specific limitations apply", "url": "https://globalenergymonitor.org/download-data", "licence": "Dataset-specific terms must be verified for each tracker and underlying source before integration or redistribution."},
+    {"name": "OpenStreetMap / Geofabrik regional extracts", "category": "Candidate offline infrastructure source (not integrated)", "access": "Free downloadable regional extracts; not currently acquired by Context 1.2.1", "coverage": "Regional extracts; mapping completeness varies", "url": "https://download.geofabrik.de/", "licence": "ODbL 1.0; attribution and share-alike obligations apply."},
+    {"name": "Global Energy Monitor", "category": "Candidate energy infrastructure source (not integrated)", "access": "Free public downloads; no data imported into Context 1.2.1", "coverage": "Global tracker coverage; inclusion thresholds and dataset-specific limitations apply", "url": "https://globalenergymonitor.org/download-data", "licence": "Dataset-specific terms must be verified for each tracker and underlying source before integration or redistribution."},
 
 
 ]
@@ -2252,7 +2252,7 @@ def append_local_log(level: str, message: Any, source: str = "server") -> None:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ContextLocal/1.2"
+    server_version = "ContextLocal/1.2.1"
 
     def log_message(self, fmt: str, *args):
         append_local_log("INFO", f"{self.address_string()} {fmt % args}", "http")
@@ -2322,7 +2322,7 @@ class Handler(BaseHTTPRequestHandler):
                     lines = []
                 self.send_json({"status": "ok", "retrieved_at": utc_now(), "count": len(lines), "lines": lines}); return
             if path == "/api/health":
-                self.send_json({"status": "ok", "app": "Context", "version": "1.2", "time": utc_now()}); return
+                self.send_json({"status": "ok", "app": "Context", "version": "1.2.1", "time": utc_now()}); return
             if path == "/api/sources":
                 self.send_json({"status": "ok", "count": len(SOURCES), "items": SOURCES}); return
             if path == "/api/infrastructure-imports":
@@ -2528,7 +2528,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     print("=" * 58)
-    print(" CONTEXT 1.2 — LOCAL OSINT DASHBOARD")
+    print(" CONTEXT 1.2.1 — LOCAL OSINT DASHBOARD")
     print(f" Local address: http://{HOST}:{PORT}")
     print(" Stop with Ctrl+C. The server is bound to this computer only.")
     print("=" * 58)
