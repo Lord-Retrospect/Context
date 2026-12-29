@@ -16,6 +16,7 @@ assert.ok(html.includes('<option value="terrain">Terrain shading</option>'),"Ter
 assert.ok(html.includes('<option value="local" selected>Native/local name</option>'),"Native/local names must be the default label language.");
 assert.ok(app.includes("LOCAL.getItem('context.mapStyle')||'liberty'"),"A new profile must default to the Standard map style.");
 assert.ok(app.includes("LOCAL.getItem('context.mapLanguage')||'local'")&&app.includes("language:'local'"),"A new profile must default to native/local labels.");
+assert.ok(app.includes("state.map.language=LOCAL.getItem('context.mapLanguage')||'local'"),"Map startup must retain the native/local label default.");
 assert.ok(app.includes("terrain:safeParse('context.terrain',true)"),"A new profile must default to terrain shading while preserving saved preferences.");
 const station=html.indexOf('data-panel-id="station-finder"'),controls=html.indexOf('data-panel-id="map-controls"'),conflicts=html.indexOf('data-panel-id="conflict-events"');
 assert.ok(station>=0&&controls>station&&conflicts>controls,"Map controls must occupy the right-hand column beside the station finder, before event panels.");
