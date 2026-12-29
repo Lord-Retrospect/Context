@@ -255,6 +255,18 @@ const defaultLayerColors = {
   'power-plants':'#8dcf6b',substations:'#b8d68b',renewables:'#a9d65e',pipelines:'#e18b48','oil-facilities':'#d58b44','fuel-stations':'#c5a36a',
   'submarine-cables':'#9c82d4','cable-landings':'#b9a1e7','fibre-networks':'#80b8e8','internet-exchanges':'#63d2c0','data-centres':'#68b7c7','telecom-sites':'#b48dd8'
 };
+// Context 0.8.8 infrastructure layers use bounded public Overpass acquisition and local imports.
+// Provider limits and geographic coverage remain variable; no paid API is required.
+const INFRA_GROUPS=[
+ {title:'Energy Infrastructure',groups:[
+  {title:'Renewable Energy',keys:['energy-solar','energy-wind','energy-hydro','energy-bioenergy','energy-geothermal']},
+  {title:'Non-renewable Energy',keys:['energy-oil','energy-gas','energy-coal','energy-nuclear']},
+  {title:'Energy Transfer Infrastructure',keys:['energy-pipelines','energy-refineries','energy-substations','energy-lng-terminals','energy-storage-facilities']}
+ ]},
+ {title:'Communications Infrastructure',keys:['comms-data-centres','comms-internet-exchanges','comms-telecom-towers','comms-submarine-cables','comms-cable-landing-stations']},
+ {title:'Transport Infrastructure',keys:['ports-airports','ports-seaports','ports-border-crossings']}
+];
+const INFRA_KEYS=new Set(INFRA_GROUPS.flatMap(group=>group.groups?group.groups.flatMap(x=>x.keys):group.keys));
 const state = {
   feeds:{earthquake:[],'natural-event':[],'conflict-event':[],'weather-alert':[],aircraft:[],satellite:[]},
   layerEnabled:{'conflict-event':true,aircraft:true,satellite:true,...safeParse('context.layerEnabled',{})},
@@ -322,18 +334,7 @@ const LAYER_GROUPS=[
  {title:'Terrestrial Events',items:TERRESTRIAL_LAYERS.map(x=>[x.key,x.label])},
  {title:'Aerospace',items:[['aircraft','Aircraft'],['satellite','Tracked Orbital Objects']]}
 ];
-// Context 0.8.8 infrastructure layers use bounded public Overpass acquisition and local imports.
-// Provider limits and geographic coverage remain variable; no paid API is required.
-const INFRA_GROUPS=[
- {title:'Energy Infrastructure',groups:[
-  {title:'Renewable Energy',keys:['energy-solar','energy-wind','energy-hydro','energy-bioenergy','energy-geothermal']},
-  {title:'Non-renewable Energy',keys:['energy-oil','energy-gas','energy-coal','energy-nuclear']},
-  {title:'Energy Transfer Infrastructure',keys:['energy-pipelines','energy-refineries','energy-substations','energy-lng-terminals','energy-storage-facilities']}
- ]},
- {title:'Communications Infrastructure',keys:['comms-data-centres','comms-internet-exchanges','comms-telecom-towers','comms-submarine-cables','comms-cable-landing-stations']},
- {title:'Transport Infrastructure',keys:['ports-airports','ports-seaports','ports-border-crossings']}
-];
-const INFRA_KEYS=new Set(INFRA_GROUPS.flatMap(group=>group.groups?group.groups.flatMap(x=>x.keys):group.keys));
+
 const MVP_INFRASTRUCTURE_ENABLED=true;
 const INFRA_LABELS=Object.fromEntries([
  ['ports-airports','Airports'],['ports-seaports','Seaports'],['ports-border-crossings','Land Border Crossings'],
