@@ -115,14 +115,16 @@ jobs:
               print(f"ZIP integrity passed: {len(names)} files, {archive.stat().st_size} bytes")
           PY
           sha256sum dist/Context-1.1-validation.zip | tee dist/Context-1.1-validation.zip.sha256
+          ZIP_SHA=$(cut -d ' ' -f1 dist/Context-1.1-validation.zip.sha256)
           {
             echo "# Context 1.1 validation candidate"
             echo
-            echo "- Source branch: `$GITHUB_REF_NAME`"
-            echo "- Source commit: `$GITHUB_SHA`"
-            echo "- Actions run: `$GITHUB_RUN_ID`"
+            echo "- Source branch: ${GITHUB_REF_NAME}"
+            echo "- Source commit: ${GITHUB_SHA}"
+            echo "- Actions run: ${GITHUB_RUN_ID}"
+            echo "- ZIP SHA-256: ${ZIP_SHA}"
             echo "- Linux unit, syntax, Node and browser checks: passed (this step runs only after their success)."
-            echo "- Live OSM provider smoke test outcome: `${{ steps.live_provider.outcome }}`."
+            echo "- Live OSM provider smoke test outcome: ${{ steps.live_provider.outcome }}."
             echo "- User acceptance: pending."
             echo "- Release approval: not granted; this is a development validation candidate."
             echo
