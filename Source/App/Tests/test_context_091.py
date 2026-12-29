@@ -8,8 +8,8 @@ class Context110Acceptance(unittest.TestCase):
  def setUpClass(cls):
   cls.js=(APP/'app.js').read_text(encoding='utf-8'); cls.server=(APP/'server.py').read_text(encoding='utf-8'); cls.html=(APP/'index.html').read_text(encoding='utf-8')
  def test_version_and_active_layer_catalogue(self):
-  self.assertEqual((APP/'VERSION.txt').read_text().strip(),'1.1.1')
-  self.assertIn('<title>Context 1.1.1 — OSINT</title>',self.html)
+  self.assertEqual((APP/'VERSION.txt').read_text().strip(),'1.2')
+  self.assertIn('<title>Context 1.2 — OSINT</title>',self.html)
   self.assertIn('const MVP_INFRASTRUCTURE_ENABLED=true',self.js)
   self.assertIn("makeDetails('Ports'",self.js)
   self.assertIn("makeDetails('Energy Infrastructure'",self.js)
@@ -18,7 +18,7 @@ class Context110Acceptance(unittest.TestCase):
   self.assertIn("'energy-pipelines'",self.js)
   self.assertNotIn("comms-submarine-cables",self.js)
   self.assertNotIn('refresh-data-cache',self.html)
-  self.assertIn('CONTEXT 1.1.1',self.html)
+  self.assertIn('CONTEXT 1.2',self.html)
  def test_category_specific_icons_and_no_generic_fallback(self):
   self.assertIn("'event-severe-storms':'weather'",self.js)
   self.assertIn("'natural-event':null",self.js)
@@ -60,7 +60,7 @@ class Context110Acceptance(unittest.TestCase):
   self.assertNotIn("makeDetails('Aircraft','aircraft'",self.js)
   self.assertIn('id="aircraft-query"',self.html)
   self.assertIn("radiusKm:250*1.852",self.js)
-  self.assertIn("makeDetails('Tracked Orbital Objects','satellite'",self.js)
+  self.assertIn("makeDetails('Orbital Objects','orbital-objects'",self.js)
   self.assertIn("makeDetails('Satellites','orbital-satellites'",self.js)
  def test_backend_reactivates_infrastructure_and_preserves_cache(self):
   self.assertNotIn('path.startswith("/api/infrastructure")',self.server)
