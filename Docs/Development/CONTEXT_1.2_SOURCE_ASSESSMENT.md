@@ -4,7 +4,18 @@
 **Scope:** Sources currently used or proposed by Context 1.2.  
 **Download boundary:** No full-world geometry acquisition is authorised or included in the 1.2 candidate.
 
-## 1. OpenStreetMap and Overpass
+## 1. OpenFreeMap basemap tiles
+
+**Source:** https://openfreemap.org/  
+**Terms:** https://openfreemap.org/tos/
+
+- The public vector-tile instance is documented as free, with no registration, API keys or request/view count limits advertised.
+- Commercial use is permitted by the provider's FAQ. The public service is supplied as-is without an SLA.
+- Offline downloads are subject to the provider's published per-download limits; Context 1.2 does not prefetch or bulk-download basemap tiles.
+- Attribution is required: `OpenFreeMap © OpenMapTiles Data from OpenStreetMap`. The application map attribution has been updated to include OpenMapTiles and OpenStreetMap.
+- The basemap style URLs currently use OpenFreeMap Liberty/Dark/Bright/Positron/Fiord styles.
+
+## 2. OpenStreetMap and Overpass
 
 **Source**
 - Data: https://www.openstreetmap.org/
@@ -27,7 +38,7 @@
 - Attribute OSM/ODbL clearly in the application and distributed database documentation.
 - Do not use OSM standard raster tiles as a free third-party tile API.
 
-## 2. Taginfo metadata
+## 3. Taginfo metadata
 
 **Endpoint:** https://taginfo.openstreetmap.org/api/4/tags/list
 
@@ -38,7 +49,7 @@
 - Taginfo does not provide the geometry payload, final database size, spatial-index overhead or update headroom. Context therefore reports those values as unknown until a representative extraction/database calibration is run.
 - Automatic 24-hour refresh in the 1.2 candidate is metadata-only; it does not download geometry.
 
-## 3. OurAirports
+## 4. OurAirports
 
 **Source:** https://ourairports.com/data/
 
@@ -49,7 +60,7 @@
 - Only the airports dataset is relevant to Context; frequencies, comments, runways and navaids are not automatically included.
 - The current source listing shows an airports CSV of roughly 12.8 MB, but this is a changing published file size and is not a Context filtered download estimate.
 
-## 4. OpenHistoricalMap
+## 5. OpenHistoricalMap
 
 **Reuse guidance:** https://wiki.openstreetmap.org/wiki/OpenHistoricalMap/Reuse  
 **Boundary TileJSON:** https://vtiles.openhistoricalmap.org/maps/ohm_admin.json  
@@ -74,7 +85,7 @@
 - Context checks feature-level `license`, `source:license`, `copyright:license` and related notices. Non-commercial, no-derivatives, proprietary, unknown and copyright-only-without-a-licence records are excluded from Wikidata/heraldry reuse.
 - The feature-level licence gate is conservative and requires live validation against representative OHM records.
 
-## 5. Wikidata and Wikimedia Commons — spaceport logos and Empire metadata
+## 6. Wikidata and Wikimedia Commons — spaceport logos and Empire metadata
 
 **Wikidata entity JSON:** https://www.wikidata.org/wiki/Special:EntityData/  
 **Wikimedia Commons API:** https://commons.wikimedia.org/w/api.php  
@@ -89,10 +100,11 @@
 - The Empire resolver uses Wikidata historical claims only when time qualifiers match the selected year for capital, head of state, government and coat of arms. Undated subordinate-entity claims are labelled as such and are not automatically described as vassals.
 - Public endpoints are used without a paid API key. Availability, request throttling and provider terms still apply; no unlimited quota is assumed.
 
-## 6. Source approval status
+## 7. Source approval status
 
 | Source | Intended use | Cost/key/registration | Licence / policy | Context 1.2 status |
 |---|---|---|---|---|
+| OpenFreeMap | Basemap vector tiles | Public instance free; no API key/registration; no SLA | OpenMapTiles/OSM attribution required | Approved; no tile prefetch |
 | OSM data | Infrastructure features | No data fee or registration; public Overpass limits apply | ODbL 1.0 | Approved subject to attribution and share-alike review |
 | Taginfo | Global tag counts only | Public API; no key configured | Metadata service; counts are not geometry | Approved for metadata-only preflight |
 | OurAirports | Airports/airfields | Public download; no key | Public Domain; no accuracy guarantee | Candidate source; field/duplicate validation pending |
@@ -101,7 +113,7 @@
 | Wikidata | Historical/spaceport entity metadata | Public entity API; no key configured | Item metadata subject to source statements | Approved with date-qualified claim rules |
 | Wikimedia Commons | Official entity logos | Public API; no key configured | File-by-file licence and attribution | Approved only after resolver verifies licence and attribution |
 
-## 7. Explicit exclusions and open questions
+## 8. Explicit exclusions and open questions
 - No paid APIs, commercial Overpass plans, subscription data, mandatory API keys or registration-dependent data sources.
 - No full planet file or unfiltered global OSM extract.
 - No full-world geometry download in Context 1.2.
