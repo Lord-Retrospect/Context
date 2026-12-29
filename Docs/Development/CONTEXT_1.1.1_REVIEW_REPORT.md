@@ -168,6 +168,57 @@ Required behaviour:
 
 **Important implementation clarification:** the current source contains a persistent IndexedDB cache for some map protocol data, and other application datasets use separate cache paths. That alone does not establish that Save Now acquires and stores every enabled layer's complete feature metadata. The Save Now workflow, server cache, IndexedDB records, cache manifest and popup data path must be audited end-to-end. The target is local-first map population from a previously completed sync, with truthful coverage reporting—not an unbounded or policy-violating bulk scrape.
 
+### C111-17 — Move aircraft out of persistent Map Controls layers
+
+The user has changed the product behaviour for aircraft because ADS-B request capacity is limited and aircraft observations are not suitable for the same bulk-persistent cache model as static infrastructure.
+
+Required changes:
+- Remove the general Aircraft group and its Commercial/Private/Military/Unknown sublayers from the persistent Map Controls layer hierarchy.
+- Do not automatically query aircraft on application startup, map movement or normal Map Controls layer synchronization.
+- Keep the existing persistent Map Controls model for datasets that can be cached and revisited locally, including static infrastructure and other supported archival/static geographic records.
+- Preserve the aircraft data model, aircraft details, filters where applicable, pinning and tracking capabilities unless specifically superseded below.
+
+### C111-18 — Add an on-demand Aircraft control to Global Activity Map
+
+- Add a dedicated **Aircraft** control to the Global Activity Map interface, outside the persistent Map Controls layer list.
+- Hovering the control previews the provider's 250-nautical-mile request radius as a circle centred on the relevant map interaction point (use the map cursor/hover position if technically reliable; otherwise use the map centre and document the choice). The preview must update its screen-space radius correctly at the current map zoom and projection, and disappear when the pointer leaves the control.
+- Hover preview is visual only and must not consume a provider request.
+- Selecting **Aircraft** initiates an explicit, user-triggered request for the previewed/selected area only. Do not automatically tile the whole world or silently expand the request area.
+- Clearly show the 250 NM search radius and the geographic centre/area that will be queried before or at activation.
+- Display the daily request allowance, requests consumed, requests remaining out of 400, and reset timing where the provider/client quota policy makes that knowable.
+- Prevent requests beyond the remaining allowance; handle rate limits/provider errors and report them honestly.
+- Each successful query displays its results on the map. Aircraft observations are session/observation data, not globally preloaded permanent map layers. Retain only according to documented provider terms and the application's explicit cache policy; never imply a transient observation is a current live position after it becomes stale.
+- If a successful request is stored locally, record request time, observation time, provider and geographic query bounds/radius. Show the observation timestamp on selection.
+
+### C111-19 — Military and unknown aircraft only in the map query
+
+- The new on-demand map Aircraft query must include only military aircraft and aircraft whose identity/classification remains unknown.
+- Exclude commercial and private/civil aircraft from the general on-demand map query even if the provider returns them.
+- Apply classification before rendering and before counting results. Do not treat missing data as military.
+- Military aircraft should use the approved military class/subtype icon where confirmed; unknown aircraft use the approved unknown/general icon.
+- If operator/country/classification is uncertain, preserve that uncertainty and do not infer military status from registration or aircraft type alone.
+- The selected-area request may return zero eligible records; explain whether the area had no provider records, only excluded civil records, or provider failure where the response supports that distinction.
+
+### C111-20 — Commercial/private aircraft through Asset Finder only
+
+- Commercial and private aircraft are to be discovered only through the Asset Finder's explicit tail-number/registration lookup workflow.
+- A user enters a tail number/registration; the finder performs the supported lookup and shows the identified aircraft if data is available.
+- Tracking a civil aircraft is explicit and tied to the selected registration/record; it must not silently broaden into a general commercial/private map query.
+- Preserve the distinction between registration, operator and operating country. Show source and last-update/observation time.
+- A finder lookup and tracking action must respect the source's access terms and rate limits. Do not invent or imply global historical flight tracking if the source does not provide it.
+- Define clearly whether a tracked aircraft remains visible after the finder closes and what happens when its observation becomes stale.
+
+### C111-21 — Aircraft request accounting and user feedback
+
+- Provide a clear remaining-request indicator associated with the Aircraft control.
+- Maintain request accounting consistently across map sessions/restarts to the extent required by the provider's quota model; avoid a client-side reset that could bypass provider limits.
+- Distinguish attempted, successful, failed, cached/reused and rate-limited requests.
+- Do not decrement the daily allowance for hover previews or validation that does not contact the provider.
+- The 400-request figure is the currently stated product-side daily budget; verify whether it is an application-enforced budget or a provider-enforced quota before describing it as the provider's actual quota.
+- If provider quota/reset semantics cannot be verified, label the displayed value as Context's local daily allowance and explain the uncertainty.
+
+**Design principle:** aircraft are an on-demand, quota-limited observation tool, not a persistent static map layer. Static/cachable geographic datasets remain in Map Controls and Save Now; aircraft retrieval is explicitly requested for a bounded area or a specific tail-number lookup.
+
 ## B. 1.1 requirements not adequately completed or not proven
 
 These were already open or insufficiently validated in the Context 1.1 acceptance record and must remain open until retested:
