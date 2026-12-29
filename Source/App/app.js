@@ -920,6 +920,18 @@ function setMapOverlay(overlay){
 const INFRA_GLYPHS={airports:'✈',seaports:'⚓','power-plants':'⚡',substations:'▦',renewables:'☼',pipelines:'◆','oil-facilities':'▤','fuel-stations':'⛽','submarine-cables':'≋','cable-landings':'⚓','fibre-networks':'⌁','internet-exchanges':'⇄','data-centres':'▣','telecom-sites':'⌖','ports-airports':'✈','ports-seaports':'⚓','ports-border-crossings':'⇄','ports-spaceports':'◇','energy-wind':'✦','energy-solar':'☼','energy-hydro':'≈','energy-bioenergy':'♻','energy-geothermal':'♨','energy-marine':'≋','energy-oil':'▤','energy-gas':'◉','energy-coal':'◆','energy-nuclear':'☢','energy-refineries':'⚗','energy-substations':'▦','energy-lng-terminals':'◈','energy-storage-facilities':'▣','comms-data-centres':'▣'};
 function ensureInfraGlyph(key,color){
  const m=state.map.instance;if(!mapStyleReady(m))return;
+ const source=`infra-${key}`;
+ if(key==='ports-spaceports'){
+  if(!m.getSource(source))return;
+  const neutralLayer=source+'-neutral',neutralCluster=source+'-neutral-cluster',logoLayer=source+'-entity-logo',point=source+'-point';
+  const pointFilter=['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']]];
+  if(!m.getLayer(neutralLayer))m.addLayer({id:neutralLayer,type:'symbol',source,filter:['all',...pointFilter.slice(1),['!', ['has','entity_logo_id']]],layout:{'text-field':'◇','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,17,6,20,12,24,16,28],'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#a7aa9e','text-halo-color':'#080b08','text-halo-width':1.2}});
+  if(!m.getLayer(neutralCluster))m.addLayer({id:neutralCluster,type:'symbol',source,filter:['has','point_count'],layout:{'text-field':'◇','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,19,8,23,16,27],'text-offset':[0,-.58],'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#a7aa9e','text-halo-color':'#080b08','text-halo-width':1.2}});
+  if(!m.getLayer(logoLayer))m.addLayer({id:logoLayer,type:'symbol',source,filter:['all',...pointFilter.slice(1),['has','entity_logo_id']],layout:{'icon-image':['get','entity_logo_id'],'icon-size':['interpolate',['linear'],['zoom'],3,.12,7,.16,11,.2,16,.24],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':1}});
+  for(const id of [neutralLayer,neutralCluster,logoLayer])m.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');
+  if(m.getLayer(point))m.setLayoutProperty(point,'visibility','none');
+  return;
+ }
  const aliases={'energy-oil':'energy-oil-fields','energy-gas':'energy-gas-fields','energy-coal':'energy-coal-mines'};
  const sprite=aliases[key]||key,id='ctx-approved-'+sprite,source=`infra-${key}`,layer=`${source}-symbol`,spaceport=key==='ports-spaceports',logoLayer=`${source}-entity-logo`;
  registerApprovedMapIcons().then(()=>{
