@@ -32,7 +32,7 @@ try:
         console_messages = []
         failed_requests = []
         style_routes = []
-        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("pageerror", lambda e: errors.append({"message": str(e), "stack": getattr(e, "stack", None)}))
         page.on("console", lambda msg: console_messages.append({"type": msg.type, "text": msg.text}))
         page.on("requestfailed", lambda req: failed_requests.append({"url": req.url, "failure": req.failure}))
 
