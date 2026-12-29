@@ -59,6 +59,7 @@ class EmpireDataTests(unittest.TestCase):
             self.assertEqual(result["emblem_attribution"], "Example artist")
             self.assertEqual(result["summary"], "A short historical overview from Wikipedia.")
             self.assertEqual(result["summary_source_license"], "CC BY-SA 4.0")
+            self.assertEqual(result["summary_attribution"], "Wikipedia contributors")
             self.assertTrue(result["wikipedia_url"].endswith("/Example_Empire"))
             second = load_empire_details(999, 1991, data_dir=Path(folder), relation_fetcher=relation, entity_fetcher=entity, labels_fetcher=labels, commons_verifier=commons, wikipedia_fetcher=wikipedia)
             self.assertEqual(second["name"], result["name"])
@@ -159,13 +160,13 @@ class EmpireDataTests(unittest.TestCase):
 
     def test_no_derivatives_and_copyright_only_records_are_excluded(self):
         with tempfile.TemporaryDirectory() as folder:
-            for tags in (
+            for index, tags in enumerate((
                 {"license": "CC BY-ND 4.0", "wikidata": "Q123"},
                 {"copyright": "Copyright holder; no licence stated", "wikidata": "Q123"},
-            ):
+            )):
                 called = []
                 result = load_empire_details(
-                    2002, 1991, data_dir=Path(folder),
+                    2002 + index, 1991, data_dir=Path(folder),
                     relation_fetcher=lambda _id, tags=tags: {"tags": tags},
                     entity_fetcher=lambda _qid: called.append(_qid) or {"entities": {}},
                 )
