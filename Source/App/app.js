@@ -1041,11 +1041,11 @@ async function loadInfrastructure(key,force=false,allowDisabled=false){
  return !result.failedCurrent?.some(x=>x.startsWith(key+':'));
 }
 function refreshInfrastructureVisibility(key){
- if(!MVP_INFRASTRUCTURE_ENABLED&&INFRA_KEYS.has(key)){const map=state.map.instance,sourceId='infra-'+key;if(map?.isStyleLoaded())for(const suffix of['line','point','fill','symbol','clusters','cluster-count']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');}return;}
+ if(!MVP_INFRASTRUCTURE_ENABLED&&INFRA_KEYS.has(key)){const map=state.map.instance,sourceId='infra-'+key;if(map?.isStyleLoaded())for(const suffix of['line','point','fill','symbol','clusters','cluster-count','cluster-icon']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');}return;}
  const map=state.map.instance;
  if(map?.isStyleLoaded()){
   const sourceId='infra-'+key;
-  for(const suffix of['line','point','fill','symbol','clusters','cluster-count']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');}
+  for(const suffix of['line','point','fill','symbol','clusters','cluster-count','cluster-icon']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');}
  }
  // Data acquisition is independent of style readiness. A user may enable a layer
  // while MapLibre is still applying a style; the bounded scheduler must still queue it.
