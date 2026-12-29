@@ -62,5 +62,5 @@ assert.ok(source.includes("[[x-38,y-38],[x+38,y+38]]"),"Composite selection hit-
 assert.ok(source.includes("queryRenderedFeatures([[x-38,y-38],[x+38,y+38]]"),"Nearby terrestrial category clusters must be gathered for composite selection.");
 assert.ok(source.includes("function ensureMapFeatureLayers()")&&source.includes("m.on('click',e=>{const debug=window.__contextClusterClickDebug"),"Cluster click handlers must remain inside ensureMapFeatureLayers.");
 assert.ok(!source.includes("source.getClusterLeaves(clusterId,Math.min(count,1000),0)"),"Obsolete cluster-leaf callback code must not remain outside the cluster inspector.");
-assert.ok(!server.toLowerCase().includes("peeringdb"),"PeeringDB must not be a Context 1.1 dependency.");
+assert.ok(!server.toLowerCase().includes("peeringdb"),"PeeringDB must not be a Context 1.1.1 dependency.");
 console.log(JSON.stringify({status:"passed",aircraftCases:cases.length,checks:["F-5 fighter","Stratotanker role","unknown military remains unknown","aircraft role labels","chart clearance","infrastructure enabled"]}));
