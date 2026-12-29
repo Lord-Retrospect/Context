@@ -17,7 +17,7 @@ def claim(qid, start=None, end=None):
 class EmpireDataTests(unittest.TestCase):
     def test_linked_wikidata_metadata_is_resolved_and_cached(self):
         with tempfile.TemporaryDirectory() as folder:
-            calls = {"relation": 0, "entity": 0, "labels": 0, "commons": 0}
+            calls = {"relation": 0, "entity": 0, "labels": 0, "commons": 0, "wikipedia": 0}
             def relation(osm_id):
                 calls["relation"] += 1
                 return {"tags": {"name": "Example Empire", "wikidata": "Q123", "admin_level": "2", "start_date": "1800", "source:url": "https://example.org/source"}}
@@ -42,7 +42,10 @@ class EmpireDataTests(unittest.TestCase):
             def commons(filename):
                 calls["commons"] += 1
                 return {"status": "verified", "license_eligible": True, "emblem_url": "https://upload.wikimedia.org/example/Example_coat.svg", "license": "CC BY-SA 4.0", "license_url": "https://creativecommons.org/licenses/by-sa/4.0/", "attribution": "Example artist", "commons_url": "https://commons.wikimedia.org/wiki/File:Example_coat.svg"}
-            result = load_empire_details(999, 1991, data_dir=Path(folder), relation_fetcher=relation, entity_fetcher=entity, labels_fetcher=labels, commons_verifier=commons)
+            def wikipedia(title):
+                calls["wikipedia"] += 1
+                return {"status": "available", "extract": "A short historical overview from Wikipedia.", "url": "https://en.wikipedia.org/wiki/Example_Empire", "license": "CC BY-SA 4.0"}
+            result = load_empire_details(999, 1991, data_dir=Path(folder), relation_fetcher=relation, entity_fetcher=entity, labels_fetcher=labels, commons_verifier=commons, wikipedia_fetcher=wikipedia)
             self.assertEqual(result["status"], "ok")
             self.assertEqual(result["name"], "Example Empire")
             self.assertEqual(result["administrative_seat"], "Label Q11")
@@ -54,10 +57,12 @@ class EmpireDataTests(unittest.TestCase):
             self.assertTrue(result["emblem_license_eligible"])
             self.assertEqual(result["emblem_license"], "CC BY-SA 4.0")
             self.assertEqual(result["emblem_attribution"], "Example artist")
+            self.assertEqual(result["summary"], "A short historical overview from Wikipedia.")
+            self.assertEqual(result["summary_source_license"], "CC BY-SA 4.0")
             self.assertTrue(result["wikipedia_url"].endswith("/Example_Empire"))
-            second = load_empire_details(999, 1991, data_dir=Path(folder), relation_fetcher=relation, entity_fetcher=entity, labels_fetcher=labels, commons_verifier=commons)
+            second = load_empire_details(999, 1991, data_dir=Path(folder), relation_fetcher=relation, entity_fetcher=entity, labels_fetcher=labels, commons_verifier=commons, wikipedia_fetcher=wikipedia)
             self.assertEqual(second["name"], result["name"])
-            self.assertEqual(calls, {"relation": 1, "entity": 1, "labels": 1, "commons": 1})
+            self.assertEqual(calls, {"relation": 1, "entity": 1, "labels": 1, "commons": 1, "wikipedia": 1})
 
     def test_relation_without_wikidata_returns_source_tags_without_inventing_ruler(self):
         with tempfile.TemporaryDirectory() as folder:
