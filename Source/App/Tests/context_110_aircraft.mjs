@@ -38,6 +38,8 @@ assert.ok(source.includes("function aircraftMetadataConfidence(item)"),"Aircraft
 assert.ok(!source.includes("makeDetails('Aircraft'"),"Aircraft must not be a persistent Map Controls layer.");
 assert.ok(html.includes('id="aircraft-query"')&&source.includes("radiusKm:250*1.852"),"Dedicated Aircraft control must preview a 250 NM circle.");
 assert.ok(source.includes("const returnedItems=rawReturnedItems.filter"),"General aircraft map query must exclude commercial/private records.");
+assert.ok(source.includes("discarded_civilian_count"),"Civilian records from general provider responses must be excluded before local caching.");
+assert.ok(source.includes("safePayload={...payload,items:allowedItems"),"Existing aircraft cache entries must be sanitised before reuse.");
 assert.ok(source.includes("async function loadAircraftRegistration(registration)"),"Civil aircraft lookup must be an explicit Asset Finder action.");
 assert.ok(!source.includes("state.layerEnabled.aircraft&&state.loaded.aircraft"),"Map movement must not automatically refresh aircraft.");
 assert.ok(source.includes("makeDetails('Tracked Orbital Objects'")&&source.includes("makeDetails('Satellites'"),"Tracked Orbital Objects and its Satellites subgroup must be independently expandable.");
