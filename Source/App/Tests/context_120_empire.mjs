@@ -20,6 +20,7 @@ assert.ok(empire.includes("Only date-qualified Wikidata P150 administrative sube
 assert.ok(server.includes("commons_verifier=empire_data.verify_commons_emblem")&&server.includes("wikipedia_fetcher=empire_data.fetch_wikipedia_summary"),"Empire details API must enable Commons and Wikipedia verification.");
 assert.ok(html.includes('id="empire-year" type="range" min="-3000" max="1991"')&&html.includes('value="1991"'),"Empire timeline must default to 1991 and retain the documented lower navigation bound.");
 assert.ok(html.includes("STANDARD MAP · TERRAIN SHADING")&&html.includes("SUBORDINATE TERRITORIES (WIKIDATA P150)"),"Empire page must identify the standard/terrain map and accurately label P150 subentities.");
+assert.ok(app.includes("empire-terrain-dem")&&app.includes("elevation-tiles-prod.s3.amazonaws.com/terrarium")&&app.includes("type:'hillshade'"),"Empire terrain shading must use the cached Mapzen DEM hillshade, not the OHM static raster tiles.");
 assert.ok(smoke.includes('"type", "admin_level", "border_type", "start_decdate", "end_decdate"'),"Live source smoke must require the fields used for empire classification and time filtering.");
 
 console.log(JSON.stringify({status:"passed",checks:13,coverage:"OHM empire classification, date filtering, Commons heraldry licence, Wikipedia summary attribution, subordinate-territory semantics and timeline defaults"}));
