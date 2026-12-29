@@ -231,7 +231,7 @@ def global_cache_status(data_dir: Path | None = None) -> dict[str, Any]:
         sync = [dict(zip(("dataset_id","source","source_version","last_checked_at","last_success_at","record_count","download_bytes","database_bytes","status","error"), row))
                 for row in db.execute("SELECT dataset_id,source,source_version,last_checked_at,last_success_at,record_count,download_bytes,database_bytes,status,error FROM global_sync_state ORDER BY dataset_id").fetchall()]
         has_rtree = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='global_features_rtree'").fetchone() is not None
-    return {"database_path": str(path), "database_bytes": path.stat().st_size, "record_count": total, "records_by_layer": per_layer, "sync_state": sync, "schema_version": 1, "spatial_index": "rtree" if has_rtree else "bbox-btree", "bulk_download_started": False}
+    return {"database_path": str(path), "database_bytes": path.stat().st_size, "record_count": total, "records_by_layer": per_layer, "sync_state": sync, "schema_version": 2, "spatial_index": "rtree" if has_rtree else "bbox-btree", "bulk_download_started": False}
 
 # OSM tags in scope for the approved 1.2 infrastructure register.
 # Tag counts are used only for discovery/sizing bounds, never as feature data.
