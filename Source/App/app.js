@@ -898,6 +898,7 @@ function ensureInfraGlyph(key,color){
   if(!m||!mapStyleReady(m)||!m.hasImage(id)||!m.getSource(source))return;
   if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']]],layout:{'icon-image':id,'icon-size':['interpolate',['linear'],['zoom'],1,.48,5,.58,9,.72,13,.88,16,1.0],'icon-allow-overlap':true,'icon-ignore-placement':true}});
   const clusterIconLayer=`${source}-cluster-icon`;if(!m.getLayer(clusterIconLayer))m.addLayer({id:clusterIconLayer,type:'symbol',source,filter:['has','point_count'],layout:{'icon-image':id,'icon-size':['interpolate',['linear'],['zoom'],1,.52,8,.64,16,.78],'icon-offset':[0,-.58],'icon-allow-overlap':true,'icon-ignore-placement':true}});
+  m.setLayoutProperty(clusterIconLayer,'visibility',state.layerEnabled[key]?'visible':'none');
   m.setLayoutProperty(layer,'visibility',state.layerEnabled[key]?'visible':'none');
   const point=`${source}-point`;if(m.getLayer(point))m.setLayoutProperty(point,'visibility','none');
  }).catch(error=>console.warn('Infrastructure catalogue icon registration failed',key,error));
