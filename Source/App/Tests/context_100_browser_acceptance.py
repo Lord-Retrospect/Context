@@ -28,7 +28,7 @@ try:
             launch_options["channel"] = "msedge"
         browser = p.chromium.launch(**launch_options)
         page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
-        page.add_init_script("""() => {
+        page.add_init_script("""(() => {
           window.__contextEarlyErrors = [];
           window.addEventListener('error', event => window.__contextEarlyErrors.push({
             message: event.message, filename: event.filename, line: event.lineno, column: event.colno,
@@ -38,7 +38,7 @@ try:
             message: String(event.reason?.message || event.reason),
             stack: event.reason?.stack || null
           }));
-        }""")
+        })();""")
         errors = []
         console_messages = []
         failed_requests = []
