@@ -2633,7 +2633,7 @@ def run_global_data_sample_preflight() -> dict[str, Any]:
             samples.append({"region": region_name, "status": "unavailable", "error": str(exc)[:300]})
     usable = [sample for sample in samples if sample.get("status") == "measured" and sample.get("features_stored", 0) > 0]
     json_rates = [float(sample["json_bytes_per_feature"]) for sample in usable]
-    db_rates = [float(sample["sqlite_bytes_per_feature"]) for sample in usable]
+    db_rates = [float(sample["sqlite_bytes_per_feature"]) for sample in usable if sample.get("sqlite_bytes_per_feature") and float(sample["sqlite_bytes_per_feature"]) > 0]
     return {
         "status": "measured" if len(usable) == len(SAMPLE_PREFLIGHT_REGIONS) else "partial" if usable else "unavailable",
         "confidence": "low",
