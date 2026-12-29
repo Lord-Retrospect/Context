@@ -107,6 +107,67 @@ Reduce header height and dead space by placing the requested title elements and 
 - Verify cable features in known cable corridors and at landing stations. If no valid public records are returned, show a clear coverage gap rather than drawing invented routes.
 - Do not substitute BGP logical connectivity for physical cable routes or infer traffic volumes.
 
+### C111-13 — Consistent infrastructure marker design and zoom scaling
+
+The user reports that airport icons appearing over China are excessively large, remain the same size while zooming, and do not change the pointer cursor on hover. Selection opens some information, so the features are present but their visual and interaction rules are inconsistent with the established map layers.
+
+Required behaviour:
+- Apply the existing approved individual-marker and cluster design system to every new infrastructure layer, including airports/airfields, seaports/harbours, border crossings, energy assets, communications assets, pipelines and submarine cables.
+- Individual features must use the correct approved icon for their feature type; do not use generic yellow circles as individual asset markers.
+- Individual icon size must scale smoothly with map zoom using the same zoom stops/scale policy as established Context markers. It must not appear at one fixed oversized size at every zoom.
+- Marker visibility/decluttering thresholds must be consistent with the existing map layers and must not cause assets to appear suddenly at an inappropriate scale.
+- Hovering a selectable feature must use the pointer cursor and communicate that the feature can be selected.
+- Every selectable marker must open a meaningful in-app detail view. Where only a subset of metadata is available, show the available fields and identify unavailable fields honestly.
+- Preserve feature-specific geometry: point features remain points; linear infrastructure retains its route geometry and must not be replaced by a generic point marker.
+
+### C111-14 — Informative, selectable infrastructure clusters
+
+The user reports many yellow numeric circles that do not reveal any information when selected. These are not acceptable as the only representation of new infrastructure layers.
+
+Required behaviour:
+- Reuse the established Context cluster language: outlined circle, count and the represented approved feature icon or icons; do not use an unexplained yellow circle with only a number.
+- A cluster containing one asset class shows its appropriate icon with the count. A mixed cluster shows the icons for all represented asset classes in a legible composite arrangement.
+- Hovering a cluster indicates it is interactive.
+- Selecting a cluster must expose a list of its member assets, grouped or labelled by feature type, with access to each asset's detail view.
+- A cluster must never be a dead-end click target. If a selection cannot be resolved, surface an explicit error/status rather than silently doing nothing.
+- Zooming in must progressively separate clusters according to geographic position and the established clustering radius/zoom policy. At the appropriate zoom, individual assets become separately selectable.
+- Cluster counts must reflect actual unique source records after deduplication; no hidden members, duplicate counts or lost features.
+- Apply these rules consistently to all infrastructure categories, not just airports.
+
+### C111-15 — One consistent map interaction and visual contract across all layers
+
+The existing Context map conventions are the baseline for new and existing layers. Infrastructure additions must not introduce a separate, degraded interaction system.
+
+For every layer:
+- Individual markers use the correct approved icon without an enclosing circle, except where the established marker design explicitly requires one.
+- Clusters use an outlined circle with a count and the represented icon(s); no filled yellow circle obscures the feature identity.
+- Marker and cluster sizes respond to zoom in a consistent, tested manner.
+- Hover cursor changes to a pointer for selectable markers, clusters and selectable route geometry.
+- Click/selection opens the correct in-app information panel and retains the selected feature identity.
+- Selection and hit areas remain usable at different zoom levels and display densities.
+- Layer toggling, filters, pins and map movement do not leave stale or unselectable marker layers.
+- Existing conflict, event, aircraft and orbital marker behaviour must not regress while these conventions are applied to infrastructure.
+
+### C111-16 — Save Now must produce a durable, useful local data cache
+
+The user clarifies the original purpose of **Save Now**: acquire and persist the data locally so that navigating to a location later populates the map from local storage, rather than appearing empty while the application streams data from remote providers.
+
+Required behaviour:
+- Treat Save Now as an explicit data-acquisition and local-cache operation, not merely a request to save the currently visible map or a small subset of browser tiles.
+- Acquire and persist all available supported records and their associated metadata for the selected/enabled layers, within the source's documented geographic coverage and permitted access limits.
+- Cache complete feature records, not only marker coordinates or rendered geometry. This includes stable source IDs, names/labels, category/type, coordinates or route geometry, popup/detail fields, source attribution, source timestamps/update dates, status and other available metadata.
+- Include the data needed to render individual markers and composite clusters, and to populate selection/detail panels without a new remote request when a cached record is available.
+- Include the infrastructure and other enabled map layers in the same local data-cache policy; do not leave newly added layers as a separate transient streaming-only system.
+- Persist the cache across application restarts and supported application upgrades. Reuse valid cached records when the user pans, zooms or revisits a location.
+- On map navigation, render valid local cached data immediately. Remote refresh may happen in the background only when needed for freshness or to fill known gaps; it must not make already-cached features disappear or leave a misleading empty map while waiting.
+- Provide clear per-layer cache coverage, last successful sync, record counts, cache size, stale/refresh state, failed areas and deferred areas. Save Now must not report success for incomplete layers or silently omit rate-limited/failed regions.
+- Deduplicate by stable provider/source identifiers and preserve provenance when multiple sources contribute to the same feature.
+- Keep source-specific licensing, attribution, provider terms, rate limits and data-retention rules. Do not bypass provider restrictions or use paid sources.
+- Where a provider exposes only live/short-lived observations (notably aircraft), distinguish durable historical/cache records from current live positions. A local cache can display the last known position with its timestamp, but must not represent stale aircraft positions as live.
+- If a dataset is too large or a source does not permit bulk retrieval, report the limitation and the precise coverage that was cached. Do not imply that all global records were acquired when only visible tiles or sample areas were fetched.
+
+**Important implementation clarification:** the current source contains a persistent IndexedDB cache for some map protocol data, and other application datasets use separate cache paths. That alone does not establish that Save Now acquires and stores every enabled layer's complete feature metadata. The Save Now workflow, server cache, IndexedDB records, cache manifest and popup data path must be audited end-to-end. The target is local-first map population from a previously completed sync, with truthful coverage reporting—not an unbounded or policy-violating bulk scrape.
+
 ## B. 1.1 requirements not adequately completed or not proven
 
 These were already open or insufficiently validated in the Context 1.1 acceptance record and must remain open until retested:
