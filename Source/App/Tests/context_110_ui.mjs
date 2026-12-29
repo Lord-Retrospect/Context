@@ -5,7 +5,7 @@ import path from "node:path";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const read=name=>readFileSync(path.join(root,name),"utf8");
 const html=read("index.html"),app=read("app.js"),css=read("styles.css");
-const navKeys=['data-view="overview"','data-view="empire"','data-view="research"','data-view="commodities"','data-view="finances"','data-view="statistics"','data-view="news"','data-view="sources"'];
+const navKeys=['data-view="overview"','data-view="research"','data-view="commodities"','data-view="finances"','data-view="statistics"','data-view="empire"','data-view="events"','data-view="news"','data-view="sources"'];
 const navPositions=navKeys.map(key=>html.indexOf(key));
 assert.ok(navPositions.every((value,index)=>value>=0&&(index===0||value>navPositions[index-1])),"Primary navigation must include Empire in the established page sequence.");
 assert.ok(html.includes('<title>Context — OSINT</title>'),"Browser/window title must be Context without a version suffix.");
