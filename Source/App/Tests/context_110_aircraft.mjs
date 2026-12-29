@@ -37,8 +37,8 @@ assert.ok(source.includes("operatingCountryCode")&&source.includes("flag_icon"),
 assert.ok(source.includes("function aircraftMetadataConfidence(item)"),"Aircraft provenance confidence must be shown.");
 assert.ok(!source.includes("makeDetails('Aircraft'"),"Aircraft must not be a persistent Map Controls layer.");
 assert.ok(html.includes('id="aircraft-query"')&&source.includes("radiusKm:250*1.852"),"Dedicated Aircraft control must preview a 250 NM circle.");
-assert.ok(source.includes("options.includeCivil?rawReturnedItems:rawReturnedItems.filter"),"General aircraft map query must exclude commercial/private records.");
-assert.ok(source.includes("includeCivil:true,explicit:true"),"Civil aircraft lookup must be an explicit Asset Finder action.");
+assert.ok(source.includes("const returnedItems=rawReturnedItems.filter"),"General aircraft map query must exclude commercial/private records.");
+assert.ok(source.includes("async function loadAircraftRegistration(registration)"),"Civil aircraft lookup must be an explicit Asset Finder action.");
 assert.ok(!source.includes("state.layerEnabled.aircraft&&state.loaded.aircraft"),"Map movement must not automatically refresh aircraft.");
 assert.ok(source.includes("makeDetails('Tracked Orbital Objects'")&&source.includes("makeDetails('Satellites'"),"Tracked Orbital Objects and its Satellites subgroup must be independently expandable.");
 assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",aircraft_type:"F5E",source:"ADS-B.lol"}),"Source-provided by ADS-B.lol; not independently verified");
@@ -50,7 +50,7 @@ assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",aircraft_type
 const flagStart=source.indexOf("function countryFlagEmoji(code){"),flagEnd=source.indexOf("\nfunction ensureCountryFlagIcon",flagStart);
 const flagFn=new Function(source.slice(flagStart,flagEnd)+"\nreturn countryFlagEmoji;")();
 assert.equal(flagFn("US"),"🇺🇸");assert.equal(flagFn("USA"),"");
-assert.ok(source.includes("async function lookupAircraftRegistration()")&&source.includes("await loadAircraft({silent:true,includeCivil:true,explicit:true})"),"Tail-number lookup must search refreshed visible-map ADS-B records.");
+assert.ok(source.includes("async function lookupAircraftRegistration()")&&source.includes("await loadAircraftRegistration(registration)"),"Tail-number lookup must search refreshed visible-map ADS-B records.");
 assert.ok(server.includes("AIRCRAFT_PROVIDER_DAILY_LIMIT = 450"),"Server-side provider safety budget must be active.");
 assert.ok(source.includes("dailyLimit=400"),"Client-side daily aircraft request budget must be active.");
 assert.ok(source.includes("window.__contextAircraftPreviewState"),"Aircraft hover preview state must be testable without making a request.");
