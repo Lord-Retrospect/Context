@@ -52,28 +52,6 @@ def main():
     try:
         tilejson = get_json(TILEJSON_URL)
         result["tilejson_status"] = "passed"
-        layers = tilejson.get("vector_layers") or []
-        boundary = next((layer for layer in layers if layer.get("id") == "boundaries"), None)
-        if not boundary:
-            raise RuntimeError("OHM boundary polygon tileset has no 'boundaries' source layer")
-        fields = boundary.get("fields") or {}
-        required = {"osm_id", "name", "type", "admin_level", "border_type", "start_decdate", "end_decdate"}
-        missing = required - set(fields)
-        if missing:
-            raise RuntimeError(f"OHM boundary tiles are missing required fields: {sorted(missing)}")
-        tile_template = (tilejson.get("tiles") or [None])[0]
-        if not tile_template or "vtiles.openhistoricalmap.org/maps/ohm_admin/" not in tile_template:
-            raise RuntimeError("OHM boundary TileJSON returned an unexpected tile URL")
-        vector_tile_url = tile_template.replace("{z}", "3").replace("{x}", "4").replace("{y}", "2")
-        vector_tile = get_bytes(vector_tile_url)
-        if not vector_tile:
-            raise RuntimeError("OHM boundary vector tile returned an empty response")
-        result.update({
-            "vector_tile_status": "passed",
-            "vector_tile_bytes": len(vector_tile),
-            "source_layer": boundary.get("id"),
-            "required_fields": sorted(required),
-        })
     except urllib.error.HTTPError as error:
         result["tilejson_status"] = "blocked" if error.code in {401, 403, 429} else "unavailable"
         result["tilejson_http_status"] = error.code
@@ -81,6 +59,38 @@ def main():
     except Exception as error:
         result["tilejson_status"] = "failed"
         result["tilejson_error"] = str(error)
+
+    if tilejson is not None:
+        try:
+            layers = tilejson.get("vector_layers") or []
+            boundary = next((layer for layer in layers if layer.get("id") == "boundaries"), None)
+            if not boundary:
+                raise RuntimeError("OHM boundary polygon tileset has no 'boundaries' source layer")
+            fields = boundary.get("fields") or {}
+            required = {"osm_id", "name", "type", "admin_level", "border_type", "start_decdate", "end_decdate"}
+            missing = required - set(fields)
+            if missing:
+                raise RuntimeError(f"OHM boundary tiles are missing required fields: {sorted(missing)}")
+            tile_template = (tilejson.get("tiles") or [None])[0]
+            if not tile_template or "vtiles.openhistoricalmap.org/maps/ohm_admin/" not in tile_template:
+                raise RuntimeError("OHM boundary TileJSON returned an unexpected tile URL")
+            vector_tile_url = tile_template.replace("{z}", "3").replace("{x}", "4").replace("{y}", "2")
+            vector_tile = get_bytes(vector_tile_url)
+            if not vector_tile:
+                raise RuntimeError("OHM boundary vector tile returned an empty response")
+            result.update({
+                "vector_tile_status": "passed",
+                "vector_tile_bytes": len(vector_tile),
+                "source_layer": boundary.get("id"),
+                "required_fields": sorted(required),
+            })
+        except urllib.error.HTTPError as error:
+            result["vector_tile_status"] = "blocked" if error.code in {401, 403, 429} else "unavailable"
+            result["vector_tile_http_status"] = error.code
+            result["vector_tile_error"] = str(error)
+        except Exception as error:
+            result["vector_tile_status"] = "failed"
+            result["vector_tile_error"] = str(error)
 
     try:
         terrain_tile = get_bytes("https://static-tiles.openhistoricalmap.org/2/2/1.png")
