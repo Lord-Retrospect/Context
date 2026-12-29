@@ -121,13 +121,20 @@ def load_spaceport_entity_logo(qid: str, data_dir: Path | None = None, fetcher=_
     return result
 
 def load_spaceport_entity_logos(owner_qid: str | None, operator_qid: str | None, data_dir: Path | None = None) -> dict[str, Any]:
+    def first_qid(value: str | None) -> str | None:
+        match = re.search(r"Q[1-9][0-9]*", str(value or ""))
+        return match.group(0) if match else None
+    owner_id, operator_id = first_qid(owner_qid), first_qid(operator_qid)
     result: dict[str, Any] = {"status": "partial", "owner": None, "operator": None}
-    for key, qid in (("owner", owner_qid), ("operator", operator_qid)):
+    for key, qid in (("owner", owner_id), ("operator", operator_id)):
         if not qid:
+            continue
+        if key == "operator" and qid == owner_id and result["owner"]:
+            result["operator"] = result["owner"]
             continue
         try:
             result[key] = load_spaceport_entity_logo(qid, data_dir=data_dir)
         except Exception as exc:
-            result[key] = {"status": "unavailable", "qid": str(qid), "error": f"{type(exc).__name__}: {str(exc)[:180]}"}
+            result[key] = {"status": "unavailable", "qid": qid, "error": f"{type(exc).__name__}: {str(exc)[:180]}"}
     result["status"] = "ok" if any(item and item.get("status") == "verified" for item in (result["owner"], result["operator"])) else "partial"
     return result
