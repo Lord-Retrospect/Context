@@ -380,13 +380,14 @@ def build_preflight(data_dir: Path | None = None, count_fetcher=_fetch_tag_count
         "size_estimate_status": "incomplete",
         "size_estimate_note": (
             "Taginfo reports object counts, not filtered geometry payload sizes. "
-            "A representative extraction and database/index calibration are required "
-            "before a defensible byte estimate can be shown."
+            "The separate Geofabrik catalogue measures regional PBF payloads. "
+            "Temporary location-index and final SQLite database growth remain unmeasured "
+            "until a representative PBF import is benchmarked."
         ),
         "download_started": False,
         "bulk_download_started": False,
         "user_approval_required": True,
-        "bulk_download_included_in_candidate": False,
+        "bulk_download_included_in_candidate": True,
     }
     try:
         metadata = count_fetcher()
@@ -421,17 +422,6 @@ def read_preflight(data_dir: Path | None = None) -> dict[str, Any] | None:
         return payload if isinstance(payload, dict) else None
     except (OSError, ValueError):
         return None
-
-def acquisition_not_included_response() -> tuple[dict[str, Any], int]:
-    """Fail closed: 1.2 validation candidates never start bulk acquisition."""
-    return ({
-        "status": "blocked",
-        "code": "bulk_acquisition_not_included",
-        "message": "Bulk global-data acquisition is not included in this Context 1.2 validation candidate. No download was started. A separate implementation and explicit user approval are required.",
-        "download_started": False,
-        "user_approval_required": True,
-    }, 409)
-
 
 def begin_global_dataset_refresh(dataset_id: str, data_dir: Path | None = None) -> None:
     """Begin a snapshot refresh without deleting the last successful dataset."""
