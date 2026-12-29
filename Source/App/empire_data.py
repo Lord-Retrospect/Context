@@ -21,6 +21,7 @@ OHM_OVERPASS = "https://overpass-api.openhistoricalmap.org/api/interpreter"
 WIKIDATA_ENTITY = "https://www.wikidata.org/wiki/Special:EntityData/"
 WIKIDATA_API = "https://www.wikidata.org/w/api.php"
 COMMONS_API = "https://commons.wikimedia.org/w/api.php"
+WIKIPEDIA_SUMMARY_API = "https://en.wikipedia.org/api/rest_v1/page/summary/"
 USER_AGENT = "Context/1.2 (local historical map; contact via project repository)"
 DATA_DIR = Path(os.environ.get("CONTEXT_DATA_DIR", Path(__file__).resolve().parent / "data")).resolve()
 
@@ -200,6 +201,22 @@ def verify_commons_emblem(filename: str, requester: Callable[[str], dict[str, An
         result["reason"] = "Commons reuse licence or required attribution was not verified; heraldry image withheld."
     return result
 
+
+def fetch_wikipedia_summary(title: str, requester: Callable[[str], dict[str, Any]] = _request_json) -> dict[str, Any]:
+    """Fetch the short English Wikipedia lead extract for the linked entity."""
+    normalized = str(title or "").strip().replace(" ", "_")
+    if not normalized:
+        return {"status": "unavailable", "extract": None}
+    payload = requester(WIKIPEDIA_SUMMARY_API + urllib.parse.quote(normalized, safe="_()'!,.-"))
+    extract = re.sub(r"\s+", " ", str(payload.get("extract") or "")).strip()
+    content_url = (((payload.get("content_urls") or {}).get("desktop") or {}).get("page"))
+    return {
+        "status": "available" if extract else "unavailable",
+        "extract": extract[:1800] if extract else None,
+        "url": content_url if isinstance(content_url, str) and content_url.startswith("https://") else None,
+        "license": "CC BY-SA 4.0",
+    }
+
 def load_empire_details(
     osm_id: int,
     year: int,
@@ -209,6 +226,7 @@ def load_empire_details(
     entity_fetcher: Callable[[str], dict[str, Any]] = fetch_wikidata_entity,
     labels_fetcher: Callable[[list[str]], dict[str, Any]] = fetch_wikidata_labels,
     commons_verifier: Callable[[str], dict[str, Any]] | None = None,
+    wikipedia_fetcher: Callable[[str], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     if int(osm_id) <= 0:
         raise ValueError("A positive OpenHistoricalMap relation ID is required")
@@ -256,7 +274,9 @@ def load_empire_details(
         "subordinate_territories": None,
         "subordinate_territories_note": "Wikidata P150 records are administrative containment claims, not necessarily vassalage; date qualifiers may be absent.",
         "summary": tags.get("description") or tags.get("wikipedia"),
-        "summary_note": "Wikidata descriptions are general entity descriptions and may not be specific to the selected year.",
+        "summary_note": "Wikidata or boundary descriptions are general entity descriptions; a dated historical summary may not be available.",
+        "summary_source_url": None,
+        "summary_source_license": None,
         "historical_claims_note": "Capital, ruler, government and heraldry are displayed only when the Wikidata statement has date qualifiers matching the selected year.",
         "wikidata_id": qid,
         "emblem_url": None,
@@ -304,6 +324,13 @@ def load_empire_details(
         capitals = _qid_values(claims, "P36", year, 4, require_date=True)
         rulers = _qid_values(claims, "P35", year, 4, require_date=True)
         governments = _qid_values(claims, "P122", year, 4, require_date=True)
+        wiki_title = (entity.get("sitelinks") or {}).get("enwiki", {}).get("title")
+        wiki_summary = None
+        if wiki_title and wikipedia_fetcher:
+            try:
+                wiki_summary = wikipedia_fetcher(wiki_title)
+            except Exception:
+                wiki_summary = None
         result.update({
             "status": "ok",
             "historical_name": _first_text_claim(claims, "P1448", year) or result["historical_name"] or _label(entity),
@@ -312,7 +339,10 @@ def load_empire_details(
             "head_of_state": label_for(rulers[0]) if rulers else result["head_of_state"],
             "government": label_for(governments[0]) if governments else result["government"],
             "subordinate_territories": [label_for(value) for value in subordinate_ids] if subordinate_ids else result["subordinate_territories"],
-            "summary": _description(entity) or result["summary"],
+            "summary": (wiki_summary or {}).get("extract") or _description(entity) or result["summary"],
+            "summary_note": "Wikipedia lead extract (CC BY-SA 4.0); it is a short overview, not a complete year-specific history." if (wiki_summary or {}).get("extract") else result["summary_note"],
+            "summary_source_url": (wiki_summary or {}).get("url"),
+            "summary_source_license": (wiki_summary or {}).get("license"),
             "emblem_url": emblem_check.get("emblem_url") if emblem_check.get("status") == "verified" else None,
             "emblem_license_eligible": bool(emblem_check.get("license_eligible")),
             "emblem_status": emblem_check.get("status"),
@@ -324,11 +354,11 @@ def load_empire_details(
             "logo_url": None,
             "heraldry_date_qualified": bool(emblem_values),
             "wikipedia_url": (
-                "https://en.wikipedia.org/wiki/" + urllib.parse.quote((entity.get("sitelinks") or {}).get("enwiki", {}).get("title", "").replace(" ", "_"))
-                if (entity.get("sitelinks") or {}).get("enwiki", {}).get("title") else None
+                (wiki_summary or {}).get("url") or ("https://en.wikipedia.org/wiki/" + urllib.parse.quote(wiki_title.replace(" ", "_")))
+                if wiki_title else None
             ),
         })
-    result["references"] = [url for url in (result.get("ohm_url"), result.get("wikidata_url"), result.get("wikipedia_url"), result.get("source_reference_url"), result.get("emblem_commons_url"), result.get("emblem_license_url")) if isinstance(url, str) and url.startswith("https://")]
+    result["references"] = [url for url in (result.get("ohm_url"), result.get("wikidata_url"), result.get("wikipedia_url"), result.get("source_reference_url"), result.get("emblem_commons_url"), result.get("emblem_license_url"), result.get("summary_source_url")) if isinstance(url, str) and url.startswith("https://")]
     stored = dict(result)
     stored["_cached_at"] = time.time()
     _atomic_json(cache_path, stored)
