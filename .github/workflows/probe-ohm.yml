@@ -1,0 +1,39 @@
+name: Temporary OHM probe
+on:
+  push:
+    branches: [context-1.2.2-dev]
+    paths: [".github/workflows/probe-ohm.yml"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: pip install mapbox-vector-tile
+      - run: |
+          cat > p.py <<'PY'
+          import json, urllib.request, urllib.parse, gzip, collections, mapbox_vector_tile as mvt
+          UA={"User-Agent":"Context-probe/1.2.2 (github.com/Lord-Retrospect/Context)"}
+          def get(u,d=None):
+              with urllib.request.urlopen(urllib.request.Request(u,data=d,headers=UA),timeout=90) as r:
+                  b=r.read(); return gzip.decompress(b) if b[:2]==b"\x1f\x8b" else b
+          tj=json.loads(get("https://vtiles.openhistoricalmap.org/maps/ohm_admin.json"))
+          print("tiles",tj.get("tiles"))
+          for l in tj.get("vector_layers",[]): print("layer",l["id"],sorted(l.get("fields",{}))[:40])
+          for z,x,y in [(0,0,0),(1,1,0),(2,2,1),(3,4,2),(4,8,5),(5,17,11)]:
+              b=get(f"https://vtiles.openhistoricalmap.org/maps/ohm_admin/{z}/{x}/{y}")
+              print("TILE",z,x,y,len(b),"bytes")
+              for name,l in mvt.decode(b).items() if b else []:
+                  c=collections.Counter((f["geometry"]["type"],str(f["properties"].get("admin_level"))) for f in l["features"])
+                  print(" ",name,len(l["features"]),c.most_common(10))
+                  hits=[f["properties"] for f in l["features"] if "Roman" in str(f["properties"].get("name"))]
+                  for p in hits[:2]: print("  sample",json.dumps(p)[:700])
+          q='[out:json][timeout:60][date:"1000-01-01T00:00:00Z"];rel[boundary=administrative][admin_level~"^[12]$"](35,-10,60,40);out tags center 12;'
+          q='[out:json][timeout:60];rel[boundary=administrative][admin_level~"^[12]$"][name~"Empire"](0,-10,60,60);out tags 15;'
+          try:
+              for e in json.loads(get("https://overpass-api.openhistoricalmap.org/api/interpreter",urllib.parse.urlencode({"data":q}).encode()))["elements"]:
+                  t=e["tags"]; print("REL",e["id"],{k:t.get(k) for k in ("name","name:en","admin_level","start_date","end_date","wikidata","wikipedia","border_type","capital")})
+          except Exception as ex: print("overpass",ex)
+          PY
+          python p.py
