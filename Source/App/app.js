@@ -521,7 +521,7 @@ function registerApprovedMapIcons(){
   const image=new Image();image.onload=()=>{
    try{
     if(image.naturalWidth!==640||image.naturalHeight!==1536)throw new Error('Approved icon atlas dimensions mismatch: expected 640x1536, received '+image.naturalWidth+'x'+image.naturalHeight);
-    if(APPROVED_MAP_ICON_NAMES.length!==56)throw new Error('Approved icon register mismatch: expected 56 entries.');
+    if(APPROVED_MAP_ICON_NAMES.length!==53)throw new Error('Approved icon register mismatch: expected 53 retained entries.');
     const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('Could not create icon atlas canvas context.');ctx.drawImage(image,0,0);
     const names=APPROVED_MAP_ICON_NAMES;
     names.forEach((name,index)=>{
