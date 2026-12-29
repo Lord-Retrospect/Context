@@ -198,7 +198,7 @@ def fetch_bytes(url: str, timeout: int = 25, accept: str = "application/json, te
         except TimeoutError as exc:
             raise RuntimeError(f"Connection timed out contacting {urllib.parse.urlparse(url).netloc}.") from exc
     reason = getattr(last_error, "reason", last_error)
-    raise RuntimeError(f"TLS certificate validation failed contacting {urllib.parse.urlparse(url).netloc}. Certificate checks remain enabled. Check Windows root certificates or the Python CA bundle. Detail: {reason}") from last_error
+    raise RuntimeError(f"TLS certificate validation failed contacting {urllib.parse.urlparse(url).netloc}. Certificate checks remain enabled. Verify the computer date/time and the endpoint certificate chain; update the trusted CA bundle only if the trust chain is outdated. An expired server certificate cannot be made valid by disabling verification. Detail: {reason}") from last_error
 
 
 def fetch_json(url: str, timeout: int = 25) -> Any:
