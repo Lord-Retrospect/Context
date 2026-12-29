@@ -96,11 +96,11 @@ const MAP_TILE_CACHE_POLICY={
 function mapTileProvider(url){if(url.includes('tiles.openfreemap.org'))return'openfreemap';if(url.includes('gibs.earthdata.nasa.gov'))return'nasa';if(url.includes('wms.gebco.net'))return'gebco';if(url.includes('elevation-tiles-prod.s3.amazonaws.com'))return'terrain';return null;}
 function mapResourceTransform(url,resourceType){
  if(url.startsWith('https://tiles.openfreemap.org/fonts/')){
-  const match=url.match(/\\/fonts\\/([^/]+)\\/(\\d+-\\d+\\.pbf)(\\?.*)?$/);
-  if(match){
-   let stack='';try{stack=decodeURIComponent(match[1]);}catch{stack=match[1];}
+  const glyphPath=url.split('/fonts/')[1],parts=glyphPath?glyphPath.split('/'):[],fontPath=parts[0]||'';
+  if(fontPath&&parts[1]&&/^\\d+-\\d+\\.pbf/.test(parts[1])){
+   let stack='';try{stack=decodeURIComponent(fontPath);}catch{stack=fontPath;}
    const supported=/bold/i.test(stack)?'Noto Sans Bold':'Noto Sans Regular';
-   url=url.replace(match[1],encodeURIComponent(supported));
+   url=url.replace('/fonts/'+fontPath+'/','/fonts/'+encodeURIComponent(supported)+'/');
   }
  }
  if(url.startsWith('https://tiles.openfreemap.org/')&&['Style','Source','Tile','Glyphs','SpriteImage','SpriteJSON'].includes(resourceType))return{url:'ctxcache://tile/'+url};
@@ -1895,19 +1895,32 @@ function aircraftClassName(kind) {
 function renderStream() { renderEventStream(); }
 async function loadCoreFeeds() {
   const status = $('map-center-detail'); if (status) status.textContent = 'Refreshing event feeds in the background…';
+  const warnings=[];
   const tasks = [
     ['/api/earthquakes', 'earthquake', 'metric-quakes'],
     ['/api/natural-events', 'natural-event', 'metric-natural'],
     ['/api/weather-alerts', 'weather-alert', 'metric-alerts']
   ];
   await Promise.all(tasks.map(async ([url, kind, metric]) => {
-    try { const d = await getJSON(url); normalise(kind, d); $(metric).textContent = fmt(d.count ?? d.items?.length); }
-    catch (e) { console.warn(url, e); $(metric).textContent = 'Unavailable'; }
+    try {
+      const d = await getJSON(url);
+      if(d.status==='unavailable'){
+        const message=d.error||d.warning||'Provider unavailable and no cached records exist.';
+        warnings.push((kind==='natural-event'?'NASA EONET':kind)+' unavailable: '+message);
+        $(metric).textContent='Unavailable';$(metric).title=message;return;
+      }
+      normalise(kind, d);$(metric).textContent=fmt(d.count ?? d.items?.length);
+      if(d.cache==='stale'||d.status==='stale'){
+        const message=d.warning||'Provider refresh failed; showing the last saved records.';
+        warnings.push((kind==='natural-event'?'NASA EONET':kind)+' is showing stale cached data.');
+        $(metric).title=message;
+      }else $(metric).title='';
+    } catch (e) { console.warn(url, e); warnings.push(kind+' unavailable: '+String(e?.message||e)); $(metric).textContent = 'Unavailable'; $(metric).title=String(e?.message||e); }
   }));
   state.loaded.core = true;
   $('updated-at').textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
   renderEventStream(); renderMap();
-  if (status && !status.dataset.userSelection) status.textContent = 'Event feeds refreshed. Select a record for details.';
+  if (status && !status.dataset.userSelection) status.textContent = warnings.length?'Event feeds refreshed with source limitations: '+warnings.join(' · '):'Event feeds refreshed. Select a record for details.';
 }
 async function loadConflicts(force = false) {
   if (state.loaded.conflicts && !force) return;
@@ -2715,12 +2728,23 @@ function empireDateFilter(year){
  const empireOrSubordinate=['any',['==',['to-number',['get','admin_level'],0],1],['in',['get','border_type'],['literal',EMPIRE_BOUNDARY_TYPES]]];
  return ['all',['==',['geometry-type'],'Polygon'],['==',['get','type'],'administrative'],empireOrSubordinate,activeStart,activeEnd];
 }
+let empireFilterSequence=0;
 function updateEmpireMapYear(year){
  if(!empireMap||!empireMap.getLayer('empire-boundary-fill'))return;
- const filter=empireDateFilter(year);
+ const filter=empireDateFilter(year),sequence=++empireFilterSequence;
  empireMap.setFilter('empire-boundary-fill',filter);
  empireMap.setFilter('empire-boundary-outline',filter);
  if(empireSelectedOsmId!==null)empireMap.setFilter('empire-boundary-selected',['all',filter,['==',['to-number',['get','osm_id'],0],Number(empireSelectedOsmId)]]);
+ const status=$('empire-map-status'),label=empireYearLabel(Number(year));
+ if(status)status.textContent='Applying historical boundary filter for '+label+'…';
+ empireMap.once('idle',()=>{
+  if(sequence!==empireFilterSequence||!empireMap)return;
+  try{
+   const visible=empireMap.queryRenderedFeatures({layers:['empire-boundary-fill']});
+   const ids=new Set(visible.map(feature=>feature.properties?.osm_id??feature.id??JSON.stringify(feature.geometry)));
+   if(status)status.textContent=ids.size?ids.size+' dated boundary polygons visible · '+label:'No matching dated boundary polygons in the current view for '+label+'. OHM coverage varies by place and period.';
+  }catch(error){if(status)status.textContent='Historical filter applied for '+label+'; visible feature count unavailable.';console.debug('Empire visible-feature diagnostic unavailable',error);}
+ });
 }
 function empireSetText(id,value){const el=$(id);if(el)el.textContent=value===null||value===undefined||value===''?'—':Array.isArray(value)?(value.length?value.join(', '):'—'):String(value);}
 function empireAddLinks(links){
@@ -2785,7 +2809,16 @@ function initEmpireMap(){
    const status=$('empire-map-status');if(status)status.textContent='Historical boundary tiles loaded · select a territory';
    updateEmpireMapYear(Number($('empire-year')?.value||1991));
   });
-  empireMap.on('error',event=>{console.warn('Empire map source error:',event?.error||event);const status=$('empire-map-status');if(status)status.textContent='Map source error; check diagnostics.';});
+  empireMap.on('error',event=>{
+   const message=String(event?.error?.message||event?.message||'Map resource failed.');
+   const url=String(event?.url||event?.error?.url||'');
+   // OHM's static terrain layer has no raster tile for some ocean/empty tiles.
+   // Those optional background misses must not mark the historical boundary map as failed.
+   if(url.includes('static-tiles.openhistoricalmap.org')&&/404/.test(message)){console.debug('No optional OHM terrain tile at this coordinate.');return;}
+   console.warn('Empire map source error:',event?.error||event);
+   const status=$('empire-map-status');
+   if(status)status.textContent='Historical map resource error: '+message.slice(0,140);
+  });
  }catch(error){console.error('Empire map initialisation failed:',error);const status=$('empire-map-status');if(status)status.textContent='Map initialisation failed.';}
 }
 function initEmpireTimeline(){
