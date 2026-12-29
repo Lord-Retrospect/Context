@@ -1331,8 +1331,10 @@ async function loadLocalGlobalCacheViewport(requestedLayers){
  if(!map)return{total:active.length,checked:0,success:0,failed:[],failedCurrent:[],deferred:true,mode:'local-global-cache-only',message:'Map is not initialised; no external acquisition was attempted.'};
  if(!active.length){await updateCacheStatus();return{total:0,checked:0,success:0,failed:[],failedCurrent:[],deferred:true,mode:'local-global-cache-only',message:'No infrastructure layers are enabled.'};}
  const bounds=map.getBounds();
- let west=Math.max(-180,bounds.getWest()),east=Math.min(180,bounds.getEast()),south=Math.max(-90,bounds.getSouth()),north=Math.min(90,bounds.getNorth());
- if(bounds.getEast()-bounds.getWest()>=359){west=-180;east=180;}
+ const rawWest=bounds.getWest(),rawEast=bounds.getEast();
+ const normalizeLongitude=value=>((value+180)%360+360)%360-180;
+ let west=normalizeLongitude(rawWest),east=normalizeLongitude(rawEast),south=Math.max(-90,bounds.getSouth()),north=Math.min(90,bounds.getNorth());
+ if(rawEast-rawWest>=359){west=-180;east=180;}
  const bbox=[west,south,east,north].map(value=>Number(value).toFixed(6)).join(',');
  const startedAt=Date.now();
  const result=await getJSON('/api/global-data/features?layers='+encodeURIComponent(active.join(','))+'&bbox='+encodeURIComponent(bbox)+'&limit=5000');
