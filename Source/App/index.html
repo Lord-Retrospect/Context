@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#000000">
-  <title>Context 1.1.1 — OSINT</title>
+  <title>Context — OSINT</title>
   <link rel="icon" type="image/png" href="/assets/context-logo-outline.png">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
   <link rel="stylesheet" href="styles.css">
@@ -21,7 +21,7 @@
     <div class="side-rule"></div>
     <div class="side-label">WORKSPACE</div>
     <nav class="nav" aria-label="Main navigation">
-      <button class="nav-item active" data-view="overview"><span class="nav-glyph" aria-hidden="true">🗺️</span><span class="nav-text">Situation Map</span></button>
+      <button class="nav-item active" data-view="overview"><span class="nav-glyph" aria-hidden="true">🗺️</span><span class="nav-text">Situation Map</span></button>\n      <button class="nav-item" data-view="empire"><span class="nav-glyph" aria-hidden="true">⌛</span><span class="nav-text">Empire</span></button>
       <button class="nav-item" data-view="research"><span class="nav-glyph" aria-hidden="true">🖥️</span><span class="nav-text">Domain Query</span></button>
       <button class="nav-item" data-view="commodities"><span class="nav-glyph" aria-hidden="true">⚒</span><span class="nav-text">Commodities</span></button>
       <button class="nav-item" data-view="finances"><span class="nav-glyph" aria-hidden="true">💰</span><span class="nav-text">Currency</span></button>
@@ -32,7 +32,7 @@
     </nav>
     <div class="sidebar-bottom">
       <div class="local-status"><i class="status-led"></i><div><b>LOCAL INSTANCE</b><span>No account · No subscription</span></div></div>
-      <div class="side-version">CONTEXT 1.1.1 <span>·</span> OSINT</div>
+      <div class="side-version">CONTEXT 1.2 <span>·</span> OSINT</div>
     </div>
   </aside>
 
@@ -148,6 +148,21 @@
       <div class="panel commodity-methodology"><div class="panel-kicker">OBSERVATION POLICY</div><h2>Published observations, not invented daily prices</h2><p>Every series shows its actual observation date and unit. Bulk manifest refresh frequency does not change an underlying series frequency. Weekly and monthly observations are not relabelled as daily prices. Only series passing the source-frequency and reuse checks appear in the selection list.</p><div class="attribution-note">Sources: <a href="https://www.eia.gov/opendata/bulkfiles.php" target="_blank" rel="noopener">EIA bulk downloads</a> and <a href="https://www.frankfurter.dev/" target="_blank" rel="noopener">Frankfurter</a> precious-metal reference rates. No API keys required.</div></div>
     </section>
 
+    <!-- EMPIRE -->
+    <section class="view" id="view-empire">
+      <div class="page-head"><div><div class="eyebrow">HISTORICAL GEOPOLITICAL REFERENCE</div><h1>Empire</h1><p>Explore historical territorial records by date. The timeline starts at 1991 and moves backwards; territorial shading is shown only when a sourced boundary and its effective dates are available.</p></div><div class="updated">REFERENCE DATE <strong id="empire-date-label">1991</strong></div></div>
+      <section class="panel empire-timeline-panel">
+        <div class="empire-timeline-head"><label for="empire-year">HISTORICAL YEAR</label><strong id="empire-year-value">1991</strong></div>
+        <input id="empire-year" type="range" min="0" max="1991" step="1" value="1991" aria-label="Select historical year; 1991 to year zero">
+        <div class="empire-timeline-range"><span>Year 0</span><span>1991</span></div>
+        <div class="small-status" id="empire-source-status" role="status">Historical boundary source validation is pending. No empire territory is being inferred or shaded in this candidate.</div>
+      </section>
+      <section class="empire-workspace">
+        <div class="panel empire-map-panel"><div class="panel-head"><div><div class="panel-kicker">STANDARD MAP · TERRAIN SHADING</div><h2>Historical world map</h2></div><span class="small-status">1991 default</span></div><div id="empire-map" class="empire-map-placeholder" role="img" aria-label="Historical map awaiting verified boundary data"><div><strong>Historical boundaries not loaded</strong><p>Territory outlines and heraldic shading will appear only after a compatible, licensed historical boundary dataset has been verified.</p></div></div></div>
+        <aside class="panel empire-details-panel"><div class="panel-head"><div><div class="panel-kicker">SELECTED POLITY</div><h2 id="empire-selected-name">No empire selected</h2></div></div><div id="empire-selected-details" class="empty-state">No historical polity has been selected. The application will not invent boundaries, rulers, capitals, vassals or heraldry where the source record is missing.</div><div class="empire-detail-grid"><div><span>ADMINISTRATIVE SEAT</span><b id="empire-seat">—</b></div><div><span>HEAD OF STATE / RULER</span><b id="empire-ruler">—</b></div><div><span>GOVERNMENT</span><b id="empire-government">—</b></div><div><span>VASSALS / SUBORDINATE TERRITORIES</span><b id="empire-vassals">—</b></div></div><div id="empire-sources" class="small-status">Sources: pending validation of OpenHistoricalMap, Wikidata and item-level licences.</div></aside>
+      </section>
+    </section>
+
     <!-- DOMAIN QUERY -->
     <section class="view" id="view-research">
       <div class="page-head"><div><div class="eyebrow">DOMAIN AND NETWORK RESEARCH</div><h1>Domain Query</h1><p>Retrieve domain registration, nameserver, network and approximate server-location information. Save complete lookup records locally for later review.</p></div><div class="updated">STORAGE <strong>LOCAL SQLITE</strong></div></div>
@@ -161,6 +176,20 @@
       <div class="source-summary"><div><b id="source-active">—</b><span>active sources</span></div><div><b>0</b><span>paid connectors</span></div><div><b>0</b><span>subscription dependencies</span></div></div>
 
 
+      <section class="panel global-data-preflight-panel" id="global-data-preflight-panel">
+        <div class="panel-head"><div><div class="panel-kicker">GLOBAL DATASET · PREFLIGHT ONLY</div><h2>Global data acquisition estimate</h2><p>Check source metadata, matching-tag counts and available disk space before any future acquisition. This Context 1.2 candidate does not contain or start a large global download.</p></div><button class="btn primary small" id="global-data-preflight-run" type="button">RUN SIZE PREFLIGHT</button></div>
+        <div class="global-data-preflight-status" id="global-data-preflight-status" role="status" aria-live="polite">Preflight has not been run. No global download has started.</div>
+        <div class="global-data-preflight-grid">
+          <div><span>TAG-MATCH COUNT LOWER BOUND</span><b id="global-data-count-low">—</b></div>
+          <div><span>TAG-MATCH COUNT UPPER BOUND</span><b id="global-data-count-high">—</b></div>
+          <div><span>AVAILABLE DISK SPACE</span><b id="global-data-disk-free">—</b></div>
+          <div><span>DOWNLOAD SIZE</span><b id="global-data-download-size">Not measured</b></div>
+          <div><span>TEMPORARY PROCESSING SPACE</span><b id="global-data-temp-size">Not measured</b></div>
+          <div><span>FINAL DATABASE / INDEX</span><b id="global-data-final-size">Not measured</b></div>
+        </div>
+        <p class="small-status" id="global-data-preflight-note">Tag counts are not unique feature counts or byte sizes. A representative geometry extraction and measured database/index calibration are required for a defensible size estimate.</p>
+        <p class="small-status">Bulk acquisition is deliberately disabled in this validation candidate. Running this preflight does not download feature geometry, alter the existing cache or authorise a later download. A separate explicit approval will be required.</p>
+      </section>
       <section class="panel data-feed-panel" id="profile-transfer-panel"><div class="panel-head"><div><div class="panel-kicker">LOCAL PROFILE MIGRATION</div><h2>Export / import settings and cache</h2><p>Move Context settings, pins, filters and JSON-compatible persistent cache records between the browser profile and the standalone desktop app. Binary cache payloads are excluded; map tiles can be fetched again, while other binary records may require separate handling. The source profile is not modified by export.</p></div></div><div class="profile-transfer-actions sync-actions"><button class="btn primary small" id="export-context-profile" type="button">EXPORT PROFILE</button><label class="btn subtle small" for="import-context-profile-file">IMPORT PROFILE</label><input id="import-context-profile-file" type="file" accept=".json,application/json" hidden></div><div id="profile-transfer-status" class="small-status" role="status" aria-live="polite">No profile transfer has been run in this session.</div></section>
       <section class="panel data-diagnostics-panel" id="data-diagnostics-panel"><div class="panel-head"><div><div class="panel-kicker">LOCAL APPLICATION DIAGNOSTICS</div><h2>Application and server logs</h2><p>Timestamped local diagnostic entries. Sensitive fields are redacted before storage. Hiding this panel does not stop the application.</p></div><button class="btn subtle small" id="toggle-data-diagnostics" type="button" aria-expanded="false">SHOW DIAGNOSTICS</button></div><div id="data-diagnostics-content" hidden><div class="diagnostics-toolbar"><span id="data-diagnostics-status" class="small-status">Diagnostics are hidden until requested.</span><button class="btn subtle small" id="refresh-data-diagnostics" type="button">REFRESH LOGS</button></div><pre id="data-diagnostics-log" class="data-diagnostics-log">No log entries loaded.</pre></div></section>
       <section class="panel data-feed-panel" id="aircraft-data-panel"><div class="panel-head"><div><div class="panel-kicker">LIVE ADS-B TRACKING</div><h2>Aircraft positions and provider status</h2><p>Aircraft positions are requested explicitly. General map results are limited to eligible military and unknown classifications; coverage depends on available ADS-B receivers and provider availability.</p></div><button class="btn subtle small" id="refresh-aircraft-data" type="button">REFRESH AIRCRAFT</button></div><div id="aircraft-live-status" class="small-status" aria-live="polite">Aircraft positions have not been queried yet.</div><div id="aircraft-map-render-status" class="small-status" aria-live="polite">Map marker rendering has not been verified yet.</div><details class="map-data-results-panel" id="aircraft-results-panel" open><summary>Aircraft query results</summary><div id="aircraft-list" class="data-list"><div class="empty-state">Aircraft query results will appear here.</div></div></details></section>
@@ -176,7 +205,7 @@
 </div>
 <dialog id="conflict-report-dialog" class="context-dialog"><div class="dialog-head"><div><div class="panel-kicker">EVENT CONTEXT</div><h2 id="conflict-report-title">Conflict event report</h2></div><button id="close-conflict-report" class="btn subtle small">CLOSE</button></div><div id="conflict-report-body" class="conflict-report-body"></div><div class="panel-head"><h3>Related reporting</h3><span id="conflict-news-status" class="small-status"></span></div><div id="conflict-related-news" class="conflict-related-news"><div class="empty-state">Related news loads when a report is opened.</div></div></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<div id="context-splash" class="context-splash" role="status" aria-label="Context loading"><img src="/assets/context-logo-outline.png" alt="Context logo"><span>CONTEXT 1.1.1</span></div>
+<div id="context-splash" class="context-splash" role="status" aria-label="Context loading"><img src="/assets/context-logo-outline.png" alt="Context logo"><span>CONTEXT 1.2</span></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
