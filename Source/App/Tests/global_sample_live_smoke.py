@@ -8,7 +8,7 @@ from server import run_global_data_sample_preflight
 
 def main():
     result = run_global_data_sample_preflight()
-    print(json.dumps({
+    evidence = {
         "status": result.get("status"),
         "confidence": result.get("confidence"),
         "successful_regions": result.get("successful_regions"),
@@ -16,7 +16,11 @@ def main():
         "regions": result.get("regions"),
         "bulk_download_started": False,
         "full_world_data_requested": False,
-    }, indent=2))
+    }
+    path = Path("Validation/global-sample-live-smoke.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(evidence, indent=2), encoding="utf-8")
+    print(json.dumps(evidence, indent=2))
     if result.get("status") == "unavailable":
         raise SystemExit("No bounded regional sample could be measured.")
 
