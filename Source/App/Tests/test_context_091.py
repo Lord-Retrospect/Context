@@ -90,7 +90,7 @@ class Context110Acceptance(unittest.TestCase):
  def test_1111_infrastructure_markers_and_selection(self):
   self.assertIn("'circle-opacity':0,'circle-stroke-color':color",self.js)
   self.assertIn("cluster-icon",self.js)
-  self.assertIn("cluster-count","cluster-icon".join(self.js.split("cluster-count",1)) if False else "cluster-icon")
+  self.assertIn("'cluster-count','cluster-icon'",self.js)
   self.assertIn("infrastructure records",self.js)
   self.assertIn("m.on('mouseenter',id",self.js)
   self.assertIn("1,.48,5,.58,9,.72,13,.88,16,1.0",self.js)
