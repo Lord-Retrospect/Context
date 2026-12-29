@@ -7,6 +7,10 @@ from global_data import (
     acquisition_not_included_response,
     build_preflight,
     read_preflight,
+    initialize_global_cache,
+    upsert_global_features,
+    query_global_features,
+    global_cache_status,
 )
 
 
@@ -46,6 +50,38 @@ class GlobalDataPreflightTests(unittest.TestCase):
         self.assertEqual(status, 409)
         self.assertEqual(payload["code"], "bulk_acquisition_not_included")
         self.assertFalse(payload["download_started"])
+
+    def test_persistent_global_cache_schema_and_local_bbox_query(self):
+        with tempfile.TemporaryDirectory() as folder:
+            initialized = initialize_global_cache(Path(folder))
+            self.assertFalse(initialized["download_started"])
+            feature = {
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [10.0, 20.0]},
+                "properties": {"osm_type": "node", "osm_id": 77, "name": "Test Data Centre"},
+            }
+            written = upsert_global_features("comms-data-centres", {"type": "FeatureCollection", "features": [feature]}, data_dir=Path(folder))
+            self.assertEqual(written["written"], 1)
+            result = query_global_features("comms-data-centres", (9.0, 19.0, 11.0, 21.0), data_dir=Path(folder))
+            self.assertEqual(result["records"], 1)
+            self.assertEqual(result["features"][0]["properties"]["name"], "Test Data Centre")
+            outside = query_global_features("comms-data-centres", (-20.0, -20.0, -10.0, -10.0), data_dir=Path(folder))
+            self.assertEqual(outside["records"], 0)
+            status = global_cache_status(Path(folder))
+            self.assertEqual(status["record_count"], 1)
+            self.assertEqual(status["records_by_layer"]["comms-data-centres"], 1)
+            updated = dict(feature)
+            updated["properties"] = {"osm_type": "node", "osm_id": 77, "name": "Renamed Data Centre"}
+            upsert_global_features("comms-data-centres", {"type": "FeatureCollection", "features": [updated]}, data_dir=Path(folder))
+            status = global_cache_status(Path(folder))
+            self.assertEqual(status["record_count"], 1)
+            reread = query_global_features("comms-data-centres", (9.0, 19.0, 11.0, 21.0), data_dir=Path(folder))
+            self.assertEqual(reread["features"][0]["properties"]["name"], "Renamed Data Centre")
+
+    def test_global_cache_rejects_unapproved_layer(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(ValueError):
+                query_global_features("power-lines", (-180, -90, 180, 90), data_dir=Path(folder))
 
     def test_tag_register_has_spaceport_and_approved_core_categories(self):
         tags = {(key, value) for _, key, value in TAG_REGISTER}
