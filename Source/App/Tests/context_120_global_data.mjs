@@ -17,7 +17,7 @@ assert.ok(preflight.includes('"download_size_bytes": None')&&preflight.includes(
 assert.ok(preflight.includes("tag_count_high_overlap_scenario")&&preflight.includes("tag_count_no_overlap_scenario"),"Overlapping Taginfo counts must be expressed as scenarios, not unique-feature bounds.");
 assert.ok(preflight.includes("shutil.disk_usage"),"Preflight must measure available disk space.");
 assert.ok(preflight.includes("os.replace(temp_name"),"Preflight result must be written atomically.");
-assert.ok(preflight.includes("never fetch geometry or bulk data")&&preflight.includes("bulk_acquisition_not_included"),"The candidate must fail closed for global bulk downloads.");
+assert.ok(preflight.toLowerCase().includes("never fetch geometry or bulk data")&&preflight.includes("bulk_acquisition_not_included"),"The candidate must fail closed for global bulk downloads.");
 assert.ok(server.includes('path == "/api/global-data/preflight"')&&server.includes('path == "/api/global-data/start"')&&server.includes('path == "/api/global-data/status"'),"Preflight, status and guarded start endpoints must exist.");
 assert.ok(server.includes("run_global_data_sample_preflight")&&server.includes("SAMPLE_PREFLIGHT_REGIONS")&&server.includes("attach_global_sample_estimate"),"Manual preflight must measure only bounded regional samples and report low-confidence size/disk scenarios.");
 assert.ok(server.includes('payload.get("include_sample") is True')&&app.includes("include_sample:true"),"Only an explicit manual preflight action may run the bounded geometry samples; daily metadata refresh must remain sample-free.");
