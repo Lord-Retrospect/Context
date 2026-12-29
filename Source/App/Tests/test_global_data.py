@@ -70,6 +70,7 @@ class GlobalDataPreflightTests(unittest.TestCase):
             status = global_cache_status(Path(folder))
             self.assertEqual(status["record_count"], 1)
             self.assertEqual(status["records_by_layer"]["comms-data-centres"], 1)
+            self.assertIn(status["spatial_index"], {"rtree", "bbox-btree"})
             updated = dict(feature)
             updated["properties"] = {"osm_type": "node", "osm_id": 77, "name": "Renamed Data Centre"}
             upsert_global_features("comms-data-centres", {"type": "FeatureCollection", "features": [updated]}, data_dir=Path(folder))
