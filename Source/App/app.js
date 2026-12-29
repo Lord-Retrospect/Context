@@ -989,7 +989,7 @@ function infrastructureTileKey(tile){
  return [tile.west,tile.south,tile.east,tile.north].map(clean).join('_');
 }
 async function _loadInfrastructureTileOnce(key,tile,force=false){
- if(!MVP_INFRASTRUCTURE_ENABLED&&INFRA_KEYS.has(key))return{ok:false,deferred:true};
+ if(GLOBAL_INFRASTRUCTURE_LOCAL_ONLY||(!MVP_INFRASTRUCTURE_ENABLED&&INFRA_KEYS.has(key)))return{ok:false,deferred:true,mode:'local-global-cache-only'};
  const tileKey=infrastructureTileKey(tile),cacheKey='infra:'+key+':'+tileKey;
  try{
   const cached=await cacheGet(cacheKey);
@@ -1052,7 +1052,7 @@ function refreshInfrastructureVisibility(key){
  }
  // Data acquisition is independent of style readiness. A user may enable a layer
  // while MapLibre is still applying a style; the bounded scheduler must still queue it.
- if(state.layerEnabled[key]&&!GLOBAL_INFRASTRUCTURE_LOCAL_ONLY)scheduleInfrastructurePrefetch([key]);
+ if(state.layerEnabled[key])scheduleInfrastructurePrefetch([key]);
 }
 function renderLayerControls(){
  const host=$('map-layer-groups');if(!host)return;host.innerHTML='';
@@ -1283,8 +1283,39 @@ function updateSyncProgress(done,total,stage,startedAt,detail,stats){
  }
  renderSyncLayerBreakdown(stats||{});
 }
+async function loadLocalGlobalCacheViewport(requestedLayers){
+ const active=[...new Set((requestedLayers||[]).filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key]))];
+ const map=state.map.instance;
+ if(!map)return{total:active.length,checked:0,success:0,failed:[],failedCurrent:[],deferred:true,mode:'local-global-cache-only',message:'Map is not initialised; no external acquisition was attempted.'};
+ if(!active.length){await updateCacheStatus();return{total:0,checked:0,success:0,failed:[],failedCurrent:[],deferred:true,mode:'local-global-cache-only',message:'No infrastructure layers are enabled.'};}
+ const bounds=map.getBounds();
+ let west=Math.max(-180,bounds.getWest()),east=Math.min(180,bounds.getEast()),south=Math.max(-90,bounds.getSouth()),north=Math.min(90,bounds.getNorth());
+ if(bounds.getEast()-bounds.getWest()>=359){west=-180;east=180;}
+ const bbox=[west,south,east,north].map(value=>Number(value).toFixed(6)).join(',');
+ const startedAt=Date.now();
+ const result=await getJSON('/api/global-data/features?layers='+encodeURIComponent(active.join(','))+'&bbox='+encodeURIComponent(bbox)+'&limit=5000');
+ const stats={},truncated=[],retainedLegacy=[];
+ let records=0,loaded=0;
+ for(const key of active){
+  const cached=result.layers?.[key];if(!cached)continue;
+  const previous=state.infrastructure[key],previousCount=previous?.features?.length||0;
+  if(Number(cached.layer_record_count)>0||!previousCount)state.infrastructure[key]=cached;
+  else retainedLegacy.push(key);
+  const geojson=state.infrastructure[key]||{type:'FeatureCollection',features:[]};
+  const featureCount=geojson.features?.length||0;records+=featureCount;loaded++;
+  if(cached.truncated)truncated.push(key);
+  stats[key]={queued:1,done:1,success:1,failed:0,split:0,upstreamBytes:0,sourceBytes:0,declaredBytes:0,geojsonBytes:new TextEncoder().encode(JSON.stringify(geojson)).length,localResponseBytes:0,cacheBytes:0,cachedBytes:0,features:featureCount,provider:'Local SQLite global cache',historyAverage:0};
+  if(state.layerEnabled[key]&&state.map.loaded)addInfrastructureLayers(key,geojson);
+ }
+ const detail=records+' local cached features read across '+loaded+' selected layers. No external geographic provider was contacted.'+(truncated.length?' Viewport result limit reached for: '+truncated.join(', ')+'. Zoom in for a narrower query.':'')+(retainedLegacy.length?' Existing browser cache retained where the new global database has no records: '+retainedLegacy.join(', ')+'.':'');
+ updateSyncProgress(loaded,active.length,'Reading local global cache',startedAt,detail,stats);
+ if($('cache-sync-eta'))$('cache-sync-eta').textContent=truncated.length?'Some local results are capped; zoom in':'Local cache read complete · no download';
+ await updateCacheStatus();
+ return{total:active.length,checked:loaded,success:loaded,failed:[],failedCurrent:[],tiles:0,categories:active.length,retained:retainedLegacy.length,cooldown:0,records,truncated,mode:'local-global-cache-only',stats};
+}
+
 async function runInfrastructurePrefetchOnce(requestedLayers){
- if(GLOBAL_INFRASTRUCTURE_LOCAL_ONLY)return{total:0,checked:0,success:0,failed:[],failedCurrent:[],tiles:0,categories:0,retained:0,cooldown:0,deferred:true,mode:'local-global-cache-only',message:'Viewport-based infrastructure acquisition is disabled in Context 1.2.'};
+ if(GLOBAL_INFRASTRUCTURE_LOCAL_ONLY)return await loadLocalGlobalCacheViewport(requestedLayers);
  if(!MVP_INFRASTRUCTURE_ENABLED)return{total:0,checked:0,success:0,failed:[],failedCurrent:[],tiles:0,categories:0,retained:0,cooldown:0,deferred:true};
  const active=[...new Set((requestedLayers||[]).filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key]))];
  const tiles=infrastructureTilesForViewport(),records=await cacheAll(),recordMap=new Map(records.filter(x=>String(x.key||'').startsWith('infra:')).map(x=>[x.key,x]));
@@ -1380,7 +1411,7 @@ async function runInfrastructurePrefetch(requestedLayers=null){
 let infraMoveTimer=null,infrastructureSyncTimer=null;let conflictRefreshTimer=null;
 function scheduleConflictRefresh(){if(conflictRefreshTimer)clearInterval(conflictRefreshTimer);conflictRefreshTimer=setInterval(()=>{if(state.loaded.conflicts)loadConflicts(true);},900000);}
 function scheduleInfrastructurePrefetch(layers=null){
- if(GLOBAL_INFRASTRUCTURE_LOCAL_ONLY||!MVP_INFRASTRUCTURE_ENABLED)return;
+ if(!MVP_INFRASTRUCTURE_ENABLED)return;
  const selected=layers===null?[...INFRA_KEYS].filter(key=>state.layerEnabled[key]):layers.filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key]);
  selected.forEach(key=>pendingInfrastructureLayers.add(key));
  if(infraMoveTimer)clearTimeout(infraMoveTimer);
