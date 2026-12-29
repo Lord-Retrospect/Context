@@ -96,8 +96,20 @@ def _head_size(url: str, timeout: int = 30) -> int | None:
         return None
 
 
+def _remote_md5(url: str, timeout: int = 20) -> str | None:
+    request = urllib.request.Request(url + ".md5", headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            text = response.read(4096).decode("ascii", "replace")
+        match = re.search(r"\\b([a-fA-F0-9]{32})\\b", text)
+        return match.group(1).lower() if match else None
+    except (OSError, urllib.error.URLError, TimeoutError):
+        return None
+
+
 def list_extracts(index_fetcher: Callable[[str], dict[str, Any]] = _request_json,
-                  size_fetcher: Callable[[str], int | None] = _head_size) -> dict[str, Any]:
+                  size_fetcher: Callable[[str], int | None] = _head_size,
+                  md5_fetcher: Callable[[str], str | None] = _remote_md5) -> dict[str, Any]:
     """Return top-level, non-overlapping Geofabrik extracts and measured PBF sizes."""
     payload = index_fetcher(INDEX_URL)
     features = payload.get("features") or []
@@ -117,6 +129,7 @@ def list_extracts(index_fetcher: Callable[[str], dict[str, Any]] = _request_json
             "url": url,
             "size_bytes": size,
             "size_status": "measured" if size is not None else "unknown",
+            "source_version": md5_fetcher(url),
             "source": "Geofabrik / OpenStreetMap",
             "license": "ODbL 1.0; attribution required",
         })
@@ -128,6 +141,8 @@ def list_extracts(index_fetcher: Callable[[str], dict[str, Any]] = _request_json
         "extracts": extracts,
         "total_download_bytes": sum(x["size_bytes"] or 0 for x in extracts) if extracts and all(x["size_bytes"] is not None for x in extracts) else None,
         "all_sizes_measured": bool(extracts) and all(x["size_bytes"] is not None for x in extracts),
+        "available_disk_bytes": shutil.disk_usage(global_data.APP_DATA).free,
+        "database_and_processing_space": "not_measured",
         "download_started": False,
     }
 
@@ -202,13 +217,14 @@ def _feature_from_object(obj: Any, factory: Any) -> tuple[str, dict[str, Any], s
     return geometry, properties, osm_type
 
 
-def import_pbf(path: Path, data_dir: Path, progress: Callable[[int, int], None] | None = None,
-               batch_size: int = 500) -> dict[str, Any]:
+def import_pbf(path: Path, data_dir: Path, dataset_id: str,
+               progress: Callable[[int, int], None] | None = None, batch_size: int = 500) -> dict[str, Any]:
     """Stream a regional PBF into the persistent SQLite cache; no whole-file GeoJSON load."""
     try:
         import osmium
     except ImportError as exc:
         raise RuntimeError("The PyOsmium parser is not installed in this Context build.") from exc
+    global_data.begin_global_dataset_refresh(dataset_id, data_dir)
     processor = osmium.FileProcessor(str(path)).with_locations("sparse_file_array").with_areas()
     factory = osmium.geom.GeoJSONFactory()
     batches: dict[str, list[dict[str, Any]]] = {}
@@ -227,7 +243,7 @@ def import_pbf(path: Path, data_dir: Path, progress: Callable[[int, int], None] 
             if len(batches[layer]) >= batch_size:
                 result = global_data.upsert_global_features(
                     layer, {"type": "FeatureCollection", "features": batches[layer]},
-                    source="Geofabrik / OpenStreetMap", data_dir=data_dir,
+                    source="Geofabrik / OpenStreetMap", data_dir=data_dir, dataset_id=dataset_id,
                 )
                 written += result["written"]
                 batches[layer].clear()
@@ -237,13 +253,15 @@ def import_pbf(path: Path, data_dir: Path, progress: Callable[[int, int], None] 
         if features:
             result = global_data.upsert_global_features(
                 layer, {"type": "FeatureCollection", "features": features},
-                source="Geofabrik / OpenStreetMap", data_dir=data_dir,
+                source="Geofabrik / OpenStreetMap", data_dir=data_dir, dataset_id=dataset_id,
             )
             written += result["written"]
     if progress:
         progress(seen, written)
+    snapshot = global_data.finish_global_dataset_refresh(dataset_id, data_dir)
     return {"objects_scanned": seen, "features_written": written,
-            "database_bytes": global_data.global_cache_status(data_dir)["database_bytes"]}
+            "dataset_feature_count": snapshot["dataset_feature_count"],
+            "database_bytes": snapshot["database_bytes"]}
 
 
 def _download_resumable(url: str, destination: Path, expected_size: int | None,
@@ -350,7 +368,7 @@ def _run_worker(data_dir: Path, extracts: list[dict[str, Any]], total_bytes: int
             if verification["status"] == "failed":
                 raise IOError(f"Geofabrik checksum failed for {extract_id}; staged file was retained for diagnosis.")
             _set_sync_state(data_dir, extract_id, source="Geofabrik / OpenStreetMap",
-                            source_version=extract.get("last_update"), last_checked_at=_now(),
+                            source_version=extract.get("source_version"), last_checked_at=_now(),
                             download_bytes=received, status="processing", error=None)
             base_objects = state["objects_scanned"]
             base_features = state["features_written"]
@@ -358,11 +376,11 @@ def _run_worker(data_dir: Path, extracts: list[dict[str, Any]], total_bytes: int
                 state["objects_scanned"] = base_objects + objects
                 state["features_written"] = base_features + written
                 _write_state(data_dir, state)
-            imported = import_pbf(destination, data_dir, progress=import_progress)
+            imported = import_pbf(destination, data_dir, dataset_id=extract_id, progress=import_progress)
             completed_bytes += received
             _set_sync_state(data_dir, extract_id, source="Geofabrik / OpenStreetMap",
                             source_version=extract.get("last_update"), last_checked_at=_now(),
-                            last_success_at=_now(), record_count=imported["features_written"],
+                            source_version=extract.get("source_version"), last_success_at=_now(), record_count=imported["dataset_feature_count"],
                             download_bytes=received, database_bytes=imported["database_bytes"],
                             status="complete", error=None)
             state["extracts"][-1].update({"status": "complete", "download_bytes": received,
@@ -399,6 +417,14 @@ def start_acquisition(region_ids: list[str], confirm: bool, data_dir: Path | Non
             return {"status": "error", "code": "invalid_extract_selection", "download_started": False}
         if any(item["size_bytes"] is None for item in selected):
             return {"status": "blocked", "code": "download_size_unknown", "download_started": False}
+        current = {}
+        with sqlite3.connect(global_data._db_path(directory)) as db:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='global_sync_state'").fetchone():
+                current = {row[0]: (row[1], row[2]) for row in db.execute("SELECT dataset_id,source_version,status FROM global_sync_state").fetchall()}
+        skipped = [item["id"] for item in selected if item.get("source_version") and current.get(item["id"]) == (item.get("source_version"), "complete")]
+        selected = [item for item in selected if item["id"] not in skipped]
+        if not selected:
+            return {"status": "complete", "download_started": False, "message": "All selected extracts already match their latest verified source checksum.", "skipped_current": skipped}
         total_bytes = sum(int(item["size_bytes"]) for item in selected)
         free_bytes = shutil.disk_usage(directory).free
         safety_headroom = max(5 * 1024**3, int(total_bytes * 0.10))
@@ -412,7 +438,7 @@ def start_acquisition(region_ids: list[str], confirm: bool, data_dir: Path | Non
                                    name="ContextBulkAcquisition", daemon=True)
         _worker.start()
         return {"status": "started", "download_started": True, "selected_extracts": [x["id"] for x in selected],
-                "download_bytes": total_bytes, "available_disk_bytes": free_bytes,
+                "skipped_current": skipped, "download_bytes": total_bytes, "available_disk_bytes": free_bytes,
                 "database_and_processing_space": "not_measured",
                 "warning": "The measured PBF payload does not include temporary location-index or final SQLite database growth."}
 
