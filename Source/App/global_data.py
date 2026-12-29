@@ -229,6 +229,7 @@ TAG_REGISTER: tuple[tuple[str, str, str], ...] = (
     ("Renewable energy", "plant:source", "wind"), ("Renewable energy", "generator:source", "wind"),
     ("Renewable energy", "plant:source", "hydro"), ("Renewable energy", "generator:source", "hydro"),
     ("Renewable energy", "plant:source", "biomass"), ("Renewable energy", "generator:source", "biomass"),
+    ("Renewable energy", "plant:source", "biogas"), ("Renewable energy", "generator:source", "biogas"),
     ("Renewable energy", "plant:source", "geothermal"), ("Renewable energy", "generator:source", "geothermal"),
     # Non-renewable generation.
     ("Non-renewable energy", "plant:source", "oil"), ("Non-renewable energy", "generator:source", "oil"),
@@ -249,6 +250,12 @@ TAG_REGISTER: tuple[tuple[str, str, str], ...] = (
     ("Energy transfer/support", "man_made", "storage"),
     ("Energy transfer/support", "building", "storage_tank"),
     ("Energy transfer/support", "man_made", "petroleum_well"),
+    ("Energy transfer/support", "content", "LNG"), ("Energy transfer/support", "content", "liquefied natural gas"),
+    ("Energy transfer/support", "content", "gas"), ("Energy transfer/support", "content", "natural gas"),
+    ("Energy transfer/support", "content", "oil"), ("Energy transfer/support", "content", "crude oil"),
+    ("Energy transfer/support", "substance", "gas"), ("Energy transfer/support", "substance", "natural_gas"),
+    ("Energy transfer/support", "substance", "oil"), ("Energy transfer/support", "substance", "crude_oil"),
+    ("Energy transfer/support", "substance", "petroleum"),
     # Ports — Air, Sea, Land and Space.
     ("Ports / Air", "aeroway", "aerodrome"), ("Ports / Air", "aeroway", "airfield"),
     ("Ports / Air", "aeroway", "heliport"), ("Ports / Air", "aeroway", "helipad"),
@@ -263,6 +270,11 @@ TAG_REGISTER: tuple[tuple[str, str, str], ...] = (
     ("Ports / Land", "barrier", "border_control"), ("Ports / Land", "border_control", "yes"),
     ("Ports / Land", "crossing", "border"),
     ("Ports / Space", "aeroway", "spaceport"),
+    ("Ports / Space", "disused:aeroway", "spaceport"),
+    ("Ports / Space", "abandoned:aeroway", "spaceport"),
+    ("Ports / Space", "construction:aeroway", "spaceport"),
+    ("Ports / Space", "proposed:aeroway", "spaceport"),
+    ("Ports / Space", "planned:aeroway", "spaceport"),
 )
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
