@@ -1596,10 +1596,10 @@ async function runCoreManualSync(){
 }
 function bindMapControls(){
  $('sync-now')?.addEventListener('click',runCoreManualSync);
- $('map-style').addEventListener('change',e=>setMapStyle(e.target.value));$('map-language').addEventListener('change',e=>changeMapLanguage(e.target.value));$('open-non-terrestrial-finder').addEventListener('click',async()=>{const panel=$('station-finder-window');panel.hidden=!panel.hidden;$('open-non-terrestrial-finder').setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden){if(state.aircraftFinderMode==='space'){if(!state.loaded.satellites)await loadSpaceStations();$('space-station-select').focus();}else{if(!state.loaded.aircraft)await loadAircraft({manual:true,explicit:true,includeCivil:true});$('aircraft-registration-search').focus();renderAircraftFinderMatches();}}});
+ $('map-style').addEventListener('change',e=>setMapStyle(e.target.value));$('map-language').addEventListener('change',e=>changeMapLanguage(e.target.value));$('open-non-terrestrial-finder').addEventListener('click',async()=>{const panel=$('station-finder-window');panel.hidden=!panel.hidden;$('open-non-terrestrial-finder').setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden){if(state.aircraftFinderMode==='space'){if(!state.loaded.satellites)await loadSpaceStations();$('space-station-select').focus();}else{$('aircraft-registration-search').focus();renderAircraftFinderMatches();$('aircraft-finder-status').textContent='Enter a registration / tail number and choose LOOK UP TAIL NUMBER. No civilian aircraft are bulk-loaded.';}}});
  $('close-station-finder')?.addEventListener('click',()=>{$('station-finder-window').hidden=true;$('open-non-terrestrial-finder').setAttribute('aria-expanded','false');});$('refresh-space-station-list').addEventListener('click',()=>loadSpaceStations(true));
- document.querySelectorAll('[data-asset-finder-mode]').forEach(button=>button.addEventListener('click',async()=>{state.aircraftFinderMode=button.dataset.assetFinderMode;document.querySelectorAll('[data-asset-finder-mode]').forEach(tab=>{const active=tab===button;tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active));});$('space-station-search-panel').hidden=state.aircraftFinderMode!=='space';$('aircraft-search-panel').hidden=state.aircraftFinderMode!=='aircraft';if(state.aircraftFinderMode==='space'){if(!state.loaded.satellites)await loadSpaceStations();$('space-station-select').focus();}else{if(!state.loaded.aircraft)await loadAircraft();$('aircraft-registration-search').focus();renderAircraftFinderMatches();}}));
- $('aircraft-registration-search').addEventListener('input',renderAircraftFinderMatches);$('aircraft-registration-search').addEventListener('keydown',event=>{if(event.key==='Escape'){$('aircraft-finder-results').hidden=true;$('aircraft-registration-search').setAttribute('aria-expanded','false');}else if(event.key==='ArrowDown')$('aircraft-finder-results').querySelector('.aircraft-finder-option')?.focus();else if(event.key==='Enter'){event.preventDefault();lookupAircraftRegistration();}});$('lookup-aircraft-registration').addEventListener('click',lookupAircraftRegistration);$('refresh-aircraft-finder').addEventListener('click',async()=>{await loadAircraft();renderAircraftFinderMatches();});
+ document.querySelectorAll('[data-asset-finder-mode]').forEach(button=>button.addEventListener('click',async()=>{state.aircraftFinderMode=button.dataset.assetFinderMode;document.querySelectorAll('[data-asset-finder-mode]').forEach(tab=>{const active=tab===button;tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active));});$('space-station-search-panel').hidden=state.aircraftFinderMode!=='space';$('aircraft-search-panel').hidden=state.aircraftFinderMode!=='aircraft';if(state.aircraftFinderMode==='space'){if(!state.loaded.satellites)await loadSpaceStations();$('space-station-select').focus();}else{$('aircraft-registration-search').focus();renderAircraftFinderMatches();$('aircraft-finder-status').textContent='Enter a registration / tail number and choose LOOK UP TAIL NUMBER. No civilian aircraft are bulk-loaded.';}}));
+ $('aircraft-registration-search').addEventListener('input',renderAircraftFinderMatches);$('aircraft-registration-search').addEventListener('keydown',event=>{if(event.key==='Escape'){$('aircraft-finder-results').hidden=true;$('aircraft-registration-search').setAttribute('aria-expanded','false');}else if(event.key==='ArrowDown')$('aircraft-finder-results').querySelector('.aircraft-finder-option')?.focus();else if(event.key==='Enter'){event.preventDefault();lookupAircraftRegistration();}});$('lookup-aircraft-registration').addEventListener('click',lookupAircraftRegistration);$('refresh-aircraft-finder').addEventListener('click',lookupAircraftRegistration);
  $('map-fullscreen').addEventListener('click',async()=>{const panel=$('global-activity-panel');try{if(document.fullscreenElement===panel)await document.exitFullscreen();else await panel.requestFullscreen();syncMapFullscreenButton();}catch(error){notify('Full-screen mode is unavailable: '+(error?.message||String(error)));}});
  document.addEventListener('fullscreenchange',syncMapFullscreenButton);document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.fullscreenElement===$('global-activity-panel')){document.exitFullscreen().then(syncMapFullscreenButton).catch(error=>console.warn('Could not exit map full-screen mode',error));}});
  $('tool-pan').addEventListener('click',()=>setMapMode('pan'));$('tool-radius').addEventListener('click',()=>setMapMode('radius'));
@@ -1927,27 +1927,55 @@ function selectAircraftFromFinder(key){
  renderLayerControls();renderMap();const hasPosition=Number.isFinite(Number(item.lat))&&Number.isFinite(Number(item.lon));if(hasPosition)navigateMapTo(Number(item.lat),Number(item.lon),Math.max(7,Number(state.map.instance?.getZoom?.())||7),registration||item.callsign||'Selected aircraft');showItem(item);renderMap();
  $('aircraft-finder-status').textContent='Selected '+(registration||item.callsign||'aircraft')+' · '+(hasPosition?(item._contextSeenAt?'position observed '+new Date(item._contextSeenAt).toLocaleTimeString():'position available'):'No current position in the source record');
 }
+async function loadAircraftRegistration(registration){
+ if(state.aircraftRefreshInFlight)throw new Error('An aircraft request is already in progress.');
+ state.aircraftRefreshInFlight=true;
+ const now=Date.now(),dailyLimit=400,bucket=Math.floor(now/86400000),resetAt=new Date((bucket+1)*86400000),cacheKey='aircraft:registration:'+registration;
+ const priorBudget=safeParse('context.aircraftRequestBudget',{}),budget={bucket,requests:Number(priorBudget.bucket)===bucket?Number(priorBudget.requests)||0:0,cursor:Number(priorBudget.cursor)||0};
+ let cachedRecord=null,cachedPayload=null,cachedItems=[];
+ const mergeItems=(items,savedAt)=>{const merged=new Map((state.feeds.aircraft||[]).map(item=>[assetKey(item),item]));for(const item of items){const normalized={...item,title:item.callsign||item.registration||'Aircraft',_contextSeenAt:savedAt,_registrationLookup:true};merged.set(assetKey(normalized),normalized);}state.feeds.aircraft=[...merged.values()].slice(0,15000);};
+ const finish=(result,{cacheReused=false,providerErrors=[],successfulQueries=0}={})=>{
+  const items=Array.isArray(result.items)?result.items:[],rateLimited=providerErrors.filter(error=>/429|rate.?limit|too many/i.test(String(error?.message||error?.status||error))).length;
+  state.loaded.aircraft=true;state.aircraftLastAttemptAt=now;state.aircraftLastReturnedCount=items.length;if(items.length)state.aircraftLastUpdated=cacheReused?Number(cachedRecord?.savedAt)||now:now;state.aircraftRefreshFailures=providerErrors.length?1:0;
+  state.aircraftLastQuery={registration,radius:null,requestedAreas:1,queriedAreas:successfulQueries,cachedAreas:cacheReused?1:0,deferredAreas:0,coverageComplete:!providerErrors.length,providerBudgetLimit:dailyLimit,providerBudgetUsed:budget.requests,providerBudgetRemaining:Math.max(0,dailyLimit-budget.requests),successfulQueries,providerFailures:providerErrors.length,rateLimited,budgetResetsAt:resetAt.toISOString(),coverage:result.coverage||'Exact registration lookup; not a global aircraft registry.'};
+  if($('aircraft-live-status'))$('aircraft-live-status').textContent='Registration '+registration+' · '+items.length+' live matches · '+(cacheReused?'cache reused':'provider query successes '+successfulQueries)+' · '+providerErrors.length+' failures ('+rateLimited+' rate-limited) · Context allowance '+budget.requests+'/'+dailyLimit+' used · '+Math.max(0,dailyLimit-budget.requests)+' remaining · resets '+resetAt.toUTCString()+'.';
+  $('map-center-detail').textContent='Aircraft registration '+registration+' · '+(items.length?'record returned':'no live record returned')+' · '+(cacheReused?'cached snapshot':'ADS-B.lol registration endpoint');
+  renderLayerControls();renderMap();renderEventStream();updateCacheStatus();return{...result,items,cache_reused:cacheReused,provider_errors:providerErrors};
+ };
+ try{
+  cachedRecord=await cacheGet(cacheKey);cachedPayload=cachedRecord?.value?.payload||null;cachedItems=Array.isArray(cachedPayload?.items)?cachedPayload.items:[];
+  if(cachedPayload&&now-Number(cachedRecord.savedAt||0)<120000){mergeItems(cachedItems,Number(cachedRecord.savedAt)||now);return finish(cachedPayload,{cacheReused:true,successfulQueries:0});}
+  if(budget.requests>=dailyLimit){
+   if(cachedPayload){mergeItems(cachedItems,Number(cachedRecord.savedAt)||now);return finish(cachedPayload,{cacheReused:true,providerErrors:['Context local daily aircraft request budget exhausted; serving cached registration data.'],successfulQueries:0});}
+   throw new Error('Context local aircraft request budget is exhausted until '+resetAt.toUTCString()+'.');
+  }
+  budget.requests+=1;LOCAL.setItem('context.aircraftRequestBudget',JSON.stringify(budget));
+  try{
+   const result=await getJSON('/api/aircraft/registration?registration='+encodeURIComponent(registration));
+   const items=Array.isArray(result.items)?result.items:[];
+   await cachePut(cacheKey,{payload:result,source:'ADS-B.lol',registration});
+   mergeItems(items,now);
+   return finish(result,{cacheReused:false,providerErrors:result.provider_errors||[],successfulQueries:1});
+  }catch(error){
+   if(cachedPayload){mergeItems(cachedItems,Number(cachedRecord.savedAt)||now);return finish(cachedPayload,{cacheReused:true,providerErrors:[String(error?.message||error)],successfulQueries:0});}
+   throw error;
+  }
+ }finally{state.aircraftRefreshInFlight=false;}
+}
 async function lookupAircraftRegistration(){
  const input=$('aircraft-registration-search'),status=$('aircraft-finder-status'),host=$('aircraft-finder-results');
  const registration=String(input?.value||'').replace(/\s+/g,'').toUpperCase();
  if(!/^[A-Z0-9-]{2,12}$/.test(registration)){status.textContent='Enter a valid aircraft registration / tail number.';return;}
- const selectMatch=()=>{
-  const match=(state.feeds.aircraft||[]).find(item=>aircraftRegistration(item)===registration);
-  if(match){selectAircraftFromFinder(assetKey(match));return true;}
-  return false;
- };
- if(selectMatch())return;
- if(state.aircraftRefreshInFlight){status.textContent='Aircraft viewport refresh is already running. Wait for it to finish, then search this registration again.';return;}
+ if(state.aircraftRefreshInFlight){status.textContent='An aircraft lookup is already running. Wait for it to finish.';return;}
  const button=$('lookup-aircraft-registration');if(button){button.disabled=true;button.textContent='SEARCHING…';}
- status.textContent='Refreshing ADS-B.lol aircraft records for the current visible map bounds…';
+ status.textContent='Looking up '+registration+' directly through the ADS-B.lol registration endpoint…';
  try{
-  await loadAircraft({silent:true,includeCivil:true,explicit:true});
+  const result=await loadAircraftRegistration(registration),items=Array.isArray(result.items)?result.items:[],match=items.find(item=>aircraftRegistration(item)===registration)||items[0];
   renderAircraftFinderMatches();
-  if(selectMatch())return;
-  host.replaceChildren();const empty=document.createElement('div');empty.className='aircraft-finder-empty';empty.textContent='No matching registration was returned in the current visible map bounds by the ADS-B.lol receiver network. This is not a global registry lookup and does not prove that the registration is invalid or that the aircraft is absent. Pan to the relevant area or zoom out, then search again.';
-  host.append(empty);host.hidden=false;input.setAttribute('aria-expanded','true');
-  status.textContent='No current viewport match · Source: ADS-B.lol · coverage depends on volunteer receiver locations.';
- }catch(error){status.textContent='Aircraft search failed: '+String(error?.message||error)+'. Existing map aircraft and cached records have been retained.';}
+  if(match){selectAircraftFromFinder(assetKey(match));if(result.cache_reused)status.textContent='Selected '+registration+' from cached ADS-B.lol data; a live refresh was not made.';return;}
+  host.replaceChildren();const empty=document.createElement('div');empty.className='aircraft-finder-empty';empty.textContent='No live aircraft was returned for '+registration+'. ADS-B.lol only reports aircraft currently seen by its receiver network; this is not a global registry and does not prove the registration is invalid or that the aircraft is absent.';host.append(empty);host.hidden=false;input.setAttribute('aria-expanded','true');
+  status.textContent='No current live match · exact registration lookup · ADS-B.lol community receiver coverage.';
+ }catch(error){status.textContent='Registration lookup failed: '+String(error?.message||error)+'. Existing map aircraft and cached records have been retained.';}
  finally{if(button){button.disabled=false;button.textContent='LOOK UP TAIL NUMBER';}}
 }
 function renderAircraftFinderMatches(){
@@ -2035,7 +2063,7 @@ window.__contextAircraftPreviewState=()=>state.map.previewCircle?{...state.map.p
 window.__contextClusterGroupKey=(item)=>mapClusterGroupKey(item,markerKind(item));
 window.__contextIconTest={markerKind,approvedIconId,ensureMapIcon,terrestrialEventLayer,temperatureExtremeKind,mapClusterGroupKey};
 async function loadAircraft(options={}){
- if(!options.explicit&&!options.includeCivil&&!options.manual)return;
+ if(!options.explicit&&!options.manual)return;
  if(state.aircraftRefreshInFlight)return;
  state.aircraftRefreshInFlight=true;
  const host=$('aircraft-list');
@@ -2077,11 +2105,11 @@ async function loadAircraft(options={}){
   }
   budget.requests+=queriedCount;LOCAL.setItem('context.aircraftRequestBudget',JSON.stringify(budget));
   const deferredCount=Math.max(0,pending.length-selected.length);
-  const rawReturnedItems=queryResults.flatMap(result=>Array.isArray(result.items)?result.items:[]);const returnedItems=options.includeCivil?rawReturnedItems:rawReturnedItems.filter(item=>{const kind=classifyAircraft(item);return kind==='aircraftUnknown'||kind.startsWith('aircraftMilitary');});
+  const rawReturnedItems=queryResults.flatMap(result=>Array.isArray(result.items)?result.items:[]);const returnedItems=rawReturnedItems.filter(item=>{const kind=classifyAircraft(item);return kind==='aircraftUnknown'||kind.startsWith('aircraftMilitary');});
   const freshByKey=new Map();
   for(const item of returnedItems){const normalized={...item,title:item.callsign||item.registration||'Aircraft',_contextSeenAt:now};freshByKey.set(assetKey(normalized),normalized);}
   const retainedByKey=new Map();
-  for(const item of state.feeds.aircraft||[]){const seen=Number(item._contextSeenAt)||Number(state.aircraftLastUpdated)||0,kind=classifyAircraft(item),eligible=options.includeCivil||kind==='aircraftUnknown'||kind.startsWith('aircraftMilitary'),pinned=state.pinnedAssets.includes(assetKey(item))||state.trackedAssetKey===assetKey(item);if((eligible||pinned)&&now-seen<=180000&&!freshByKey.has(assetKey(item)))retainedByKey.set(assetKey(item),{...item,_contextSeenAt:seen});}
+  for(const item of state.feeds.aircraft||[]){const seen=Number(item._contextSeenAt)||Number(state.aircraftLastUpdated)||0,kind=classifyAircraft(item),eligible=kind==='aircraftUnknown'||kind.startsWith('aircraftMilitary'),pinned=state.pinnedAssets.includes(assetKey(item))||state.trackedAssetKey===assetKey(item);if((eligible||pinned)&&now-seen<=180000&&!freshByKey.has(assetKey(item)))retainedByKey.set(assetKey(item),{...item,_contextSeenAt:seen});}
   for(const [key,item] of freshByKey)retainedByKey.set(key,item);
   state.feeds.aircraft=[...retainedByKey.values()].slice(0,15000);
   state.aircraftLastAttemptAt=now;
