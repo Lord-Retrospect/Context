@@ -33,7 +33,7 @@ def main():
     if not boundary:
         raise RuntimeError("OHM boundary polygon tileset has no 'boundaries' source layer")
     fields = boundary.get("fields") or {}
-    required = {"osm_id", "name", "admin_level", "start_decdate", "end_decdate"}
+    required = {"osm_id", "name", "type", "admin_level", "border_type", "start_decdate", "end_decdate"}
     missing = required - set(fields)
     if missing:
         raise RuntimeError(f"OHM boundary tiles are missing required fields: {sorted(missing)}")
@@ -47,7 +47,7 @@ def main():
     terrain_tile = get_bytes("https://static-tiles.openhistoricalmap.org/2/2/1.png")
     if not terrain_tile.startswith(b"\x89PNG\r\n\x1a\n"):
         raise RuntimeError("OHM modern terrain tile did not return a PNG image")
-    query = '[out:json][timeout:20];relation["admin_level"="2"](51,-1,52,1);out count;'
+    query = '[out:json][timeout:20];(relation["boundary"="administrative"]["admin_level"="1"](45,30,60,50);relation["boundary"="administrative"]["border_type"~"^(empire|caliphate|principate|sultanate|khanate|colony|protectorate|dominion|possession|overseas_territory|viceroyalty|eyalet|governorate|captaincy_general|kingdom)$"](45,30,60,50););out count;'
     payload = get_json("https://overpass-api.openhistoricalmap.org/api/interpreter", urllib.parse.urlencode({"data": query}).encode())
     if not isinstance(payload.get("elements"), list):
         raise RuntimeError("OHM Overpass returned no elements array")
@@ -63,7 +63,7 @@ def main():
         "terrain_tile_bytes": len(terrain_tile),
         "terrain_is_modern_reference_only": True,
         "required_fields": sorted(required),
-        "bounded_sample_admin_level_2_relations": count,
+        "bounded_sample_empire_or_subordinate_relations": count,
         "bulk_download_started": False,
     }, indent=2))
 
