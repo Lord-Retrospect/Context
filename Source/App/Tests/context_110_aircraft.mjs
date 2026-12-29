@@ -50,7 +50,7 @@ assert.equal(api.aircraftMetadataConfidence({registration:"N123AB",aircraft_type
 const flagStart=source.indexOf("function countryFlagEmoji(code){"),flagEnd=source.indexOf("\nfunction ensureCountryFlagIcon",flagStart);
 const flagFn=new Function(source.slice(flagStart,flagEnd)+"\nreturn countryFlagEmoji;")();
 assert.equal(flagFn("US"),"🇺🇸");assert.equal(flagFn("USA"),"");
-assert.ok(source.includes("async function lookupAircraftRegistration()")&&source.includes("await loadAircraftRegistration(registration)"),"Tail-number lookup must search refreshed visible-map ADS-B records.");
+assert.ok(source.includes("async function lookupAircraftRegistration()")&&source.includes("await loadAircraftRegistration(registration)"),"Tail-number lookup must use the exact registration endpoint.");
 assert.ok(server.includes("AIRCRAFT_PROVIDER_ROLLING_24H_LIMIT = 400"),"Server-side provider rolling 24-hour safety budget must be active.");
 assert.ok(server.includes("CREATE TABLE IF NOT EXISTS aircraft_provider_requests"),"Server-side request accounting must persist across restarts.");
 assert.ok(server.includes("CREATE TABLE IF NOT EXISTS aircraft_provider_state"),"Provider cooldown must persist across restarts.");

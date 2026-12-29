@@ -111,7 +111,7 @@ try:
             body=json.dumps({"status":"live","source":"ADS-B.lol","registration":"N123AB","count":1,
               "coverage":"Exact registration lookup; not a global aircraft registry.","provider_errors":[],
               "items":[{"id":"a0b1c2","hex":"a0b1c2","registration":"N123AB","callsign":"TEST123","lat":4.5,"lon":-1.2,
-                "aircraft_type":"B738","typecode":"B738","altitude_ft":30000,"ground_speed_kt":420,"track":90,
+                "aircraft_type":"B738","typecode":"B738","operator":"Example Airline","altitude_ft":30000,"ground_speed_kt":420,"track":90,
                 "military_flag":False,"kind":"aircraft","source":"ADS-B.lol"}]})
         ))
         page.locator("#open-non-terrestrial-finder").click()
