@@ -1,3 +1,4 @@
+# Deterministic tests for the sample preflight; live provider sampling is run separately.
 import json
 import urllib.parse
 import unittest
