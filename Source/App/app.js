@@ -359,7 +359,7 @@ const INFRA_LABELS=Object.fromEntries([
 ]);
 state.layerEnabled['energy-marine']=false;
 const LAYER_LABELS={...INFRA_LABELS,...Object.fromEntries(LAYER_GROUPS.flatMap(g=>g.items))};
-const MAP_ATTR='© OpenStreetMap contributors · OurAirports (public domain) · OpenFreeMap · NASA GIBS · GEBCO 2026';
+const MAP_ATTR='OpenFreeMap © OpenMapTiles · Data from OpenStreetMap · OurAirports (public domain) · NASA GIBS · GEBCO 2026';
 function persistMapSettings(){LOCAL.setItem('context.layerEnabled',JSON.stringify(state.layerEnabled));LOCAL.setItem('context.layerColors',JSON.stringify(state.layerColors));LOCAL.setItem('context.layerOpacity',JSON.stringify(state.layerOpacity));LOCAL.setItem('context.circles',JSON.stringify(state.circles));}
 function haversine(a,b){const R=6371.0088,rad=Math.PI/180,dLat=(b.lat-a.lat)*rad,dLon=(b.lon-a.lon)*rad,h=Math.sin(dLat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
 function destination(center,distanceKm,bearing){const R=6371.0088,d=distanceKm/R,br=bearing*Math.PI/180,p1=center.lat*Math.PI/180,l1=center.lon*Math.PI/180,p2=Math.asin(Math.sin(p1)*Math.cos(d)+Math.cos(p1)*Math.sin(d)*Math.cos(br)),l2=l1+Math.atan2(Math.sin(br)*Math.sin(d)*Math.cos(p1),Math.cos(d)-Math.sin(p1)*Math.sin(p2));return{lat:p2*180/Math.PI,lon:normalizeLon(l2*180/Math.PI)};}
