@@ -101,6 +101,29 @@ The official Global Solar Power Tracker page reports a February 2026 dataset rel
 - IEA Africa Electricity Grids Explorer: https://www.iea.org/data-and-statistics/data-tools/africa-electricity-grids-explorer
 - FAA aircraft type designators: https://www.faa.gov/documentLibrary/media/Order/2024-04-29_FAA_Order_JO_7360.1J_Aircraft_Type_Designators--post.pdf
 
+
+## 9. Live provider smoke-test evidence — 29 December 2026
+
+GitHub Actions run `52451265170` executed the live provider smoke test successfully. The Overpass endpoint returned HTTP 200 in 1.39 seconds and 266 elements across the deliberately separate representative test boxes:
+
+| Layer | Returned mapped elements |
+|---|---:|
+| Airports (Uganda test box) | 8 |
+| Ports (Kenya coast test box) | 2 |
+| Border crossings (Uganda test box) | 11 |
+| Gas pipelines (Germany test box) | 133 |
+| Energy storage (Germany test box) | 103 |
+| Submarine cables (Mozambique Channel test box) | 0 |
+| Cable landing stations (Mozambique Channel test box) | 0 |
+| Internet exchanges (Nairobi test box) | 0 |
+| Data centres (Germany test box) | 9 |
+
+The zero counts mean no matching OSM features were returned in those particular test boxes. They do not establish that the assets do not exist or that OSM has no records elsewhere. In particular, submarine-cable routes, landing stations and IXPs remain coverage gaps requiring additional qualifying sources or better-mapped OSM records.
+
+The OurAirports CSV endpoint also passed. The public-domain feed returned 52 airport records in the London-area test bounding box and included London Heathrow Airport. This validates the current download and parsing path for that test, not global completeness or an independent operational audit of every record.
+
+The provider results are an availability and sample-coverage snapshot. OSM completeness, data accuracy, provider capacity and future endpoint availability remain variable.
+
 ## 8. Outstanding source gaps
 
 1. No qualifying global tail-number registry is integrated. Current lookup is limited to aircraft returned by ADS-B.lol for the current visible map bounds.
