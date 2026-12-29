@@ -15,11 +15,11 @@ class Context086AcceptanceTests(unittest.TestCase):
         cls.start = (APP / "START.bat").read_text(encoding="utf-8")
 
     def test_release_identity(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "1.1.1")
-        self.assertIn("<title>Context 1.1.1 — OSINT</title>", self.html)
-        self.assertIn('"version": "1.1.1"', self.server)
-        self.assertIn("ContextLocal/1.1.1", self.server)
-        self.assertIn("Context 1.1.1 OSINT", self.start)
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "1.2")
+        self.assertIn("<title>Context 1.2 — OSINT</title>", self.html)
+        self.assertIn('"version": "1.2"', self.server)
+        self.assertIn("ContextLocal/1.2", self.server)
+        self.assertIn("Context 1.2 OSINT", self.start)
 
     def test_global_activity_default_is_dominant_and_preserves_custom_layout(self):
         self.assertIn("<h2>Global Activity Map</h2>", self.html)
