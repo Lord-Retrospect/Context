@@ -64,7 +64,7 @@ assert.ok(source.includes("window.__contextAircraftPreviewState"),"Aircraft hove
 assert.ok(!source.includes("buildAircraftViewportPlan"),"Aircraft queries must not revert to viewport tiling.");
 assert.ok(source.includes("QUERY DEFERRED")&&source.includes("Single 250 NM query area"),"Aircraft query budget and single-area coverage status must be explicit.");
 assert.ok(source.includes("Composite terrestrial cluster"),"Terrestrial composite cluster inspector must exist.");
-assert.ok(source.includes("eventCompositeGroups=MAP_CLUSTER_GROUPS.filter(item=>item.event&&item.kind!=='conflict-event'&&item.kind!=='event-manmade')"),"Conflict and manmade event records must remain outside natural-event composites.");
+assert.ok(source.includes("const EVENT_COMPOSITE_GROUPS=MAP_CLUSTER_GROUPS.filter(group=>group.event&&group.kind!=='conflict-event'&&group.kind!=='event-manmade')"),"Conflict and manmade event records must remain outside natural-event composites.");
 assert.ok(source.includes("clusterMaxZoom:group.event&&group.kind!=='conflict-event'?10"),"Terrestrial clusters must continue splitting by geography at closer zoom.");
 assert.ok(source.includes("const eventOffset=")&&source.includes("const eventCountOffset="),"Composite clusters must display the represented event-type icons and counts together.");
 assert.ok(source.includes("[[x-38,y-38],[x+38,y+38]]"),"Composite selection hit-testing must include the full offset icon group.");
