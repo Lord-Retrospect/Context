@@ -2537,8 +2537,9 @@ async function loadEmpireSelection(feature,year){
   const source=$('empire-sources');if(source)source.textContent='Source: '+(data.source||'OpenHistoricalMap')+' · Licence: '+(data.source_license||'not specified')+' · Status: '+(data.status||'partial');
   empireAddLinks(data.references||[]);
   const emblem=$('empire-emblem'),imageUrl=data.emblem_url||data.logo_url;
-  if(emblem){emblem.hidden=true;emblem.removeAttribute('src');if(imageUrl&&data.license_eligible){emblem.onload=()=>{emblem.hidden=false;};emblem.onerror=()=>{emblem.hidden=true;};emblem.src=imageUrl;empireApplyHeraldry(imageUrl,data.license_eligible);}else if(imageUrl&&!data.license_eligible){if(source)source.textContent+=' · Heraldry suppressed because the feature licence is not cleared for reuse.';}}
-  if(status)status.textContent='Selected: '+empireSelectedName+' · '+(data.status==='ok'?'Wikidata linked':'OHM tags only');
+  if(emblem){emblem.hidden=true;emblem.removeAttribute('src');if(imageUrl&&data.license_eligible){emblem.onload=()=>{emblem.hidden=false;};emblem.onerror=()=>{emblem.hidden=true;};emblem.src=imageUrl;empireApplyHeraldry(imageUrl,data.license_eligible);}}
+  if(data.license_eligible===false&&empireMap&&empireMap.getLayer('empire-boundary-selected')){empireMap.setFilter('empire-boundary-selected',['==',['get','osm_id'],-1]);empireMap.setPaintProperty('empire-boundary-selected','fill-pattern',null);}
+  if(status)status.textContent=data.status==='excluded'?'Selected boundary excluded by feature licence.':('Selected: '+empireSelectedName+' · '+(data.status==='ok'?'Wikidata linked':'OHM tags only'));
  }catch(error){
   if(detailsBox)detailsBox.textContent='Historical metadata could not be retrieved: '+String(error?.message||error)+'. The boundary remains visible, but no ruler, capital, government or heraldry has been inferred.';
   const status=$('empire-sources');if(status)status.textContent='Source lookup unavailable; try selecting the territory again later.';
