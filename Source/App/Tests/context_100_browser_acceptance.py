@@ -136,6 +136,7 @@ try:
         page.wait_for_function("document.querySelector('#aircraft-finder-status').textContent.includes('Selected N123AB')", timeout=10000)
         assert len(aircraft_requests) == 1 and "/api/aircraft/registration?registration=N123AB" in aircraft_requests[0], aircraft_requests
         assert not any("/api/aircraft?lat=" in url for url in aircraft_requests), aircraft_requests
+        page.locator("#open-non-terrestrial-finder").click()
 
         diagnostics = page.evaluate("window.__contextIconDiagnostics")
         assert diagnostics["status"] == "complete"
@@ -153,25 +154,6 @@ try:
         assert page.locator("#empire-year").get_attribute("value") == "1991"
         assert page.locator("#empire-year").get_attribute("min") == "-3000"
         assert not bulk_acquisition_requests, f"Context 1.2 must remain download-free during browser acceptance: {bulk_acquisition_requests}"
-
-        # Open the actual Empire workspace and exercise its map with bounded local tile fixtures.
-        page.locator("#open-non-terrestrial-finder").click()
-        empire_vector_requests = []
-        empire_terrain_requests = []
-        empty_png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6WQAAAAASUVORK5CYII=")
-        page.route("https://vtiles.openhistoricalmap.org/maps/ohm_admin/**",
-                   lambda route: (empire_vector_requests.append(route.request.url), route.fulfill(status=200, content_type="application/x-protobuf", body=b"")))
-        page.route("https://static-tiles.openhistoricalmap.org/**",
-                   lambda route: (empire_terrain_requests.append(route.request.url), route.fulfill(status=200, content_type="image/png", body=empty_png)))
-        page.locator('[data-view="empire"]').click()
-        page.wait_for_function("document.querySelector('#empire-map-status')?.textContent.includes('Historical boundary tiles loaded')", timeout=20000)
-        page.locator("#empire-map canvas").wait_for(state="attached", timeout=10000)
-        assert page.locator("#empire-year").input_value() == "1991"
-        page.locator("#empire-year").evaluate("(el)=>{el.value='1066';el.dispatchEvent(new Event('input',{bubbles:true}));}")
-        assert page.locator("#empire-year").input_value() == "1066"
-        assert page.locator("#empire-date-label").inner_text().strip() == "1066"
-        page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded()", timeout=10000)
-        assert not bulk_acquisition_requests, f"Empire workspace must not start global infrastructure acquisition: {bulk_acquisition_requests}"
 
         # Natural events and orbital assets use separate composite cluster sources.
         page.evaluate("""() => {
@@ -238,6 +220,26 @@ try:
             page.evaluate(f"window.__contextMap.jumpTo({{center:[25,4],zoom:{zoom}}})")
             page.wait_for_timeout(600)
             page.locator("#map-stage").screenshot(path=str(screenshots / f"context_1_2_zoom_{zoom}.png"))
+
+        # Open the actual Empire workspace and exercise its map with bounded local tile fixtures.
+        empire_vector_requests = []
+        empire_terrain_requests = []
+        empty_png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6WQAAAAASUVORK5CYII=")
+        page.route("https://vtiles.openhistoricalmap.org/maps/ohm_admin/**",
+                   lambda route: (empire_vector_requests.append(route.request.url), route.fulfill(status=200, content_type="application/x-protobuf", body=b"")))
+        page.route("https://static-tiles.openhistoricalmap.org/**",
+                   lambda route: (empire_terrain_requests.append(route.request.url), route.fulfill(status=200, content_type="image/png", body=empty_png)))
+        page.locator('[data-view="empire"]').click()
+        page.wait_for_function("document.querySelector('#empire-map-status')?.textContent.includes('Historical boundary tiles loaded')", timeout=20000)
+        page.locator("#empire-map canvas").wait_for(state="attached", timeout=10000)
+        page.wait_for_timeout(800)
+        assert empire_vector_requests, "Empire map did not request the OHM boundary vector source."
+        assert empire_terrain_requests, "Empire map did not request the modern terrain reference tiles."
+        assert page.locator("#empire-year").input_value() == "1991"
+        page.locator("#empire-year").evaluate("(el)=>{el.value='1066';el.dispatchEvent(new Event('input',{bubbles:true}));}")
+        assert page.locator("#empire-year").input_value() == "1066"
+        assert page.locator("#empire-date-label").inner_text().strip() == "1066"
+        assert not bulk_acquisition_requests, f"Empire workspace must not start global infrastructure acquisition: {bulk_acquisition_requests}"
         assert not errors, errors
         print(json.dumps({"status": "passed", "version": health["version"],
                           "atlas_icons_registered": len(diagnostics["added"]),
