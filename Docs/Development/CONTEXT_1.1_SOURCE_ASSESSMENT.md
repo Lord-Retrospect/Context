@@ -124,6 +124,9 @@ The OurAirports CSV endpoint also passed. The public-domain feed returned 52 air
 
 The provider results are an availability and sample-coverage snapshot. OSM completeness, data accuracy, provider capacity and future endpoint availability remain variable.
 
+A later validation run (`52451798507`) could not reach Overpass because the GitHub-hosted runner reported `[Errno 101] Network is unreachable`. OurAirports remained live in that same run. This is recorded as a runner-network failure, not as an empty OSM response. The earlier successful Overpass samples remain evidence of endpoint access at those earlier times only.
+
+
 ## 8. Outstanding source gaps
 
 1. No qualifying global tail-number registry is integrated. Current lookup is limited to aircraft returned by ADS-B.lol for the current visible map bounds.
