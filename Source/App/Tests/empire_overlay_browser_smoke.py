@@ -1,8 +1,8 @@
 """Live Chromium check that Empire OHM boundaries render for a dated viewport.
 
-This is an external-provider browser smoke test, not a mock. It downloads only
-the vector tiles requested for one bounded viewport; it never starts global
-or regional bulk dataset acquisition.
+This is an external-provider browser smoke test, not a mock. It requests only
+the vector tiles needed for one bounded viewport; it never starts bulk dataset
+acquisition.
 """
 from __future__ import annotations
 
@@ -37,73 +37,88 @@ def wait_health(process: subprocess.Popen, timeout: float = 35) -> None:
 
 
 def main() -> None:
-    result = {"status": "failed", "bulk_download_started": False, "viewport": {"center": [50, 40], "zoom": 3.5, "year": 1980}}
-    with tempfile.TemporaryDirectory(prefix="context-empire-live-") as data_dir:
-        env = dict(os.environ)
-        env.update({"CONTEXT_DATA_DIR": data_dir, "CONTEXT_PORT": str(PORT), "CONTEXT_HOST": "127.0.0.1"})
-        process = subprocess.Popen([sys.executable, "server.py"], cwd=APP, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        try:
-            wait_health(process)
-            with sync_playwright() as playwright:
-                browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
-                page = browser.new_page(viewport={"width": 1440, "height": 1000})
-                page_errors = []
-                console_errors = []
-                page.on("pageerror", lambda error: page_errors.append(str(error)))
-                page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
-                page.goto(BASE, wait_until="domcontentloaded", timeout=30000)
-                page.locator('[data-view="empire"]').click()
-                page.locator("#empire-map canvas").wait_for(state="attached", timeout=20000)
-                page.wait_for_function("window.__contextEmpireMap && window.__contextEmpireMap.isStyleLoaded()", timeout=20000)
-                page.evaluate("""() => {
-                    const map = window.__contextEmpireMap;
-                    map.jumpTo({center:[50,40], zoom:3.5});
-                    const slider = document.querySelector('#empire-year');
-                    slider.value = '1980';
-                    slider.dispatchEvent(new Event('input', {bubbles:true}));
-                }""")
-                page.wait_for_function("""() => {
-                    const map = window.__contextEmpireMap;
-                    if (!map || !map.isStyleLoaded() || !map.getLayer('empire-boundary-fill')) return false;
-                    try { return map.isSourceLoaded('empire-boundaries') && map.queryRenderedFeatures({layers:['empire-boundary-fill']}).length > 0; }
-                    catch (_) { return false; }
-                }""", timeout=45000)
-                first = page.evaluate("""() => ({
-                    count: window.__contextEmpireMap.queryRenderedFeatures({layers:['empire-boundary-fill']}).length,
-                    status: document.querySelector('#empire-map-status')?.textContent || '',
-                    year: document.querySelector('#empire-year')?.value
-                })""")
-                for year in ["1991", "1066", "1500", "1980"]:
-                    page.locator("#empire-year").evaluate("(el, value) => { el.value=value; el.dispatchEvent(new Event('input',{bubbles:true})); }", year)
-                    page.wait_for_timeout(180)
-                page.wait_for_function("""() => {
-                    const map = window.__contextEmpireMap;
-                    return map && map.isSourceLoaded('empire-boundaries') && document.querySelector('#empire-year')?.value === '1980';
-                }""", timeout=20000)
-                final = page.evaluate("""() => ({
-                    count: window.__contextEmpireMap.queryRenderedFeatures({layers:['empire-boundary-fill']}).length,
-                    status: document.querySelector('#empire-map-status')?.textContent || '',
-                    year: document.querySelector('#empire-year')?.value
-                })""")
-                if final["count"] < 1:
-                    raise AssertionError(f"Empire boundaries disappeared after timeline movement: {final}")
-                if page_errors:
-                    raise AssertionError(f"Browser page errors: {page_errors[:5]}")
-                result.update({"status": "passed", "initial_render": first, "after_timeline_scrub": final,
-                               "console_errors": console_errors[:10], "page_errors": page_errors,
-                               "browser": "Chromium", "bulk_download_started": False})
-                browser.close()
-        finally:
-            process.terminate()
+    result = {
+        "status": "failed",
+        "bulk_download_started": False,
+        "browser": "Chromium",
+        "viewport": {"center": [50, 40], "zoom": 3.5, "year": 1980},
+    }
+    try:
+        with tempfile.TemporaryDirectory(prefix="context-empire-live-") as data_dir:
+            env = dict(os.environ)
+            env.update({"CONTEXT_DATA_DIR": data_dir, "CONTEXT_PORT": str(PORT), "CONTEXT_HOST": "127.0.0.1"})
+            process = subprocess.Popen([sys.executable, "server.py"], cwd=APP, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
             try:
-                process.wait(timeout=8)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=5)
+                wait_health(process)
+                with sync_playwright() as playwright:
+                    browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
+                    try:
+                        page = browser.new_page(viewport={"width": 1440, "height": 1000})
+                        page_errors = []
+                        tile_requests = []
+                        page.on("pageerror", lambda error: page_errors.append(str(error)))
+                        page.on("request", lambda request: tile_requests.append(request.url) if "vtiles.openhistoricalmap.org/maps/ohm_admin/" in request.url else None)
+                        page.goto(BASE, wait_until="domcontentloaded", timeout=30000)
+                        page.locator('[data-view="empire"]').click()
+                        page.locator("#empire-map canvas").wait_for(state="attached", timeout=20000)
+                        page.wait_for_function("window.__contextEmpireMap && window.__contextEmpireMap.isStyleLoaded()", timeout=20000)
+                        page.evaluate("""() => {
+                            const map = window.__contextEmpireMap;
+                            map.jumpTo({center:[50,40], zoom:3.5});
+                            const slider = document.querySelector('#empire-year');
+                            slider.value = '1980';
+                            slider.dispatchEvent(new Event('input', {bubbles:true}));
+                        }""")
+                        page.wait_for_function("""() => {
+                            const map = window.__contextEmpireMap;
+                            if (!map || !map.isStyleLoaded() || !map.getLayer('empire-boundary-fill')) return false;
+                            try { return map.isSourceLoaded('empire-boundaries') && map.queryRenderedFeatures({layers:['empire-boundary-fill']}).length > 0; }
+                            catch (_) { return false; }
+                        }""", timeout=45000)
+                        first = page.evaluate("""() => ({
+                            count: window.__contextEmpireMap.queryRenderedFeatures({layers:['empire-boundary-fill']}).length,
+                            status: document.querySelector('#empire-map-status')?.textContent || '',
+                            year: document.querySelector('#empire-year')?.value
+                        })""")
+                        for year in ["1991", "1066", "1500", "1980"]:
+                            page.locator("#empire-year").evaluate("(el, value) => { el.value=value; el.dispatchEvent(new Event('input',{bubbles:true})); }", year)
+                            page.wait_for_timeout(180)
+                        page.wait_for_function("""() => {
+                            const map = window.__contextEmpireMap;
+                            if (!map || !map.isSourceLoaded('empire-boundaries') || document.querySelector('#empire-year')?.value !== '1980') return false;
+                            try { return map.queryRenderedFeatures({layers:['empire-boundary-fill']}).length > 0; }
+                            catch (_) { return false; }
+                        }""", timeout=25000)
+                        final = page.evaluate("""() => ({
+                            count: window.__contextEmpireMap.queryRenderedFeatures({layers:['empire-boundary-fill']}).length,
+                            status: document.querySelector('#empire-map-status')?.textContent || '',
+                            year: document.querySelector('#empire-year')?.value
+                        })""")
+                        if not tile_requests:
+                            raise AssertionError("Empire map did not request a live OHM boundary vector tile.")
+                        if page_errors:
+                            raise AssertionError(f"Browser page errors: {page_errors[:5]}")
+                        result.update({"status": "passed", "initial_render": first, "after_timeline_scrub": final,
+                                       "tile_request_count": len(tile_requests), "page_errors": page_errors,
+                                       "bulk_download_started": False})
+                        page.screenshot(path=str(APP / "Validation" / "empire-overlay-browser-smoke.png"), full_page=True)
+                    finally:
+                        browser.close()
+            finally:
+                process.terminate()
+                try:
+                    process.wait(timeout=8)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
+    except Exception as exc:
+        result.update({"status": "failed", "error": f"{type(exc).__name__}: {str(exc)[:800]}"})
     output = APP / "Validation" / "empire-overlay-browser-smoke.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps(result, indent=2))
+    if result["status"] != "passed":
+        raise SystemExit(2)
 
 
 if __name__ == "__main__":
