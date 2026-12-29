@@ -13,7 +13,7 @@ class Context110Acceptance(unittest.TestCase):
   self.assertIn('const MVP_INFRASTRUCTURE_ENABLED=true',self.js)
   self.assertIn("makeDetails('Ports'",self.js)
   self.assertIn("makeDetails('Energy Infrastructure'",self.js)
-  self.assertIn("makeDetails('Comms Infrastructure'",self.js)
+  self.assertIn("label:'Data Centres'",self.js)
   self.assertIn("'ports-airports'",self.js)
   self.assertIn("'energy-pipelines'",self.js)
   self.assertNotIn("comms-submarine-cables",self.js)
