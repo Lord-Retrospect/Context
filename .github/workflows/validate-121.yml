@@ -106,6 +106,12 @@ jobs:
         working-directory: Source/App
         run: python Tests/eonet_live_smoke.py
 
+      - name: Live OpenFreeMap Noto Sans glyph smoke test
+        id: font_live
+        continue-on-error: true
+        working-directory: Source/App
+        run: python Tests/openfreemap_fonts_live_smoke.py
+
       - name: Live OpenHistoricalMap Empire source smoke test
         id: empire_live
         continue-on-error: true
@@ -144,6 +150,7 @@ jobs:
           test -s Source/App/spaceport_data.py
           test -s Source/App/Tests/spaceport_live_smoke.py
           test -s Source/App/Tests/eonet_live_smoke.py
+          test -s Source/App/Tests/openfreemap_fonts_live_smoke.py
           test -s Source/App/Tests/context_121_resilience.mjs
           test -s Source/App/Tests/global_sample_live_smoke.py
           test -s Source/App/empire_data.py
@@ -241,7 +248,7 @@ jobs:
               echo "Provider evidence summary was not generated."
             fi
             echo ""
-            echo "Raw workflow outcomes: OSM=${{ steps.live_provider.outcome }}, sample=${{ steps.global_sample.outcome }}, OHM=${{ steps.empire_live.outcome }}, EONET=${{ steps.eonet_live.outcome }}, spaceport=${{ steps.spaceport_live.outcome }}, ADS-B.lol=${{ steps.adsb_live.outcome }}."
+            echo "Raw workflow outcomes: OSM=${{ steps.live_provider.outcome }}, sample=${{ steps.global_sample.outcome }}, OHM=${{ steps.empire_live.outcome }}, EONET=${{ steps.eonet_live.outcome }}, fonts=${{ steps.font_live.outcome }}, spaceport=${{ steps.spaceport_live.outcome }}, ADS-B.lol=${{ steps.adsb_live.outcome }}."
             echo "Provider smoke checks are supplementary; partial, skipped, failed or continued-on-error checks are not full passes."
           } >> "$GITHUB_STEP_SUMMARY"
 
