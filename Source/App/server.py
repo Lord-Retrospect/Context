@@ -2432,9 +2432,12 @@ class Handler(BaseHTTPRequestHandler):
                 return
             payload = self.read_json()
             if path == "/api/global-data/preflight":
-                result = global_data.build_preflight()
+                previous_preflight = global_data.read_preflight(DATA_DIR)
+                result = global_data.build_preflight(DATA_DIR)
                 if payload.get("include_sample") is True:
                     result = attach_global_sample_estimate(result, run_global_data_sample_preflight())
+                elif previous_preflight and previous_preflight.get("sample_measurement"):
+                    result = attach_global_sample_estimate(result, previous_preflight["sample_measurement"])
                 self.send_json(result, 200 if result.get("status") in ("measured", "partial") else 503); return
             if path == "/api/global-data/start":
                 result, status = global_data.acquisition_not_included_response()
@@ -2696,6 +2699,7 @@ def attach_global_sample_estimate(preflight: dict[str, Any], sample: dict[str, A
     else:
         preflight["estimate_confidence"] = "unavailable"
         preflight["size_estimate_note"] = "No defensible byte estimate could be calculated: Taginfo did not provide a usable lower count or the bounded geometry/database samples returned no usable features. No global download was started."
+    global_data._atomic_json(DATA_DIR / global_data.PREFLIGHT_PATH.name, preflight)
     return preflight
 
 if __name__ == "__main__":
