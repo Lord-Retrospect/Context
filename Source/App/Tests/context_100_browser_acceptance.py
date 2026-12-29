@@ -50,6 +50,7 @@ try:
         console_messages = []
         failed_requests = []
         aircraft_requests = []
+        bulk_acquisition_requests = []
         style_routes = []
         runtime_exceptions = []
         cdp = page.context.new_cdp_session(page)
@@ -59,6 +60,7 @@ try:
         page.on("console", lambda msg: console_messages.append({"type": msg.type, "text": msg.text}))
         page.on("requestfailed", lambda req: failed_requests.append({"url": req.url, "failure": req.failure}))
         page.on("request", lambda req: aircraft_requests.append(req.url) if "/api/aircraft" in req.url else None)
+        page.on("request", lambda req: bulk_acquisition_requests.append(req.url) if "/api/global-data/start" in req.url or "overpass-api.openstreetmap.org" in req.url else None)
 
         fixture_style = {
             "version": 8, "name": "Context 1.2 browser fixture",
@@ -79,6 +81,7 @@ try:
         page.goto(BASE, wait_until="domcontentloaded", timeout=60000)
         try:
             page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded()", timeout=30000)
+        assert not bulk_acquisition_requests, f"Startup/map rendering must not start bulk or viewport-based OSM acquisition: {bulk_acquisition_requests}"
         except Exception:
             diagnostic = page.evaluate("""() => { const m=window.__contextMap; const el=document.querySelector('#map-stage'); return {mapExists:!!m,styleLoaded:m?.isStyleLoaded?.()||false,loaded:m?.loaded?.()||false,style:m?.getStyle?.()?.name||null,styleLayers:m?.getStyle?.()?.layers?.length||0,container:el?{width:el.clientWidth,height:el.clientHeight}:null,iconDiagnostics:window.__contextIconDiagnostics||null}; }""")
             early_errors = page.evaluate("window.__contextEarlyErrors || []")
@@ -149,6 +152,7 @@ try:
         assert page.locator("#global-data-preflight-run").count() == 1
         assert page.locator("#empire-year").get_attribute("value") == "1991"
         assert page.locator("#empire-year").get_attribute("min") == "-3000"
+        assert not bulk_acquisition_requests, f"Context 1.2 must remain download-free during browser acceptance: {bulk_acquisition_requests}"
 
         # Natural events and orbital assets use separate composite cluster sources.
         page.evaluate("""() => {
