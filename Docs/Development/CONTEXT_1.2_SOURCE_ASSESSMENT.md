@@ -29,7 +29,10 @@
 - Taginfo `/api/4/tags/list` accepts grouped tag filters and reports `count_all`, node/way/relation counts and `data_until`. These are counts of OSM objects carrying tags, not unique Context assets and not geometry byte estimates.
 - Public Overpass instances have usage policies and may be overloaded. The documented FOSSGIS main instance policy includes daily query/data/time limits. It must not be treated as an unlimited bulk-download service.
 - The spaceport selector uses `aeroway=spaceport` plus `disused:`, `abandoned:`, `construction:`, `proposed:` and `planned:` lifecycle variants. `aeroway=launchpad` and launch-complex/supporting features are not separate spaceport records.
-- Context 1.2 uses Taginfo for metadata-only preflight. Existing OSM/Overpass feature selectors remain in source, but the 1.2 local-only map path does not call them for viewport acquisition.
+- Context 1.2 uses Taginfo for global per-tag metadata and a manual, bounded sample preflight across four small regions (Kampala, Rotterdam, Houston and Cape Canaveral). The sample requests use Overpass JSON with full geometry and measure response bytes per stored feature plus SQLite/RTree growth in temporary databases.
+- Sample-derived size and disk figures are explicitly low-confidence scenarios: the high-overlap scenario assumes tags overlap heavily; the no-overlap scenario sums returned tag counts. Tag counts are not unique asset counts, may be incomplete, and some tags are broader than final layer selectors. The payload estimate is uncompressed Overpass JSON, not the eventual compressed global extract. It is an indicative planning measure, not a guaranteed download size.
+- The daily freshness check queries Taginfo metadata only; it does not repeat geometry samples. The manual sample preflight never writes to the persistent global cache. Existing OSM/Overpass feature selectors remain in source, but the 1.2 local-only map path does not call them for viewport acquisition.
+- No full-world feature dataset is downloaded or bundled in the 1.2 candidate. The full acquisition endpoint remains fail-closed pending a later implementation and explicit user approval.
 - No full-world Overpass query or geometry download has been started.
 
 **Implementation controls**
