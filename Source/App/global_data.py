@@ -334,6 +334,7 @@ def build_preflight(data_dir: Path | None = None, count_fetcher=_fetch_tag_count
         "available_disk_bytes": disk.free,
         "local_global_database_bytes": cache["database_bytes"],
         "local_global_record_count": cache["record_count"],
+        "local_global_spatial_index": cache["spatial_index"],
         "local_global_records_by_layer": cache["records_by_layer"],
         "required_disk_bytes": None,
         "size_estimate_status": "incomplete",
