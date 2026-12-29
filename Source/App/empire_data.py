@@ -6,6 +6,7 @@ entity; it does not download a global historical dataset.
 """
 from __future__ import annotations
 
+import html
 import json
 import os
 import re
@@ -19,6 +20,7 @@ from typing import Any, Callable
 OHM_OVERPASS = "https://overpass-api.openhistoricalmap.org/api/interpreter"
 WIKIDATA_ENTITY = "https://www.wikidata.org/wiki/Special:EntityData/"
 WIKIDATA_API = "https://www.wikidata.org/w/api.php"
+COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 USER_AGENT = "Context/1.2 (local historical map; contact via project repository)"
 DATA_DIR = Path(os.environ.get("CONTEXT_DATA_DIR", Path(__file__).resolve().parent / "data")).resolve()
 
@@ -149,6 +151,55 @@ def _atomic_json(path: Path, payload: dict[str, Any]) -> None:
             pass
         raise
 
+
+def _plain_commons_text(value: Any) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]*>", " ", str(value or "")))).strip()
+
+def verify_commons_emblem(filename: str, requester: Callable[[str], dict[str, Any]] = _request_json) -> dict[str, Any]:
+    """Return a Commons image URL only when its reuse licence and attribution are verified."""
+    from spaceport_data import _allowed_license
+
+    normalized = str(filename or "").strip()
+    if normalized.lower().startswith("file:"):
+        normalized = normalized[5:].strip()
+    if not normalized:
+        return {"status": "unverified", "license_eligible": False, "reason": "No Commons file title was supplied."}
+    params = urllib.parse.urlencode({
+        "action": "query",
+        "format": "json",
+        "titles": "File:" + normalized,
+        "prop": "imageinfo",
+        "iiprop": "url|extmetadata",
+        "iiurlwidth": "360",
+    })
+    payload = requester(COMMONS_API + "?" + params)
+    pages = ((payload.get("query") or {}).get("pages") or {})
+    page = next(iter(pages.values()), {})
+    info = (page.get("imageinfo") or [{}])[0]
+    metadata = info.get("extmetadata") or {}
+    license_name = _plain_commons_text((metadata.get("LicenseShortName") or {}).get("value"))
+    license_url_html = str((metadata.get("LicenseUrl") or {}).get("value") or "")
+    license_url_match = re.search(r"""href=["'](https?://[^"']+)""", license_url_html)
+    license_url = html.unescape(license_url_match.group(1)) if license_url_match else (license_url_html if license_url_html.startswith("https://") else None)
+    artist = _plain_commons_text((metadata.get("Artist") or {}).get("value"))
+    credit = _plain_commons_text((metadata.get("Credit") or {}).get("value"))
+    attribution = artist or credit or _plain_commons_text((metadata.get("Attribution") or {}).get("value"))
+    needs_attribution = bool(re.search(r"cc by", license_name, re.I)) and not bool(re.search(r"public domain|cc0", license_name, re.I))
+    eligible = bool(info.get("thumburl")) and _allowed_license(license_name) and not (needs_attribution and not attribution)
+    result = {
+        "status": "verified" if eligible else "excluded",
+        "license_eligible": bool(eligible),
+        "emblem_url": info.get("thumburl") if eligible else None,
+        "commons_url": info.get("descriptionurl"),
+        "license": license_name or "not stated",
+        "license_url": license_url,
+        "attribution": attribution or None,
+        "filename": normalized,
+    }
+    if not eligible:
+        result["reason"] = "Commons reuse licence or required attribution was not verified; heraldry image withheld."
+    return result
+
 def load_empire_details(
     osm_id: int,
     year: int,
@@ -157,6 +208,7 @@ def load_empire_details(
     relation_fetcher: Callable[[int], dict[str, Any]] = fetch_ohm_relation,
     entity_fetcher: Callable[[str], dict[str, Any]] = fetch_wikidata_entity,
     labels_fetcher: Callable[[list[str]], dict[str, Any]] = fetch_wikidata_labels,
+    commons_verifier: Callable[[str], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     if int(osm_id) <= 0:
         raise ValueError("A positive OpenHistoricalMap relation ID is required")
@@ -208,6 +260,12 @@ def load_empire_details(
         "historical_claims_note": "Capital, ruler, government and heraldry are displayed only when the Wikidata statement has date qualifiers matching the selected year.",
         "wikidata_id": qid,
         "emblem_url": None,
+        "emblem_license_eligible": False,
+        "emblem_status": "not_date_qualified",
+        "emblem_license": None,
+        "emblem_license_url": None,
+        "emblem_attribution": None,
+        "emblem_commons_url": None,
         "logo_url": None,
         "wikipedia_url": ("https://en.wikipedia.org/wiki/" + urllib.parse.quote(str(tags.get("wikipedia")).split(":", 1)[-1].replace(" ", "_")) if tags.get("wikipedia") else None),
         "source_reference_url": tags.get("source:url"),
@@ -239,6 +297,7 @@ def load_empire_details(
             related_ids.extend(_qid_values(claims, prop, year, 4, require_date=True))
         subordinate_ids = _qid_values(claims, "P150", year, 20)
         emblem_values = _text_values(claims, "P94", year, require_date=True)
+        emblem_check = commons_verifier(emblem_values[0]) if emblem_values and commons_verifier else ({"status": "verification_not_run", "license_eligible": False} if emblem_values else {"status": "not_date_qualified", "license_eligible": False})
         related_ids.extend(subordinate_ids)
         labels_payload = labels_fetcher(list(dict.fromkeys(related_ids)))
         label_for = lambda value: _label(labels_payload.get(value, {})) or value
@@ -254,7 +313,14 @@ def load_empire_details(
             "government": label_for(governments[0]) if governments else result["government"],
             "subordinate_territories": [label_for(value) for value in subordinate_ids] if subordinate_ids else result["subordinate_territories"],
             "summary": _description(entity) or result["summary"],
-            "emblem_url": _image_url(emblem_values[0]) if emblem_values else None,
+            "emblem_url": emblem_check.get("emblem_url") if emblem_check.get("status") == "verified" else None,
+            "emblem_license_eligible": bool(emblem_check.get("license_eligible")),
+            "emblem_status": emblem_check.get("status"),
+            "emblem_license": emblem_check.get("license"),
+            "emblem_license_url": emblem_check.get("license_url"),
+            "emblem_attribution": emblem_check.get("attribution"),
+            "emblem_commons_url": emblem_check.get("commons_url"),
+            "emblem_reason": emblem_check.get("reason"),
             "logo_url": None,
             "heraldry_date_qualified": bool(emblem_values),
             "wikipedia_url": (
@@ -262,7 +328,7 @@ def load_empire_details(
                 if (entity.get("sitelinks") or {}).get("enwiki", {}).get("title") else None
             ),
         })
-    result["references"] = [url for url in (result.get("ohm_url"), result.get("wikidata_url"), result.get("wikipedia_url"), result.get("source_reference_url")) if isinstance(url, str) and url.startswith("https://")]
+    result["references"] = [url for url in (result.get("ohm_url"), result.get("wikidata_url"), result.get("wikipedia_url"), result.get("source_reference_url"), result.get("emblem_commons_url"), result.get("emblem_license_url")) if isinstance(url, str) and url.startswith("https://")]
     stored = dict(result)
     stored["_cached_at"] = time.time()
     _atomic_json(cache_path, stored)
