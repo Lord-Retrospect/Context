@@ -20,7 +20,7 @@ try:
             break
         except Exception:
             time.sleep(0.25)
-    assert health and health.get("version") == "1.1", f"server health/version mismatch: {health}"
+    assert health and health.get("version") == "1.1.1", f"server health/version mismatch: {health}"
 
     with sync_playwright() as p:
         launch_options = {"headless": True, "args": ["--no-sandbox", "--disable-dev-shm-usage", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"]}
@@ -52,7 +52,7 @@ try:
         page.on("requestfailed", lambda req: failed_requests.append({"url": req.url, "failure": req.failure}))
 
         fixture_style = {
-            "version": 8, "name": "Context 1.1 browser fixture",
+            "version": 8, "name": "Context 1.1.1 browser fixture",
             "sources": {"fixture": {"type": "geojson", "data": {
                 "type": "FeatureCollection", "features": [{
                     "type": "Feature", "properties": {"name": "Fixture"},
@@ -80,10 +80,10 @@ try:
         page.wait_for_function("window.__contextIconDiagnostics && window.__contextIconDiagnostics.status==='complete'",
                                timeout=30000)
 
-        assert page.title() == "Context 1.1 — OSINT"
+        assert page.title() == "Context 1.1.1 — OSINT"
         assert page.locator("#infrastructure-import-panel").count() == 0
         assert page.locator("#infrastructure-diagnostics-results").count() == 0
-        for key in ["ports-airports", "energy-solar", "comms-data-centres", "comms-submarine-cables"]:
+        for key in ["ports-airports", "ports-seaports", "ports-border-crossings", "energy-solar", "comms-data-centres"]:
             assert page.locator(f"#map-layer-groups [data-layer-key='{key}']").count() >= 1
         assert page.locator("#map-layer-groups label[data-layer-key='conflict-event'] .layer-approved-icon").count() == 1
         assert page.locator("#map-layer-groups .layer-setting:has([data-layer-key='temperature-extremes']) .layer-approved-icon").count() == 2

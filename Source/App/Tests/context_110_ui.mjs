@@ -25,4 +25,4 @@ const radius=html.slice(radiusStart,clearButton+100);
 assert.ok(radius.includes('id="radius-address"')&&radius.includes('id="add-radius-address"')&&radius.includes('id="clear-radii"'),"Radius tools must contain paste address, Add Address and one Clear action.");
 assert.ok(!/GeoJSON|KML|Export/i.test(radius),"Radius tools must not expose GeoJSON or KML export controls.");
 assert.ok(!app.includes("input type=\"color\"")&&!html.includes("layer-color-picker"),"Layer colour pickers must not be reintroduced.");
-console.log("Context 1.1 UI defaults, page order, map layout and radius controls passed.");
+console.log("Context 1.1.1 UI defaults, page order, map layout and radius controls passed.");
