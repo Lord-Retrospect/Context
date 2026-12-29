@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+import urllib.parse
 from pathlib import Path
 
 from spaceport_data import _entity_logo, load_spaceport_entity_logo, load_spaceport_entity_logos
@@ -49,7 +50,7 @@ class SpaceportLogoTests(unittest.TestCase):
         self.assertEqual(result["attribution"], "Example Artist")
         self.assertEqual(result["license"], "CC BY-SA 4.0")
         self.assertEqual(result["license_url"], "https://creativecommons.org/licenses/by-sa/4.0/")
-        self.assertTrue(any("iiprop=extmetadata" in url for url in calls))
+        self.assertTrue(any(urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get("iiprop") == ["url|extmetadata"] for url in calls))
 
     def test_noncommercial_commons_file_is_excluded(self):
         def requester(url):
