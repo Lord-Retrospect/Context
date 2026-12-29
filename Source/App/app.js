@@ -2667,7 +2667,8 @@ function renderGlobalDataPreflight(result){
  const freshness=result.source_freshness?' · Taginfo data through '+result.source_freshness:'';
  const sampleStatus=result.sample_measurement?' · '+result.sample_measurement.successful_regions+'/4 bounded sample regions':' · sample not run';
  const diskStatus=result.disk_space_assessment?' · disk assessment: '+result.disk_space_assessment.replaceAll('_',' '):'';
- set('global-data-preflight-status',status+freshness+sampleStatus+diskStatus+'. No global feature dataset was downloaded; only bounded samples were queried.');
+ const acquisitionMessage=result.sample_measurement?'Only bounded sample geometry was queried; no global feature dataset was downloaded.':'No geometry was queried; no global feature dataset was downloaded.';
+ set('global-data-preflight-status',status+freshness+sampleStatus+diskStatus+'. '+acquisitionMessage);
 }
 async function initGlobalDataPreflight(){
  const button=$('global-data-preflight-run');if(!button)return;
