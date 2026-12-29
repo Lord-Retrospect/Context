@@ -38,14 +38,14 @@ def _request_json(url: str, data: bytes | None = None, timeout: int = 25) -> dic
     return payload
 
 def fetch_ohm_relation(osm_id: int) -> dict[str, Any]:
-    query = f"[out:json][timeout:20];relation({int(osm_id)});out tags;"
+    query = f"[out:json][timeout:20];nwr(id:{int(osm_id)});out tags;"
     body = urllib.parse.urlencode({"data": query}).encode("utf-8")
     payload = _request_json(OHM_OVERPASS, body)
     elements = payload.get("elements") or []
-    relation = next((row for row in elements if row.get("type") == "relation"), None)
-    if not relation:
-        raise LookupError(f"OpenHistoricalMap relation {osm_id} was not found")
-    return {"tags": relation.get("tags") or {}, "version": relation.get("version"), "timestamp": relation.get("timestamp")}
+    element = next((row for row in elements if row.get("type") in {"node", "way", "relation"}), None)
+    if not element:
+        raise LookupError(f"OpenHistoricalMap boundary element {osm_id} was not found")
+    return {"osm_type": element.get("type"), "tags": element.get("tags") or {}, "version": element.get("version"), "timestamp": element.get("timestamp")}
 
 def fetch_wikidata_entity(qid: str) -> dict[str, Any]:
     return _request_json(WIKIDATA_ENTITY + urllib.parse.quote(qid) + ".json")
@@ -185,6 +185,7 @@ def load_empire_details(
     result: dict[str, Any] = {
         "status": "partial",
         "osm_id": int(osm_id),
+        "osm_type": relation.get("osm_type") or "relation",
         "name": str(tags.get("name") or name or f"Historical territory {osm_id}")[:240],
         "year": year,
         "start_date": tags.get("start_date"),
@@ -208,7 +209,7 @@ def load_empire_details(
         "wikipedia_url": ("https://en.wikipedia.org/wiki/" + urllib.parse.quote(str(tags.get("wikipedia")).split(":", 1)[-1].replace(" ", "_")) if tags.get("wikipedia") else None),
         "source_reference_url": tags.get("source:url"),
         "wikidata_url": f"https://www.wikidata.org/wiki/{qid}" if qid else None,
-        "ohm_url": f"https://www.openhistoricalmap.org/relation/{int(osm_id)}",
+        "ohm_url": f"https://www.openhistoricalmap.org/{relation.get('osm_type') or 'relation'}/{int(osm_id)}",
         "source": "OpenHistoricalMap (CC0 unless the individual feature specifies another licence)",
         "source_license": tags.get("license") or "CC0 default; verify feature-specific licence tags",
         "license_status": "default-cc0" if not feature_license else ("approved-open" if license_eligible else "unverified-or-restricted"),
