@@ -22,6 +22,7 @@ import threading
 import time
 import ssl
 import socket
+import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -2432,6 +2433,8 @@ class Handler(BaseHTTPRequestHandler):
             payload = self.read_json()
             if path == "/api/global-data/preflight":
                 result = global_data.build_preflight()
+                if payload.get("include_sample") is True:
+                    result = attach_global_sample_estimate(result, run_global_data_sample_preflight())
                 self.send_json(result, 200 if result.get("status") in ("measured", "partial") else 503); return
             if path == "/api/global-data/start":
                 result, status = global_data.acquisition_not_included_response()
@@ -2474,6 +2477,206 @@ def main():
     finally:
         httpd.server_close()
 
+
+
+SAMPLE_PREFLIGHT_REGIONS = [
+    ("Kampala, Uganda", (32.56, 0.30, 32.68, 0.42)),
+    ("Rotterdam, Netherlands", (4.40, 51.87, 4.52, 51.99)),
+    ("Houston, United States", (-95.42, 29.65, -95.30, 29.77)),
+    ("Cape Canaveral, United States", (-80.72, 28.35, -80.60, 28.47)),
+]
+
+def _sample_layer_for_tags(tags: dict[str, Any]) -> str | None:
+    def has(key: str, value: str) -> bool:
+        return str(tags.get(key, "")).strip().lower() == value.lower()
+    if any(has(key, value) for key, value in (
+        ("industrial", "data_centre"), ("industrial", "data_center"),
+        ("man_made", "data_centre"), ("man_made", "data_center"),
+        ("building", "data_centre"), ("building", "data_center"),
+        ("telecom", "data_centre"), ("telecom", "data_center"),
+    )):
+        return "comms-data-centres"
+    renewable = str(tags.get("plant:source") or tags.get("generator:source") or "").lower()
+    if renewable in ("solar", "photovoltaic"):
+        return "energy-solar"
+    if renewable == "wind":
+        return "energy-wind"
+    if renewable in ("hydro", "water"):
+        return "energy-hydro"
+    if renewable in ("biomass", "biogas", "biofuel", "waste"):
+        return "energy-bioenergy"
+    if renewable in ("geothermal", "geothermic"):
+        return "energy-geothermal"
+    nonrenewable = str(tags.get("plant:source") or tags.get("generator:source") or "").lower()
+    if nonrenewable in ("oil", "petroleum", "crude_oil"):
+        return "energy-oil"
+    if nonrenewable in ("gas", "natural_gas"):
+        return "energy-gas"
+    if nonrenewable == "coal":
+        return "energy-coal"
+    if nonrenewable == "nuclear":
+        return "energy-nuclear"
+    if has("man_made", "pipeline") or str(tags.get("substance", "")).lower() in ("gas", "natural_gas", "oil", "crude_oil", "petroleum"):
+        return "energy-pipelines"
+    if has("industrial", "refinery") or (has("man_made", "works") and str(tags.get("product", "")).lower() in ("petroleum", "oil")):
+        return "energy-refineries"
+    if has("power", "substation"):
+        return "energy-substations"
+    if has("industrial", "lng_terminal") or str(tags.get("content", "")).lower() in ("lng", "liquefied natural gas"):
+        return "energy-lng-terminals"
+    if has("man_made", "storage_tank") or has("building", "storage_tank") or has("industrial", "tank_farm") or has("industrial", "storage"):
+        return "energy-storage-facilities"
+    if str(tags.get("aeroway", "")).lower() in ("aerodrome", "airfield", "heliport", "helipad", "airstrip"):
+        return "ports-airports"
+    if has("industrial", "port") or has("harbour", "yes") or has("seamark:type", "harbour") or "seamark:harbour:category" in tags:
+        return "ports-seaports"
+    if has("barrier", "border_control") or has("border_control", "yes") or has("crossing", "border"):
+        return "ports-border-crossings"
+    if any(has(key, "spaceport") for key in ("aeroway", "disused:aeroway", "abandoned:aeroway", "construction:aeroway", "proposed:aeroway", "planned:aeroway")):
+        return "ports-spaceports"
+    return None
+
+def _build_global_sample_query(bbox: tuple[float, float, float, float]) -> bytes:
+    west, south, east, north = bbox
+    bbox_text = f"{south},{west},{north},{east}"
+    pairs = sorted({(str(key), str(value)) for _, key, value in global_data.TAG_REGISTER})
+    selectors = "\n".join(f'nwr["{key}"="{value}"]({bbox_text});' for key, value in pairs)
+    query = f"[out:json][timeout:45][maxsize:{MAX_OVERPASS_RESPONSE_BYTES}];\n(\n{selectors}\n);\nout body geom;"
+    return urllib.parse.urlencode({"data": query}).encode("utf-8")
+
+def run_global_data_sample_preflight() -> dict[str, Any]:
+    samples = []
+    for region_name, bbox in SAMPLE_PREFLIGHT_REGIONS:
+        try:
+            raw, provider, errors = fetch_overpass(_build_global_sample_query(bbox), bbox)
+            if not raw:
+                samples.append({"region": region_name, "status": "unavailable", "error": "No Overpass response."})
+                continue
+            payload = json.loads(raw.decode("utf-8-sig", errors="replace"))
+            elements = payload.get("elements") if isinstance(payload, dict) else None
+            if not isinstance(elements, list):
+                raise ValueError("Overpass sample response did not contain an elements array.")
+            grouped: dict[str, list[dict[str, Any]]] = {}
+            seen: set[str] = set()
+            converted = 0
+            for element in elements[:MAX_OVERPASS_FEATURES]:
+                tags = element.get("tags") if isinstance(element, dict) else None
+                if not isinstance(tags, dict):
+                    continue
+                layer = _sample_layer_for_tags(tags)
+                if not layer:
+                    continue
+                feature = osm_element_geometry(element)
+                if not feature or not isinstance(feature.get("geometry"), dict):
+                    continue
+                identity = f"{element.get('type')}:{element.get('id')}"
+                if identity in seen:
+                    continue
+                seen.add(identity)
+                properties = feature.setdefault("properties", {})
+                properties["osm_type"] = str(element.get("type", ""))
+                properties["osm_id"] = int(element.get("id", 0) or 0)
+                properties["layer"] = layer
+                properties["source"] = "openstreetmap"
+                grouped.setdefault(layer, []).append(feature)
+                converted += 1
+            with tempfile.TemporaryDirectory(prefix="context-global-preflight-") as folder:
+                sample_dir = Path(folder)
+                cache_info = global_data.initialize_global_cache(sample_dir)
+                db_path = sample_dir / "context-global.sqlite3"
+                before_bytes = db_path.stat().st_size if db_path.exists() else 0
+                for layer, features in grouped.items():
+                    global_data.upsert_global_features(layer, {"type": "FeatureCollection", "features": features}, data_dir=sample_dir)
+                cache_status = global_data.global_cache_status(sample_dir)
+                after_bytes = db_path.stat().st_size if db_path.exists() else 0
+                db_delta = max(0, after_bytes - before_bytes)
+                record_count = int(cache_status.get("record_count") or 0)
+            provider_name = provider.get("provider") or provider.get("name") if isinstance(provider, dict) else str(provider or "unknown")
+            samples.append({
+                "region": region_name,
+                "status": "measured" if record_count else "no_matching_features",
+                "provider": provider_name,
+                "response_bytes": len(raw),
+                "osm_elements_returned": len(elements),
+                "features_converted": converted,
+                "features_stored": record_count,
+                "temporary_sqlite_bytes": db_delta,
+                "json_bytes_per_feature": round(len(raw) / record_count, 2) if record_count else None,
+                "sqlite_bytes_per_feature": round(db_delta / record_count, 2) if record_count else None,
+                "truncated": len(elements) > MAX_OVERPASS_FEATURES,
+                "provider_fallback_count": len(errors or []),
+                "spatial_index": cache_info.get("spatial_index"),
+            })
+        except Exception as exc:
+            samples.append({"region": region_name, "status": "unavailable", "error": str(exc)[:300]})
+    usable = [sample for sample in samples if sample.get("status") == "measured" and sample.get("features_stored", 0) > 0]
+    json_rates = [float(sample["json_bytes_per_feature"]) for sample in usable]
+    db_rates = [float(sample["sqlite_bytes_per_feature"]) for sample in usable]
+    return {
+        "status": "measured" if len(usable) == len(SAMPLE_PREFLIGHT_REGIONS) else "partial" if usable else "unavailable",
+        "confidence": "low",
+        "format": "Overpass JSON with full OSM geometry; uncompressed response bytes",
+        "regions": samples,
+        "successful_regions": len(usable),
+        "sample_feature_count": sum(int(sample["features_stored"]) for sample in usable),
+        "json_bytes_per_feature_min": min(json_rates) if json_rates else None,
+        "json_bytes_per_feature_max": max(json_rates) if json_rates else None,
+        "sqlite_bytes_per_feature_min": min(db_rates) if db_rates else None,
+        "sqlite_bytes_per_feature_max": max(db_rates) if db_rates else None,
+        "database_measurement_includes_spatial_index": True,
+    }
+
+def attach_global_sample_estimate(preflight: dict[str, Any], sample: dict[str, Any]) -> dict[str, Any]:
+    preflight["sample_measurement"] = sample
+    preflight["download_size_bytes"] = None
+    preflight["download_size_low_bytes"] = None
+    preflight["download_size_high_bytes"] = None
+    preflight["temporary_processing_bytes"] = None
+    preflight["temporary_processing_low_bytes"] = None
+    preflight["temporary_processing_high_bytes"] = None
+    preflight["final_database_bytes"] = None
+    preflight["final_database_low_bytes"] = None
+    preflight["final_database_high_bytes"] = None
+    preflight["required_free_disk_bytes"] = None
+    preflight["required_free_disk_low_bytes"] = None
+    preflight["required_free_disk_high_bytes"] = None
+    count_low = preflight.get("matched_object_count_lower_bound")
+    count_high = preflight.get("matched_object_count_upper_bound")
+    json_min = sample.get("json_bytes_per_feature_min")
+    json_max = sample.get("json_bytes_per_feature_max")
+    db_min = sample.get("sqlite_bytes_per_feature_min")
+    db_max = sample.get("sqlite_bytes_per_feature_max")
+    if count_low and json_min and db_min:
+        download_low = int(count_low * json_min)
+        database_low = int(count_low * db_min)
+        download_high = int(count_high * json_max) if count_high and json_max else None
+        database_high = int(count_high * db_max) if count_high and db_max else None
+        processing_low = int((download_low + database_low) * 1.25)
+        processing_high = int((download_high + database_high) * 1.25) if download_high is not None and database_high is not None else None
+        preflight.update({
+            "download_size_bytes": download_low,
+            "download_size_low_bytes": download_low,
+            "download_size_high_bytes": download_high,
+            "temporary_processing_bytes": processing_low,
+            "temporary_processing_low_bytes": processing_low,
+            "temporary_processing_high_bytes": processing_high,
+            "final_database_bytes": database_low,
+            "final_database_low_bytes": database_low,
+            "final_database_high_bytes": database_high,
+            "required_free_disk_bytes": processing_low,
+            "required_free_disk_low_bytes": processing_low,
+            "required_free_disk_high_bytes": processing_high,
+            "estimate_confidence": "low",
+            "estimate_method": "Taginfo count bounds multiplied by measured per-feature Overpass JSON and SQLite/RTree sample ranges.",
+            "size_estimate_note": "LOW CONFIDENCE: extrapolated from four small regional samples. Tag counts may overlap or be incomplete. Payload is uncompressed Overpass JSON, not the future compressed global extract. SQLite/RTree size is sample-derived. No global download was started.",
+        })
+        available = preflight.get("available_disk_bytes")
+        if available is not None:
+            preflight["disk_space_assessment"] = "insufficient_for_lower_estimate" if available < processing_low else "upper_estimate_unknown" if processing_high is None else "sufficient_for_sample_high_estimate" if available >= processing_high else "between_sample_estimates"
+    else:
+        preflight["estimate_confidence"] = "unavailable"
+        preflight["size_estimate_note"] = "No defensible byte estimate could be calculated: Taginfo did not provide a usable lower count or the bounded geometry/database samples returned no usable features. No global download was started."
+    return preflight
 
 if __name__ == "__main__":
     main()
