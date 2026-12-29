@@ -1052,7 +1052,7 @@ function refreshInfrastructureVisibility(key){
  }
  // Data acquisition is independent of style readiness. A user may enable a layer
  // while MapLibre is still applying a style; the bounded scheduler must still queue it.
- if(state.layerEnabled[key])scheduleInfrastructurePrefetch([key]);
+ if(state.layerEnabled[key]&&!GLOBAL_INFRASTRUCTURE_LOCAL_ONLY)scheduleInfrastructurePrefetch([key]);
 }
 function renderLayerControls(){
  const host=$('map-layer-groups');if(!host)return;host.innerHTML='';
@@ -1284,6 +1284,7 @@ function updateSyncProgress(done,total,stage,startedAt,detail,stats){
  renderSyncLayerBreakdown(stats||{});
 }
 async function runInfrastructurePrefetchOnce(requestedLayers){
+ if(GLOBAL_INFRASTRUCTURE_LOCAL_ONLY)return{total:0,checked:0,success:0,failed:[],failedCurrent:[],tiles:0,categories:0,retained:0,cooldown:0,deferred:true,mode:'local-global-cache-only',message:'Viewport-based infrastructure acquisition is disabled in Context 1.2.'};
  if(!MVP_INFRASTRUCTURE_ENABLED)return{total:0,checked:0,success:0,failed:[],failedCurrent:[],tiles:0,categories:0,retained:0,cooldown:0,deferred:true};
  const active=[...new Set((requestedLayers||[]).filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key]))];
  const tiles=infrastructureTilesForViewport(),records=await cacheAll(),recordMap=new Map(records.filter(x=>String(x.key||'').startsWith('infra:')).map(x=>[x.key,x]));
@@ -1379,7 +1380,7 @@ async function runInfrastructurePrefetch(requestedLayers=null){
 let infraMoveTimer=null,infrastructureSyncTimer=null;let conflictRefreshTimer=null;
 function scheduleConflictRefresh(){if(conflictRefreshTimer)clearInterval(conflictRefreshTimer);conflictRefreshTimer=setInterval(()=>{if(state.loaded.conflicts)loadConflicts(true);},900000);}
 function scheduleInfrastructurePrefetch(layers=null){
- if(!MVP_INFRASTRUCTURE_ENABLED)return;
+ if(GLOBAL_INFRASTRUCTURE_LOCAL_ONLY||!MVP_INFRASTRUCTURE_ENABLED)return;
  const selected=layers===null?[...INFRA_KEYS].filter(key=>state.layerEnabled[key]):layers.filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key]);
  selected.forEach(key=>pendingInfrastructureLayers.add(key));
  if(infraMoveTimer)clearTimeout(infraMoveTimer);
@@ -1390,6 +1391,7 @@ function scheduleInfrastructurePrefetch(layers=null){
 }
 function scheduleInfrastructureSync(){
  if(infrastructureSyncTimer)clearTimeout(infrastructureSyncTimer);
+ if(GLOBAL_INFRASTRUCTURE_LOCAL_ONLY)return;
  infrastructureSyncTimer=null;
  if(!MVP_INFRASTRUCTURE_ENABLED)return;
  infrastructureSyncTimer=setTimeout(async()=>{try{await runInfrastructurePrefetch();}catch(error){console.warn('Scheduled geographic cache check failed',error);}scheduleInfrastructureSync();},24*60*60*1000);
