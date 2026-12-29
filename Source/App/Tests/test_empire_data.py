@@ -1,0 +1,77 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from empire_data import load_empire_details
+
+
+def claim(qid, start=None, end=None):
+    qualifiers = {}
+    if start is not None:
+        qualifiers["P580"] = [{"datavalue": {"value": {"time": f"+{start}-01-01T00:00:00Z"}}}]
+    if end is not None:
+        qualifiers["P582"] = [{"datavalue": {"value": {"time": f"+{end}-01-01T00:00:00Z"}}}]
+    return {"rank": "normal", "mainsnak": {"datavalue": {"value": {"id": qid}}}, "qualifiers": qualifiers}
+
+
+class EmpireDataTests(unittest.TestCase):
+    def test_linked_wikidata_metadata_is_resolved_and_cached(self):
+        with tempfile.TemporaryDirectory() as folder:
+            calls = {"relation": 0, "entity": 0, "labels": 0}
+            def relation(osm_id):
+                calls["relation"] += 1
+                return {"tags": {"name": "Example Empire", "wikidata": "Q123", "admin_level": "2", "start_date": "1800", "source:url": "https://example.org/source"}}
+            def entity(qid):
+                calls["entity"] += 1
+                return {"entities": {"Q123": {
+                    "labels": {"en": {"value": "Example Empire"}},
+                    "descriptions": {"en": {"value": "A historical polity"}},
+                    "aliases": {"en": [{"value": "The Example Realm"}]},
+                    "claims": {
+                        "P36": [claim("Q10", 1800, 1900), claim("Q11", 1901, 2000)],
+                        "P35": [claim("Q20", 1900, 1995), claim("Q21", 1996, 2000)],
+                        "P122": [claim("Q30")],
+                        "P150": [claim("Q40")],
+                        "P94": [{"mainsnak": {"datavalue": {"value": "Example coat.svg"}}}],
+                    },
+                    "sitelinks": {"enwiki": {"title": "Example Empire"}},
+                }}}
+            def labels(ids):
+                calls["labels"] += 1
+                return {qid: {"labels": {"en": {"value": "Label "+qid}}} for qid in ids}
+            result = load_empire_details(999, 1991, data_dir=Path(folder), relation_fetcher=relation, entity_fetcher=entity, labels_fetcher=labels)
+            self.assertEqual(result["status"], "ok")
+            self.assertEqual(result["name"], "Example Empire")
+            self.assertEqual(result["administrative_seat"], "Label Q11")
+            self.assertEqual(result["head_of_state"], "Label Q20")
+            self.assertEqual(result["government"], "Label Q30")
+            self.assertEqual(result["subordinate_territories"], ["Label Q40"])
+            self.assertIn("Example Realm", result["aliases"])
+            self.assertIn("Special:FilePath/Example_coat.svg", result["emblem_url"])
+            self.assertTrue(result["wikipedia_url"].endswith("/Example_Empire"))
+            second = load_empire_details(999, 1991, data_dir=Path(folder), relation_fetcher=relation, entity_fetcher=entity, labels_fetcher=labels)
+            self.assertEqual(second["name"], result["name"])
+            self.assertEqual(calls, {"relation": 1, "entity": 1, "labels": 1})
+
+    def test_relation_without_wikidata_returns_source_tags_without_inventing_ruler(self):
+        with tempfile.TemporaryDirectory() as folder:
+            result = load_empire_details(
+                1000, 1991, name="Unlinked polity", data_dir=Path(folder),
+                relation_fetcher=lambda _id: {"tags": {"name": "Unlinked polity", "capital": "Example City"}},
+                entity_fetcher=lambda _qid: self.fail("No Wikidata request should be made"),
+                labels_fetcher=lambda _ids: self.fail("No label request should be made"),
+            )
+            self.assertEqual(result["name"], "Unlinked polity")
+            self.assertEqual(result["administrative_seat"], "Example City")
+            self.assertIsNone(result["head_of_state"])
+            self.assertIsNone(result["wikidata_id"])
+
+    def test_invalid_relation_and_year_are_rejected(self):
+        with self.assertRaises(ValueError):
+            load_empire_details(0, 1991)
+        with self.assertRaises(ValueError):
+            load_empire_details(1, 3000)
+
+
+if __name__ == "__main__":
+    unittest.main()
