@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 from pathlib import Path
 
 BASE = "https://api.adsb.lol"
-HEADERS = {"User-Agent": "Context-1.2-live-provider-smoke/1.0", "Accept": "application/json"}
+HEADERS = {"User-Agent": "Context-1.2.1-live-provider-smoke/1.0", "Accept": "application/json"}
 
 
 def request_json(url):
@@ -34,6 +34,17 @@ def main():
     checks = [{"timestamp_utc": timestamp, "test": "general-point", "url": point_url,
                "http_status": status, "returned_aircraft": len(aircraft),
                "provider_timestamp": point.get("now"), "query_center": "51.5,-0.1", "radius_nm": 250, "result": "response received"}]
+
+    florida_url = f"{BASE}/v2/point/28.5383/-81.3792/250"
+    florida_status, florida = request_json(florida_url)
+    if florida_status != 200:
+        raise SystemExit(f"ADS-B.lol Florida point smoke failed: HTTP {florida_status}; payload={florida}")
+    florida_aircraft = florida.get("ac") or []
+    checks.append({"timestamp_utc": timestamp, "test": "Florida-point", "url": florida_url,
+                   "http_status": florida_status, "returned_aircraft": len(florida_aircraft),
+                   "provider_timestamp": florida.get("now"), "query_center": "28.5383,-81.3792",
+                   "radius_nm": 250, "sample_registrations": [str(item.get("r") or "") for item in florida_aircraft[:5]],
+                   "result": "response received; raw provider count is before Context military/unknown filtering"})
 
     registration = next((str(item.get("r") or "").strip().upper() for item in aircraft if str(item.get("r") or "").strip()), "G-KELS")
     registration_url = f"{BASE}/v2/reg/{registration}"
