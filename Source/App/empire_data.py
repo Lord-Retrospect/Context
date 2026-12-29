@@ -22,6 +22,7 @@ WIKIDATA_ENTITY = "https://www.wikidata.org/wiki/Special:EntityData/"
 WIKIDATA_API = "https://www.wikidata.org/w/api.php"
 COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 WIKIPEDIA_SUMMARY_API = "https://en.wikipedia.org/api/rest_v1/page/summary/"
+CACHE_SCHEMA_VERSION = 2
 USER_AGENT = "Context/1.2 (local historical map; contact via project repository)"
 DATA_DIR = Path(os.environ.get("CONTEXT_DATA_DIR", Path(__file__).resolve().parent / "data")).resolve()
 
