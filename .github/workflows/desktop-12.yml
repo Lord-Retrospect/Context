@@ -131,7 +131,10 @@ No global bulk dataset is included or downloaded by this package.
             catch { Start-Sleep -Milliseconds 500 }
           }
           if (!$health -or $health.version -ne "1.2") { taskkill /PID $runner.Id /T /F | Out-Null; throw "Portable START.bat did not launch a healthy Context 1.2 server." }
-          if ($health.data_directory -notlike "*Context-1.2-Portable-Run*") { taskkill /PID $runner.Id /T /F | Out-Null; throw "Portable server did not keep its data in the portable folder." }
+          $portableDb = Join-Path $portableRoot "data/context.sqlite3"
+          $deadline = (Get-Date).AddSeconds(10)
+          while (!(Test-Path $portableDb) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+          if (!(Test-Path $portableDb)) { taskkill /PID $runner.Id /T /F | Out-Null; throw "Portable server did not create its SQLite database in the portable data directory." }
           taskkill /PID $runner.Id /T /F | Out-Null
           Start-Sleep -Seconds 2
           try { Invoke-RestMethod "http://127.0.0.1:8787/api/health" -TimeoutSec 2 | Out-Null; throw "Portable server remained active after closing its console process tree." } catch { if ($_.Exception.Message -like "*remained active*") { throw } }
