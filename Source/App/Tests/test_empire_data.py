@@ -52,7 +52,7 @@ class EmpireDataTests(unittest.TestCase):
             self.assertEqual(result["head_of_state"], "Label Q20")
             self.assertEqual(result["government"], "Label Q30")
             self.assertEqual(result["subordinate_territories"], ["Label Q40"])
-            self.assertIn("Example Realm", result["aliases"])
+            self.assertIn("The Example Realm", result["aliases"])
             self.assertEqual(result["emblem_url"], "https://upload.wikimedia.org/example/Example_coat.svg")
             self.assertTrue(result["emblem_license_eligible"])
             self.assertEqual(result["emblem_license"], "CC BY-SA 4.0")
