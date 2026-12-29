@@ -65,7 +65,9 @@ def _entity_logo(qid: str) -> dict[str, Any]:
     info = (page.get("imageinfo") or [{}])[0]
     metadata = info.get("extmetadata") or {}
     license_name = _clean((metadata.get("LicenseShortName") or {}).get("value"))
-    license_url = _clean((metadata.get("LicenseUrl") or {}).get("value"))
+    license_url_html = str((metadata.get("LicenseUrl") or {}).get("value") or "")
+    license_url_match = re.search(r'href=["\\'](https?://[^"\\']+)', license_url_html)
+    license_url = html.unescape(license_url_match.group(1)) if license_url_match else None
     if not info.get("thumburl") or not _allowed_license(license_name):
         return {
             "status": "excluded",
