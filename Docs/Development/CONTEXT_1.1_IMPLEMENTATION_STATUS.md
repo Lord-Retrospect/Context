@@ -28,7 +28,7 @@
 
 ## Automated validation evidence
 
-**Linux/browser validation:** latest workflow run `52453610860`, conclusion success, source branch commit `b14836a67cacb81e7654b7dd8f4414086ec4aa45`.
+**Linux/browser validation:** latest workflow run `52454805342`, conclusion success, source branch commit `26c7033b4c53c219917039addbb989f2e0c0c661`.
 
 - Python syntax compilation: passed.
 - JavaScript syntax validation: passed.
@@ -38,8 +38,8 @@
 - Microsoft Edge browser acceptance: passed.
 - Live OSM provider smoke test in this run: Overpass HTTP 200 in 1.40 seconds, 266 elements in the selected sample boxes; OurAirports live, 52 records including Heathrow. An earlier run `52451798507` had a transient hosted-runner network failure; the later run recovered.
 - Package: 139 files, 6,977,692 bytes; ZIP integrity passed.
-- Package SHA-256: `8cf229113612eb3980a20cc6de65611515deda2292486691eea124994d7c39b9`.
-- Validation artifact: `18117495082`, `Context-1.1-validation-163`.
+- Package SHA-256: `757622b34488e3bfc7947eae67f26abb702ad193036fe6fc106c11027fd44e3d`.
+- Validation artifact: `18115589276`, `Context-1.1-validation-171`.
 
 **Earlier live-provider evidence:** run `52451265170` returned Overpass HTTP 200 with 266 elements in representative test areas; OurAirports returned 52 public-domain records. Run `52451699367` also recorded a successful live-provider step. Live availability is intermittent and geographic coverage is incomplete; the latest run's network failure is not represented as a provider success.
 
