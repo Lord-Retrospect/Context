@@ -91,7 +91,13 @@ def _atomic_json(path: Path, payload: dict[str, Any]) -> None:
         raise
 
 def _fetch_tag_counts(timeout: int = 20) -> dict[str, Any]:
-    tags = ",".join(f"{key}={value}" for _, key, value in TAG_REGISTER)
+    grouped: dict[str, list[str]] = {}
+    for _, key, value in TAG_REGISTER:
+        grouped.setdefault(key, [])
+        if value not in grouped[key]:
+            grouped[key].append(value)
+    # Taginfo's tags parameter groups multiple values after one key= prefix.
+    tags = ",".join(f"{key}={','.join(values)}" for key, values in grouped.items())
     url = TAGINFO_URL + "?" + urllib.parse.urlencode({"tags": tags})
     request = urllib.request.Request(url, headers={"User-Agent": "Context/1.2 (local open-data preflight; no bulk download)"})
     with urllib.request.urlopen(request, timeout=timeout) as response:
