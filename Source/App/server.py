@@ -297,6 +297,61 @@ def load_natural_events() -> dict[str, Any]:
     return {"status": "live", "source": "NASA EONET", "source_url": "https://eonet.gsfc.nasa.gov/", "retrieved_at": utc_now(), "count": len(items), "point_count": point_count, "polygon_count": polygon_count, "items": items, "coverage": "Open EONET events across supported categories. Original Point and Polygon geometries are retained; event extents may be approximate."}
 
 
+NATURAL_EVENTS_CACHE_TTL = 15 * 60
+
+
+def load_natural_events_cached(data_dir: Path | None = None, loader: Callable[[], dict[str, Any]] | None = None, now: float | None = None) -> dict[str, Any]:
+    """Persist successful EONET data and serve clearly marked stale records if TLS/provider refresh fails."""
+    directory = Path(data_dir or DATA_DIR).resolve()
+    directory.mkdir(parents=True, exist_ok=True)
+    cache_path = directory / "natural-events-cache.json"
+    current = time.time() if now is None else float(now)
+    cached_payload = None
+    cached_at = 0.0
+    if cache_path.is_file():
+        try:
+            record = json.loads(cache_path.read_text(encoding="utf-8"))
+            if isinstance(record, dict) and isinstance(record.get("payload"), dict):
+                cached_payload = record["payload"]
+                cached_at = float(record.get("saved_at") or 0)
+        except (OSError, ValueError, TypeError):
+            cached_payload = None
+    age = max(0, int(current - cached_at)) if cached_at else None
+    if cached_payload is not None and age is not None and age < NATURAL_EVENTS_CACHE_TTL:
+        return {**cached_payload, "cache": "fresh", "cache_age_seconds": age}
+    try:
+        fresh = (loader or load_natural_events)()
+        if not isinstance(fresh, dict) or fresh.get("status") != "live" or not isinstance(fresh.get("items"), list):
+            raise RuntimeError("NASA EONET returned an invalid or unavailable event payload.")
+        try:
+            temporary = cache_path.with_suffix(".tmp")
+            temporary.write_text(json.dumps({"saved_at": current, "payload": fresh}, ensure_ascii=False), encoding="utf-8")
+            temporary.replace(cache_path)
+        except OSError as cache_error:
+            fresh = {**fresh, "cache_warning": f"Live EONET data loaded but could not be persisted: {cache_error}"}
+        return {**fresh, "cache": "updated", "cache_age_seconds": 0}
+    except Exception as exc:
+        if cached_payload is not None:
+            return {
+                **cached_payload,
+                "status": "stale",
+                "cache": "stale",
+                "cache_age_seconds": age,
+                "warning": "NASA EONET refresh failed; serving the last successfully saved event records. TLS certificate verification was not disabled. " + str(exc),
+                "provider_errors": [str(exc)],
+            }
+        return {
+            "status": "unavailable",
+            "source": "NASA EONET",
+            "retrieved_at": utc_now(),
+            "count": 0,
+            "items": [],
+            "error": str(exc),
+            "provider_errors": [str(exc)],
+            "cache": "empty",
+        }
+
+
 def _local_name(tag: str) -> str:
     return str(tag).rsplit("}", 1)[-1].split(":")[-1].lower()
 
@@ -2304,7 +2359,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/earthquakes":
                 self.send_json(cached("earthquakes", 300, load_earthquakes)); return
             if path == "/api/natural-events":
-                self.send_json(cached("natural-events", 900, load_natural_events)); return
+                self.send_json(load_natural_events_cached()); return
             if path == "/api/weather-alerts":
                 self.send_json(cached("weather-alerts", 300, load_weather_alerts)); return
             if path == "/api/countries":
