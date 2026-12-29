@@ -12,7 +12,7 @@ const hooks=read("desktop/src-tauri/windows/hooks.nsh");
 const desktopWorkflow=read("../../.github/workflows/desktop-12.yml");
 assert.equal(config.productName,"Context");
 assert.equal(config.mainBinaryName,"Context");
-assert.equal(config.version,"1.2");
+assert.equal(config.version,"1.2.0");
 assert.equal(config.bundle.windows.webviewInstallMode.type,"downloadBootstrapper");
 assert.equal(config.bundle.windows.nsis.installMode,"currentUser");
 assert.equal(config.bundle.windows.nsis.startMenuFolder,"Context");
@@ -49,5 +49,6 @@ assert.ok(desktopWorkflow.includes("--console")&&desktopWorkflow.includes("Conte
 assert.ok(desktopWorkflow.includes("52479407086")&&desktopWorkflow.includes("18126769722"),"Upgrade test must use the recorded 1.1.1 baseline installer artifact.");
 assert.ok(desktopWorkflow.includes("context-upgrade-exe.txt")&&desktopWorkflow.includes("shortcutTarget"),"Windows upgrade test must verify the original executable path is reused.");
 assert.ok(rust.includes('"version": \\"1.2\\"')||rust.includes('1.2'),"Desktop server health check must require Context 1.2.");
+assert.ok(rust.includes('.title("Context")')&&!rust.includes('.title("Context 1.2")'),"The installed application window title must be Context without a version suffix.");
 assert.ok(rust.includes("close_app.exit(0)"),"Closing the main window must exit the desktop runtime after owned-server shutdown.");
 console.log(JSON.stringify({status:"passed",checks:31,coverage:"desktop packaging, profile/data preservation and process lifecycle source assertions"}));
