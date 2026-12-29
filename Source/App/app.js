@@ -270,12 +270,14 @@ const defaultLayerColors = {
 // Provider limits and geographic coverage remain variable; no paid API is required.
 const INFRA_GROUPS=[
  {title:'Energy Infrastructure',groups:[
-  {title:'Renewable Energy',keys:['energy-solar','energy-wind','energy-hydro','energy-bioenergy','energy-geothermal']},
-  {title:'Non-renewable Energy',keys:['energy-oil','energy-gas','energy-coal','energy-nuclear']},
-  {title:'Energy Transfer Infrastructure',keys:['energy-pipelines','energy-refineries','energy-substations','energy-lng-terminals','energy-storage-facilities']}
+  {title:'Renewable',keys:['energy-solar','energy-wind','energy-hydro','energy-bioenergy','energy-geothermal']},
+  {title:'Non-renewable',keys:['energy-oil','energy-gas','energy-coal','energy-nuclear']},
+  {title:'Energy Transfer/Support',keys:['energy-pipelines','energy-refineries','energy-substations','energy-lng-terminals','energy-storage-facilities']}
  ]},
- {title:'Comms Infrastructure',keys:['comms-data-centres']},
- {title:'Ports',groups:[{title:'Air',keys:['ports-airports']},{title:'Sea',keys:['ports-seaports']},{title:'Land',keys:['ports-border-crossings']}]}
+ {title:'Ports',groups:[
+  {title:'Air',keys:['ports-airports']},{title:'Sea',keys:['ports-seaports']},
+  {title:'Land',keys:['ports-border-crossings']},{title:'Space',keys:['ports-spaceports']}
+ ]}
 ];
 const INFRA_KEYS=new Set(INFRA_GROUPS.flatMap(group=>group.groups?group.groups.flatMap(x=>x.keys):group.keys));
 const state = {
@@ -343,12 +345,13 @@ const MAP_STYLES={dark:'https://tiles.openfreemap.org/styles/dark',liberty:'http
 const LAYER_GROUPS=[
  {title:'Conflict Records',items:[['conflict-event','Conflict Records']]},
  {title:'Terrestrial Events',items:TERRESTRIAL_LAYERS.map(x=>[x.key,x.label])},
- {title:'Aerospace',items:[['aircraft','Aircraft'],['satellite','Tracked Orbital Objects']]}
+ {title:'Orbital Objects',items:[['satellite','Orbital Objects']]}
 ];
 
 const MVP_INFRASTRUCTURE_ENABLED=true;
+const GLOBAL_INFRASTRUCTURE_LOCAL_ONLY=true;
 const INFRA_LABELS=Object.fromEntries([
- ['ports-airports','Airports and Airfields'],['ports-seaports','Seaports and Harbours'],['ports-border-crossings','Land Border Crossings'],
+ ['ports-airports','Airports and Airfields'],['ports-seaports','Seaports and Harbours'],['ports-border-crossings','Land Border Crossings'],['ports-spaceports','Spaceports'],
  ['energy-wind','Wind'],['energy-solar','Solar'],['energy-hydro','Hydro'],['energy-bioenergy','Bioenergy'],['energy-geothermal','Geothermal'],
  ['energy-oil','Oil'],['energy-gas','Gas'],['energy-coal','Coal'],['energy-nuclear','Nuclear'],
  ['energy-pipelines','Pipelines'],['energy-refineries','Refineries'],['energy-substations','Substations'],['energy-lng-terminals','LNG Terminals'],['energy-storage-facilities','Storage Facilities'],
@@ -1069,7 +1072,7 @@ function renderLayerControls(){
   const text=document.createElement('span');text.className='layer-setting-label';text.textContent=label;
   name.append(check);if(icon)name.append(glyph);name.append(text);parent.append(name);return check;
  };
- const makeRow=(parent,options)=>{const row=document.createElement('div');row.className='layer-setting';if(options.depth)row.dataset.depth=String(options.depth);const label=makeLabel(row,options);parent.append(row);return label;};
+ const makeRow=(parent,options)=>{const row=document.createElement('div');row.className='layer-setting';if(options.depth)row.dataset.depth=String(options.depth);makeLabel(row,options);parent.append(row);};
  const parentState=values=>({checked:values.length>0&&values.every(Boolean),indeterminate:values.some(Boolean)&&!values.every(Boolean)});
  const makeDetails=(title,key,checked,indeterminate,onChange,icon=null,parent=host,depth=0)=>{
   const wrapper=document.createElement('div');wrapper.className='layer-group';
@@ -1080,48 +1083,32 @@ function renderLayerControls(){
   makeLabel(parentRow,{key,label:'All '+title,icon,checked,indeterminate,role:'parent',onChange:onChange||(()=>{})});
   wrapper.append(parentRow,details);parent.append(wrapper);return details;
  };
- const conflict=document.createElement('div');conflict.className='layer-group layer-group-standalone';makeRow(conflict,{key:'conflict-event',label:'Conflict Records',icon:'conflict-event',checked:!!state.layerEnabled['conflict-event'],role:'leaf',onChange:value=>{state.layerEnabled['conflict-event']=value;if(value&&!state.loaded.conflicts)loadConflicts();}});host.append(conflict);
- const terrestrialState=parentState(TERRESTRIAL_KEYS.map(key=>!!state.layerEnabled[key]));
- const terrestrial=makeDetails('Terrestrial Events','terrestrial-events',terrestrialState.checked,terrestrialState.indeterminate,value=>{for(const key of TERRESTRIAL_KEYS)state.layerEnabled[key]=value;},'event-manmade');
- for(const layer of TERRESTRIAL_LAYERS){
-  const row=document.createElement('div');row.className='layer-setting';const label=makeLabel(row,{key:layer.key,label:layer.label,icon:layer.icon,checked:!!state.layerEnabled[layer.key],onChange:value=>{state.layerEnabled[layer.key]=value;}});const opacity=document.createElement('input');opacity.type='range';opacity.min='0.15';opacity.max='1';opacity.step='0.05';opacity.value=state.layerOpacity[layer.key]??0.9;opacity.className='layer-opacity';opacity.title='Opacity for '+layer.label;opacity.addEventListener('input',()=>{state.layerOpacity[layer.key]=Number(opacity.value);persistMapSettings();renderMap();});if(layer.key==='temperature-extremes'){const coldGlyph=document.createElement('span');coldGlyph.className='layer-approved-icon';coldGlyph.setAttribute('aria-hidden','true');const coldIndex=APPROVED_MAP_ICON_INDEX['event-temperature-cold'];coldGlyph.style.backgroundPosition='-'+(coldIndex%5)*30+'px -'+Math.floor(coldIndex/5)*30+'px';row.append(coldGlyph);}row.append(opacity);terrestrial.append(row);
- }
- const satelliteKeys=['communications','weather','navigation','science','military','other'];
- const orbitalValues=['stations','spacecraft',...satelliteKeys].map(k=>!!state.orbitalTypes[k]);
- const orbitalState=parentState(orbitalValues);
- const aerospace=makeDetails('Aerospace','aerospace',orbitalState.checked,orbitalState.indeterminate,value=>{for(const k of Object.keys(state.orbitalTypes))state.orbitalTypes[k]=value;state.layerEnabled.satellite=value;},'satellite');
- const tracked=makeDetails('Tracked Orbital Objects','satellite',orbitalState.checked,orbitalState.indeterminate,value=>{for(const k of Object.keys(state.orbitalTypes))state.orbitalTypes[k]=value;state.layerEnabled.satellite=value;},'satellite',aerospace,1);
- makeRow(tracked,{key:'orbital-stations',label:'Space Stations',icon:'space-station',depth:1,checked:!!state.orbitalTypes.stations,onChange:value=>{state.orbitalTypes.stations=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);}});
- makeRow(tracked,{key:'orbital-spacecraft',label:'Spacecraft',icon:'spacecraft',depth:1,checked:!!state.orbitalTypes.spacecraft,onChange:value=>{state.orbitalTypes.spacecraft=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);}});
- const satelliteState=parentState(satelliteKeys.map(k=>!!state.orbitalTypes[k]));
- const satellites=makeDetails('Satellites','orbital-satellites',satelliteState.checked,satelliteState.indeterminate,value=>{for(const k of satelliteKeys)state.orbitalTypes[k]=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);},'satellite',tracked,1);
- for(const [key,label] of SATELLITE_TYPE_ROWS)makeRow(satellites,{key:'orbital-'+key,label,icon:({communications:'satellite-communications',weather:'satellite-weather',navigation:'satellite-navigation',science:'satellite-science',military:'satellite-military',other:'satellite-unknown'})[key]||'satellite',depth:1,checked:!!state.orbitalTypes[key],onChange:value=>{state.orbitalTypes[key]=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);}});
- const addInfraRows=(parent,keys)=>{for(const key of keys)makeRow(parent,{key,label:INFRA_LABELS[key]||key,icon:key,depth:1,checked:!!state.layerEnabled[key],onChange:value=>{state.layerEnabled[key]=value;if(value)scheduleInfrastructurePrefetch([key]);}});};
- const addInfraSubgroup=(parent,title,keys,groupKey)=>{
-  const values=keys.map(key=>!!state.layerEnabled[key]),groupState=parentState(values),details=document.createElement('details');details.className='layer-group-disclosure';details.open=openState[title]!==undefined?!!openState[title]:true;
-  details.addEventListener('toggle',()=>{const current=safeParse('context.layerGroupsOpen',{});current[title]=details.open;LOCAL.setItem('context.layerGroupsOpen',JSON.stringify(current));});
-  const summary=document.createElement('summary');summary.textContent=title;details.append(summary);
-  const row=document.createElement('div');row.className='layer-setting layer-group-parent-control';
-  makeLabel(row,{key:groupKey,label:'All '+title,checked:groupState.checked,indeterminate:groupState.indeterminate,role:'parent',onChange:value=>{for(const key of keys)state.layerEnabled[key]=value;if(value)scheduleInfrastructurePrefetch(keys);}});
-  parent.append(row,details);addInfraRows(details,keys);
- };
+ const dataCentre=document.createElement('div');dataCentre.className='layer-group layer-group-standalone';
+ makeRow(dataCentre,{key:'comms-data-centres',label:'Data Centres',icon:'comms-data-centres',checked:!!state.layerEnabled['comms-data-centres'],onChange:value=>{state.layerEnabled['comms-data-centres']=value;}});host.append(dataCentre);
+ const conflict=document.createElement('div');conflict.className='layer-group layer-group-standalone';
+ makeRow(conflict,{key:'conflict-event',label:'Conflict Records',icon:'conflict-event',checked:!!state.layerEnabled['conflict-event'],onChange:value=>{state.layerEnabled['conflict-event']=value;if(value&&!state.loaded.conflicts)loadConflicts();}});host.append(conflict);
  const energyKeys=INFRA_GROUPS[0].groups.flatMap(group=>group.keys),energyState=parentState(energyKeys.map(key=>!!state.layerEnabled[key]));
- const energy=makeDetails('Energy Infrastructure','energy-infrastructure',energyState.checked,energyState.indeterminate,value=>{for(const key of energyKeys)state.layerEnabled[key]=value;if(value)scheduleInfrastructurePrefetch(energyKeys);},'energy-substations');
- for(const group of INFRA_GROUPS[0].groups)addInfraSubgroup(energy,group.title,group.keys,'energy-'+group.title.toLowerCase().replace(/[^a-z0-9]+/g,'-'));
- const commsKeys=INFRA_GROUPS[1].keys,commsState=parentState(commsKeys.map(key=>!!state.layerEnabled[key]));
- const comms=makeDetails('Comms Infrastructure','comms-infrastructure',commsState.checked,commsState.indeterminate,value=>{for(const key of commsKeys)state.layerEnabled[key]=value;if(value)scheduleInfrastructurePrefetch(commsKeys);},'comms-data-centres');addInfraRows(comms,commsKeys);
- const portsGroups=INFRA_GROUPS[2].groups,portsKeys=portsGroups.flatMap(group=>group.keys),portsState=parentState(portsKeys.map(key=>!!state.layerEnabled[key]));
- const ports=makeDetails('Ports','ports',portsState.checked,portsState.indeterminate,value=>{for(const key of portsKeys)state.layerEnabled[key]=value;if(value)scheduleInfrastructurePrefetch(portsKeys);},'ports-seaports');
- for(const group of portsGroups)addInfraSubgroup(ports,group.title,group.keys,'ports-'+group.title.toLowerCase());
- const activeCount=(state.layerEnabled['conflict-event']?1:0)+TERRESTRIAL_KEYS.filter(k=>state.layerEnabled[k]).length+orbitalValues.filter(Boolean).length+[...INFRA_KEYS].filter(k=>state.layerEnabled[k]).length;
+ const energy=makeDetails('Energy Infrastructure','energy-infrastructure',energyState.checked,energyState.indeterminate,value=>{for(const key of energyKeys)state.layerEnabled[key]=value;},'energy-substations');
+ for(const group of INFRA_GROUPS[0].groups){const subState=parentState(group.keys.map(key=>!!state.layerEnabled[key])),sub=makeDetails(group.title,'energy-'+group.title.toLowerCase().replace(/[^a-z0-9]+/g,'-'),subState.checked,subState.indeterminate,value=>{for(const key of group.keys)state.layerEnabled[key]=value;},null,energy,1);for(const key of group.keys)makeRow(sub,{key,label:INFRA_LABELS[key]||key,icon:key,depth:1,checked:!!state.layerEnabled[key],onChange:value=>{state.layerEnabled[key]=value;}});}
+ const terrestrialState=parentState(TERRESTRIAL_KEYS.map(key=>!!state.layerEnabled[key])),terrestrial=makeDetails('Terrestrial Events','terrestrial-events',terrestrialState.checked,terrestrialState.indeterminate,value=>{for(const key of TERRESTRIAL_KEYS)state.layerEnabled[key]=value;},'event-manmade');
+ for(const layer of TERRESTRIAL_LAYERS){const row=document.createElement('div');row.className='layer-setting';makeLabel(row,{key:layer.key,label:layer.label,icon:layer.icon,checked:!!state.layerEnabled[layer.key],onChange:value=>{state.layerEnabled[layer.key]=value;}});const opacity=document.createElement('input');opacity.type='range';opacity.min='0.15';opacity.max='1';opacity.step='0.05';opacity.value=state.layerOpacity[layer.key]??0.9;opacity.className='layer-opacity';opacity.title='Opacity for '+layer.label;opacity.addEventListener('input',()=>{state.layerOpacity[layer.key]=Number(opacity.value);persistMapSettings();renderMap();});if(layer.key==='temperature-extremes'){const coldGlyph=document.createElement('span');coldGlyph.className='layer-approved-icon';coldGlyph.setAttribute('aria-hidden','true');const coldIndex=APPROVED_MAP_ICON_INDEX['event-temperature-cold'];if(Number.isInteger(coldIndex))coldGlyph.style.backgroundPosition='-'+(coldIndex%5)*30+'px -'+Math.floor(coldIndex/5)*30+'px';row.append(coldGlyph);}row.append(opacity);terrestrial.append(row);}
+ const satelliteKeys=['communications','weather','navigation','science','military','other'],orbitalValues=['stations','spacecraft',...satelliteKeys].map(key=>!!state.orbitalTypes[key]),orbitalState=parentState(orbitalValues);
+ const orbital=makeDetails('Orbital Objects','orbital-objects',orbitalState.checked,orbitalState.indeterminate,value=>{for(const key of Object.keys(state.orbitalTypes))state.orbitalTypes[key]=value;state.layerEnabled.satellite=value;},'satellite');
+ makeRow(orbital,{key:'orbital-stations',label:'Space Stations',icon:'space-station',checked:!!state.orbitalTypes.stations,onChange:value=>{state.orbitalTypes.stations=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);}});
+ makeRow(orbital,{key:'orbital-spacecraft',label:'Spacecraft',icon:'spacecraft',checked:!!state.orbitalTypes.spacecraft,onChange:value=>{state.orbitalTypes.spacecraft=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);}});
+ const satelliteState=parentState(satelliteKeys.map(key=>!!state.orbitalTypes[key])),satellites=makeDetails('Satellites','orbital-satellites',satelliteState.checked,satelliteState.indeterminate,value=>{for(const key of satelliteKeys)state.orbitalTypes[key]=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);},'satellite',orbital,1);
+ for(const [key,label] of SATELLITE_TYPE_ROWS)makeRow(satellites,{key:'orbital-'+key,label,icon:({communications:'satellite-communications',weather:'satellite-weather',navigation:'satellite-navigation',science:'satellite-science',military:'satellite-military',other:'satellite-unknown'})[key]||'satellite',depth:1,checked:!!state.orbitalTypes[key],onChange:value=>{state.orbitalTypes[key]=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);}});
+ const portGroups=INFRA_GROUPS[1].groups,portKeys=portGroups.flatMap(group=>group.keys),portState=parentState(portKeys.map(key=>!!state.layerEnabled[key])),ports=makeDetails('Ports','ports',portState.checked,portState.indeterminate,value=>{for(const key of portKeys)state.layerEnabled[key]=value;},'ports-seaports');
+ for(const group of portGroups){const key=group.keys[0];makeRow(ports,{key,label:group.title,icon:key,depth:1,checked:!!state.layerEnabled[key],onChange:value=>{state.layerEnabled[key]=value;}});}
+ const activeCount=(state.layerEnabled['comms-data-centres']?1:0)+(state.layerEnabled['conflict-event']?1:0)+TERRESTRIAL_KEYS.filter(key=>state.layerEnabled[key]).length+orbitalValues.filter(Boolean).length+[...INFRA_KEYS].filter(key=>state.layerEnabled[key]).length;
  $('enabled-layers').textContent=activeCount+' ACTIVE';
  let pinBar=$('asset-pin-filter');if(!pinBar){pinBar=document.createElement('div');pinBar.id='asset-pin-filter';pinBar.className='asset-pin-filter';$('map-layer-groups').after(pinBar);}
  pinBar.innerHTML=`<label><input type="checkbox" id="only-pinned-assets" ${state.onlyPinned?'checked':''}> SHOW ONLY PINNED AIRCRAFT / SPACE OBJECTS</label><button type="button" id="clear-unpinned-assets" class="btn subtle small">CLEAR UNPINNED</button><button type="button" id="clear-all-asset-pins" class="btn subtle small">CLEAR ALL PINS (${state.pinnedAssets.length})</button>`;
- $('only-pinned-assets').addEventListener('change',e=>{state.onlyPinned=e.target.checked;LOCAL.setItem('context.onlyPinned',JSON.stringify(state.onlyPinned));renderMap();});
+ $('only-pinned-assets').addEventListener('change',event=>{state.onlyPinned=event.target.checked;LOCAL.setItem('context.onlyPinned',JSON.stringify(state.onlyPinned));renderMap();});
  $('clear-unpinned-assets').addEventListener('click',()=>{state.onlyPinned=true;LOCAL.setItem('context.onlyPinned','true');const toggle=$('only-pinned-assets');if(toggle)toggle.checked=true;renderMap();notify('Unpinned aircraft and space objects hidden; pinned objects retained.');});
  $('clear-all-asset-pins').addEventListener('click',()=>{state.pinnedAssets=[];state.pinnedAssetData={};LOCAL.setItem('context.pinnedAssets','[]');LOCAL.setItem('context.pinnedAssetData','{}');renderMap();renderLayerControls();});
-
 }
+
 function renderEventTabs(){const host=$('event-tabs');if(!host)return;const config={'conflict-event':'Conflict events',earthquake:'Earthquakes','weather-alert':'Weather alerts','natural-event':'Natural events',aircraft:'Aircraft',satellite:'Space objects'};const visible=state.eventTabs.filter(t=>t.visible);host.innerHTML='';for(const t of visible){const b=document.createElement('button');b.className=`event-tab ${state.activeEventTab===t.key?'active':''}`;b.draggable=true;b.dataset.tab=t.key;b.dataset.sortId=t.key;b.innerHTML=`<span class="drag-handle" title="Drag to reorder; use arrow keys while focused" aria-label="Reorder tab" role="button" tabindex="0">⠿</span><span>${escapeHTML(config[t.key]||t.key)}</span>`;b.addEventListener('click',()=>{if(host.dataset.suppressClick==='1'){host.dataset.suppressClick='0';return;}state.activeEventTab=t.key;renderEventTabs();renderEventStream();});host.appendChild(b);}renderEventTabManager();installSortable(host,'.event-tab','.drag-handle','context.eventTabs',()=>{const keys=[...host.querySelectorAll('.event-tab')].map(x=>x.dataset.tab);const shown=keys.map(k=>({key:k,visible:true}));const hidden=state.eventTabs.filter(x=>!x.visible);state.eventTabs=[...shown,...hidden];LOCAL.setItem('context.eventTabs',JSON.stringify(state.eventTabs));});}
 function renderEventTabManager(){const host=$('event-tab-manager');if(!host)return;const names={'conflict-event':'Conflict events',earthquake:'Earthquakes','weather-alert':'Weather alerts','natural-event':'Natural events',aircraft:'Aircraft',satellite:'Space objects'};host.innerHTML='<b>SHOW DASHBOARD TABS</b>'+state.eventTabs.map(t=>`<label><input type="checkbox" data-tab-visible="${t.key}" ${t.visible?'checked':''}>${names[t.key]}</label>`).join('');host.querySelectorAll('[data-tab-visible]').forEach(c=>c.addEventListener('change',()=>{const t=state.eventTabs.find(x=>x.key===c.dataset.tabVisible);t.visible=c.checked;if(!t.visible&&state.activeEventTab===t.key)state.activeEventTab=state.eventTabs.find(x=>x.visible)?.key||'earthquake';LOCAL.setItem('context.eventTabs',JSON.stringify(state.eventTabs));renderEventTabs();renderEventStream();}));}
 function eventRecordTime(item){const raw=item?.published_at||item?.publication_date||item?.effective||item?.sent||item?.time||item?.date||item?.event_date||'';if(typeof raw==='number'&&Number.isFinite(raw))return raw<1e12?raw*1000:raw;const numeric=Number(raw);if(/^\\d{10,13}$/.test(String(raw))&&Number.isFinite(numeric))return numeric<1e12?numeric*1000:numeric;const parsed=Date.parse(raw);return Number.isFinite(parsed)?parsed:0;}
