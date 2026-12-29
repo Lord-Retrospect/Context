@@ -50,6 +50,17 @@ jobs:
           Move-Item -Force $source $target
           Get-Item $target | Select-Object FullName, Length
 
+      - name: Build console-enabled portable server
+        shell: pwsh
+        run: |
+          $dist = Join-Path $env:RUNNER_TEMP "context-portable-server"
+          $work = Join-Path $env:RUNNER_TEMP "context-portable-pyinstaller"
+          New-Item -ItemType Directory -Force -Path $dist, $work | Out-Null
+          pyinstaller --noconfirm --clean --onefile --console --name context-server --distpath $dist --workpath $work --specpath $work Source/App/server.py
+          $portableServer = Join-Path $dist "context-server.exe"
+          if (!(Test-Path $portableServer)) { throw "PyInstaller did not produce the console-enabled portable server." }
+          Get-Item $portableServer | Select-Object FullName, Length
+
       - name: Set up stable Rust toolchain
         uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
@@ -73,14 +84,60 @@ jobs:
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
           $installer = $installers | Select-Object -First 1
           Copy-Item $installer.FullName (Join-Path "artifacts" $installer.Name)
-          $hash = Get-FileHash (Join-Path "artifacts" $installer.Name) -Algorithm SHA256
-          "$($hash.Hash.ToLower())  $($installer.Name)" | Set-Content artifacts/SHA256SUMS.txt
-          Compress-Archive -Path artifacts/*.exe,artifacts/SHA256SUMS.txt -DestinationPath artifacts/Context-1.2-Windows-x64.zip -Force
+          $portableRoot = Join-Path $env:GITHUB_WORKSPACE "artifacts/Context-1.2-Portable"
+          New-Item -ItemType Directory -Force -Path $portableRoot,(Join-Path $portableRoot "app") | Out-Null
+          Copy-Item -Path "Source/App/desktop/resources/app/*" -Destination (Join-Path $portableRoot "app") -Recurse -Force
+          Copy-Item "Source/App/START.bat" (Join-Path $portableRoot "START.bat")
+          Copy-Item $env:RUNNER_TEMP/context-portable-server/context-server.exe (Join-Path $portableRoot "context-server.exe")
+          @"
+Context 1.2 portable browser package
+1. Extract the complete folder.
+2. Run START.bat. The bundled server requires no separately installed Python.
+3. The browser opens after the local Context health endpoint responds.
+4. Keep the console open for diagnostics. Close it to stop the portable server.
+5. Application data is stored in the portable folder's data directory.
+No global bulk dataset is included or downloaded by this package.
+"@ | Set-Content (Join-Path $portableRoot "README.txt")
+          Compress-Archive -Path (Join-Path $portableRoot "*") -DestinationPath artifacts/Context-1.2-Portable.zip -Force
+          $portableCheck = Join-Path $env:RUNNER_TEMP "Context-1.2-Portable-Check"
+          Expand-Archive -Path artifacts/Context-1.2-Portable.zip -DestinationPath $portableCheck -Force
+          $portableExtract = Join-Path $portableCheck "START.bat"
+          if (!(Test-Path $portableExtract)) { throw "Portable ZIP is missing START.bat." }
+          if (!(Test-Path (Join-Path $portableCheck "context-server.exe"))) { throw "Portable ZIP is missing its bundled console server." }
+          foreach ($required in @("index.html","app.js","server.py","global_data.py","empire_data.py","VERSION.txt","assets/context-map-icons.png")) {
+            if (!(Test-Path (Join-Path $portableCheck "app/$required"))) { throw "Portable ZIP is missing app/$required." }
+          }
+          if ((Get-Content (Join-Path $portableCheck "app/VERSION.txt") -Raw).Trim() -ne "1.2") { throw "Portable package version mismatch." }
+          $installerHash = Get-FileHash (Join-Path "artifacts" $installer.Name) -Algorithm SHA256
+          $portableHash = Get-FileHash artifacts/Context-1.2-Portable.zip -Algorithm SHA256
+          "$($installerHash.Hash.ToLower())  $($installer.Name)" | Set-Content artifacts/SHA256SUMS.txt
+          "$($portableHash.Hash.ToLower())  Context-1.2-Portable.zip" | Add-Content artifacts/SHA256SUMS.txt
+          Compress-Archive -Path (Join-Path "artifacts" $installer.Name),artifacts/Context-1.2-Portable.zip,artifacts/SHA256SUMS.txt -DestinationPath artifacts/Context-1.2-Windows-x64.zip -Force
           $zipHash = Get-FileHash artifacts/Context-1.2-Windows-x64.zip -Algorithm SHA256
           "$($zipHash.Hash.ToLower())  Context-1.2-Windows-x64.zip" | Add-Content artifacts/SHA256SUMS.txt
           Get-ChildItem artifacts | Select-Object Name, Length
 
-      - name: Download the existing Context 1.1 Windows installer
+      - name: Launch and validate portable browser package
+        shell: pwsh
+        run: |
+          $portableRoot = Join-Path $env:RUNNER_TEMP "Context-1.2-Portable-Run"
+          Expand-Archive -Path artifacts/Context-1.2-Portable.zip -DestinationPath $portableRoot -Force
+          $start = Join-Path $portableRoot "START.bat"
+          $runner = Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$start`"" -WorkingDirectory $portableRoot -PassThru
+          $health = $null
+          $deadline = (Get-Date).AddSeconds(60)
+          while ((Get-Date) -lt $deadline) {
+            try { $health = Invoke-RestMethod "http://127.0.0.1:8787/api/health" -TimeoutSec 2; break }
+            catch { Start-Sleep -Milliseconds 500 }
+          }
+          if (!$health -or $health.version -ne "1.2") { taskkill /PID $runner.Id /T /F | Out-Null; throw "Portable START.bat did not launch a healthy Context 1.2 server." }
+          if ($health.data_directory -notlike "*Context-1.2-Portable-Run*") { taskkill /PID $runner.Id /T /F | Out-Null; throw "Portable server did not keep its data in the portable folder." }
+          taskkill /PID $runner.Id /T /F | Out-Null
+          Start-Sleep -Seconds 2
+          try { Invoke-RestMethod "http://127.0.0.1:8787/api/health" -TimeoutSec 2 | Out-Null; throw "Portable server remained active after closing its console process tree." } catch { if ($_.Exception.Message -like "*remained active*") { throw } }
+          Write-Output "Portable extraction, bundled server launch, 1.2 health, portable data path and process shutdown passed."
+
+      - name: Download the existing Context 1.1.1 Windows installer
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -88,22 +145,22 @@ jobs:
           artifact-ids: 18126769722
           path: baseline-artifact
 
-      - name: Install Context 1.1 and seed persistent data before upgrade
+      - name: Install Context 1.1.1 and seed persistent data before upgrade
         shell: pwsh
         run: |
           $baseline = Get-ChildItem baseline-artifact -Filter "*setup*.exe" -Recurse -File | Select-Object -First 1
           if (!$baseline) { $baseline = Get-ChildItem baseline-artifact -Filter "*.exe" -Recurse -File | Where-Object { $_.Name -ne "Context.exe" -and $_.Name -notmatch "1.1.1" } | Select-Object -First 1 }
-          if (!$baseline) { throw "The retained Context 1.1 baseline installer could not be found in artifact 18126769722." }
+          if (!$baseline) { throw "The retained Context 1.1.1 baseline installer could not be found in artifact 18126769722." }
           $install = Start-Process -FilePath $baseline.FullName -ArgumentList "/S" -Wait -PassThru
-          if ($install.ExitCode -ne 0) { throw "Context 1.1 baseline installation failed with exit code $($install.ExitCode)." }
+          if ($install.ExitCode -ne 0) { throw "Context 1.1.1 baseline installation failed with exit code $($install.ExitCode)." }
           $exe = Get-ChildItem $env:LOCALAPPDATA -Filter "Context.exe" -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (!$exe) { throw "Context 1.1 executable was not found after baseline installation." }
+          if (!$exe) { throw "Context 1.1.1 executable was not found after baseline installation." }
           $env:CONTEXT_NO_DIALOG = "1"
           $baselineProcess = Start-Process -FilePath $exe.FullName -PassThru
           $portFile = Join-Path $env:APPDATA "com.context.osint/port.txt"
           $deadline = (Get-Date).AddSeconds(45)
           while (!(Test-Path $portFile) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
-          if (!(Test-Path $portFile)) { throw "Context 1.1 did not create its persistent port file." }
+          if (!(Test-Path $portFile)) { throw "Context 1.1.1 did not create its persistent port file." }
           $baselinePort = [int](Get-Content $portFile -Raw)
           $baselineHealth = $null
           $deadline = (Get-Date).AddSeconds(30)
@@ -112,7 +169,7 @@ jobs:
           Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ContextBaselineWin32 { [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam); }'
           $deadline = (Get-Date).AddSeconds(15)
           do { $baselineProcess.Refresh(); if ($baselineProcess.MainWindowHandle -ne [IntPtr]::Zero) { break }; Start-Sleep -Milliseconds 250 } while ((Get-Date) -lt $deadline)
-          if ($baselineProcess.MainWindowHandle -eq [IntPtr]::Zero) { throw "Context 1.1 baseline window was not created." }
+          if ($baselineProcess.MainWindowHandle -eq [IntPtr]::Zero) { throw "Context 1.1.1 baseline window was not created." }
           [ContextBaselineWin32]::PostMessage($baselineProcess.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
           $baselineProcess.WaitForExit(15000) | Out-Null
           if (!$baselineProcess.HasExited) { Stop-Process -Id $baselineProcess.Id -Force; throw "Context 1.1 baseline did not close cleanly." }
