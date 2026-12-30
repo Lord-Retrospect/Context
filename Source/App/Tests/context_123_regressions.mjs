@@ -5,6 +5,7 @@ const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const server = readFileSync(new URL("../server.py", import.meta.url), "utf8");
+const bulk = readFileSync(new URL("../bulk_acquisition.py", import.meta.url), "utf8");
 const launcher = readFileSync(new URL("../START.bat", import.meta.url), "utf8");
 const version = readFileSync(new URL("../VERSION.txt", import.meta.url), "utf8").trim();
 const desktop = readFileSync(new URL("../desktop/src-tauri/src/main.rs", import.meta.url), "utf8");
@@ -56,7 +57,7 @@ assert.ok(css.includes(".map-controls-panel.is-collapsed") && css.includes("posi
 assert.ok(css.includes(".map-stage-large{height:min(76vh,900px)"), "The Situation Map must allocate most of the available vertical workspace to the map.");
 
 assert.ok(server.includes('path == "/api/offline-manager/status"'), "The server must expose the unified offline cache inventory.");
-assert.ok(server.includes("selected_bytes > 9_000_000_000"), "The server must enforce the 9 GiB acquisition planning limit.");
+assert.ok(bulk.includes("MAX_SELECTED_PBF_BYTES = 9_000_000_000") && bulk.includes("if total_bytes > MAX_SELECTED_PBF_BYTES") && server.includes("bulk_acquisition.start_acquisition"), "The server must route confirmed acquisition through the bulk engine that enforces the 9 GB compressed-PBF limit.");
 assert.ok(app.includes("Download size '+globalDataBytesLabel(totalBytes)") && app.includes("Remaining '+globalDataBytesLabel(remainingBytes)"), "Bulk acquisition progress must show total and remaining download size.");
 assert.ok(app.includes("9000000000"), "The browser must prevent starting an acquisition above the 9 GiB limit.");
 
