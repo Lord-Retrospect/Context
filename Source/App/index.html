@@ -187,6 +187,12 @@
       <div class="page-head"><div><div class="eyebrow">DATA PROVENANCE</div><h1>Data</h1><p>Provider register, persistent cache diagnostics and connection conditions.</p></div><div class="updated">CONNECTORS <strong id="source-total">—</strong></div></div>
       <div class="source-summary"><div><b id="source-active">—</b><span>active sources</span></div><div><b>0</b><span>paid connectors</span></div><div><b>0</b><span>subscription dependencies</span></div></div>
 
+      <section class="panel offline-data-manager" id="offline-data-manager">
+        <div class="panel-head"><div><div class="panel-kicker">UNIFIED OFFLINE DATA MANAGEMENT</div><h2>Offline Data Manager</h2><p>Review locally stored datasets, cache freshness and source status. Refresh supported snapshots selectively. Large OpenStreetMap acquisitions remain separately size-checked and explicitly confirmed below.</p></div><div class="sync-actions"><button class="btn subtle small" id="offline-manager-refresh" type="button">REFRESH INVENTORY</button><button class="btn primary small" id="offline-manager-refresh-selected" type="button" disabled>REFRESH SELECTED</button></div></div>
+        <div id="offline-manager-status" class="small-status" role="status" aria-live="polite">Offline dataset inventory has not been loaded.</div>
+        <div id="offline-manager-list" class="offline-manager-list"><div class="empty-state">Loading offline dataset inventory…</div></div>
+        <div class="offline-manager-progress" id="offline-manager-progress" hidden><div class="sync-progress-meta"><b id="offline-manager-progress-stage">Preparing refresh…</b><strong id="offline-manager-progress-percent">0%</strong></div><progress id="offline-manager-progress-bar" max="100" value="0" aria-label="Offline snapshot refresh progress"></progress><div class="sync-progress-foot"><span id="offline-manager-progress-detail">No refresh is active.</span><span id="offline-manager-progress-eta">Calculating remaining time…</span></div></div>
+      </section>
 
       <section class="panel global-data-preflight-panel" id="global-data-preflight-panel">
         <div class="panel-head"><div><div class="panel-kicker">GLOBAL DATASET · PREFLIGHT + CONTROLLED ACQUISITION</div><h2>Global infrastructure data</h2><p>Measure the approved infrastructure dataset, inspect free Geofabrik regional extracts and explicitly choose which regions to acquire into the local SQLite cache. No download starts automatically.</p></div><button class="btn primary small" id="global-data-preflight-run" type="button">RUN PREFLIGHT + SAMPLE</button></div>
@@ -224,12 +230,12 @@
       
     </section>
 
-    <footer class="app-footer"><span>CONTEXT 1.2.2 <i>·</i> OSINT</span><span>NO PAID DATA SERVICES <i>·</i> LOCAL RESEARCH STORAGE <i>·</i> NO ACCOUNT</span></footer>
+    <footer class="app-footer"><span>CONTEXT 1.2.3 <i>·</i> OSINT</span><span>NO PAID DATA SERVICES <i>·</i> LOCAL RESEARCH STORAGE <i>·</i> NO ACCOUNT</span></footer>
   </main>
 </div>
 <dialog id="conflict-report-dialog" class="context-dialog"><div class="dialog-head"><div><div class="panel-kicker">EVENT CONTEXT</div><h2 id="conflict-report-title">Conflict event report</h2></div><button id="close-conflict-report" class="btn subtle small">CLOSE</button></div><div id="conflict-report-body" class="conflict-report-body"></div><div class="panel-head"><h3>Related reporting</h3><span id="conflict-news-status" class="small-status"></span></div><div id="conflict-related-news" class="conflict-related-news"><div class="empty-state">Related news loads when a report is opened.</div></div></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<div id="context-splash" class="context-splash" role="status" aria-label="Context loading"><img src="/assets/context-logo-outline.png" alt="Context logo"><span>CONTEXT 1.2.2</span></div>
+<div id="context-splash" class="context-splash" role="status" aria-label="Context loading"><img src="/assets/context-logo-outline.png" alt="Context logo"><span>CONTEXT 1.2.3</span></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
