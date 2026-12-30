@@ -2804,15 +2804,21 @@ function globalAcquisitionEtaLabel(state){
  const remaining=Math.max(0,total-current);
  if(remaining===0)return'Download complete; importing';
  if(!Number.isFinite(started)||elapsed<3||transferred<=0)return'Download ETA calculating';
- const rate=transferred/elapsed;
- return'Download ETA ~'+globalDataDurationLabel(remaining/rate)+' at '+globalDataBytesLabel(rate)+'/s';
+ const rate=transferred/elapsed,totalRemaining=Math.max(0,Number(state.total_bytes||0)-Number(state.downloaded_bytes||0));
+ return'Remaining ~'+globalDataDurationLabel(totalRemaining/rate)+' at '+globalDataBytesLabel(rate)+'/s';
 }
 function renderGlobalAcquisitionState(state){
  const status=$('global-data-acquisition-status');if(!status)return;
  if(!state||state.status==='not_started'){status.textContent='No bulk acquisition has started.';return;}
  const pct=Number.isFinite(Number(state.progress_percent))?Number(state.progress_percent).toFixed(1)+'%':'progress unavailable';
- const totalBytes=Math.max(0,Number(state.total_bytes)||0),downloadedBytes=Math.max(0,Number(state.downloaded_bytes)||0),remainingBytes=Math.max(0,totalBytes-downloadedBytes);
+ const totalBytes=Math.max(0,Number(state.total_bytes)||0),downloadedBytes=Math.max(0,Number(state.downloaded_bytes)||0),remainingBytes=Math.max(0,totalBytes-downloadedBytes),progressValue=Math.max(0,Math.min(100,Number(state.progress_percent)||0));
  status.textContent='Status: '+String(state.status||'unknown')+' · Phase: '+String(state.phase||'unknown')+' · '+pct+' · Download size '+globalDataBytesLabel(totalBytes)+' · Downloaded '+globalDataBytesLabel(downloadedBytes)+' · Remaining '+globalDataBytesLabel(remainingBytes)+' · '+globalAcquisitionEtaLabel(state)+' · '+fmt(state.objects_scanned||0)+' OSM objects scanned · '+fmt(state.features_written||0)+' features written'+(state.current_extract?' · Current: '+state.current_extract:'')+(state.error?' · '+state.error:'');
+ const progress=$('global-data-acquisition-progress'),fill=$('global-data-acquisition-fill'),percent=$('global-data-acquisition-percent'),stage=$('global-data-acquisition-stage'),detail=$('global-data-acquisition-size-detail'),eta=$('global-data-acquisition-eta');
+ if(progress)progress.hidden=state.status==='not_started';
+ if(fill)fill.style.width=progressValue+'%';if(percent)percent.textContent=progressValue.toFixed(1)+'%';
+ if(stage)stage.textContent=String(state.phase||state.status||'Acquisition').replaceAll('_',' ').toUpperCase();
+ if(detail)detail.textContent='Total '+globalDataBytesLabel(totalBytes)+' · Downloaded '+globalDataBytesLabel(downloadedBytes)+' · Remaining '+globalDataBytesLabel(remainingBytes);
+ if(eta)eta.textContent=globalAcquisitionEtaLabel(state);
  const pause=$('global-data-acquisition-pause');if(pause)pause.disabled=state.status!=='running';
  if(state.status==='running'&&globalAcquisitionPollTimer===null)globalAcquisitionPollTimer=setTimeout(pollGlobalAcquisition,1800);
  if(state.status!=='running'&&globalAcquisitionPollTimer!==null){clearTimeout(globalAcquisitionPollTimer);globalAcquisitionPollTimer=null;}
