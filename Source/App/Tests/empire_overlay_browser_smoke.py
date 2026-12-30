@@ -41,7 +41,7 @@ def main() -> None:
         "status": "failed",
         "bulk_download_started": False,
         "browser": "Chromium",
-        "viewport": {"center": [50, 40], "zoom": 3.5, "year": 1980},
+        "viewport": {"center": [50, 40], "zoom": 3.5, "year": 1500},
     }
     try:
         with tempfile.TemporaryDirectory(prefix="context-empire-live-") as data_dir:
@@ -70,7 +70,7 @@ def main() -> None:
                             const map = window.__contextEmpireMap;
                             map.jumpTo({center:[50,40], zoom:3.5});
                             const slider = document.querySelector('#empire-year');
-                            slider.value = '1980';
+                            slider.value = '1500';
                             slider.dispatchEvent(new Event('input', {bubbles:true}));
                         }""")
                         try:
@@ -98,9 +98,9 @@ def main() -> None:
                             }""")
                             raise AssertionError(f"Live Empire overlays did not render: {diagnostics}; tile_requests={tile_requests[:10]}; console_errors={console_errors[-10:]}; failed_requests={failed_requests[-10:]}; page_errors={page_errors[-10:]}") from error
                         year_counts = {}
-                        for year in ["1980", "1991", "1066", "1500"]:
+                        for year in ["1500", "1510", "1066", "1800", "1914", "1980", "1991"]:
                             page.locator("#empire-year").evaluate("(el, value) => { el.value=value; el.dispatchEvent(new Event('input',{bubbles:true})); }", year)
-                            if year == "1980":
+                            if year == "1500":
                                 page.wait_for_function("""() => {
                                     const map=window.__contextEmpireMap;
                                     return map && map.isSourceLoaded('empire-boundaries') && map.queryRenderedFeatures({layers:['empire-boundary-fill']}).length > 0;
@@ -121,12 +121,12 @@ def main() -> None:
                         if not register_loaded:
                             raise AssertionError(f"The sourced Empire relation register was not loaded by the application: {first['status']}")
                         if first["count"] <= 0:
-                            raise AssertionError(f"No date-qualified Empire boundaries rendered for 1980: {first}")
+                            raise AssertionError(f"No date-qualified Empire boundaries rendered for the known 1500 historical sample: {first}")
                         if final["count"] <= 0:
-                            raise AssertionError(f"No date-qualified Empire boundaries rendered for 1991: {final}")
-                        if not any(year_counts[year]["count"] > 0 for year in ["1066", "1500"]):
+                            raise AssertionError(f"No date-qualified Empire boundaries rendered after timeline scrubbing to 1510: {final}")
+                        if not any(year_counts[year]["count"] > 0 for year in ["1066", "1800", "1914"]):
                             raise AssertionError(f"No overlays rendered for either tested earlier historical period: {year_counts}")
-                        page.locator("#empire-year").evaluate("(el) => { el.value='1980'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
+                        page.locator("#empire-year").evaluate("(el) => { el.value='1500'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
                         page.wait_for_timeout(350)
                         if not tile_requests:
                             raise AssertionError("Empire map did not request a live OHM boundary vector tile.")
