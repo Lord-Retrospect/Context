@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: context-122-validation-${{ github.ref }}
+  group: context-123-validation-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
