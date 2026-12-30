@@ -115,9 +115,10 @@ def main() -> None:
                                   status:document.querySelector('#empire-map-status')?.textContent||''};
                             }""")
                             year_counts[year] = year_result
-                        first = year_counts["1980"]
-                        final = year_counts["1991"]
-                        register_loaded = "Empire register loaded" in first["status"] or "Empire register loaded" in final["status"]
+                        first = year_counts["1500"]
+                        final = year_counts["1510"]
+                        register_state = page.evaluate("window.__contextEmpireRegister || null")
+                        register_loaded = bool(register_state and register_state.get("status") == "loaded" and register_state.get("count", 0) > 0)
                         if not register_loaded:
                             raise AssertionError(f"The sourced Empire relation register was not loaded by the application: {first['status']}")
                         if first["count"] <= 0:
