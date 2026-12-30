@@ -21,7 +21,7 @@ assert.ok(desktop.includes('"version": \\"1.2.3\\"') || desktop.includes('1.2.3'
 
 assert.ok(app.includes("for(const key of INFRA_KEYS)refreshInfrastructureVisibility(key)"), "Every infrastructure checkbox change must apply visibility to already-created layers.");
 assert.ok(app.includes("if(state.layerEnabled[key])addInfrastructureLayers(key,merged)"), "Late infrastructure responses must not re-render a deselected layer.");
-assert.ok(app.includes("['neutral','neutral-cluster','entity-logo']"), "Spaceport auxiliary layers must also obey visibility state.");
+assert.ok(app.includes("'neutral','neutral-cluster','entity-logo'") && app.includes("map.setLayoutProperty(id,'visibility',visible?'visible':'none')"), "Spaceport neutral, neutral-cluster and entity-logo layers must obey the same visibility state.");
 assert.ok(app.includes("ensureInfrastructureInteractionHandlers(m)"), "Infrastructure features must use the shared hover/click handlers.");
 assert.ok(app.includes("map.on('mousemove'") && app.includes("m.on('click',async e=>"), "Infrastructure features must expose dynamic pointer and detailed click interactions.");
 assert.ok(app.includes("`infra-${k}-neutral`") && app.includes("`infra-${k}-entity-logo`"), "Spaceport neutral and logo layers must participate in click handling.");
