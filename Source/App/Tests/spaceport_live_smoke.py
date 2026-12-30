@@ -7,7 +7,7 @@ from pathlib import Path
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from spaceport_data import load_spaceport_entity_logo
+from spaceport_data import load_spaceport_entity_logo, load_wikidata_spaceport_features
 
 
 def _location_query(south, west, north, east):
@@ -71,11 +71,42 @@ def main():
             })
     locations = [
         _check_location("Florida / Cape Canaveral area", (27.4, -81.6, 30.1, -79.4)),
-        _check_location("Amur Oblast / Vostochny area", (51.45, 127.7, 52.25, 129.0)),
+        _check_location("Russia / Amur Oblast / Vostochny area", (51.45, 127.7, 52.25, 129.0)),
+        _check_location("Russia / Plesetsk Cosmodrome area", (62.3, 39.5, 63.5, 41.8)),
     ]
-    evidence = {"status": "passed", "live_entities": results, "location_checks": locations,
-                "bulk_download_started": False,
-                "limitation": "No matching OSM tags do not prove that a facility is absent; they indicate this OSM tag query did not find a mapped spaceport record."}
+    wikidata_locations = []
+    with tempfile.TemporaryDirectory(prefix="context-spaceport-wikidata-smoke-") as folder:
+        for name, bbox in (
+            ("Florida / Cape Canaveral area", (-81.6, 27.4, -79.4, 30.1)),
+            ("Russia / Amur Oblast / Vostochny area", (127.7, 51.45, 129.0, 52.25)),
+            ("Russia / Plesetsk Cosmodrome area", (39.5, 62.3, 41.8, 63.5)),
+        ):
+            try:
+                result = load_wikidata_spaceport_features(bbox, data_dir=Path(folder))
+                features = result.get("geojson", {}).get("features", [])
+                wikidata_locations.append({
+                    "area": name, "status": result.get("status"),
+                    "count": len(features),
+                    "records": [{
+                        "name": (feature.get("properties") or {}).get("name"),
+                        "wikidata": (feature.get("properties") or {}).get("wikidata"),
+                        "operator": (feature.get("properties") or {}).get("operator"),
+                        "owner": (feature.get("properties") or {}).get("owner"),
+                    } for feature in features[:20]],
+                    "stale": result.get("stale", False),
+                })
+            except Exception as exc:
+                wikidata_locations.append({
+                    "area": name, "status": "provider_unavailable",
+                    "error": f"{type(exc).__name__}: {str(exc)[:240]}",
+                })
+    evidence = {
+        "status": "passed" if all(item.get("status") != "provider_unavailable" for item in wikidata_locations) else "partial",
+        "live_entities": results, "location_checks": locations,
+        "wikidata_location_checks": wikidata_locations,
+        "bulk_download_started": False,
+        "limitation": "No matching OSM tags or Wikidata coordinate records do not prove that a facility is absent; they indicate the queried public datasets did not return a mapped record.",
+    }
     path = Path("Validation/spaceport-live-smoke.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(evidence, indent=2), encoding="utf-8")
