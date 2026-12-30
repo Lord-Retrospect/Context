@@ -14,6 +14,8 @@ const desktop = read('desktop/src-tauri/src/main.rs');
 
 assert.equal(version, '1.2.3.1');
 assert.match(html, /CONTEXT 1\.2\.3\.1(?!\.\d)/);
+assert.match(html, /<footer class="app-footer"><span>CONTEXT 1\.2\.3\.1/);
+assert.match(html, /class="side-version">CONTEXT 1\.2\.3\.1/);
 assert.doesNotMatch(html, /CONTEXT 1\.2\.3\.1\.1|CONTEXT 1\.2\.2/);
 assert.match(html, /id="open-offline-data-manager"/);
 assert.match(html, /id="open-bulk-acquisition"/);
