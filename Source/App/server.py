@@ -2283,6 +2283,7 @@ class Handler(BaseHTTPRequestHandler):
                     (qs.get("owner_qid") or [None])[0],
                     (qs.get("operator_qid") or [None])[0],
                     data_dir=DATA_DIR,
+                    controller_qid=(qs.get("controller_qid") or [None])[0],
                 )
                 self.send_json(result); return
             if path == "/api/empire/details":

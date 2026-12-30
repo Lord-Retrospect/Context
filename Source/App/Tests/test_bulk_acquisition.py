@@ -213,6 +213,21 @@ class BulkAcquisitionTests(unittest.TestCase):
             server.server_close()
             thread.join(timeout=2)
 
+    def test_spaceport_launch_site_tag_variants_are_classified(self):
+        for tags in (
+            {"aeroway": "launchpad"},
+            {"man_made": "launch_site"},
+            {"man_made": "launchpad"},
+            {"man_made": "launch_pad"},
+            {"site": "spaceport"},
+            {"site": "launch_site"},
+            {"industrial": "spaceport"},
+            {"amenity": "spaceport"},
+            {"spaceport": "yes"},
+            {"disused:aeroway": "launchpad"},
+        ):
+            self.assertIn("ports-spaceports", bulk_acquisition._layer_for_tags(tags), tags)
+
     def test_tag_mapping_covers_approved_infrastructure_layers(self):
         cases = [
             ({"industrial": "data_centre"}, "comms-data-centres"),

@@ -296,6 +296,20 @@ TAG_REGISTER: tuple[tuple[str, str, str], ...] = (
     ("Ports / Space", "construction:aeroway", "spaceport"),
     ("Ports / Space", "proposed:aeroway", "spaceport"),
     ("Ports / Space", "planned:aeroway", "spaceport"),
+    ("Ports / Space", "aeroway", "launchpad"),
+    ("Ports / Space", "disused:aeroway", "launchpad"),
+    ("Ports / Space", "abandoned:aeroway", "launchpad"),
+    ("Ports / Space", "construction:aeroway", "launchpad"),
+    ("Ports / Space", "proposed:aeroway", "launchpad"),
+    ("Ports / Space", "planned:aeroway", "launchpad"),
+    ("Ports / Space", "man_made", "launch_site"),
+    ("Ports / Space", "man_made", "launchpad"),
+    ("Ports / Space", "man_made", "launch_pad"),
+    ("Ports / Space", "site", "spaceport"),
+    ("Ports / Space", "site", "launch_site"),
+    ("Ports / Space", "industrial", "spaceport"),
+    ("Ports / Space", "amenity", "spaceport"),
+    ("Ports / Space", "spaceport", "yes"),
 )
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")

@@ -91,6 +91,19 @@ class SpaceportLogoTests(unittest.TestCase):
             self.assertEqual(result["operator"]["qid"], "Q123")
             self.assertEqual(calls, ["Q123"])
 
+    def test_controller_logo_is_resolved_and_deduplicated(self):
+        with tempfile.TemporaryDirectory() as folder:
+            calls = []
+            def fake(qid, data_dir=None):
+                calls.append(qid)
+                return {"status": "verified", "qid": qid, "entity_name": "Entity " + qid}
+            result = load_spaceport_entity_logos(
+                "Q123", "Q124", data_dir=Path(folder), logo_loader=fake, controller_qid="Q124"
+            )
+            self.assertEqual(result["status"], "ok")
+            self.assertEqual(result["controller"]["qid"], "Q124")
+            self.assertEqual(calls, ["Q123", "Q124"])
+
     def test_invalid_qid_is_rejected(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(ValueError):
