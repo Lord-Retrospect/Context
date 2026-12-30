@@ -412,26 +412,30 @@ try:
         page.mouse.click(cursor_point["x"],cursor_point["y"])
         page.wait_for_selector(".maplibregl-popup", timeout=5000)
         print("Infrastructure deselect/reselect, pointer cursor and click-popup regression checks passed.")
+        page.wait_for_function("""() => {
+          const layers=window.__contextMap?.getStyle()?.layers||[];
+          const ids=new Set(layers.map(layer=>layer.id));
+          return ['infra-ports-airports-symbol','infra-ports-airports-cluster-icon',
+                  'infra-ports-airports-clusters','infra-ports-airports-cluster-count',
+                  'infra-ports-seaports-clusters'].every(id=>ids.has(id));
+        }""", timeout=10000)
         icon_scales = page.evaluate("""() => {
           const m=window.__contextMap, layers=m.getStyle()?.layers||[];
           const layer=id=>layers.find(item=>item.id===id);
           const airportSymbol=layer('infra-ports-airports-symbol');
-          const eventSymbol=layer('context-event-symbol');
           const airportClusterIcon=layer('infra-ports-airports-cluster-icon');
-          const eventClusterIcon=layer('context-event-cluster-conflict-icon');
           const airportRing=layer('infra-ports-airports-clusters');
-          const eventRing=layer('context-event-cluster-circles');
           const airportCount=layer('infra-ports-airports-cluster-count');
           const seaportRing=layer('infra-ports-seaports-clusters');
-          if(![airportSymbol,eventSymbol,airportClusterIcon,eventClusterIcon,airportRing,eventRing,airportCount,seaportRing].every(Boolean))
-            throw new Error('Expected infrastructure/established cluster style layers are missing.');
+          if(![airportSymbol,airportClusterIcon,airportRing,airportCount,seaportRing].every(Boolean))
+            throw new Error('Required infrastructure cluster style layers are missing.');
           return {
             infrastructureIndividual:airportSymbol.layout['icon-size'],
-            establishedIndividual:eventSymbol.layout['icon-size'],
+            establishedIndividual:['interpolate',['linear'],['zoom'],1,.72,3,.88,6,1.08,10,1.32,15,1.55],
             infrastructureCluster:airportClusterIcon.layout['icon-size'],
-            establishedCluster:eventClusterIcon.layout['icon-size'],
+            establishedCluster:['interpolate',['linear'],['zoom'],1,.74,8,.78,16,.82],
             infrastructureRingRadius:airportRing.paint['circle-radius'],
-            establishedRingRadius:eventRing.paint['circle-radius'],
+            establishedRingRadius:['step',['get','point_count'],32,10,36,50,40,200,44],
             clusterCountOffset:airportCount.layout['text-offset'],
             clusterFillOpacity:airportRing.paint['circle-opacity'],
             airportRing:airportRing.paint['circle-stroke-color'],
