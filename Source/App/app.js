@@ -932,6 +932,7 @@ function setMapOverlay(overlay){
  notify(overlay==='none'?'Map overlays disabled.':overlay==='terrain'?'Terrain shading overlay enabled.':'GEBCO depth/elevation overlay enabled.');
 }
 const INFRA_GLYPHS={airports:'✈',seaports:'⚓','power-plants':'⚡',substations:'▦',renewables:'☼',pipelines:'◆','oil-facilities':'▤','fuel-stations':'⛽','submarine-cables':'≋','cable-landings':'⚓','fibre-networks':'⌁','internet-exchanges':'⇄','data-centres':'▣','telecom-sites':'⌖','ports-airports':'✈','ports-seaports':'⚓','ports-border-crossings':'⇄','ports-spaceports':'◇','energy-wind':'✦','energy-solar':'☼','energy-hydro':'≈','energy-bioenergy':'♻','energy-geothermal':'♨','energy-marine':'≋','energy-oil':'▤','energy-gas':'◉','energy-coal':'◆','energy-nuclear':'☢','energy-refineries':'⚗','energy-substations':'▦','energy-lng-terminals':'◈','energy-storage-facilities':'▣','comms-data-centres':'▣'};
+function mapIconSizeExpression(){return ['interpolate',['linear'],['zoom'],1,.72,3,.88,6,1.08,10,1.32,15,1.55];}
 function ensureInfraGlyph(key,color){
  const m=state.map.instance;if(!mapStyleReady(m))return;
  const source=`infra-${key}`;
@@ -953,10 +954,10 @@ function ensureInfraGlyph(key,color){
   const iconAvailable=m.hasImage(id);
   if(iconAvailable){
    const standardFilter=spaceport?['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['!', ['has','entity_logo_id']]]:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']]];
-   if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:standardFilter,layout:{'icon-image':id,'icon-size':['interpolate',['linear'],['zoom'],1,.48,5,.58,9,.72,13,.88,16,1.0],'icon-allow-overlap':true,'icon-ignore-placement':true}});
+   if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:standardFilter,layout:{'icon-image':id,'icon-size':mapIconSizeExpression(),'icon-allow-overlap':true,'icon-ignore-placement':true}});
    else m.setFilter(layer,standardFilter);
    const clusterIconLayer=`${source}-cluster-icon`;
-   if(!m.getLayer(clusterIconLayer))m.addLayer({id:clusterIconLayer,type:'symbol',source,filter:['has','point_count'],layout:{'icon-image':id,'icon-size':['interpolate',['linear'],['zoom'],1,.52,8,.64,16,.78],'icon-offset':[0,-.58],'icon-allow-overlap':true,'icon-ignore-placement':true}});
+   if(!m.getLayer(clusterIconLayer))m.addLayer({id:clusterIconLayer,type:'symbol',source,filter:['has','point_count'],layout:{'icon-image':id,'icon-size':mapIconSizeExpression(),'icon-offset':[0,-.58],'icon-allow-overlap':true,'icon-ignore-placement':true}});
    m.setLayoutProperty(clusterIconLayer,'visibility',state.layerEnabled[key]?'visible':'none');
    m.setLayoutProperty(layer,'visibility',state.layerEnabled[key]?'visible':'none');
    const point=`${source}-point`;if(m.getLayer(point))m.setLayoutProperty(point,'visibility','none');
@@ -999,9 +1000,17 @@ function infrastructurePointData(fc){
  return{type:'FeatureCollection',features};
 }
 function infrastructureShapeData(fc){return{type:'FeatureCollection',features:(fc?.features||[]).filter(f=>f.geometry&&f.geometry.type!=='Point')};}
+function ensureInfrastructureInteractionHandlers(map){
+ if(!map||map.__contextInfrastructureInteractionsBound)return;map.__contextInfrastructureInteractionsBound=true;
+ const interactiveLayers=()=>((map.getStyle()?.layers)||[]).filter(layer=>String(layer.id).startsWith('infra-')&&map.getLayoutProperty(layer.id,'visibility')!=='none').map(layer=>layer.id);
+ const restoreCursor=()=>{if(map.getCanvas())map.getCanvas().style.cursor=state.map.mode==='radius'?'crosshair':'grab';};
+ map.on('mousemove',event=>{try{const layers=interactiveLayers();const hits=layers.length?map.queryRenderedFeatures(event.point,{layers}):[];map.getCanvas().style.cursor=hits.length?'pointer':(state.map.mode==='radius'?'crosshair':'grab');}catch{restoreCursor();}});
+ map.on('mouseleave',restoreCursor);
+ map.on('click',event=>{try{const layers=interactiveLayers();if(!layers.length)return;const feature=map.queryRenderedFeatures(event.point,{layers})[0];if(!feature)return;const properties=feature.properties||{},key=String(feature.layer?.source||'').replace(/^infra-/,'');const label=INFRA_LABELS[key]||key.replace(/^ports-/,'').replace(/^energy-/,'').replace(/-/g,' ');const count=Number(properties.point_count)||0;const title=properties.name||properties.name_en||properties.operator||properties.amenity||properties.power||label;const rows=Object.entries(properties).filter(([name,value])=>value!==null&&value!==undefined&&value!==''&&!['point_count','cluster_id','point_count_abbreviated'].includes(name)).filter(([name])=>!['name','name_en'].includes(name)).slice(0,8).map(([name,value])=>'<div><b>'+escapeHTML(name.replace(/_/g,' '))+'</b>: '+escapeHTML(String(value))+'</div>').join('');const body=count?'<p>'+count+' mapped '+escapeHTML(label)+' features in this cluster.</p><small>Zoom in to inspect individual assets.</small>':rows;const popup=new maplibregl.Popup({closeButton:true,maxWidth:'340px'}).setLngLat(event.lngLat).setHTML('<div class="cluster-inspector"><b>'+escapeHTML(String(title))+'</b><div>'+body+'</div></div>').addTo(map);if(count){const element=popup.getElement();element?.addEventListener('click',click=>{if(click.target?.closest?.('[data-infra-zoom]'))map.easeTo({center:event.lngLat,zoom:Math.min(16,map.getZoom()+2),duration:450});});}}catch(error){console.warn('Infrastructure feature inspection failed:',error);}});
+}
 function addInfrastructureLayers(key,fc,replace=true){
  const m=state.map.instance;if(!mapStyleReady(m))return;state.infrastructure[key]=fc;
- const sourceId=`infra-${key}`,color=state.layerColors[key]||'#c8a64b',opacity=Number(state.layerOpacity[key]??.85);
+ const sourceId=`infra-${key}`,color=state.layerColors[key]||defaultLayerColors[key]||'#c8a64b',opacity=Number(state.layerOpacity[key]??.85);
  if(m.getSource(sourceId)){if(replace)m.getSource(sourceId).setData(infrastructurePointData(fc));}
  else m.addSource(sourceId,{type:'geojson',data:infrastructurePointData(fc),cluster:true,clusterRadius:54,clusterMaxZoom:8});
  const shapeId=`${sourceId}-shapes`;
@@ -1018,6 +1027,7 @@ function addInfrastructureLayers(key,fc,replace=true){
  const visibility=state.layerEnabled[key]?'visible':'none';for(const id of[lineId,pointId,fillId,clusterId,clusterCountId,`${sourceId}-cluster-icon`])if(m.getLayer(id))m.setLayoutProperty(id,'visibility',visibility);
  ensureInfraGlyph(key,color);
  const symbolId=`${sourceId}-symbol`;if(m.getLayer(symbolId))m.setLayoutProperty(symbolId,'visibility',visibility);
+ ensureInfrastructureInteractionHandlers(m);
 }
 function infrastructureTileFor(center){
  const lonStep=18,latStep=12;const west=Math.floor((center.lon+180)/lonStep)*lonStep-180;const south=Math.floor((center.lat+90)/latStep)*latStep-90;
@@ -1026,7 +1036,7 @@ function infrastructureTileFor(center){
 function mergeInfrastructureTile(key,tileKey,fc){
  state.infraTileCache[key]=state.infraTileCache[key]||{};state.infraTileCache[key][tileKey]=fc;
  const byId=new Map();for(const collection of Object.values(state.infraTileCache[key]))for(const feature of (collection?.features||[])){const p=feature.properties||{},id=`${p.osm_type||''}:${p.osm_id||JSON.stringify(feature.geometry).slice(0,120)}`,previous=byId.get(id);if(!previous){const provenance=p.provenance||[{source:p.source||'OpenStreetMap/Overpass',osm_type:p.osm_type||'',osm_id:p.osm_id||'',source_url:p.source_url||''}];byId.set(id,{...feature,properties:{...p,source:p.source||'OpenStreetMap/Overpass',provenance,source_ids:[...new Set([...(p.source_ids||[]),p.source||'OpenStreetMap/Overpass'])]}});continue;}const oldProps=previous.properties||{},sources=[...new Set([...(oldProps.source_ids||[]),...(p.source_ids||[]),p.source||'OpenStreetMap/Overpass'])],provenance=[...(oldProps.provenance||[]),...(p.provenance||[{source:p.source||'OpenStreetMap/Overpass',osm_type:p.osm_type||'',osm_id:p.osm_id||'',source_url:p.source_url||''}])],uniqueProvenance=[...new Map(provenance.map(item=>[JSON.stringify(item),item])).values()];byId.set(id,{...previous,...feature,properties:{...oldProps,...p,source:p.source||oldProps.source||'OpenStreetMap/Overpass',source_ids:sources,provenance:uniqueProvenance}});}
- const merged={type:'FeatureCollection',features:[...byId.values()]};state.infrastructure[key]=merged;addInfrastructureLayers(key,merged);return merged;
+ const merged={type:'FeatureCollection',features:[...byId.values()]};state.infrastructure[key]=merged;if(state.layerEnabled[key])addInfrastructureLayers(key,merged);return merged;
 }
 function removeDeferredInfrastructureMapLayers(){
  const map=state.map.instance;
@@ -1123,20 +1133,18 @@ async function loadInfrastructure(key,force=false,allowDisabled=false){
  return !result.failedCurrent?.some(x=>x.startsWith(key+':'));
 }
 function refreshInfrastructureVisibility(key){
- if(!MVP_INFRASTRUCTURE_ENABLED&&INFRA_KEYS.has(key)){const map=state.map.instance,sourceId='infra-'+key;if(map?.isStyleLoaded())for(const suffix of['line','point','fill','symbol','clusters','cluster-count','cluster-icon']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');}return;}
- const map=state.map.instance;
+ const map=state.map.instance,sourceId='infra-'+key,visible=!!state.layerEnabled[key];
  if(map?.isStyleLoaded()){
-  const sourceId='infra-'+key;
-  for(const suffix of['line','point','fill','symbol','clusters','cluster-count','cluster-icon']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');}
+  if(visible&&state.infrastructure[key]?.features?.length)addInfrastructureLayers(key,state.infrastructure[key]);
+  for(const suffix of['line','point','fill','symbol','clusters','cluster-count','cluster-icon','neutral','neutral-cluster','entity-logo']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility',visible?'visible':'none');}
  }
- // Data acquisition is independent of style readiness. A user may enable a layer
- // while MapLibre is still applying a style; the bounded scheduler must still queue it.
- if(state.layerEnabled[key])scheduleInfrastructurePrefetch([key]);
+ // Keep the visibility state authoritative even when a provider response arrives late.
+ if(visible)scheduleInfrastructurePrefetch([key]);
 }
 function renderLayerControls(){
  const host=$('map-layer-groups');if(!host)return;host.innerHTML='';
  const openState=safeParse('context.layerGroupsOpen',{});
- const saveAndRefresh=()=>{state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);persistMapSettings();LOCAL.setItem('context.aircraftFilters',JSON.stringify(state.aircraftFilters));LOCAL.setItem('context.militaryAircraftFilters',JSON.stringify(state.militaryAircraftFilters));LOCAL.setItem('context.orbitalTypes',JSON.stringify(state.orbitalTypes));renderLayerControls();renderMap();scheduleInfrastructurePrefetch([...INFRA_KEYS].filter(key=>state.layerEnabled[key]));};
+ const saveAndRefresh=()=>{state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);persistMapSettings();LOCAL.setItem('context.aircraftFilters',JSON.stringify(state.aircraftFilters));LOCAL.setItem('context.militaryAircraftFilters',JSON.stringify(state.militaryAircraftFilters));LOCAL.setItem('context.orbitalTypes',JSON.stringify(state.orbitalTypes));renderLayerControls();renderMap();for(const key of INFRA_KEYS)refreshInfrastructureVisibility(key);};
  const makeLabel=(parent,{key,label,icon=null,checked=false,indeterminate=false,role='leaf',onChange})=>{
   const name=document.createElement('label');name.className='layer-setting-name';name.dataset.layerKey=key;name.dataset.layerRole=role;
   const check=document.createElement('input');check.type='checkbox';check.checked=!!checked;check.indeterminate=!!indeterminate;check.dataset.layerKey=key;check.dataset.layerRole=role;
@@ -2855,8 +2863,8 @@ const EMPIRE_BOUNDARY_TYPES=['empire','caliphate','principate','sultanate','khan
 function empireDateFilter(year){
  const activeStart=['all',['has','start_decdate'],['!=',['get','start_decdate'],null],['<=',['to-number',['get','start_decdate'],999999],Number(year)]];
  const activeEnd=['any',['!', ['has','end_decdate']],['==',['get','end_decdate'],null],['>=',['to-number',['get','end_decdate'],-999999],Number(year)]];
- const empireOrSubordinate=['any',['==',['to-number',['get','admin_level'],0],1],['in',['get','border_type'],['literal',EMPIRE_BOUNDARY_TYPES]]];
- return ['all',['==',['geometry-type'],'Polygon'],['==',['get','type'],'administrative'],empireOrSubordinate,activeStart,activeEnd];
+ const empireOrSubordinate=['any',['in',['get','border_type'],['literal',EMPIRE_BOUNDARY_TYPES]],['all',['==',['to-number',['get','admin_level'],0],1],['any',['!=',['index-of','empire',['downcase',['to-string',['coalesce',['get','name'],['get','name_en'],'']]]],-1],['!=',['index-of','caliphate',['downcase',['to-string',['coalesce',['get','name'],['get','name_en'],'']]]],-1]]]];
+ return ['all',['in',['geometry-type'],['literal',['Polygon','MultiPolygon']]],empireOrSubordinate,activeStart,activeEnd];
 }
 let empireFilterSequence=0;
 function updateEmpireMapYear(year){
