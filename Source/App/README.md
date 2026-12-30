@@ -1,72 +1,83 @@
-# Context 1.2 — local OSINT application
+# Context 1.2.2 — local OSINT application
 
-**Status:** Development and validation candidate. Not a final release. User acceptance remains pending.
-
-## Application identity
-- Exact version: **Context 1.2**.
-- Local browser origin: `http://127.0.0.1:8787`.
-- Windows desktop identity: `com.context.osint` (preserved for in-place upgrade compatibility).
-- Application, window and desktop shortcut name: **Context** (no version suffix).
-- Local-first application; no Context account or subscription required.
+**Status:** Development and validation candidate. Not a final release. User acceptance remains pending.  
+**Exact application version:** **1.2.2**  
+**Local browser origin:** http://127.0.0.1:8787  
+**Windows desktop identity:** com.context.osint (preserved for in-place upgrade compatibility).  
+**Application and shortcut name:** **Context**.
 
 ## Primary workspaces
+
 1. Situation Map
-2. Empire
-3. Domain Query
-4. Commodities
-5. Currency
-6. Statistics
-7. News
-8. Data
+2. Domain Query
+3. Commodities
+4. Currency
+5. Statistics
+6. Empire
+7. Events
+8. News
+9. Data
 
 ## Map Controls — approved order
+
 1. **Data Centres** — standalone layer.
 2. **Conflict Records** — standalone layer.
 3. **Energy Infrastructure** — Renewable; Non-renewable; Energy Transfer/Support.
 4. **Terrestrial Events** — preserve the existing event taxonomy.
 5. **Orbital Objects** — Space Stations; Spacecraft; Satellites, preserving every existing satellite subgroup.
-6. **Ports** — four direct entries: Air, Sea, Land and Space.
+6. **Ports** — Air; Sea; Land; Space.
 
-Ports/Space is the spaceport layer. It must identify spaceports themselves, not individual launchpads, training buildings or landing structures as separate ports. A neutral marker is used where a verified operator/owner emblem is unavailable.
-
-Submarine cable routes, cable landing stations, Internet Exchange Points, telecom towers/mobile infrastructure and power transmission lines are excluded. Data Centres is standalone; there is no Comms Infrastructure parent group.
+Submarine cable routes, cable landing stations, Internet Exchange Points, telecom towers/mobile infrastructure and power transmission lines are excluded.
 
 ## Infrastructure sources and geometry
-- Basemap styles use the public OpenFreeMap vector-tile service with OpenMapTiles/OpenStreetMap attribution; no API key is configured.
+
+- Basemap styles use public OpenFreeMap vector tiles with OpenMapTiles/OpenStreetMap attribution; no API key is configured.
 - OpenStreetMap features are subject to ODbL attribution/share-alike obligations and public Overpass instance policies.
 - OurAirports airport/airfield CSV data is public domain.
-- Historical boundaries use OpenHistoricalMap vector tiles (Public Domain unless otherwise noted); its terrain overlay is modern reference data, not historical terrain.
-- Tag coverage includes nodes, closed ways and relation geometries; the implementation now converts closed ways and multipolygon relations into polygon geometry.
+- Historical boundaries use OpenHistoricalMap vector tiles; the terrain overlay is modern reference terrain, not historical terrain.
+- Tag coverage includes nodes, closed ways and relation geometries; point, line and polygon geometry is preserved.
 - OSM source coverage is uneven. Missing features do not prove that an asset does not exist.
-- Source tags, ownership/operator fields, lifecycle states and feature provenance are retained where present.
+- Source tags, ownership/operator fields, lifecycle states and provenance are retained where present.
 - No inferred route geometry or unverified facility relationship is presented as fact.
 
-## Global data acquisition — intentionally not included in this candidate
-- Viewport-based infrastructure acquisition is disabled. Map movement, zooming and layer toggles must use existing local cache only.
-- The Data page offers a metadata-only Taginfo preflight. It queries matching-tag counts and available disk space.
-- Taginfo counts are not unique feature counts and do not establish geometry payload size, temporary processing space, final database size or spatial-index overhead. Those byte estimates remain unavailable until a representative extraction and database/index calibration are measured.
-- The 1.2 validation candidate does not include or start a large global feature download. Its global acquisition start endpoint fails closed.
-- No preflight action authorises a later download. Any future bulk acquisition requires a separate implementation, measured size report and explicit user approval.
-- Existing local data/cache must not be deleted or reset.
+## Global infrastructure bulk acquisition
+
+The Data workspace now includes a controlled Geofabrik regional OSM PBF acquisition manager.
+
+- Refresh the catalogue and inspect measured regional payload sizes and available disk space.
+- Select one or more top-level, non-overlapping regional extracts, or select all.
+- Review the disk warning and explicitly confirm before starting. Opening Data or running preflight does not start a download.
+- Transfers support HTTP Range resume where the provider permits it, optional provider MD5 verification and local SHA-256 recording.
+- PyOsmium streams OSM objects using disk-backed sparse node-location storage and bounded feature batches into the persistent SQLite/RTree cache.
+- Regional feature ownership prevents overlapping extracts from deleting shared records; stale records are pruned only after a successful snapshot.
+- Progress, current extract, bytes, import counts, pause and failure state are exposed in the Data workspace.
+
+One successful live catalogue measurement found nine regional extracts totalling **91.0 GB of compressed PBF payload**. This is not the full disk requirement: temporary location-index and final SQLite/RTree growth remain unmeasured until a representative regional import is benchmarked. Recheck the catalogue immediately before acquisition. No PBF was downloaded in CI or bundled in the desktop package.
+
+**Scope limitation:** this bulk manager covers the approved OSM infrastructure layers only. It does not bulk-download every Context source. See Docs/Development/CONTEXT_1.2.2_OFFLINE_DATASET_READINESS.md for existing persistent caches, live feeds and remaining offline work.
 
 ## Empire workspace
-- Timeline defaults to **1991** and moves backwards to a configurable technical lower bound of 3000 BCE. The lower bound is not a claim that source coverage is complete.
-- The map uses OpenHistoricalMap administrative boundary vector tiles filtered by effective dates, with a modern terrain reference overlay.
-- Selecting a boundary retrieves its OpenHistoricalMap relation tags and, where linked, Wikidata metadata for historical name/aliases, capital, head of state, government, subordinate administrative entities, summary and references.
-- Coat-of-arms/logo imagery is reused only when a linked Wikidata claim supplies it and the feature licence is cleared for reuse.
-- The current map filters administrative-level-2 boundaries; it does not yet guarantee that every displayed unit is an empire rather than another historical polity/state.
-- Wikidata subordinate-entity claims may not be date-qualified and are not automatically described as vassals. Missing facts remain blank.
-- Historical coverage, boundary accuracy and feature-level licence exceptions require further live validation.
+
+- The workspace is named **Empire** and remains between Statistics and Events.
+- Timeline defaults to **1991** and supports the documented historical range.
+- OpenHistoricalMap administrative boundary tiles are filtered by recorded effective dates.
+- The map uses modern Mapzen Terrarium DEM hillshade as a clearly identified terrain reference.
+- Live Chromium validation retrieved real OHM boundary tiles and rendered four dated features before and after repeated timeline scrubbing.
+- Selected boundary metadata, historical summaries and heraldry remain source-, date- and licence-qualified.
+- A successful browser smoke test does not establish complete historical coverage or user acceptance.
 
 ## Aircraft retrieval
-Aircraft are not a persistent Map Controls layer and are not acquired automatically on startup, map movement or Save Now. The dedicated Aircraft map control issues one explicit 250-nautical-mile query around the map centre. General map results include military and unknown classifications only. Commercial/private aircraft discovery is available only through explicit Asset Finder registration/tail-number lookup and user-initiated tracking. Context's local daily request allowance is 400; it is not a provider-guaranteed quota.
+
+Aircraft are not a persistent Map Controls layer and are not acquired automatically on startup, map movement or Save Now. The dedicated Aircraft map control issues one explicit 250-nautical-mile query around the map centre. General map results include military and unknown classifications only. Commercial/private aircraft discovery remains explicit through Asset Finder registration/tail-number lookup and user-initiated tracking. Context's local daily request allowance is 400; it is not a provider-guaranteed quota.
 
 ## Desktop and portable distributions
-- Windows installer: supports clean installation and in-place upgrade while preserving the application identity and user data.
-- Portable browser ZIP: contains `START.bat`, a bundled console-enabled server executable and application resources; it must not require separately installed Python.
-- Portable `START.bat` keeps the server console visible and opens the browser after the local health endpoint responds.
+
+- Windows installer supports clean installation and in-place upgrade while preserving the application identity and user data.
+- The Windows portable browser ZIP contains START.bat, a bundled server executable and application resources; it does not require separately installed Python.
 - Installed desktop mode keeps the server console hidden and manages only its own server process.
-- These workflows are configured for validation; no 1.2 build or user acceptance is claimed until Actions and user testing complete.
+- PyOsmium and the bulk-acquisition module are included in the Windows packaging inputs.
+- No PBF datasets are bundled.
 
 ## Release control
-A successful build or automated test run is not user acceptance. Do not merge to `main`, publish a GitHub Release, deploy or designate 1.2 as final without explicit user approval.
+
+A successful build or automated test run is not user acceptance. Do not merge to main, publish a GitHub Release, deploy or designate 1.2.2 as final without explicit user approval.

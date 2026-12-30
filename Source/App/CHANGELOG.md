@@ -1,5 +1,18 @@
 # Context changelog
 
+## 1.2.2 — corrective development candidate (30 December 2026)
+- Corrected the workspace identity to **Empire** and retained its position between Statistics and Events.
+- Added controlled Geofabrik regional PBF acquisition for approved OSM infrastructure layers, with explicit confirmation, size/disk preflight, resumable transfer, optional provider MD5, local SHA-256, PyOsmium streaming import, SQLite/RTree storage and regional snapshot ownership.
+- Added acquisition progress, pause/resume and explicit failed/paused sync-state reporting.
+- Added live Empire timeline browser validation against real OHM tiles; four dated features rendered before and after repeated timeline scrubbing.
+- Updated version identity to 1.2.2 and Windows packaging to include the PyOsmium bulk parser.
+- Verified Windows upgrade from the retained 1.2.1 installer, portable launch/health/shutdown and clean install/uninstall.
+- No PBF dataset was downloaded or bundled. Full-world PBF payload measured approximately 91.0 GB in a successful Geofabrik catalogue check; index and database growth remain unmeasured.
+- The bulk manager covers OSM infrastructure only; other source caches and remaining offline work are documented in the offline readiness register.
+- User acceptance and release approval remain pending.
+
+# Context changelog
+
 ## 1.0 — approved icon catalogue (28 December 2026, candidate)
 - Replaced all map, cluster, legend and layer-control icons with the user's approved Nano Banana artwork (white background removed).
 - Added a dedicated crew-capsule spacecraft icon and spacecraft cluster group; removed the unused generic natural-event cell.

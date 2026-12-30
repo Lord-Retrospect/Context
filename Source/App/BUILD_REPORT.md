@@ -1,3 +1,44 @@
+# Context 1.2.2 — build and validation candidate
+
+**Status:** Built development/validation candidate. Not released. User acceptance remains pending.
+
+## Verified source and workflow evidence
+
+- Development branch: context-1.2.2-dev.
+- Corrective baseline: 93df38eb6211ab11311bce658d9c39acfdc09f7d (Context 1.2.1).
+- Linux validation: Actions run 52648811424, source commit 06ce0ff8c9f7a6d1c56d82bd697a113712a1b479; passed Python, JavaScript, Node, Chromium and Edge checks plus bounded live-provider checks.
+- Windows desktop: Actions run 52648893101, source commit 9a31fa0efe16f7ef671c030546bbf2a0d8e6b4b5; passed Windows installer, portable package, upgrade from the retained 1.2.1 installer, data/profile preservation, clean install and uninstall checks.
+- Windows artifact ID: 18199655383, Context-1.2.2-Windows-desktop-47.
+- Validation artifact ID: 18198888345, Context-1.2.2-validation-55.
+
+## Independently verified Windows artefacts
+
+- Context_1.2.2_x64-setup.exe — SHA-256 e97cbc1a925cc869615899cfa22a7aa13d59ef8a5f955f6fcb9aceaec26fffd0.
+- Context-1.2.2-Portable.zip — SHA-256 da45c551fb68edeffd1b6292ebabe46c4301a9bf330f7bad55fbd94c1b24eb87.
+- Context-1.2.2-Windows-x64.zip — SHA-256 225c4fddd62ce94909dc0e91c6f1c3aaaf409c69cfb307f77332da6385c14763.
+- The Actions artifact ZIP, nested Windows ZIP and portable ZIP passed integrity tests. The portable package reports version 1.2.2 and contains bulk_acquisition.py, requirements-bulk.txt, context-server.exe and START.bat.
+- No PBF data file is present in the portable package.
+
+## Automated and live validation
+
+- Python: 82 unit/regression tests passed, including PyOsmium streaming geometry and failed-import sync-state handling.
+- JavaScript syntax and Node regressions passed; regression scripts cover source/layer hierarchy, aircraft classification, composite clustering, Empire date filtering/licensing, desktop packaging and global-cache behaviour.
+- Chromium and Microsoft Edge browser acceptance passed. The live Empire browser smoke retrieved real OHM tiles and rendered four date-qualified features before and after timeline scrubbing, with no browser page errors.
+- Bounded live OSM/OurAirports, NASA EONET/TLS, OpenFreeMap glyph, OHM Overpass/terrain, Wikidata/Commons spaceport and ADS-B.lol checks passed.
+- Geofabrik live catalogue measured nine top-level regional extracts at 91,003,218,609 bytes in run 52648033695. A later repeat was partial due intermittent provider access; remeasure before any download.
+- No regional or full-world PBF was downloaded or imported in CI.
+
+## Outstanding limitations
+
+- The parser was exercised with a local OSM XML geometry fixture and its PyOsmium APIs were checked; an actual regional PBF download/import has not been run.
+- Temporary sparse location-index and final SQLite/RTree growth remain unmeasured.
+- The bulk manager covers OSM infrastructure only; it is not a universal offline downloader. See the offline readiness register.
+- User acceptance is pending. No protected merge, publication, deployment or final-release approval has been granted.
+
+The older Context 1.0 build notes are retained below for historical continuity.
+
+---
+
 # Context 1.0 — build summary
 
 **Status:** Internally built validation candidate. Automated source and regression checks passed; browser-rendered zoom comparison, live-provider verification and independent user acceptance remain outstanding.
