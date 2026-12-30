@@ -71,7 +71,7 @@ def read_state(data_dir: Path | None = None) -> dict[str, Any]:
         value = json.loads(_state_path(directory).read_text(encoding="utf-8"))
         return value if isinstance(value, dict) else {"status": "not_started"}
     except (OSError, ValueError):
-        return {"status": "not_started", "download_started": False}
+        return {"status": "not_started", "download_started": False, "download_active": False}
 
 
 def _request_json(url: str, timeout: int = 45) -> dict[str, Any]:
@@ -348,7 +348,7 @@ def _set_sync_state(data_dir: Path, dataset_id: str, **values: Any) -> None:
 def _run_worker(data_dir: Path, extracts: list[dict[str, Any]], total_bytes: int) -> None:
     started = time.time()
     state = {"status": "running", "started_at": _now(), "finished_at": None,
-             "download_started": True, "total_bytes": total_bytes, "downloaded_bytes": 0,
+             "download_started": True, "download_active": True, "total_bytes": total_bytes, "downloaded_bytes": 0,
              "current_extract": None, "extracts": [], "objects_scanned": 0,
              "features_written": 0, "error": None, "source": "Geofabrik / OpenStreetMap"}
     _write_state(data_dir, state)
@@ -402,6 +402,7 @@ def _run_worker(data_dir: Path, extracts: list[dict[str, Any]], total_bytes: int
         state.update({"status": "failed", "error": f"{type(exc).__name__}: {str(exc)[:500]}",
                       "finished_at": _now()})
     finally:
+        state["download_active"] = state.get("status") == "running"
         _write_state(data_dir, state)
 
 
@@ -449,5 +450,8 @@ def start_acquisition(region_ids: list[str], confirm: bool, data_dir: Path | Non
 
 
 def pause_acquisition() -> dict[str, Any]:
-    _cancel.set()
-    return {"status": "pause_requested", "download_started": True}
+    with _lock:
+        if not _worker or not _worker.is_alive():
+            return {"status": "idle", "download_started": False, "download_active": False}
+        _cancel.set()
+        return {"status": "pause_requested", "download_started": True, "download_active": True}
