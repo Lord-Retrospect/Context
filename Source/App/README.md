@@ -1,12 +1,12 @@
-# Context 1.2.3 — local OSINT application
+# Context 1.2.3.1 — local OSINT application
 
 **Status:** Development candidate. Automated validation and user acceptance are pending. Not a final release.  
-**Exact application version:** **1.2.3**  
+**Exact application version:** **1.2.3.1**  
 **Local browser origin:** http://127.0.0.1:8787  
 **Windows desktop identity:** com.context.osint (preserved for in-place upgrade compatibility).  
 **Application and shortcut name:** **Context**.
 
-## 1.2.3 development scope
+## 1.2.3.1 corrective development scope
 
 - Consolidates persistent source caches and browser IndexedDB records in the Offline Data Manager, with selective refresh for supported source snapshots.
 - Keeps large Geofabrik/OpenStreetMap regional acquisition explicit, shows a live progress bar, total/downloaded/remaining payload size and an ETA based on observed transfer speed.
@@ -19,7 +19,7 @@
 - Removes the specified duplicate window headings.
 - Corrects the portable launcher's full-version health check so it opens the default browser only after Context 1.2.3 is ready.
 
-These are implementation changes awaiting the new 1.2.3 validation workflows. A successful build does not by itself prove live provider availability or user acceptance.
+These are implementation changes awaiting the 1.2.3.1 validation workflows. A successful build does not by itself prove live provider availability or user acceptance.
 
 ## Primary workspaces
 
@@ -69,7 +69,7 @@ The Data workspace now includes a controlled Geofabrik regional OSM PBF acquisit
 
 One successful live catalogue measurement found nine regional extracts totalling **91.0 GB of compressed PBF payload**. This is not the full disk requirement: temporary location-index and final SQLite/RTree growth remain unmeasured until a representative regional import is benchmarked. Recheck the catalogue immediately before acquisition. No PBF was downloaded in CI or bundled in the desktop package.
 
-**Scope limitation:** this bulk manager covers the approved OSM infrastructure layers only. It does not bulk-download every Context source. See Docs/Development/CONTEXT_1.2.2_OFFLINE_DATASET_READINESS.md for existing persistent caches, live feeds and remaining offline work.
+**Scope limitation:** the bulk manager covers approved OSM infrastructure layers only; it does not bulk-download every Context source. Source-specific refresh actions and live-only feeds remain distinct. The selected regional PBF payload is capped at 9,000,000,000 bytes. The nine top-level catalogue extracts previously measured about 91.0 GB in aggregate, so they cannot all be selected within one operation. Temporary location-index and final SQLite/RTree growth remain unmeasured. See Docs/Development/CONTEXT_1.2.2_OFFLINE_DATASET_READINESS.md for existing persistent caches, live feeds and remaining offline work.
 
 ## Empire workspace
 

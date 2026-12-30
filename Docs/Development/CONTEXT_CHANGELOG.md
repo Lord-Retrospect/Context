@@ -172,6 +172,12 @@ Preserve all accepted existing functionality.
 - Browser acceptance test framing and terrain fixture fixed; coverage extended.
 
 
+## 1.2.3.1 — corrective development (30 December 2026)
+
+- Corrective scope approved: global Energy and Ports coverage, shared icon and cluster rendering, Offline Data Manager, Spaceports, Empire historical overlays/details, Map Controls chevron, MapLibre filter warnings and Nominatim reverse-geocoding.
+- Initial implementation adds item-level Sync Now status and direct Offline Data Manager navigation; version identity is aligned across application and desktop metadata.
+- Automated validation and the remaining corrective items are pending. This is not a release.
+
 ## 1.2.2 — corrective development candidate (30 December 2026)
 
 - Corrected the workspace name to **Empire** and retained its navigation position between Statistics and Events.

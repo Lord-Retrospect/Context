@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const read = (name) => fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+const html = read('index.html');
+const app = read('app.js');
+const css = read('styles.css');
+const server = read('server.py');
+const version = read('VERSION.txt').trim();
+const launcher = read('START.bat');
+const tauri = JSON.parse(read('desktop/src-tauri/tauri.conf.json'));
+const cargo = read('desktop/src-tauri/Cargo.toml');
+const desktop = read('desktop/src-tauri/src/main.rs');
+
+assert.equal(version, '1.2.3.1');
+assert.match(html, /CONTEXT 1\.2\.3\.1(?!\.\d)/);
+assert.doesNotMatch(html, /CONTEXT 1\.2\.3\.1\.1|CONTEXT 1\.2\.2/);
+assert.match(html, /id="open-offline-data-manager"/);
+assert.match(html, /id="open-bulk-acquisition"/);
+assert.match(html, /id="sync-now-stage-list"/);
+assert.match(html, /class="nav-text">Offline Data<\/span>/);
+assert.match(html, /id="global-data-acquisition-start"/);
+assert.match(html, /id="global-data-acquisition-confirm"/);
+assert.match(app, /CORE_SYNC_STAGE_LABELS/);
+assert.match(app, /setCoreSyncStage/);
+assert.match(app, /Completed /);
+assert.match(app, /setCoreSyncStage\(current,'complete'/);
+assert.match(app, /setCoreSyncStage\(current,'skipped'/);
+assert.match(app, /open-offline-data-manager/);
+assert.match(app, /open-bulk-acquisition/);
+assert.match(css, /sync-now-stage-item\.is-complete/);
+assert.match(css, /sync-now-stage-item\.is-pending/);
+assert.match(server, /ContextLocal\/1\.2\.3\.1/);
+assert.match(server, /"version": "1\.2\.3\.1"/);
+assert.match(launcher, /\$h\.version -eq '1\.2\.3\.1'/);
+assert.equal(tauri.version, '1.2.3.1');
+assert.match(cargo, /version = "1\.2\.3\.1"/);
+assert.match(desktop, /version\.trim\(\) != "1\.2\.3\.1"/);
+
+console.log('Context 1.2.3.1 identity, Sync Now checklist and Offline Data Manager entrypoint checks passed.');

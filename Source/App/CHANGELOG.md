@@ -1,5 +1,12 @@
 # Context changelog
 
+## 1.2.3.1 — corrective development candidate (30 December 2026)
+
+- Corrected application version identity across the browser UI, local server, launcher, Tauri metadata and desktop health checks.
+- Added a per-item Sync Now checklist with pending, in-progress, completed, skipped and failed states; successful items display their completion time.
+- Added a direct Offline Data Manager entry point from the Local Data Cache panel and renamed the navigation destination for discoverability.
+- Remaining approved corrections are tracked in `Docs/Development/CONTEXT_1.2.3.1_CORRECTION_REGISTER.md`; this candidate is not yet validated or released.
+
 ## 1.2.3 — corrective development candidate (30 December 2026)
 - Added a unified Offline Data Manager inventory for server-side source caches, browser IndexedDB infrastructure/map tiles, cache sizes, freshness and source status; added selective refresh for supported EIA, UCDP, EONET and CelesTrak snapshots.
 - Added a visible bulk-acquisition progress bar and total/downloaded/remaining PBF size with a throughput-based remaining-time estimate.

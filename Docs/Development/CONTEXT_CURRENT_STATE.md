@@ -1,4 +1,21 @@
-# Current state — Context 1.2.2 development
+# Current state — Context 1.2.3.1 corrective development
+
+**Application:** Context 1.2.3.1 corrective candidate; not released.  
+**Branch:** `context-1.2.3.1-dev`.  
+**Source baseline:** Context 1.2.3 development baseline `b40656e58c28b542e629f95a24bf50425de86871`.  
+**User approval:** All 13 corrections in the 1.2.3.1 diagnostic report are approved; version-label and Sync Now additions are also approved.  
+**Current implementation:** Sync Now has an item-level status checklist; Local Data Cache links directly to Offline Data Manager; the Data navigation label is now Offline Data. Version identity is being aligned across the app, local server, launcher and Tauri desktop wrapper.  
+**Validation:** The 1.2.3.1 Actions workflows must complete successfully before these changes are treated as validated.  
+**Offline acquisition:** The selected regional PBF payload ceiling is 9,000,000,000 bytes. The nine top-level Geofabrik catalogue extracts were previously measured at about 91.0 GB combined; this is not the permitted selected-download size. Temporary index and final SQLite/RTree growth remain unmeasured. No full PBF acquisition has been run in CI.  
+**Staged patch status:** The four `.b85` files under `.github/patches` decode only to an incomplete XZ stream ending inside an `app.js` unified diff. The stream was not applied. Corrective work is being made against the checked-in source directly.  
+**User acceptance:** Pending.  
+**Release approval:** Not granted.
+
+---
+
+## Historical 1.2.2 validation record
+
+## Context 1.2.2 historical development record
 
 **Application:** Context 1.2.2 development/validation candidate; not released.  
 **Branch:** context-1.2.2-dev.  

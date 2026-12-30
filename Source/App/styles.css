@@ -718,3 +718,5 @@
 .sync-now-stage-item.is-failed .sync-now-stage-status{color:#e58c8c}
 .sync-now-stage-item.is-skipped{opacity:.72}
 @media(max-width:760px){.sync-now-stage-list{grid-template-columns:1fr}.sync-now-stage-item{grid-template-columns:76px minmax(0,1fr)}}
+
+.sync-now-stage-item.is-pending{opacity:.78}.sync-now-stage-item.is-pending .sync-now-stage-status{color:#8f9a86}
