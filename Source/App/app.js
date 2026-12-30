@@ -2967,7 +2967,15 @@ async function startGlobalBulkAcquisition(){
   if(status)status.textContent='Acquisition started for '+regionIds.length+' regional extracts. '+globalDataBytesLabel(result.download_bytes)+' measured PBF payload. Temporary location-index and final database growth remain unmeasured.';
   $('global-data-acquisition-confirm').checked=false;
   renderGlobalAcquisitionState(await getJSON('/api/global-data/acquisition'));
- }catch(error){if(status)status.textContent='Acquisition not started: '+String(error?.message||error)+'. Review free space and catalogue measurements.';}
+ }catch(error){
+  const changed=error?.details?.measured_extracts;
+  if(Array.isArray(changed)&&changed.length){
+   const measured=new Map(changed.map(item=>[item.id,item]));
+   globalExtractCatalog.extracts=(globalExtractCatalog.extracts||[]).map(item=>measured.has(item.id)?{...item,...measured.get(item.id)}:item);
+   renderGlobalExtractCatalog(regionIds);if($('global-data-acquisition-confirm'))$('global-data-acquisition-confirm').checked=false;
+   if(status)status.textContent='Acquisition paused before download because the measured PBF size changed. Updated measurements are displayed; review them and explicitly confirm again.';
+  }else if(status)status.textContent='Acquisition not started: '+String(error?.message||error)+'. Review free space and catalogue measurements.';
+ }
  finally{button.textContent='DOWNLOAD SELECTED DATASETS';updateGlobalAcquisitionSelection();}
 }
 async function initGlobalBulkAcquisition(){
