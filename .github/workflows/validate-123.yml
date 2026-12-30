@@ -12,6 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -47,6 +48,20 @@ jobs:
           mkdir -p Source/App/assets
           python Source/App/tools/build_empire_register.py Source/App/assets/empire-register.json
           test -s Source/App/assets/empire-register.json
+
+      - name: Restore last verified Empire register if the live provider is unavailable
+        id: empire_register_fallback
+        if: steps.empire_register_build.outcome != 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: empire-register
+          repository: ${{ github.repository }}
+          run-id: 52687102611
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: Source/App/assets
+      - name: Verify Empire register asset
+        run: |
+          python -c "import json,pathlib; p=pathlib.Path('Source/App/assets/empire-register.json'); d=json.loads(p.read_text(encoding='utf-8')); assert len(d.get('records',[])) > 0; print('Empire register records:',len(d['records']))"
 
 
       - name: Install Chromium and system dependencies
@@ -271,7 +286,7 @@ jobs:
             echo "- Workflow step outcomes: OSM=${{ steps.live_provider.outcome }}, sample=${{ steps.global_sample.outcome }}, OHM=${{ steps.empire_live.outcome }}, spaceport=${{ steps.spaceport_live.outcome }}, ADS-B.lol=${{ steps.adsb_live.outcome }}."
             echo "- Regional OSM bulk acquisition: included; no regional PBF was downloaded in CI or bundled in the candidate."
             echo "- Temporary PBF location-index and final SQLite growth remain unmeasured until a representative regional import is benchmarked."
-            echo "- Sourced Empire relation register build: ${{ steps.empire_register_build.outcome }}."
+            echo "- Sourced Empire relation register build: ${{ steps.empire_register_build.outcome }}; fallback snapshot: ${{ steps.empire_register_fallback.outcome }}."
             echo "- User acceptance: pending."
             echo "- Release approval: not granted; this is a development validation candidate."
             echo
