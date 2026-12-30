@@ -2883,8 +2883,9 @@ async function refreshOfflineManagerInventory(){
   const byteSize=row=>Number(row.value?.cache_bytes)||Number(row.value?.byteLength)||new TextEncoder().encode(JSON.stringify(row.value||{})).length;
   const infraRows=browserRows.filter(row=>String(row.key||'').startsWith('infra:'));
   const tileRows=browserRows.filter(row=>String(row.key||'').startsWith('tile:'));
-  inventory.datasets.push({key:'browser-infrastructure',label:'Browser persistent infrastructure cache',provider:'Context IndexedDB',status:infraRows.length?'cached':'not_cached',bytes:infraRows.reduce((sum,row)=>sum+byteSize(row),0),cached_files:infraRows.length,record_count:infraRows.reduce((sum,row)=>sum+(row.value?.geojson?.features?.length||0),0)});
-  inventory.datasets.push({key:'browser-map-tiles',label:'Browser basemap, vector, terrain and overlay tiles',provider:'Context IndexedDB',status:tileRows.length?'cached':'not_cached',bytes:tileRows.reduce((sum,row)=>sum+byteSize(row),0),cached_files:tileRows.length});
+  const infraLatest=Math.max(0,...infraRows.map(row=>Number(row.savedAt)||0)),tileLatest=Math.max(0,...tileRows.map(row=>Number(row.savedAt)||0));
+  inventory.datasets.push({key:'browser-infrastructure',label:'Browser persistent infrastructure cache',provider:'Context IndexedDB',status:infraRows.length?'cached':'not_cached',bytes:infraRows.reduce((sum,row)=>sum+byteSize(row),0),cached_files:infraRows.length,record_count:infraRows.reduce((sum,row)=>sum+(row.value?.geojson?.features?.length||0),0),modified_at:infraLatest?new Date(infraLatest).toISOString():null,age_seconds:infraLatest?Math.max(0,(Date.now()-infraLatest)/1000):null});
+  inventory.datasets.push({key:'browser-map-tiles',label:'Browser basemap, vector, terrain and overlay tiles',provider:'Context IndexedDB',status:tileRows.length?'cached':'not_cached',bytes:tileRows.reduce((sum,row)=>sum+byteSize(row),0),cached_files:tileRows.length,modified_at:tileLatest?new Date(tileLatest).toISOString():null,age_seconds:tileLatest?Math.max(0,(Date.now()-tileLatest)/1000):null});
   renderOfflineManager(inventory);
  }catch(error){if(status)status.textContent='Offline inventory unavailable: '+String(error?.message||error);}
 }
