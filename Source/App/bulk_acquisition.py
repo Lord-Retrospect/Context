@@ -272,6 +272,12 @@ def import_pbf(path: Path, data_dir: Path, dataset_id: str,
 def _download_resumable(url: str, destination: Path, expected_size: int | None,
                         progress: Callable[[int], None]) -> tuple[int, str]:
     destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.is_file() and (expected_size is None or destination.stat().st_size == expected_size):
+        digest = hashlib.sha256()
+        with destination.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(CHUNK_BYTES), b""):
+                digest.update(chunk)
+        return destination.stat().st_size, digest.hexdigest()
     partial = destination.with_suffix(destination.suffix + ".part")
     offset = partial.stat().st_size if partial.exists() else 0
     if expected_size is not None and offset > expected_size:
