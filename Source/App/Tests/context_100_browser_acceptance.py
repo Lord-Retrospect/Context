@@ -375,7 +375,7 @@ try:
               const m=window.__contextMap, prefix='infra-'+key;
               const layers=(m.getStyle().layers||[]).filter(layer=>layer.id.startsWith(prefix));
               return layers.length>0 && layers.some(layer=>m.getLayoutProperty(layer.id,'visibility')==='visible');
-            }""", layer_key, timeout=8000)
+            }""", arg=layer_key, timeout=8000)
             page.evaluate("""(key) => {
               const input=document.querySelector('#map-layer-groups input[data-layer-key="'+key+'"]');
               input.checked=false;input.dispatchEvent(new Event('change',{bubbles:true}));
@@ -384,7 +384,7 @@ try:
               const m=window.__contextMap, prefix='infra-'+key;
               const layers=(m.getStyle().layers||[]).filter(layer=>layer.id.startsWith(prefix));
               return layers.length>0 && layers.every(layer=>m.getLayoutProperty(layer.id,'visibility')==='none');
-            }""", layer_key, timeout=8000)
+            }""", arg=layer_key, timeout=8000)
             page.evaluate("""(key) => {
               const input=document.querySelector('#map-layer-groups input[data-layer-key="'+key+'"]');
               input.checked=true;input.dispatchEvent(new Event('change',{bubbles:true}));
@@ -393,7 +393,7 @@ try:
               const m=window.__contextMap, prefix='infra-'+key;
               const layers=(m.getStyle().layers||[]).filter(layer=>layer.id.startsWith(prefix));
               return layers.length>0 && layers.some(layer=>m.getLayoutProperty(layer.id,'visibility')==='visible');
-            }""", layer_key, timeout=8000)
+            }""", arg=layer_key, timeout=8000)
         page.evaluate("window.__contextMap.jumpTo({center:[25,5],zoom:9})")
         cursor_point = page.evaluate("""() => {const m=window.__contextMap,p=m.project([25,5]),r=m.getCanvas().getBoundingClientRect();return{x:r.left+p.x,y:r.top+p.y};}""")
         page.mouse.move(cursor_point["x"],cursor_point["y"])
