@@ -385,7 +385,7 @@ def _run_worker(data_dir: Path, extracts: list[dict[str, Any]], total_bytes: int
             extract_id = extract["id"]
             destination = data_dir / STAGING_DIR / f"{extract_id.replace('/', '_')}.osm.pbf"
             state["current_extract"] = extract["name"]
-            partial_path = (data_dir / STAGING_DIR / f"{extract_id.replace('/', '_')}.osm.pbf").with_suffix(".osm.pbf.part")
+            partial_path = destination.with_suffix(destination.suffix + ".part")
             initial_bytes = partial_path.stat().st_size if partial_path.exists() else 0
             state.update({"phase": "downloading", "phase_started_at": _now(),
                           "current_extract_size_bytes": extract["size_bytes"],
