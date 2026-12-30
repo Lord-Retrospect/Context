@@ -2763,12 +2763,13 @@ function updateGlobalAcquisitionSelection(){
  const selected=globalAcquisitionSelectedIds(),rows=(globalExtractCatalog?.extracts||[]).filter(x=>selected.includes(x.id));
  const sizeKnown=rows.length>0&&rows.every(x=>Number.isFinite(Number(x.size_bytes)));
  const total=sizeKnown?rows.reduce((n,x)=>n+Number(x.size_bytes),0):null;
+ const maxBytes=9*1024*1024*1024,withinPlanningLimit=sizeKnown&&total<=maxBytes;
  const free=globalExtractCatalog?.available_disk_bytes;
  const host=$('global-data-acquisition-selection');
- if(host)host.textContent=rows.length+' extracts selected · '+(sizeKnown?globalDataBytesLabel(total):'download size incomplete')+' payload · available disk '+globalDataBytesLabel(free);
+ if(host)host.textContent=rows.length+' extracts selected · '+(sizeKnown?globalDataBytesLabel(total):'download size incomplete')+' payload · available disk '+globalDataBytesLabel(free)+' · 9 GB planning limit '+(withinPlanningLimit?'within limit':'exceeded');
  const confirm=$('global-data-acquisition-confirm')?.checked===true;
  const start=$('global-data-acquisition-start');
- if(start)start.disabled=!confirm||!sizeKnown||!rows.length;
+ if(start)start.disabled=!confirm||!sizeKnown||!rows.length||!withinPlanningLimit;
 }
 async function loadGlobalExtractCatalog(){
  const host=$('global-data-acquisition-catalog'),status=$('global-data-acquisition-status'),button=$('global-data-catalog-refresh');
@@ -2811,7 +2812,8 @@ function renderGlobalAcquisitionState(state){
  const status=$('global-data-acquisition-status');if(!status)return;
  if(!state||state.status==='not_started'){status.textContent='No bulk acquisition has started.';return;}
  const pct=Number.isFinite(Number(state.progress_percent))?Number(state.progress_percent).toFixed(1)+'%':'progress unavailable';
- status.textContent='Status: '+String(state.status||'unknown')+' · Phase: '+String(state.phase||'unknown')+' · '+pct+' · '+globalDataBytesLabel(state.downloaded_bytes||0)+' / '+globalDataBytesLabel(state.total_bytes||0)+' downloaded · '+globalAcquisitionEtaLabel(state)+' · '+fmt(state.objects_scanned||0)+' OSM objects scanned · '+fmt(state.features_written||0)+' features written'+(state.current_extract?' · Current: '+state.current_extract:'')+(state.error?' · '+state.error:'');
+ const totalBytes=Math.max(0,Number(state.total_bytes)||0),downloadedBytes=Math.max(0,Number(state.downloaded_bytes)||0),remainingBytes=Math.max(0,totalBytes-downloadedBytes);
+ status.textContent='Status: '+String(state.status||'unknown')+' · Phase: '+String(state.phase||'unknown')+' · '+pct+' · Download size '+globalDataBytesLabel(totalBytes)+' · Downloaded '+globalDataBytesLabel(downloadedBytes)+' · Remaining '+globalDataBytesLabel(remainingBytes)+' · '+globalAcquisitionEtaLabel(state)+' · '+fmt(state.objects_scanned||0)+' OSM objects scanned · '+fmt(state.features_written||0)+' features written'+(state.current_extract?' · Current: '+state.current_extract:'')+(state.error?' · '+state.error:'');
  const pause=$('global-data-acquisition-pause');if(pause)pause.disabled=state.status!=='running';
  if(state.status==='running'&&globalAcquisitionPollTimer===null)globalAcquisitionPollTimer=setTimeout(pollGlobalAcquisition,1800);
  if(state.status!=='running'&&globalAcquisitionPollTimer!==null){clearTimeout(globalAcquisitionPollTimer);globalAcquisitionPollTimer=null;}
@@ -2824,7 +2826,10 @@ async function pollGlobalAcquisition(){
 async function startGlobalBulkAcquisition(){
  const status=$('global-data-acquisition-status'),button=$('global-data-acquisition-start');
  const regionIds=globalAcquisitionSelectedIds();
+ const selected=(globalExtractCatalog?.extracts||[]).filter(item=>regionIds.includes(item.id));
+ const selectedBytes=selected.reduce((sum,item)=>sum+(Number(item.size_bytes)||0),0);
  if(!regionIds.length||!$('global-data-acquisition-confirm')?.checked)return;
+ if(selected.length!==regionIds.length||selected.some(item=>!Number.isFinite(Number(item.size_bytes)))||selectedBytes>9*1024*1024*1024){if(status)status.textContent='Acquisition blocked: select known-size regional extracts totalling no more than 9 GB.';return;}
  button.disabled=true;button.textContent='STARTING…';
  try{
   const result=await postJSON('/api/global-data/start',{region_ids:regionIds,confirm:true});
