@@ -18,6 +18,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -28,6 +29,9 @@ INDEX_URL = "https://download.geofabrik.de/index-v1-nogeom.json"
 USER_AGENT = "Context/1.2.3 (local open-data bulk acquisition; OSM attribution retained)"
 CHUNK_BYTES = 1024 * 1024
 MAX_RESPONSE_BYTES = 8_000_000
+CATALOGUE_MAX_WORKERS = 4
+CATALOGUE_RETRY_ATTEMPTS = 3
+CATALOGUE_RETRY_BASE_SECONDS = 0.5
 STATE_NAME = "bulk-acquisition-state.json"
 STAGING_DIR = "bulk/osm"
 LAYER_BY_TAG = {
@@ -76,35 +80,51 @@ def read_state(data_dir: Path | None = None) -> dict[str, Any]:
 
 def _request_json(url: str, timeout: int = 45) -> dict[str, Any]:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        raw = response.read(MAX_RESPONSE_BYTES + 1)
-    if len(raw) > MAX_RESPONSE_BYTES:
-        raise ValueError("Geofabrik index exceeded the safe response-size limit")
-    payload = json.loads(raw.decode("utf-8-sig"))
-    if not isinstance(payload, dict):
-        raise ValueError("Geofabrik returned an invalid index")
-    return payload
+    last_error = None
+    for attempt in range(CATALOGUE_RETRY_ATTEMPTS):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                raw = response.read(MAX_RESPONSE_BYTES + 1)
+            if len(raw) > MAX_RESPONSE_BYTES:
+                raise ValueError("Geofabrik index exceeded the safe response-size limit")
+            payload = json.loads(raw.decode("utf-8-sig"))
+            if not isinstance(payload, dict):
+                raise ValueError("Geofabrik returned an invalid index")
+            return payload
+        except (OSError, urllib.error.URLError, TimeoutError, ValueError) as exc:
+            last_error = exc
+            if attempt + 1 < CATALOGUE_RETRY_ATTEMPTS:
+                time.sleep(CATALOGUE_RETRY_BASE_SECONDS * (2 ** attempt))
+    if last_error:
+        raise last_error
+    raise RuntimeError("Geofabrik index request failed without an error detail")
 
 
 def _head_size(url: str, timeout: int = 30) -> int | None:
     request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            value = response.headers.get("Content-Length")
-            return int(value) if value and value.isdigit() else None
-    except (OSError, urllib.error.URLError, TimeoutError, ValueError):
-        return None
+    for attempt in range(CATALOGUE_RETRY_ATTEMPTS):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                value = response.headers.get("Content-Length")
+                return int(value) if value and value.isdigit() else None
+        except (OSError, urllib.error.URLError, TimeoutError, ValueError):
+            if attempt + 1 < CATALOGUE_RETRY_ATTEMPTS:
+                time.sleep(CATALOGUE_RETRY_BASE_SECONDS * (2 ** attempt))
+    return None
 
 
 def _remote_md5(url: str, timeout: int = 20) -> str | None:
     request = urllib.request.Request(url + ".md5", headers={"User-Agent": USER_AGENT})
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            text = response.read(4096).decode("ascii", "replace")
-        match = re.search(r"\b([a-fA-F0-9]{32})\b", text)
-        return match.group(1).lower() if match else None
-    except (OSError, urllib.error.URLError, TimeoutError):
-        return None
+    for attempt in range(CATALOGUE_RETRY_ATTEMPTS):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                text = response.read(4096).decode("ascii", "replace")
+            match = re.search(r"\b([a-fA-F0-9]{32})\b", text)
+            return match.group(1).lower() if match else None
+        except (OSError, urllib.error.URLError, TimeoutError):
+            if attempt + 1 < CATALOGUE_RETRY_ATTEMPTS:
+                time.sleep(CATALOGUE_RETRY_BASE_SECONDS * (2 ** attempt))
+    return None
 
 
 def list_extracts(index_fetcher: Callable[[str], dict[str, Any]] = _request_json,
@@ -113,7 +133,7 @@ def list_extracts(index_fetcher: Callable[[str], dict[str, Any]] = _request_json
     """Return top-level, non-overlapping Geofabrik extracts and measured PBF sizes."""
     payload = index_fetcher(INDEX_URL)
     features = payload.get("features") or []
-    extracts = []
+    candidates = []
     for feature in features:
         props = feature.get("properties") or {}
         parent = props.get("parent")
@@ -122,17 +142,25 @@ def list_extracts(index_fetcher: Callable[[str], dict[str, Any]] = _request_json
         extract_id = str(props.get("id") or feature.get("id") or "")
         if parent not in (None, "") or not extract_id or not isinstance(url, str) or not url.startswith("https://download.geofabrik.de/"):
             continue
+        candidates.append((extract_id, str(props.get("name") or extract_id), url))
+
+    def measure(candidate: tuple[str, str, str]) -> dict[str, Any]:
+        extract_id, name, url = candidate
         size = size_fetcher(url)
-        extracts.append({
-            "id": extract_id,
-            "name": str(props.get("name") or extract_id),
-            "url": url,
-            "size_bytes": size,
-            "size_status": "measured" if size is not None else "unknown",
+        return {
+            "id": extract_id, "name": name, "url": url,
+            "size_bytes": size, "size_status": "measured" if size is not None else "unknown",
             "source_version": md5_fetcher(url),
             "source": "Geofabrik / OpenStreetMap",
             "license": "ODbL 1.0; attribution required",
-        })
+        }
+
+    extracts = []
+    if candidates:
+        with ThreadPoolExecutor(max_workers=min(CATALOGUE_MAX_WORKERS, len(candidates))) as executor:
+            futures = [executor.submit(measure, candidate) for candidate in candidates]
+            for future in as_completed(futures):
+                extracts.append(future.result())
     extracts.sort(key=lambda row: row["id"])
     return {
         "status": "measured" if extracts and all(x["size_bytes"] is not None for x in extracts) else "partial",
