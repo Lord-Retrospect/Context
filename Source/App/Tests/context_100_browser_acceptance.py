@@ -235,6 +235,10 @@ try:
                       "context-event-cluster-conflict-circles","context-event-cluster-conflict-icon","context-event-cluster-conflict-count"]:
             assert page.evaluate(f"!!window.__contextMap.getLayer('{layer}')"), layer
 
+        # The bulk-catalogue interaction above switches to the Data page.
+        # Restore the Situation Map before capturing map-stage viewport evidence.
+        page.locator('[data-view="overview"]').click()
+        page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded() && document.querySelector('#map-stage')?.clientHeight > 0", timeout=15000)
         screenshots = Path(os.environ.get("CONTEXT_SCREENSHOT_DIR", "artifacts/screenshots"))
         screenshots.mkdir(parents=True, exist_ok=True)
         for zoom in [2, 6, 10, 14]:
