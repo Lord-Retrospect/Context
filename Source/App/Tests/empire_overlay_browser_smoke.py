@@ -75,41 +75,33 @@ def main() -> None:
                             try { return map.isSourceLoaded('empire-boundaries') && map.queryRenderedFeatures({layers:['empire-boundary-fill']}).length > 0; }
                             catch (_) { return false; }
                         }""", timeout=45000)
-                        first = page.evaluate("""() => {
-                            const features = window.__contextEmpireMap.queryRenderedFeatures({layers:['empire-boundary-fill']});
-                            const ids = new Set(features.map(feature => feature.properties?.osm_id ?? feature.id ?? JSON.stringify(feature.geometry)));
-                            return {
-                                count: ids.size,
-                                raw_rendered_feature_count: features.length,
-                                status: document.querySelector('#empire-map-status')?.textContent || '',
-                                year: document.querySelector('#empire-year')?.value
-                            };
-                        }""")
-                        for year in ["1991", "1066", "1500", "1980"]:
+                        year_counts = {}
+                        for year in ["1066", "1500", "1980", "1991"]:
                             page.locator("#empire-year").evaluate("(el, value) => { el.value=value; el.dispatchEvent(new Event('input',{bubbles:true})); }", year)
-                            page.wait_for_timeout(180)
-                        page.wait_for_function("""() => {
-                            const map = window.__contextEmpireMap;
-                            if (!map || !map.isSourceLoaded('empire-boundaries') || document.querySelector('#empire-year')?.value !== '1980') return false;
-                            try { return map.queryRenderedFeatures({layers:['empire-boundary-fill']}).length > 0; }
-                            catch (_) { return false; }
-                        }""", timeout=25000)
-                        final = page.evaluate("""() => {
-                            const features = window.__contextEmpireMap.queryRenderedFeatures({layers:['empire-boundary-fill']});
-                            const ids = new Set(features.map(feature => feature.properties?.osm_id ?? feature.id ?? JSON.stringify(feature.geometry)));
-                            return {
-                                count: ids.size,
-                                raw_rendered_feature_count: features.length,
-                                status: document.querySelector('#empire-map-status')?.textContent || '',
-                                year: document.querySelector('#empire-year')?.value
-                            };
-                        }""")
+                            page.wait_for_timeout(350)
+                            year_result = page.evaluate("""() => {
+                                const map=window.__contextEmpireMap;
+                                const features=map.queryRenderedFeatures({layers:['empire-boundary-fill']});
+                                const ids=new Set(features.map(feature=>feature.properties?.osm_id??feature.id??JSON.stringify(feature.geometry)));
+                                return {count:ids.size,raw_rendered_feature_count:features.length,year:document.querySelector('#empire-year')?.value,
+                                  status:document.querySelector('#empire-map-status')?.textContent||'',filter:map.getFilter('empire-boundary-fill')};
+                            }""")
+                            year_counts[year] = year_result
+                        first = year_counts["1980"]
+                        final = year_counts["1991"]
+                        if first["count"] <= 0:
+                            raise AssertionError(f"No date-qualified Empire boundaries rendered for 1980: {first}")
+                        if final["count"] <= 0:
+                            raise AssertionError(f"No date-qualified Empire boundaries rendered for 1991: {final}")
+                        if not any(year_counts[year]["count"] > 0 for year in ["1066", "1500"]):
+                            raise AssertionError(f"No overlays rendered for either tested earlier historical period: {year_counts}")
                         if not tile_requests:
                             raise AssertionError("Empire map did not request a live OHM boundary vector tile.")
                         if page_errors:
                             raise AssertionError(f"Browser page errors: {page_errors[:5]}")
-                        result.update({"status": "passed", "initial_render": first, "after_timeline_scrub": final,
+                        result.update({"status": "passed", "year_counts": year_counts, "initial_render": first, "after_timeline_scrub": final,
                                        "tile_request_count": len(tile_requests), "page_errors": page_errors,
+                                       "empire_register_loaded": "Empire register loaded" in first["status"] or "Empire register loaded" in final["status"],
                                        "bulk_download_started": False})
                         screenshot_dir = Path(os.environ.get("CONTEXT_SCREENSHOT_DIR", str(APP / "Validation")))
                         screenshot_dir.mkdir(parents=True, exist_ok=True)
