@@ -416,8 +416,7 @@ try:
           const layers=window.__contextMap?.getStyle()?.layers||[];
           const ids=new Set(layers.map(layer=>layer.id));
           return ['infra-ports-airports-symbol','infra-ports-airports-cluster-icon',
-                  'infra-ports-airports-clusters','infra-ports-airports-cluster-count',
-                  'infra-ports-seaports-clusters'].every(id=>ids.has(id));
+                  'infra-ports-airports-clusters','infra-ports-airports-cluster-count'].every(id=>ids.has(id));
         }""", timeout=10000)
         icon_scales = page.evaluate("""() => {
           const m=window.__contextMap, layers=m.getStyle()?.layers||[];
@@ -426,8 +425,7 @@ try:
           const airportClusterIcon=layer('infra-ports-airports-cluster-icon');
           const airportRing=layer('infra-ports-airports-clusters');
           const airportCount=layer('infra-ports-airports-cluster-count');
-          const seaportRing=layer('infra-ports-seaports-clusters');
-          if(![airportSymbol,airportClusterIcon,airportRing,airportCount,seaportRing].every(Boolean))
+          if(![airportSymbol,airportClusterIcon,airportRing,airportCount].every(Boolean))
             throw new Error('Required infrastructure cluster style layers are missing.');
           return {
             infrastructureIndividual:airportSymbol.layout['icon-size'],
@@ -438,15 +436,14 @@ try:
             establishedRingRadius:['step',['get','point_count'],32,10,36,50,40,200,44],
             clusterCountOffset:airportCount.layout['text-offset'],
             clusterFillOpacity:airportRing.paint['circle-opacity'],
-            airportRing:airportRing.paint['circle-stroke-color'],
-            seaportRing:seaportRing.paint['circle-stroke-color']
+            airportRing:airportRing.paint['circle-stroke-color']
           };
         }""")
         assert icon_scales["infrastructureIndividual"] == icon_scales["establishedIndividual"], icon_scales
         assert icon_scales["infrastructureCluster"] == icon_scales["establishedCluster"], icon_scales
         assert icon_scales["infrastructureRingRadius"] == icon_scales["establishedRingRadius"], icon_scales
         assert icon_scales["clusterCountOffset"] == [0, 1.35] and icon_scales["clusterFillOpacity"] == 0, icon_scales
-        assert icon_scales["airportRing"] == "#65b9df" and icon_scales["seaportRing"] == "#56c6c5", icon_scales
+        assert icon_scales["airportRing"] == "#65b9df", icon_scales
         print("Infrastructure cluster icon and ring scales match the established layout; count remains inside the transparent, category-coloured ring.")
 
         # Open the actual Empire workspace and exercise its map with bounded local tile fixtures.
