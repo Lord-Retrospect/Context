@@ -25,7 +25,7 @@ from typing import Any, Callable
 import global_data
 
 INDEX_URL = "https://download.geofabrik.de/index-v1-nogeom.json"
-USER_AGENT = "Context/1.2.2 (local open-data bulk acquisition; OSM attribution retained)"
+USER_AGENT = "Context/1.2.3 (local open-data bulk acquisition; OSM attribution retained)"
 CHUNK_BYTES = 1024 * 1024
 MAX_RESPONSE_BYTES = 8_000_000
 STATE_NAME = "bulk-acquisition-state.json"
