@@ -298,6 +298,32 @@ jobs:
             echo "The live provider smoke test is an availability snapshot, not a guarantee of ongoing service or complete geographic coverage."
           } > dist/CONTEXT_1.2.3.1_VALIDATION_REPORT.md
 
+      - name: Commit tested 1.2.3.1 source changes
+        if: success() && steps.apply_1231_patch.outputs.changed_paths != ''
+        shell: bash
+        env:
+          PATCH_PATHS: ${{ steps.apply_1231_patch.outputs.changed_paths }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- $PATCH_PATHS
+          if ! git diff --cached --quiet; then
+            git commit -m "Apply tested Context 1.2.3.1 corrective source changes"
+            git push origin HEAD:context-1.2.3.1-dev
+          fi
+          SOURCE_COMMIT="$(git rev-parse HEAD)"
+          if [[ -f dist/CONTEXT_1.2.3.1_VALIDATION_REPORT.md ]]; then
+            python - "$SOURCE_COMMIT" <<'PY'
+          from pathlib import Path
+          import re, sys
+          p = Path("dist/CONTEXT_1.2.3.1_VALIDATION_REPORT.md")
+          s = p.read_text(encoding="utf-8")
+          s = re.sub(r"(?m)^- Source commit: .*?$", "- Source commit: " + sys.argv[1], s)
+          p.write_text(s, encoding="utf-8")
+          PY
+          fi
+
       - name: Summarise live provider checks
         if: always()
         shell: bash
