@@ -2942,8 +2942,9 @@ async function loadEmpireRegister(){
   const payload=await response.json(),ids=[...new Set((payload.records||[]).map(record=>Number(record.osm_id)).filter(id=>Number.isSafeInteger(id)&&id>0))];
   if(!ids.length)throw new Error('Empire register contains no usable boundary identifiers.');
   empireRegisterIds=ids;empireRegisterLoadStatus='loaded';
+  window.__contextEmpireRegister={status:'loaded',count:ids.length,generated_at:payload.generated_at||null};
   return{status:'loaded',count:ids.length,generated_at:payload.generated_at||null};
- }catch(error){empireRegisterIds=[];empireRegisterLoadStatus='unavailable';console.warn('Historical Empire register unavailable; using the bounded OHM tile classification fallback:',error);return{status:'fallback',error:String(error?.message||error)};}
+ }catch(error){empireRegisterIds=[];empireRegisterLoadStatus='unavailable';window.__contextEmpireRegister={status:'fallback',count:0,error:String(error?.message||error)};console.warn('Historical Empire register unavailable; using the bounded OHM tile classification fallback:',error);return{status:'fallback',error:String(error?.message||error)};}
 }
 function empireYearLabel(year){const value=Number(year);return value<0?Math.abs(value)+' BCE':value===0?'Year 0':value+' CE';}
 const EMPIRE_BOUNDARY_TYPES=['empire','caliphate','principate','sultanate','khanate','colony','protectorate','dominion','possession','overseas_territory','viceroyalty','eyalet','governorate','captaincy_general','kingdom'];
