@@ -348,6 +348,7 @@ fn main() {
             let close_shutdown = shutting_down.clone();
             let close_token = token.clone();
             let close_app = app.handle().clone();
+            let close_window = window.clone();
             let close_data_dir = data_dir.clone();
             window.on_window_event(move |event| {
                 if let WindowEvent::CloseRequested { api, .. } = event {
@@ -361,6 +362,7 @@ fn main() {
                     let child_slot = close_child.clone();
                     let shutdown_token = close_token.clone();
                     let app_handle = close_app.clone();
+                    let window_to_destroy = close_window.clone();
                     let log_dir = close_data_dir.clone();
                     thread::spawn(move || {
                         write_log(&log_dir, "Desktop close requested; stopping only the server process owned by this window.");
@@ -375,7 +377,11 @@ fn main() {
                         } else {
                             write_log(&log_dir, "No owned server process to stop; existing server remains untouched.");
                         }
-                        write_log(&log_dir, "Desktop shutdown cleanup complete; exiting Context.");
+                        write_log(&log_dir, "Desktop shutdown cleanup complete; destroying the window and exiting Context.");
+                        // The close request was intentionally prevented while the
+                        // owned server shut down. Explicitly destroy the now-clean
+                        // WebView window so the event loop has no surviving window.
+                        let _ = window_to_destroy.destroy();
                         app_handle.exit(0);
                     });
                 }
