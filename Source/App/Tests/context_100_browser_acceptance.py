@@ -397,7 +397,7 @@ try:
         page.evaluate("window.__contextMap.jumpTo({center:[25,5],zoom:9})")
         cursor_point = page.evaluate("""() => {const m=window.__contextMap,p=m.project([25,5]),r=m.getCanvas().getBoundingClientRect();return{x:r.left+p.x,y:r.top+p.y};}""")
         page.mouse.move(cursor_point["x"],cursor_point["y"])
-        page.wait_for_function("document.querySelector('#map canvas')?.style.cursor==='pointer'", timeout=5000)
+        page.wait_for_function("document.querySelector('#maplibre-map canvas')?.style.cursor==='pointer'", timeout=5000)
         page.mouse.click(cursor_point["x"],cursor_point["y"])
         page.wait_for_selector(".maplibregl-popup", timeout=5000)
         print("Infrastructure deselect/reselect, pointer cursor and click-popup regression checks passed.")
