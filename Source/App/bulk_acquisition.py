@@ -411,7 +411,8 @@ def _run_worker(data_dir: Path, extracts: list[dict[str, Any]], total_bytes: int
             _write_state(data_dir, state)
             verification = _verify_md5(extract["url"], destination)
             if verification["status"] == "failed":
-                raise IOError(f"Geofabrik checksum failed for {extract_id}; staged file was retained for diagnosis.")
+                destination.unlink(missing_ok=True)
+                raise IOError(f"Geofabrik checksum failed for {extract_id}; invalid staged file was discarded.")
             _set_sync_state(data_dir, extract_id, source="Geofabrik / OpenStreetMap",
                             source_version=extract.get("source_version"), last_checked_at=_now(),
                             download_bytes=received, status="processing", error=None)
