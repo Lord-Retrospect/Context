@@ -31,6 +31,7 @@ for (const key of ["ports-airports", "ports-seaports", "ports-border-crossings",
   assert.ok(app.includes("'" + key + "':"), "A consistent layer colour must be defined for " + key + ".");
 }
 assert.ok(app.includes("function refreshInfrastructureVisibility(key)"), "A central infrastructure visibility routine must exist.");
+assert.ok(app.includes("if(map&&state.map.styleDefinitionReady)") && !app.includes("if(map?.isStyleLoaded()){\n  if(visible&&state.infrastructure[key]?.features?.length)addInfrastructureLayers"), "Layer visibility must not wait for all map source tiles to finish loading.");
 assert.ok(app.includes("state.layerEnabled[key]?'visible':'none'"), "Infrastructure map layers must be hidden when deselected.");
 
 assert.ok(app.includes("function loadEmpireRegister()"), "Empire map must load the generated local register when available.");
