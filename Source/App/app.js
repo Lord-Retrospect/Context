@@ -2846,6 +2846,57 @@ async function initGlobalBulkAcquisition(){
  });
  try{renderGlobalAcquisitionState(await getJSON('/api/global-data/acquisition'));}catch{}
 }
+let offlineManagerInventory=null;
+function offlineManagerSize(bytes){const value=Number(bytes)||0;if(value<1024)return value+' B';const units=['KB','MB','GB','TB'];let amount=value/1024,index=0;while(amount>=1024&&index<units.length-1){amount/=1024;index++;}return amount.toFixed(amount>=100?0:amount>=10?1:2)+' '+units[index];}
+function offlineManagerAge(seconds){if(!Number.isFinite(Number(seconds)))return'update time unavailable';const n=Math.max(0,Number(seconds));if(n<60)return'updated less than a minute ago';if(n<3600)return Math.floor(n/60)+' minutes old';if(n<86400)return Math.floor(n/3600)+' hours old';return Math.floor(n/86400)+' days old';}
+function renderOfflineManager(inventory){
+ offlineManagerInventory=inventory;const host=$('offline-manager-list');if(!host)return;host.replaceChildren();
+ for(const item of inventory.datasets||[]){
+  const row=document.createElement('div');row.className='offline-manager-row';
+  const main=document.createElement('div');main.className='offline-manager-row-main';
+  const actions=(item.actions|| (item.action?[item.action]:[])).filter(Boolean);
+  if(actions.length){const label=document.createElement('label');const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.dataset.offlineDataset=item.key;const text=document.createElement('span');text.innerHTML='<b>'+escapeHTML(item.label)+'</b><small>'+escapeHTML(item.provider||'Provider unavailable')+'</small>';label.append(checkbox,text);main.append(label);}
+  else{const text=document.createElement('span');text.innerHTML='<b>'+escapeHTML(item.label)+'</b><small>'+escapeHTML(item.provider||'Provider unavailable')+'</small>';main.append(text);}
+  const status=document.createElement('div');status.className='offline-manager-row-status';status.textContent=String(item.status||'unknown').replaceAll('_',' ');
+  const size=document.createElement('div');size.className='offline-manager-row-size';size.textContent=Number(item.bytes)>0?offlineManagerSize(item.bytes):item.status==='not_cached'?'Not cached':'—';
+  const small=document.createElement('small');small.textContent=item.record_count!==undefined?fmt(item.record_count)+' records':item.cached_files!==undefined?fmt(item.cached_files)+' cached files':item.modified_at?offlineManagerAge(item.age_seconds):item.status==='live_only'?'Live only':'';
+  size.append(small);row.append(main,status,size);host.append(row);
+ }
+ const refresh=$('offline-manager-refresh-selected');if(refresh)refresh.disabled=!host.querySelector('[data-offline-dataset]');
+ const status=$('offline-manager-status');if(status)status.textContent='Inventory updated '+new Date(inventory.retrieved_at||Date.now()).toLocaleString()+'. Live feeds are not full offline archives; OSM bulk acquisition remains a separate explicit operation.';
+}
+async function refreshOfflineManagerInventory(){
+ const status=$('offline-manager-status');if(status)status.textContent='Measuring local dataset caches and acquisition state…';
+ try{renderOfflineManager(await getJSON('/api/offline-manager/status'));}
+ catch(error){if(status)status.textContent='Offline inventory unavailable: '+String(error?.message||error);}
+}
+async function refreshOfflineManagerSelected(){
+ const host=$('offline-manager-list'),button=$('offline-manager-refresh-selected'),progress=$('offline-manager-progress');
+ const selected=[...host.querySelectorAll('[data-offline-dataset]:checked')].map(input=>offlineManagerInventory?.datasets?.find(item=>item.key===input.dataset.offlineDataset)).filter(Boolean);
+ const tasks=selected.flatMap(item=>(item.actions|| (item.action?[item.action]:[])).filter(Boolean).map(url=>({item,url})));
+ if(!tasks.length){notify('Select at least one refreshable dataset.');return;}
+ button.disabled=true;if(progress)progress.hidden=false;
+ const started=performance.now();let failures=0;
+ for(let index=0;index<tasks.length;index++){
+  const task=tasks[index],detail=$('offline-manager-progress-detail'),stage=$('offline-manager-progress-stage');
+  if(stage)stage.textContent='Refreshing '+task.item.label+' ('+(index+1)+'/'+tasks.length+')';
+  try{const result=await getJSON(task.url);if(result?.status==='unavailable'||result?.status==='error')failures++;}
+  catch(error){failures++;console.warn('Offline snapshot refresh failed:',task.url,error);}
+  const completed=index+1,remaining=tasks.length-completed,elapsed=(performance.now()-started)/1000,eta=completed?elapsed/completed*remaining:NaN;
+  const pct=Math.round(completed/tasks.length*100),bar=$('offline-manager-progress-bar'),label=$('offline-manager-progress-percent'),etaLabel=$('offline-manager-progress-eta');
+  if(bar)bar.value=pct;if(label)label.textContent=pct+'%';
+  if(detail)detail.textContent=completed+' of '+tasks.length+' source refreshes completed · '+failures+' unavailable or failed';
+  if(etaLabel)etaLabel.textContent=remaining?'Estimated remaining: '+globalDataDurationLabel(eta):'Refresh queue complete';
+ }
+ if(progress)progress.hidden=true;button.disabled=false;
+ const status=$('offline-manager-status');if(status)status.textContent='Selected source refreshes completed with '+failures+' unavailable or failed result(s). Existing cached data was retained where the source supports stale-cache fallback.';
+ await refreshOfflineManagerInventory();
+}
+function initOfflineDataManager(){
+ $('offline-manager-refresh')?.addEventListener('click',refreshOfflineManagerInventory);
+ $('offline-manager-refresh-selected')?.addEventListener('click',refreshOfflineManagerSelected);
+ refreshOfflineManagerInventory();
+}
 async function initGlobalDataPreflight(){
  const button=$('global-data-preflight-run');if(!button)return;
  try{const initial=await getJSON('/api/global-data/status');const initialReport=initial.preflight||{status:'not_run',tag_count_high_overlap_scenario:null,tag_count_no_overlap_scenario:null,download_size_bytes:null,temporary_processing_bytes:null,final_database_bytes:null};initialReport.local_global_database_bytes=initial.cache?.database_bytes??0;initialReport.local_global_record_count=initial.cache?.record_count??0;initialReport.local_global_spatial_index=initial.cache?.spatial_index||'—';renderGlobalDataPreflight(initialReport);}catch(error){console.warn('Global-data preflight status unavailable:',error);}
@@ -2977,6 +3028,7 @@ function initEmpireTimeline(){
 }
 initGlobalDataPreflight();
 initGlobalBulkAcquisition();
+initOfflineDataManager();
 initEmpireTimeline();
 function initMapControlsCollapse(){
  const panel=document.querySelector('.map-controls-panel'),button=$('map-controls-collapse');if(!panel||!button||button.dataset.bound==='1')return;
