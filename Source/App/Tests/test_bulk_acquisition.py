@@ -53,6 +53,37 @@ class BulkAcquisitionTests(unittest.TestCase):
         self.assertFalse(result["download_started"])
         self.assertEqual(result["database_and_processing_space"], "not_measured")
 
+    def test_streaming_import_writes_points_lines_and_areas(self):
+        osm_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="Context test">
+  <node id="1" lat="10.0" lon="10.0"/>
+  <node id="2" lat="10.0" lon="10.1"/>
+  <node id="3" lat="10.1" lon="10.1"/>
+  <node id="4" lat="10.1" lon="10.0"/>
+  <node id="5" lat="11.0" lon="11.0"/>
+  <node id="6" lat="11.1" lon="11.1"/>
+  <node id="7" lat="12.0" lon="12.0"><tag k="industrial" v="data_centre"/></node>
+  <way id="20">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/>
+    <tag k="industrial" v="data_centre"/>
+  </way>
+  <way id="21">
+    <nd ref="5"/><nd ref="6"/>
+    <tag k="man_made" v="pipeline"/>
+  </way>
+</osm>"""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "sample.osm"
+            source.write_text(osm_xml, encoding="utf-8")
+            result = bulk_acquisition.import_pbf(source, root / "data", "sample-region")
+            self.assertGreaterEqual(result["features_written"], 3)
+            points = global_data.query_global_features("comms-data-centres", (-180, -90, 180, 90), data_dir=root / "data")
+            pipelines = global_data.query_global_features("energy-pipelines", (-180, -90, 180, 90), data_dir=root / "data")
+            self.assertEqual(points["records"], 2)
+            self.assertEqual(pipelines["records"], 1)
+            self.assertFalse((root / "data" / bulk_acquisition.STAGING_DIR / "sample-region.node-locations.idx").exists())
+
     def test_tag_mapping_covers_approved_infrastructure_layers(self):
         cases = [
             ({"industrial": "data_centre"}, "comms-data-centres"),
