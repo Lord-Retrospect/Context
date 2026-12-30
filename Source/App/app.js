@@ -2950,7 +2950,9 @@ const EMPIRE_BOUNDARY_TYPES=['empire','caliphate','principate','sultanate','khan
 function empireDateFilter(year){
  const activeStart=['all',['has','start_decdate'],['!=',['get','start_decdate'],null],['<=',['to-number',['get','start_decdate'],999999],Number(year)]];
  const activeEnd=['any',['!', ['has','end_decdate']],['==',['get','end_decdate'],null],['>=',['to-number',['get','end_decdate'],-999999],Number(year)]];
- const registerFilter=Array.isArray(empireRegisterIds)&&empireRegisterIds.length?['in',['to-number',['get','osm_id'],0],['literal',empireRegisterIds]]:null;
+ // OHM's vector-tile encoder stores relation osm_id values as negative numbers;
+ // the generated relation register uses the canonical positive OSM IDs.
+ const registerFilter=Array.isArray(empireRegisterIds)&&empireRegisterIds.length?['in',['abs',['to-number',['get','osm_id'],0]],['literal',empireRegisterIds]]:null;
  const empireOrSubordinate=registerFilter||['any',['in',['get','border_type'],['literal',EMPIRE_BOUNDARY_TYPES]],['all',['==',['to-number',['get','admin_level'],0],1],['any',['!=',['index-of','empire',['downcase',['to-string',['coalesce',['get','name'],['get','name_en'],'']]]],-1],['!=',['index-of','caliphate',['downcase',['to-string',['coalesce',['get','name'],['get','name_en'],'']]]],-1]]]];
  return ['all',['in',['geometry-type'],['literal',['Polygon','MultiPolygon']]],empireOrSubordinate,activeStart,activeEnd];
 }
@@ -2960,7 +2962,7 @@ function updateEmpireMapYear(year){
  const filter=empireDateFilter(year),sequence=++empireFilterSequence;
  empireMap.setFilter('empire-boundary-fill',filter);
  empireMap.setFilter('empire-boundary-outline',filter);
- if(empireSelectedOsmId!==null)empireMap.setFilter('empire-boundary-selected',['all',filter,['==',['to-number',['get','osm_id'],0],Number(empireSelectedOsmId)]]);
+ if(empireSelectedOsmId!==null)empireMap.setFilter('empire-boundary-selected',['all',filter,['==',['abs',['to-number',['get','osm_id'],0]],Number(empireSelectedOsmId)]]);
  const status=$('empire-map-status'),label=empireYearLabel(Number(year));
  if(status)status.textContent='Applying historical boundary filter for '+label+'…';
  empireMap.once('idle',()=>{
@@ -2985,7 +2987,7 @@ function empireApplyHeraldry(url,licenseEligible){
  image.src=url;
 }
 async function loadEmpireSelection(feature,year){
- const properties=feature.properties||{},osmId=Number(properties.osm_id);if(!Number.isFinite(osmId)||osmId<=0)return;
+ const properties=feature.properties||{},osmId=Math.abs(Number(properties.osm_id));if(!Number.isSafeInteger(osmId)||osmId<=0)return;
  empireSelectedOsmId=osmId;empireSelectedName=String(properties.name||properties.name_en||'Historical polity');
  const name=$('empire-selected-name');if(name)name.textContent=empireSelectedName;
  empireSetText('empire-territory',empireSelectedName+' · '+(properties.start_date||'start date not recorded')+' – '+(properties.end_date||'end date not recorded')+(properties.border_type?' · '+properties.border_type:'')+(properties.disputed?' · disputed':''));
