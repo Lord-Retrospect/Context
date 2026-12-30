@@ -30,6 +30,10 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Apply staged Context 1.2.3.1 source patch
+        id: apply_1231_patch
+        run: python Source/App/tools/apply_1231_patch.py
+
       - name: Install packaging dependencies
         run: python -m pip install --upgrade pip pillow pyinstaller -r Source/App/requirements-bulk.txt
 
