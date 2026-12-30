@@ -200,6 +200,8 @@ jobs:
           test -s Source/App/Tests/context_121_resilience.mjs
           test -s Source/App/Tests/global_sample_live_smoke.py
           test -s Source/App/Tests/context_123_regressions.mjs
+          test -s Source/App/Tests/context_1231_regressions.mjs
+          test -s Source/App/Tests/test_context_1231_regressions.py
           test -s Source/App/empire_data.py
           test -s Source/App/assets/context-map-icons.png
           if [[ -f Source/App/assets/empire-register.json ]]; then echo "Empire register asset present: $(wc -c < Source/App/assets/empire-register.json) bytes"; else echo "Empire register build unavailable; runtime will use the date-qualified OHM tile fallback."; fi
