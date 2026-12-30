@@ -55,8 +55,12 @@ def main() -> None:
                     try:
                         page = browser.new_page(viewport={"width": 1440, "height": 1000})
                         page_errors = []
+                        console_errors = []
+                        failed_requests = []
                         tile_requests = []
                         page.on("pageerror", lambda error: page_errors.append(str(error)))
+                        page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
+                        page.on("requestfailed", lambda request: failed_requests.append({"url":request.url,"error":request.failure}))
                         page.on("request", lambda request: tile_requests.append(request.url) if "vtiles.openhistoricalmap.org/maps/ohm_admin/" in request.url else None)
                         page.goto(BASE, wait_until="domcontentloaded", timeout=30000)
                         page.locator('[data-view="empire"]').click()
@@ -69,12 +73,30 @@ def main() -> None:
                             slider.value = '1980';
                             slider.dispatchEvent(new Event('input', {bubbles:true}));
                         }""")
-                        page.wait_for_function("""() => {
-                            const map = window.__contextEmpireMap;
-                            if (!map || !map.isStyleLoaded() || !map.getLayer('empire-boundary-fill')) return false;
-                            try { return map.isSourceLoaded('empire-boundaries') && map.queryRenderedFeatures({layers:['empire-boundary-fill']}).length > 0; }
-                            catch (_) { return false; }
-                        }""", timeout=45000)
+                        try:
+                            page.wait_for_function("""() => {
+                                const map = window.__contextEmpireMap;
+                                if (!map || !map.isStyleLoaded() || !map.getLayer('empire-boundary-fill')) return false;
+                                try { return map.isSourceLoaded('empire-boundaries') && map.queryRenderedFeatures({layers:['empire-boundary-fill']}).length > 0; }
+                                catch (_) { return false; }
+                            }""", timeout=45000)
+                        except Exception as error:
+                            diagnostics = page.evaluate("""() => {
+                                const map=window.__contextEmpireMap;
+                                if(!map)return {map:false,status:document.querySelector('#empire-map-status')?.textContent||''};
+                                let sourceFeatures=[],rendered=[];
+                                try{sourceFeatures=map.querySourceFeatures('empire-boundaries',{sourceLayer:'boundaries'});}catch(e){}
+                                try{rendered=map.queryRenderedFeatures({layers:['empire-boundary-fill']});}catch(e){}
+                                return {
+                                  map:true,styleLoaded:map.isStyleLoaded(),sourceLoaded:map.isSourceLoaded('empire-boundaries'),
+                                  sourceFeatureCount:sourceFeatures.length,renderedFeatureCount:rendered.length,
+                                  sourceSamples:sourceFeatures.slice(0,12).map(f=>({id:f.id,osm_id:f.properties?.osm_id,name:f.properties?.name,start_decdate:f.properties?.start_decdate,end_decdate:f.properties?.end_decdate,border_type:f.properties?.border_type,admin_level:f.properties?.admin_level})),
+                                  filter:map.getFilter('empire-boundary-fill'),
+                                  registerStatus:document.querySelector('#empire-map-status')?.textContent||'',
+                                  year:document.querySelector('#empire-year')?.value
+                                };
+                            }""")
+                            raise AssertionError(f"Live Empire overlays did not render: {diagnostics}; tile_requests={tile_requests[:10]}; console_errors={console_errors[-10:]}; failed_requests={failed_requests[-10:]}; page_errors={page_errors[-10:]}") from error
                         year_counts = {}
                         for year in ["1980", "1991", "1066", "1500"]:
                             page.locator("#empire-year").evaluate("(el, value) => { el.value=value; el.dispatchEvent(new Event('input',{bubbles:true})); }", year)
