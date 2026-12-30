@@ -101,7 +101,9 @@ def main() -> None:
                         result.update({"status": "passed", "initial_render": first, "after_timeline_scrub": final,
                                        "tile_request_count": len(tile_requests), "page_errors": page_errors,
                                        "bulk_download_started": False})
-                        page.screenshot(path=str(APP / "Validation" / "empire-overlay-browser-smoke.png"), full_page=True)
+                        screenshot_dir = Path(os.environ.get("CONTEXT_SCREENSHOT_DIR", str(APP / "Validation")))
+                        screenshot_dir.mkdir(parents=True, exist_ok=True)
+                        page.screenshot(path=str(screenshot_dir / "empire-overlay-browser-smoke.png"), full_page=True)
                     finally:
                         browser.close()
             finally:
