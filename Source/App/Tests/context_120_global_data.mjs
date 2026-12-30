@@ -25,6 +25,7 @@ assert.ok(server.includes('payload.get("include_sample") is True')&&app.includes
 assert.ok(server.includes("not guaranteed bounds")&&app.includes("global-data-required-space"),"The estimate must disclose scenario uncertainty and show required free disk.");
 assert.ok(app.includes("RUN PREFLIGHT + SAMPLE")&&html.includes('id="global-data-sample-status"'),"The UI must expose a manual sample-preflight action and its result.");
 assert.ok(bulk.includes("Geofabrik")&&bulk.includes("_download_resumable")&&bulk.includes("import_pbf")&&bulk.includes("finish_global_dataset_refresh"),"Bulk acquisition must download, resume, parse and transactionally replace regional OSM snapshots.");
+assert.ok(app.includes("globalAcquisitionEtaLabel")&&app.includes("Download ETA")&&bulk.includes('"phase": "downloading"')&&bulk.includes('"phase": "processing"'),"Bulk acquisition must distinguish transfer/import phases and show an observed-rate download ETA.");
 assert.ok(html.includes('id="global-data-acquisition-start"')&&html.includes('id="global-data-acquisition-confirm"')&&app.includes("startGlobalBulkAcquisition"),"Bulk acquisition must require explicit in-app confirmation.");
 
 assert.ok(server.includes('path == "/api/empire/details"')&&server.includes("empire_data.load_empire_details"),"Empire details must be retrieved through the local server.");
