@@ -3,7 +3,10 @@ import unittest
 import urllib.parse
 from pathlib import Path
 
-from spaceport_data import _entity_logo, load_spaceport_entity_logo, load_spaceport_entity_logos
+from spaceport_data import (
+    _entity_logo, load_spaceport_entity_logo, load_spaceport_entity_logos,
+    load_wikidata_spaceport_features, load_wikidata_spaceports,
+)
 
 
 class SpaceportLogoTests(unittest.TestCase):
@@ -103,6 +106,60 @@ class SpaceportLogoTests(unittest.TestCase):
             self.assertEqual(result["status"], "ok")
             self.assertEqual(result["controller"]["qid"], "Q124")
             self.assertEqual(calls, ["Q123", "Q124"])
+
+    def test_wikidata_spaceports_are_cached_and_bbox_filtered(self):
+        with tempfile.TemporaryDirectory() as folder:
+            calls = []
+            payload = {"results": {"bindings": [
+                {
+                    "item": {"value": "http://www.wikidata.org/entity/Q123"},
+                    "itemLabel": {"value": "Cape Canaveral Space Force Station"},
+                    "coord": {"value": "Point(-80.58 28.56)"},
+                    "countryLabel": {"value": "United States"},
+                    "operator": {"value": "http://www.wikidata.org/entity/Q456"},
+                    "operatorLabel": {"value": "United States Space Force"},
+                    "owner": {"value": "http://www.wikidata.org/entity/Q789"},
+                    "ownerLabel": {"value": "United States Government"},
+                },
+                {
+                    "item": {"value": "http://www.wikidata.org/entity/Q999"},
+                    "itemLabel": {"value": "Outside sample"},
+                    "coord": {"value": "Point(10 50)"},
+                },
+            ]}}
+            def requester():
+                calls.append("query")
+                return payload
+            result = load_wikidata_spaceport_features(
+                (-81, 27, -79, 30), data_dir=Path(folder), requester=requester
+            )
+            self.assertEqual(result["feature_count"], 1)
+            feature = result["geojson"]["features"][0]
+            self.assertEqual(feature["properties"]["wikidata"], "Q123")
+            self.assertEqual(feature["properties"]["operator:wikidata"], "Q456")
+            self.assertEqual(feature["properties"]["owner:wikidata"], "Q789")
+            self.assertEqual(feature["geometry"]["coordinates"], [-80.58, 28.56])
+            cached = load_wikidata_spaceports(
+                data_dir=Path(folder), requester=lambda: self.fail("Fresh cache should be reused")
+            )
+            self.assertEqual(cached["status"], "cached")
+            self.assertEqual(calls, ["query"])
+
+    def test_wikidata_stale_cache_is_used_when_endpoint_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "spaceports-wikidata.json"
+            path.write_text(json.dumps({
+                "_cached_at": 0,
+                "retrieved_at": "2026-12-01T00:00:00Z",
+                "items": [{"qid": "Q123", "name": "Cached launch site", "lon": 1.0, "lat": 2.0}],
+            }), encoding="utf-8")
+            result = load_wikidata_spaceports(
+                data_dir=Path(folder),
+                requester=lambda: (_ for _ in ()).throw(RuntimeError("endpoint unavailable")),
+            )
+            self.assertEqual(result["status"], "stale")
+            self.assertTrue(result["stale"])
+            self.assertEqual(result["items"][0]["qid"], "Q123")
 
     def test_invalid_qid_is_rejected(self):
         with tempfile.TemporaryDirectory() as folder:
