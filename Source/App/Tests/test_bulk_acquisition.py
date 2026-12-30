@@ -137,7 +137,7 @@ class BulkAcquisitionTests(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as folder:
                 destination = Path(folder) / "extract.osm.pbf"
-                partial = destination.with_suffix(".osm.pbf.part")
+                partial = destination.with_suffix(destination.suffix + ".part")
                 partial.write_bytes(b"1234")
                 with self.assertRaisesRegex(IOError, "mismatched Content-Range"):
                     bulk_acquisition._download_resumable(f"http://127.0.0.1:{server.server_port}/extract", destination, 8, lambda _value: None)
