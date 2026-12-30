@@ -937,7 +937,7 @@ function setMapOverlay(overlay){
 }
 const INFRA_GLYPHS={airports:'✈',seaports:'⚓','power-plants':'⚡',substations:'▦',renewables:'☼',pipelines:'◆','oil-facilities':'▤','fuel-stations':'⛽','submarine-cables':'≋','cable-landings':'⚓','fibre-networks':'⌁','internet-exchanges':'⇄','data-centres':'▣','telecom-sites':'⌖','ports-airports':'✈','ports-seaports':'⚓','ports-border-crossings':'⇄','ports-spaceports':'🚀','energy-wind':'✦','energy-solar':'☼','energy-hydro':'≈','energy-bioenergy':'♻','energy-geothermal':'♨','energy-marine':'≋','energy-oil':'▤','energy-gas':'◉','energy-coal':'◆','energy-nuclear':'☢','energy-refineries':'⚗','energy-substations':'▦','energy-lng-terminals':'◈','energy-storage-facilities':'▣','comms-data-centres':'▣'};
 function mapIconSizeExpression(){return ['interpolate',['linear'],['zoom'],1,.72,3,.88,6,1.08,10,1.32,15,1.55];}
-function mapClusterIconSizeExpression(){return ['interpolate',['linear'],['zoom'],1,.38,8,.44,16,.50];}
+function mapClusterIconSizeExpression(){return ['interpolate',['linear'],['zoom'],1,.74,8,.78,16,.82];}
 let spaceportRocketIconPromise=null;
 function registerSpaceportRocketIcon(){
  const m=state.map.instance;if(!m)return Promise.resolve(false);

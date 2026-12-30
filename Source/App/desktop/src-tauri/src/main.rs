@@ -378,18 +378,21 @@ fn main() {
                             write_log(&log_dir, "No owned server process to stop; existing server remains untouched.");
                         }
                         write_log(&log_dir, "Desktop shutdown cleanup complete; destroying the window and exiting Context.");
-                        // The close request was intentionally prevented while the
-                        // owned server shut down. Explicitly destroy the now-clean
-                        // WebView window so the event loop has no surviving window.
-                        let _ = window_to_destroy.destroy();
-                        app_handle.exit(0);
-                        // Tauri's exit request can be deferred while native WebView
-                        // teardown is pending. At this point the owned server has
-                        // already stopped (or its process group has been killed), and
-                        // the window has been explicitly destroyed; terminate this
-                        // desktop process so it cannot remain as a headless background
-                        // process after the user closes the application.
-                        std::process::exit(0);
+                        // Window destruction is dispatched on Tauri's main thread.
+                        // Calling the synchronous WebView destroy API from this
+                        // worker can block while the main thread is waiting for the
+                        // close callback to return.
+                        let shutdown_app = app_handle.clone();
+                        if let Err(error) = app_handle.run_on_main_thread(move || {
+                            let _ = window_to_destroy.destroy();
+                            shutdown_app.exit(0);
+                            // The owned server has already stopped (or its process
+                            // group has been terminated), so no application work is
+                            // left to preserve if the native event loop lingers.
+                            std::process::exit(0);
+                        }) {
+                            write_log(&log_dir, &format!("Could not dispatch desktop shutdown to the main thread: {}.", error));
+                        }
                     });
                 }
             });
