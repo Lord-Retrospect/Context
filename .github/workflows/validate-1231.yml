@@ -190,6 +190,7 @@ jobs:
           test -s Source/App/server.py
           test -s Source/App/global_data.py
           test -s Source/App/bulk_acquisition.py
+          test -s Source/App/geocoding.py
           test -s Source/App/Tests/test_bulk_acquisition.py
           test -s Source/App/Tests/bulk_acquisition_live_smoke.py
           test -s Source/App/Tests/empire_overlay_browser_smoke.py
@@ -267,7 +268,7 @@ jobs:
               bad=z.testzip()
               assert bad is None, f"Corrupt ZIP member: {bad}"
               names=set(z.namelist())
-              required={"app.js","index.html","server.py","global_data.py","bulk_acquisition.py","requirements-bulk.txt","empire_data.py","spaceport_data.py","VERSION.txt","assets/context-map-icons.png","START.bat"}
+              required={"app.js","index.html","server.py","global_data.py","bulk_acquisition.py","geocoding.py","requirements-bulk.txt","empire_data.py","spaceport_data.py","VERSION.txt","assets/context-map-icons.png","START.bat"}
               missing=required-names
               assert not missing, f"Missing package files: {sorted(missing)}"
               assert all(not n.startswith("/") and ".." not in Path(n).parts for n in names), "Unsafe archive path"

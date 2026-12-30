@@ -1,6 +1,8 @@
 import json
+import tempfile
 import unittest
-from unittest.mock import Mock
+from pathlib import Path
+from unittest.mock import Mock, patch
 
 import geocoding
 
@@ -21,10 +23,15 @@ class _Response:
 
 class NominatimProxyTests(unittest.TestCase):
     def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.cache_path_patch = patch.object(geocoding, "CACHE_PATH", Path(self.temporary.name) / "nominatim-cache.json")
+        self.cache_path_patch.start()
         geocoding.clear_cache()
 
     def tearDown(self):
         geocoding.clear_cache()
+        self.cache_path_patch.stop()
+        self.temporary.cleanup()
 
     def test_reverse_lookup_uses_identifying_user_agent_and_caches_result(self):
         payload = {"name": "Kampala", "address": {"city": "Kampala"}}
@@ -38,6 +45,10 @@ class NominatimProxyTests(unittest.TestCase):
         self.assertIn("Context/1.2.3.1", request.get_header("User-agent"))
         self.assertIn("github.com/Lord-Retrospect/Context", request.get_header("User-agent"))
         self.assertEqual(first["attribution"], "© OpenStreetMap contributors")
+        self.assertTrue(geocoding.CACHE_PATH.is_file())
+        geocoding.clear_cache()
+        persisted = geocoding.reverse_lookup(0.3476, 32.5825, opener=Mock())
+        self.assertEqual(persisted["name"], "Kampala")
 
     def test_address_search_is_single_result_and_uses_normalized_query(self):
         opener = Mock(return_value=_Response([{"lat": "27.95", "lon": "-82.46"}]))

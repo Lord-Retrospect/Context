@@ -117,7 +117,7 @@ jobs:
           $portableExtract = Join-Path $portableCheck "START.bat"
           if (!(Test-Path $portableExtract)) { throw "Portable ZIP is missing START.bat." }
           if (!(Test-Path (Join-Path $portableCheck "context-server.exe"))) { throw "Portable ZIP is missing its bundled console server." }
-          foreach ($required in @("index.html","app.js","server.py","global_data.py","bulk_acquisition.py","requirements-bulk.txt","empire_data.py","spaceport_data.py","VERSION.txt","assets/context-map-icons.png")) {
+          foreach ($required in @("index.html","app.js","server.py","global_data.py","bulk_acquisition.py","geocoding.py","requirements-bulk.txt","empire_data.py","spaceport_data.py","VERSION.txt","assets/context-map-icons.png")) {
             if (!(Test-Path (Join-Path $portableCheck "app/$required"))) { throw "Portable ZIP is missing app/$required." }
           }
           if ((Get-Content (Join-Path $portableCheck "app/VERSION.txt") -Raw).Trim() -ne "1.2.3.1") { throw "Portable package version mismatch." }

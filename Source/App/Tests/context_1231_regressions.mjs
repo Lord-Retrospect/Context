@@ -73,6 +73,9 @@ assert.match(app, /to-number.*ref_length/);
 assert.match(css, /\.map-controls-collapse\{display:flex;align-items:center;justify-content:center/);
 assert.match(server, /geocoding\.reverse_lookup/);
 assert.match(server, /geocoding\.search_address/);
+assert.match(server, /geocoding\.CACHE_PATH|geocoding\.reverse_lookup/);
+assert.match(app, /api\/geocode\/reverse/);
+assert.match(app, /api\/geocode\/search/);
 
 
 console.log('Context 1.2.3.1 identity, Sync Now checklist and Offline Data Manager entrypoint checks passed.');
