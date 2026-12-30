@@ -114,6 +114,16 @@ try:
         sidebar.click()
         page.wait_for_function("!document.querySelector('.app-shell').classList.contains('sidebar-collapsed')")
         assert page.locator("#map-controls-collapse").count() == 1
+        offline_inventory_response = page.request.get(BASE + "/api/offline-manager/status")
+        assert offline_inventory_response.status == 200
+        offline_inventory = offline_inventory_response.json()
+        offline_keys = {item["key"] for item in offline_inventory.get("datasets", [])}
+        assert {"osm-infrastructure", "ourairports", "commodities", "conflicts", "orbital", "browser-infrastructure", "browser-map-tiles", "live-feeds"}.issubset(offline_keys), offline_keys
+        page.locator('[data-view="sources"]').click()
+        page.wait_for_function("document.querySelector('#offline-manager-status')?.textContent.includes('Inventory updated')", timeout=10000)
+        assert page.locator("#offline-manager-list .offline-manager-row").count() >= 8
+        assert page.locator("#offline-manager-refresh-selected").is_enabled()
+        page.locator('[data-view="overview"]').click()
         except Exception:
             diagnostic = page.evaluate("""() => { const m=window.__contextMap; const el=document.querySelector('#map-stage'); return {mapExists:!!m,styleLoaded:m?.isStyleLoaded?.()||false,loaded:m?.loaded?.()||false,style:m?.getStyle?.()?.name||null,styleLayers:m?.getStyle?.()?.layers?.length||0,container:el?{width:el.clientWidth,height:el.clientHeight}:null,iconDiagnostics:window.__contextIconDiagnostics||null}; }""")
             early_errors = page.evaluate("window.__contextEarlyErrors || []")
