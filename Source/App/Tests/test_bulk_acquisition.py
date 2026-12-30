@@ -9,6 +9,11 @@ import global_data
 
 
 class BulkAcquisitionTests(unittest.TestCase):
+    def test_pyosmium_parser_api_is_available(self):
+        import osmium
+        self.assertTrue(callable(osmium.FileProcessor))
+        self.assertTrue(callable(osmium.geom.GeoJSONFactory))
+
     def test_catalogue_selects_only_non_overlapping_top_level_extracts(self):
         index = {
             "features": [
