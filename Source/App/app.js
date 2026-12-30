@@ -2762,7 +2762,7 @@ function updateGlobalAcquisitionSelection(){
  const selected=globalAcquisitionSelectedIds(),rows=(globalExtractCatalog?.extracts||[]).filter(x=>selected.includes(x.id));
  const sizeKnown=rows.length>0&&rows.every(x=>Number.isFinite(Number(x.size_bytes)));
  const total=sizeKnown?rows.reduce((n,x)=>n+Number(x.size_bytes),0):null;
- const maxBytes=9*1024*1024*1024,withinPlanningLimit=sizeKnown&&total<=maxBytes;
+ const maxBytes=9000000000,withinPlanningLimit=sizeKnown&&total<=maxBytes;
  const free=globalExtractCatalog?.available_disk_bytes;
  const host=$('global-data-acquisition-selection');
  if(host)host.textContent=rows.length+' extracts selected · '+(sizeKnown?globalDataBytesLabel(total):'download size incomplete')+' payload · available disk '+globalDataBytesLabel(free)+' · 9 GB planning limit '+(withinPlanningLimit?'within limit':'exceeded');
@@ -2834,7 +2834,7 @@ async function startGlobalBulkAcquisition(){
  const selected=(globalExtractCatalog?.extracts||[]).filter(item=>regionIds.includes(item.id));
  const selectedBytes=selected.reduce((sum,item)=>sum+(Number(item.size_bytes)||0),0);
  if(!regionIds.length||!$('global-data-acquisition-confirm')?.checked)return;
- if(selected.length!==regionIds.length||selected.some(item=>!Number.isFinite(Number(item.size_bytes)))||selectedBytes>9*1024*1024*1024){if(status)status.textContent='Acquisition blocked: select known-size regional extracts totalling no more than 9 GB.';return;}
+ if(selected.length!==regionIds.length||selected.some(item=>!Number.isFinite(Number(item.size_bytes)))||selectedBytes>9000000000){if(status)status.textContent='Acquisition blocked: select known-size regional extracts totalling no more than 9 GB.';return;}
  button.disabled=true;button.textContent='STARTING…';
  try{
   const result=await postJSON('/api/global-data/start',{region_ids:regionIds,confirm:true});
