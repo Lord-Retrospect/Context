@@ -243,18 +243,29 @@ try:
           const map=window.__contextMap;
           try {
             if(!map)return {error:"Context map instance is missing."};
-            const event=map.querySourceFeatures('context-event-cluster-composite').find(f=>f.properties.point_count&&f.properties['temperature-hot']>0&&f.properties['temperature-cold']>0);
-            const orbital=map.querySourceFeatures('context-asset-cluster-orbital-composite').find(f=>f.properties.point_count&&f.properties['space-station']>0&&f.properties.spacecraft>0);
-            const conflict=map.querySourceFeatures('context-event-cluster-conflict').find(f=>f.properties.point_count);
-            if(!event||!orbital||!conflict)return {event:null,orbital:null,conflict:null,sourceIds:Object.keys(map.getStyle()?.sources||{}),loaded:map.loaded(),zoom:map.getZoom()};
-            const eventSource=map.getSource('context-event-cluster-composite');
-            const orbitalSource=map.getSource('context-asset-cluster-orbital-composite');
-            if(!eventSource||!orbitalSource)return {error:"Composite cluster source is missing.",eventSource:!!eventSource,orbitalSource:!!orbitalSource};
-            const eventLeaves=await eventSource.getClusterLeaves(event.properties.cluster_id,100,0);
-            const orbitalLeaves=await orbitalSource.getClusterLeaves(orbital.properties.cluster_id,100,0);
-            return {event:{count:event.properties.point_count,hot:event.properties['temperature-hot'],cold:event.properties['temperature-cold'],leaves:eventLeaves.length},
-              orbital:{count:orbital.properties.point_count,stations:orbital.properties['space-station'],spacecraft:orbital.properties.spacecraft,leaves:orbitalLeaves.length},
-              conflict:{count:conflict.properties.point_count}};
+            const readStableCluster=async(sourceId,predicate)=>{
+              const source=map.getSource(sourceId);
+              if(!source)throw new Error("Composite cluster source is missing: "+sourceId);
+              let lastError=null;
+              for(let attempt=0;attempt<8;attempt++){
+                const feature=map.querySourceFeatures(sourceId).find(predicate);
+                if(feature){
+                  try{
+                    const leaves=await source.getClusterLeaves(feature.properties.cluster_id,100,0);
+                    if(leaves.length===Number(feature.properties.point_count))return{feature,leaves};
+                    lastError=new Error("Cluster leaf count changed while reading "+sourceId);
+                  }catch(error){lastError=error;}
+                }else lastError=new Error("Cluster feature not present in current source tile: "+sourceId);
+                await new Promise(resolve=>setTimeout(resolve,100));
+              }
+              throw lastError||new Error("Cluster source did not stabilise: "+sourceId);
+            };
+            const event=await readStableCluster('context-event-cluster-composite',f=>f.properties.point_count&&f.properties['temperature-hot']>0&&f.properties['temperature-cold']>0);
+            const orbital=await readStableCluster('context-asset-cluster-orbital-composite',f=>f.properties.point_count&&f.properties['space-station']>0&&f.properties.spacecraft>0);
+            const conflict=await readStableCluster('context-event-cluster-conflict',f=>f.properties.point_count);
+            return {event:{count:event.feature.properties.point_count,hot:event.feature.properties['temperature-hot'],cold:event.feature.properties['temperature-cold'],leaves:event.leaves.length},
+              orbital:{count:orbital.feature.properties.point_count,stations:orbital.feature.properties['space-station'],spacecraft:orbital.feature.properties.spacecraft,leaves:orbital.leaves.length},
+              conflict:{count:conflict.feature.properties.point_count}};
           } catch(error) {
             return {error:String(error?.message||error),stack:error?.stack||null,sourceIds:Object.keys(map.getStyle()?.sources||{}),loaded:map.loaded(),zoom:map.getZoom()};
           }
