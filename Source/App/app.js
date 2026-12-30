@@ -278,7 +278,7 @@ const defaultLayerColors = {
   aircraftCommercial:'#38c977',aircraftPrivate:'#a78bfa',aircraftMilitary:'#ef625d',aircraftUnknown:'#e6d8a1',
   satellite:'#bfc8d5','space-station':'#e2bd57',spacecraft:'#67c9d0','satellite-communications':'#4da3e8','satellite-weather':'#58bd83','satellite-navigation':'#a78bfa','satellite-science':'#e5b45b','satellite-military':'#d96a6a','satellite-other':'#bfc8d5',airports:'#65b9df',seaports:'#56c6c5',
   'power-plants':'#8dcf6b',substations:'#b8d68b',renewables:'#a9d65e',pipelines:'#e18b48','oil-facilities':'#d58b44','fuel-stations':'#c5a36a',
-  'data-centres':'#68b7c7','ports-spaceports':'#a7aa9e'
+  'data-centres':'#68b7c7','ports-airports':'#65b9df','ports-seaports':'#56c6c5','ports-border-crossings':'#d4b36b','ports-spaceports':'#a7aa9e','energy-solar':'#a9d65e','energy-wind':'#8dcf6b','energy-hydro':'#3d9fe2','energy-bioenergy':'#5bc58c','energy-geothermal':'#e3a445','energy-oil':'#d58b44','energy-gas':'#e18b48','energy-coal':'#697063','energy-nuclear':'#b8d68b','energy-pipelines':'#e18b48','energy-refineries':'#d58b44','energy-substations':'#b8d68b','energy-lng-terminals':'#56c6c5','energy-storage-facilities':'#a7aa9e'
 };
 // Context 0.8.8 infrastructure layers use bounded public Overpass acquisition and local imports.
 // Provider limits and geographic coverage remain variable; no paid API is required.
