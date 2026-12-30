@@ -391,6 +391,21 @@ try:
         page.mouse.click(cursor_point["x"],cursor_point["y"])
         page.wait_for_selector(".maplibregl-popup", timeout=5000)
         print("Infrastructure deselect/reselect, pointer cursor and click-popup regression checks passed.")
+        icon_scales = page.evaluate("""() => {
+          const m=window.__contextMap;
+          return {
+            infrastructureIndividual:m.getLayoutProperty('infra-ports-airports-symbol','icon-size'),
+            establishedIndividual:m.getLayoutProperty('context-event-symbol','icon-size'),
+            infrastructureCluster:m.getLayoutProperty('infra-ports-airports-cluster-icon','icon-size'),
+            establishedCluster:m.getLayoutProperty('context-event-cluster-conflict-icon','icon-size'),
+            airportRing:m.getPaintProperty('infra-ports-airports-clusters','circle-stroke-color'),
+            seaportRing:m.getPaintProperty('infra-ports-seaports-clusters','circle-stroke-color')
+          };
+        }""")
+        assert icon_scales["infrastructureIndividual"] == icon_scales["establishedIndividual"], icon_scales
+        assert icon_scales["infrastructureCluster"] == icon_scales["establishedCluster"], icon_scales
+        assert icon_scales["airportRing"] == "#65b9df" and icon_scales["seaportRing"] == "#56c6c5", icon_scales
+        print("Infrastructure icon/cluster scales match established map layers; category cluster-ring palette verified.")
 
         # Open the actual Empire workspace and exercise its map with bounded local tile fixtures.
         empire_vector_requests = []
