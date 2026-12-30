@@ -383,6 +383,13 @@ fn main() {
                         // WebView window so the event loop has no surviving window.
                         let _ = window_to_destroy.destroy();
                         app_handle.exit(0);
+                        // Tauri's exit request can be deferred while native WebView
+                        // teardown is pending. At this point the owned server has
+                        // already stopped (or its process group has been killed), and
+                        // the window has been explicitly destroyed; terminate this
+                        // desktop process so it cannot remain as a headless background
+                        // process after the user closes the application.
+                        std::process::exit(0);
                     });
                 }
             });
