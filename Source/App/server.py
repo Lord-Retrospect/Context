@@ -1799,12 +1799,17 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
         selectors = f'nwr["barrier"="border_control"]({bbox_text});nwr["border_control"="yes"]({bbox_text});nwr["crossing"="border"]({bbox_text});'
     elif layer == "ports-spaceports":
         selectors = (
-            f'nwr["aeroway"="spaceport"]({bbox_text});'
-            f'nwr["disused:aeroway"="spaceport"]({bbox_text});'
-            f'nwr["abandoned:aeroway"="spaceport"]({bbox_text});'
+            f'nwr["aeroway"~"^(spaceport|launchpad)$"]({bbox_text});'
+            f'nwr["disused:aeroway"~"^(spaceport|launchpad)$"]({bbox_text});'
+            f'nwr["abandoned:aeroway"~"^(spaceport|launchpad)$"]({bbox_text});'
             f'nwr["construction:aeroway"="spaceport"]({bbox_text});'
             f'nwr["proposed:aeroway"="spaceport"]({bbox_text});'
             f'nwr["planned:aeroway"="spaceport"]({bbox_text});'
+            f'nwr["man_made"~"^(launch_site|launchpad|launch_pad)$"]({bbox_text});'
+            f'nwr["site"~"^(spaceport|launch_site)$"]({bbox_text});'
+            f'nwr["industrial"="spaceport"]({bbox_text});'
+            f'nwr["amenity"="spaceport"]({bbox_text});'
+            f'nwr["spaceport"="yes"]({bbox_text});'
         )
     elif layer in {"energy-wind","energy-solar","energy-hydro","energy-bioenergy","energy-geothermal"}:
         source = {"energy-wind":"wind","energy-solar":"solar","energy-hydro":"hydro","energy-bioenergy":"biomass|biogas","energy-geothermal":"geothermal"}[layer]
