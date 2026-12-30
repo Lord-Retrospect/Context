@@ -367,7 +367,9 @@ def _run_worker(data_dir: Path, extracts: list[dict[str, Any]], total_bytes: int
     started = time.time()
     state = {"status": "running", "started_at": _now(), "finished_at": None,
              "download_started": True, "download_active": True, "total_bytes": total_bytes, "downloaded_bytes": 0,
-             "current_extract": None, "extracts": [], "objects_scanned": 0,
+             "current_extract": None, "phase": "preparing", "phase_started_at": _now(),
+             "current_extract_size_bytes": 0, "current_extract_downloaded_bytes": 0,
+             "current_extract_initial_bytes": 0, "extracts": [], "objects_scanned": 0,
              "features_written": 0, "error": None, "source": "Geofabrik / OpenStreetMap"}
     _write_state(data_dir, state)
     completed_bytes = 0
@@ -378,15 +380,30 @@ def _run_worker(data_dir: Path, extracts: list[dict[str, Any]], total_bytes: int
             extract_id = extract["id"]
             destination = data_dir / STAGING_DIR / f"{extract_id.replace('/', '_')}.osm.pbf"
             state["current_extract"] = extract["name"]
+            partial_path = (data_dir / STAGING_DIR / f"{extract_id.replace('/', '_')}.osm.pbf").with_suffix(".osm.pbf.part")
+            initial_bytes = partial_path.stat().st_size if partial_path.exists() else 0
+            state.update({"phase": "downloading", "phase_started_at": _now(),
+                          "current_extract_size_bytes": extract["size_bytes"],
+                          "current_extract_downloaded_bytes": initial_bytes,
+                          "current_extract_initial_bytes": initial_bytes})
             state["extracts"].append({"id": extract_id, "name": extract["name"], "status": "downloading"})
             _write_state(data_dir, state)
 
             def download_progress(value: int) -> None:
+                if value < state["current_extract_initial_bytes"]:
+                    state["current_extract_initial_bytes"] = 0
+                    state["phase_started_at"] = _now()
+                state["current_extract_downloaded_bytes"] = value
                 state["downloaded_bytes"] = completed_bytes + value
                 state["progress_percent"] = round(100 * state["downloaded_bytes"] / total_bytes, 2) if total_bytes else None
                 _write_state(data_dir, state)
 
             received, sha256 = _download_resumable(extract["url"], destination, extract["size_bytes"], download_progress)
+            state["current_extract_downloaded_bytes"] = received
+            state["downloaded_bytes"] = completed_bytes + received
+            state["progress_percent"] = round(100 * state["downloaded_bytes"] / total_bytes, 2) if total_bytes else None
+            state.update({"phase": "processing", "phase_started_at": _now()})
+            _write_state(data_dir, state)
             verification = _verify_md5(extract["url"], destination)
             if verification["status"] == "failed":
                 raise IOError(f"Geofabrik checksum failed for {extract_id}; staged file was retained for diagnosis.")
@@ -412,12 +429,12 @@ def _run_worker(data_dir: Path, extracts: list[dict[str, Any]], total_bytes: int
             state["downloaded_bytes"] = completed_bytes
             _write_state(data_dir, state)
             destination.unlink(missing_ok=True)
-        state.update({"status": "complete", "finished_at": _now(), "current_extract": None,
+        state.update({"status": "complete", "phase": "complete", "finished_at": _now(), "current_extract": None,
                       "progress_percent": 100, "elapsed_seconds": round(time.time() - started, 1)})
     except InterruptedError as exc:
-        state.update({"status": "paused", "error": str(exc), "finished_at": _now()})
+        state.update({"status": "paused", "phase": "paused", "error": str(exc), "finished_at": _now()})
     except Exception as exc:
-        state.update({"status": "failed", "error": f"{type(exc).__name__}: {str(exc)[:500]}",
+        state.update({"status": "failed", "phase": "failed", "error": f"{type(exc).__name__}: {str(exc)[:500]}",
                       "finished_at": _now()})
     finally:
         state["download_active"] = state.get("status") == "running"
