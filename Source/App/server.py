@@ -1940,14 +1940,14 @@ OURAIRPORTS_CACHE_LOCK = threading.Lock()
 OURAIRPORTS_CACHE: dict[str, Any] = {"rows": None, "retrieved_at": None, "stale": False}
 
 
-def _ourairports_rows() -> tuple[list[dict[str, str]], str, bool]:
+def _ourairports_rows(force: bool = False) -> tuple[list[dict[str, str]], str, bool]:
     with OURAIRPORTS_CACHE_LOCK:
         now = time.time()
-        if isinstance(OURAIRPORTS_CACHE.get("rows"), list) and now - float(OURAIRPORTS_CACHE.get("loaded_at") or 0) < 86400:
+        if not force and isinstance(OURAIRPORTS_CACHE.get("rows"), list) and now - float(OURAIRPORTS_CACHE.get("loaded_at") or 0) < 86400:
             return OURAIRPORTS_CACHE["rows"], str(OURAIRPORTS_CACHE.get("retrieved_at") or ""), bool(OURAIRPORTS_CACHE.get("stale"))
         raw = None
         stale = False
-        if OURAIRPORTS_CACHE_PATH.is_file() and now - OURAIRPORTS_CACHE_PATH.stat().st_mtime < 86400:
+        if not force and OURAIRPORTS_CACHE_PATH.is_file() and now - OURAIRPORTS_CACHE_PATH.stat().st_mtime < 86400:
             raw = OURAIRPORTS_CACHE_PATH.read_bytes()
         else:
             try:
@@ -2299,7 +2299,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/offline-manager/refresh":
                 dataset = (query.get("dataset") or [""])[0]
                 if dataset == "ourairports":
-                    rows, retrieved, stale = _ourairports_rows()
+                    rows, retrieved, stale = _ourairports_rows(force=True)
                     size = OURAIRPORTS_CACHE_PATH.stat().st_size if OURAIRPORTS_CACHE_PATH.is_file() else 0
                     self.send_json({"status": "ok", "dataset": dataset, "records": len(rows), "bytes": size,
                                     "retrieved_at": retrieved, "stale": stale, "source": OURAIRPORTS_URL}); return
