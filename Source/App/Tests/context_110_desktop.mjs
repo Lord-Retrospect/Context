@@ -41,6 +41,7 @@ assert.ok(prepare.includes('"global_data.py"')&&prepare.includes('"bulk_acquisit
 assert.ok(read("requirements-bulk.txt").includes("osmium>=4.3"),"Bulk parser dependency must be declared and version-bounded.");
 assert.ok(startBatch.includes('if exist "%~dp0context-server.exe"')&&startBatch.includes('set "CONTEXT_APP_DIR=%~dp0app"')&&startBatch.includes('set "CONTEXT_DATA_DIR=%~dp0data"'),"Portable START.bat must run the bundled server and use a portable data directory.");
 assert.ok(startBatch.includes("CONTEXT_PORT=8787")&&startBatch.includes("api/health")&&startBatch.includes("Start-Process 'http://127.0.0.1:8787'"),"Portable START.bat must wait for local health before opening the browser.");
+assert.ok(startBatch.includes("CONTEXT_BROWSER_OPEN_MARKER") && desktopWorkflow.includes("CONTEXT_BROWSER_OPEN_MARKER"), "Portable launcher must expose an auditable browser-open invocation for CI.");
 assert.ok(prepare.includes('"data"'),"User data must not be bundled into read-only application resources.");
 assert.ok(hooks.includes('CreateShortCut "$DESKTOP\\Context.lnk"')&&hooks.includes('Delete "$DESKTOP\\Context.lnk"'),"Installer and uninstaller must use the version-independent Context shortcut.");
 assert.ok(hooks.includes('Delete "$DESKTOP\\Context 1.1.1.lnk"'),"Upgrade must remove the stale 1.1.1 desktop shortcut.");
