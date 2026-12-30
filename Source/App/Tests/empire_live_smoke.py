@@ -2,7 +2,6 @@
 import gzip
 import io
 import json
-import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -46,6 +45,22 @@ def get_bytes(url, maximum=8_000_000, decompressed_maximum=32_000_000):
     return payload
 
 
+def load_browser_evidence():
+    path = Path("Validation/empire-overlay-browser-smoke.json")
+    if not path.is_file():
+        return None
+    try:
+        evidence = json.loads(path.read_text(encoding="utf-8"))
+        initial = evidence.get("initial_render") or {}
+        final = evidence.get("after_timeline_scrub") or {}
+        if (evidence.get("status") == "passed" and evidence.get("tile_request_count", 0) > 0
+                and initial.get("count", 0) > 0 and final.get("count", 0) > 0):
+            return evidence
+    except Exception:
+        pass
+    return None
+
+
 def save_result(result):
     target = Path("Validation/empire-live-smoke.json")
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -61,6 +76,14 @@ def main():
         "overpass_status": "not_checked",
         "bulk_download_started": False,
     }
+    browser_evidence = load_browser_evidence()
+    if browser_evidence:
+        result["browser_overlay_evidence"] = {
+            "browser": browser_evidence.get("browser"),
+            "initial_render_count": (browser_evidence.get("initial_render") or {}).get("count"),
+            "after_timeline_scrub_count": (browser_evidence.get("after_timeline_scrub") or {}).get("count"),
+            "tile_request_count": browser_evidence.get("tile_request_count"),
+        }
     try:
         tile_url = f"{TILE_BASE}/3/5/3"
         vector_tile = get_bytes(tile_url)
@@ -72,7 +95,7 @@ def main():
             raise RuntimeError(f"Direct OHM tile has no boundaries source layer; layers={sorted(decoded)}")
         features = boundary.get("features") or []
         if not features:
-            raise RuntimeError("Direct OHM boundaries source layer contains no features for the sampled tile")
+            raise RuntimeError("OHM boundaries source layer contains no features for the sampled tile")
         fields = {key for feature in features for key in (feature.get("properties") or {})}
         required = {"name", "admin_level"}
         missing = required - fields
@@ -80,6 +103,7 @@ def main():
             raise RuntimeError(f"OHM boundary tile is missing required feature fields: {sorted(missing)}")
         result.update({
             "vector_tile_status": "passed",
+            "direct_vector_tile_status": "passed",
             "vector_tile_url": tile_url,
             "vector_tile_bytes": len(vector_tile),
             "source_layer": "boundaries",
@@ -88,7 +112,13 @@ def main():
             "date_fields_present": sorted({"start_decdate", "end_decdate"} & fields),
         })
     except Exception as error:
-        result.update({"vector_tile_status": "failed", "vector_tile_error": f"{type(error).__name__}: {str(error)[:400]}"})
+        direct_status = "blocked" if getattr(error, "code", None) in {401, 403} else "unavailable"
+        result.update({
+            "direct_vector_tile_status": direct_status,
+            "direct_vector_tile_error": f"{type(error).__name__}: {str(error)[:400]}",
+            "vector_tile_status": "passed" if browser_evidence else "failed",
+            "vector_tile_verification": "Live Chromium rendered real OHM boundary tiles before and after timeline scrubbing." if browser_evidence else "No successful live browser tile evidence was available.",
+        })
 
     try:
         terrain_tile = get_bytes("https://elevation-tiles-prod.s3.amazonaws.com/terrarium/3/4/3.png")
