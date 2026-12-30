@@ -1,8 +1,8 @@
 # Current handover — Context 1.2.2 development
 
 **Branch:** context-1.2.2-dev  
+**Application source commit:** 04274dddf445f42d54c37ec298d3f1e2f12fcdbf  
 **Corrective baseline:** 93df38eb6211ab11311bce658d9c39acfdc09f7d  
-**Latest verified source/workflow commit before this documentation refresh:** 9a31fa0efe16f7ef671c030546bbf2a0d8e6b4b5  
 **Development:** implemented and automated validation passed; user acceptance pending.  
 **Release approval:** not granted.
 
@@ -14,12 +14,13 @@
 4. Docs/Development/CONTEXT_1.2.2_OFFLINE_DATASET_READINESS.md
 5. Docs/Development/CONTEXT_CURRENT_STATE.md
 6. Docs/Development/CONTEXT_CHANGELOG.md
+7. Docs/Releases/CONTEXT_1.2.2_CANDIDATE_MANIFEST.txt
 
 ## Implemented and verified
 
 - Empire workspace identity and navigation position retained.
-- Live Chromium Empire smoke retrieved OHM tiles and rendered four date-qualified features before and after repeated timeline scrubbing.
-- Geofabrik catalogue and measured PBF sizes; one successful live run found nine top-level extracts totalling approximately 91.0 GB.
+- Live Chromium Empire smoke retrieved OHM tiles and rendered three distinct date-qualified boundary polygons before and after repeated timeline scrubbing; four raw tile render instances were deduplicated by OSM ID.
+- Geofabrik catalogue measurement: one successful live run measured nine top-level extracts totalling approximately 91.0 GB. The latest repeat was unavailable; remeasure before acquisition.
 - Explicit selection/confirmation, disk preflight, resumable PBF transfer, provider MD5 when available, local SHA-256, PyOsmium streaming import, bounded SQLite/RTree storage, regional ownership, safe snapshot pruning, progress and pause/resume.
 - Failed/paused regional acquisition now updates sync-state records.
 - Python syntax and 82 unit/regression tests, Node source regressions, Chromium and Edge browser acceptance passed.
@@ -33,7 +34,7 @@
 2. No regional PBF was downloaded/imported. Before any import, review the local catalogue and disk preflight; request explicit approval for a small representative region.
 3. Measure sparse location-index and final SQLite/RTree growth from that authorised sample before considering the 91 GB full-world PBF payload.
 4. The current bulk manager covers OSM infrastructure only. A universal Offline Data Manager and additional static-source adapters remain future work; use the readiness register for source-specific cache scope.
-5. Remeasure Geofabrik immediately before acquisition. One live catalogue run passed; a later repeat was partial due intermittent provider access.
+5. Remeasure Geofabrik immediately before acquisition; provider access was intermittent across the live checks.
 6. Verify user-specific Empire timeline behaviour on the user's own installation; automated Chromium rendering passed, but this does not replace user acceptance.
 
 ## Important boundaries
@@ -45,9 +46,9 @@
 
 ## Latest workflow evidence
 
-- Linux validation: https://github.com/Lord-Retrospect/Context/actions/runs/52648811424, artifact 18198888345.
-- Windows desktop: https://github.com/Lord-Retrospect/Context/actions/runs/52648893101, artifact 18199655383.
-- Exact hashes and test limitations are recorded in Source/App/BUILD_REPORT.md and Docs/Development/CONTEXT_CURRENT_STATE.md.
+- Linux validation: https://github.com/Lord-Retrospect/Context/actions/runs/52655091995, artifact 18200998981.
+- Windows desktop: https://github.com/Lord-Retrospect/Context/actions/runs/52655091891, artifact 18201945639.
+- Exact hashes and test limitations are recorded in the candidate manifest and workflow-generated reports.
 
 ---
 

@@ -1,0 +1,87 @@
+CONTEXT 1.2.2 — DEVELOPMENT VALIDATION CANDIDATE
+===================================================
+
+STATUS
+------
+Development/validation candidate only. Not a final release.
+User acceptance: PENDING.
+Release approval: NOT GRANTED.
+No merge to a protected branch, publication or deployment has been authorised.
+
+SOURCE
+------
+Repository: Lord-Retrospect/Context
+Development branch: context-1.2.2-dev
+Application source commit: 04274dddf445f42d54c37ec298d3f1e2f12fcdbf
+Corrective baseline: 93df38eb6211ab11311bce658d9c39acfdc09f7d (Context 1.2.1)
+Exact application version: 1.2.2
+
+AUTOMATED VALIDATION
+--------------------
+GitHub Actions validation run: 52655091995
+Validation artifact ID: 18200998981
+Validation artifact: Context-1.2.2-validation-59.zip
+Validation wrapper SHA-256: ca34558de39eaac00a7ed25fa7f4d878c1c1ff9e66fc277248be4e04e48cda67
+Candidate source ZIP: Context-1.2.2-validation.zip
+Candidate source ZIP SHA-256: b8230d6b0e17414eea414684bdd9c05f6cefbfe31a8ddb376241f9fed0c04535
+Candidate ZIP integrity: PASSED
+Candidate files: 142
+PBF datasets bundled: NO
+
+Validation outcomes:
+- Python syntax compilation: passed.
+- Python unit/regression tests: 82 passed.
+- JavaScript syntax and Node regression tests: passed.
+- Chromium browser acceptance: passed.
+- Microsoft Edge browser acceptance: passed.
+- Live Empire OHM browser smoke: passed; 3 distinct boundary polygons visible before and after timeline scrubbing; 4 raw tile render instances deduplicated by OSM ID.
+- Live OSM infrastructure / OurAirports: passed.
+- Live OpenHistoricalMap vector tile / Overpass / terrain smoke: passed.
+- Wikidata / Commons spaceport logo smoke: passed.
+- ADS-B.lol aircraft smoke: passed.
+- NASA EONET/TLS and OpenFreeMap glyph smoke: passed.
+- Geofabrik catalogue: intermittent. A successful earlier run (52653416006) measured nine top-level extracts at 91,003,218,609 bytes; the final repeat (52655091995) was unavailable. Recheck before acquisition.
+- No full-world or regional PBF download was started.
+
+WINDOWS DESKTOP BUILD
+---------------------
+GitHub Actions Windows build run: 52655091891
+Windows artifact ID: 18201945639
+Artifact: Context-1.2.2-Windows-desktop-50.zip
+Windows artifact wrapper SHA-256: 4d56f503a7fb0e7b11679d97922cf5b7982e17bf953316128418381db21a277f
+
+Contained distributions:
+- Context_1.2.2_x64-setup.exe
+  SHA-256: c57b1be6f37e1cba0552db7f008ce129ee021b63ac71dcff821a0c4d28900e78
+- Context-1.2.2-Portable.zip
+  SHA-256: f7180fd1df990a140be85baafb87c8c0d3f9b7d1d6d2aba997922b101761426d
+- Context-1.2.2-Windows-x64.zip
+  SHA-256: afc8d002e456c1c619664cde9cdc64aad10515d8e0916f19e1a520e1b358f3a7
+
+Windows validation:
+- Installer and portable build: passed.
+- Portable extraction, launch, health and owned-process shutdown: passed.
+- Upgrade test from the retained Context 1.2.1 installer: passed.
+- SQLite/application data and WebView profile preservation: passed.
+- Clean install and uninstall: passed.
+- Nested ZIP integrity and all listed SHA-256 values: independently verified.
+- PyOsmium bulk-acquisition resources included.
+- PBF files bundled: NO.
+
+BULK DATA AND STORAGE
+---------------------
+Geofabrik catalogue scope: 9 non-overlapping top-level regional extracts.
+One successful measured compressed PBF payload: 91,003,218,609 bytes (~91.0 GB / 84.75 GiB).
+This is not the complete storage requirement. Temporary sparse location-index and final SQLite/RTree growth are not measured.
+No regional or full-world PBF was downloaded or imported.
+The bulk manager covers approved OSM infrastructure only; it is not a universal downloader for every Context workspace.
+
+REMAINING GATES
+---------------
+1. User acceptance of the 1.2.2 candidate.
+2. User-authorised small regional PBF download/import after local disk preflight.
+3. Measure temporary index and final SQLite/RTree growth before considering a full-world download.
+4. Consider a unified Offline Data Manager for existing persistent caches and additional static sources.
+5. Verify Empire timeline behaviour on the user's own installation.
+
+This manifest records a development candidate and its evidence. It does not constitute release approval.

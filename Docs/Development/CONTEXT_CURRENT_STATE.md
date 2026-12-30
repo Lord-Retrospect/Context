@@ -2,10 +2,10 @@
 
 **Application:** Context 1.2.2 development/validation candidate; not released.  
 **Branch:** context-1.2.2-dev.  
-**Baseline:** 93df38eb6211ab11311bce658d9c39acfdc09f7d (Context 1.2.1 corrective baseline).  
-**Latest verified application/workflow source before this documentation refresh:** 9a31fa0efe16f7ef671c030546bbf2a0d8e6b4b5.  
-**Linux validation:** run 52648811424 passed; 82 Python tests, Node regressions, Chromium, Edge and bounded live-provider checks.  
-**Windows desktop:** run 52648893101 passed; build, portable launch, upgrade from 1.2.1, data/profile preservation, clean install and uninstall.  
+**Application source commit:** 04274dddf445f42d54c37ec298d3f1e2f12fcdbf.  
+**Corrective baseline:** 93df38eb6211ab11311bce658d9c39acfdc09f7d (Context 1.2.1).  
+**Linux validation:** run 52655091995 passed; 82 Python tests, Node regressions, Chromium, Edge and bounded live-provider checks.  
+**Windows desktop:** run 52655091891 passed; installer, portable launch, 1.2.1 in-place upgrade, data/profile preservation, clean install and uninstall.  
 **User acceptance:** pending.  
 **Bulk PBF acquisition:** capability implemented; no PBF downloaded or imported.  
 **Release approval:** not granted.
@@ -13,31 +13,32 @@
 ## Current implementation
 
 - Workspace name is **Empire**, positioned between Statistics and Events.
-- Live Empire browser smoke retrieves actual OHM vector tiles and renders four date-qualified features before and after repeated timeline scrubbing; no page errors.
-- Geofabrik catalogue lists nine top-level, non-overlapping regional extracts. One successful live check measured 91,003,218,609 bytes (about 91.0 GB / 84.75 GiB) of compressed PBF payload. A later repeat was partial due intermittent provider access.
+- Live Chromium Empire smoke retrieves actual OHM vector tiles and renders **three distinct date-qualified boundary polygons** before and after repeated timeline scrubbing. Four raw tile render instances are deduplicated by OSM ID; the browser reports no page errors.
+- Geofabrik catalogue lists nine top-level, non-overlapping regional extracts. A successful live check in run 52653416006 measured 91,003,218,609 bytes (about 91.0 GB / 84.75 GiB) of compressed PBF payload. The final repeat in run 52655091995 was unavailable; remeasure immediately before acquisition.
 - Bulk acquisition requires explicit selection and confirmation; includes disk preflight, resumable transfer, optional provider MD5, local SHA-256, PyOsmium streaming import, bounded SQLite/RTree writes, regional ownership, progress and pause/resume.
-- Failed and paused imports now update regional sync-state records instead of leaving them marked as processing.
+- Failed and paused imports update regional sync-state records instead of leaving them marked as processing.
 - PyOsmium and bulk-acquisition modules are included in Windows packaging.
 - Windows upgrade workflow installs the retained 1.2.1 baseline before testing the 1.2.2 in-place upgrade.
 - Application, profile, server, browser and Tauri version identity is 1.2.2.
-- Source-specific persistent caches and non-bulk live sources are documented in Docs/Development/CONTEXT_1.2.2_OFFLINE_DATASET_READINESS.md.
+- Source-specific persistent caches and non-bulk live sources are documented in CONTEXT_1.2.2_OFFLINE_DATASET_READINESS.md.
 
 ## Verified limitations
 
 - The 91.0 GB figure is PBF payload only. Temporary sparse location-index and final SQLite/RTree growth remain unmeasured until a representative regional import is benchmarked.
 - No regional or full-world PBF was downloaded or imported in CI. No PBF is bundled in the installer or validation archive.
-- The Geofabrik catalogue passed in run 52648033695; a later repeat in 52648811424 was partial. Remeasure immediately before acquisition.
+- Geofabrik size measurement has passed, but provider availability was intermittent; the local catalogue must be remeasured before a transfer.
 - The bulk manager covers approved OSM infrastructure only. It is not a universal offline downloader; see the source readiness register.
-- Live browser validation verifies the application path for OHM tiles. A direct Python tile request receives HTTP 403 from the hosted runner, while Chromium successfully retrieves and renders the tiles.
+- Live browser validation verifies the application's browser path for OHM tiles. A direct Python tile request receives HTTP 403 from the hosted runner, while Chromium successfully retrieves and renders the tiles.
 - User acceptance remains pending. No merge, publication, deployment or final release is authorised.
 
-## Current artefacts
+## Current candidate artefacts
 
-- Linux validation run: 52648811424, artifact 18198888345.
-- Windows desktop run: 52648893101, artifact 18199655383.
-- Windows installer SHA-256: e97cbc1a925cc869615899cfa22a7aa13d59ef8a5f955f6fcb9aceaec26fffd0.
-- Windows portable ZIP SHA-256: da45c551fb68edeffd1b6292ebabe46c4301a9bf330f7bad55fbd94c1b24eb87.
-- Windows x64 package SHA-256: 225c4fddd62ce94909dc0e91c6f1c3aaaf409c69cfb307f77332da6385c14763.
+- Linux validation run: 52655091995, artifact 18200998981.
+- Windows desktop run: 52655091891, artifact 18201945639.
+- Validation candidate ZIP SHA-256: b8230d6b0e17414eea414684bdd9c05f6cefbfe31a8ddb376241f9fed0c04535.
+- Windows installer SHA-256: c57b1be6f37e1cba0552db7f008ce129ee021b63ac71dcff821a0c4d28900e78.
+- Windows portable ZIP SHA-256: f7180fd1df990a140be85baafb87c8c0d3f9b7d1d6d2aba997922b101761426d.
+- Windows x64 package SHA-256: afc8d002e456c1c619664cde9cdc64aad10515d8e0916f19e1a520e1b358f3a7.
 
 ## Governing 1.2.2 documents
 
@@ -45,6 +46,7 @@
 - Docs/Development/CONTEXT_1.2.2_CORRECTION_REGISTER.md
 - Docs/Development/CONTEXT_1.2.2_ACCEPTANCE_CRITERIA.md
 - Docs/Development/CONTEXT_1.2.2_OFFLINE_DATASET_READINESS.md
+- Docs/Releases/CONTEXT_1.2.2_CANDIDATE_MANIFEST.txt
 
 ---
 

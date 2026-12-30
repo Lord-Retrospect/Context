@@ -3,7 +3,7 @@
 **Branch:** `context-1.2.2-dev`  
 **Baseline:** `93df38eb6211ab11311bce658d9c39acfdc09f7d` (1.2.1 corrective baseline)  
 **Branch creation commit:** `a69c5865ac7ace5475d25b1584f26dadedaaf9bb` (temporary OHM schema probe)  
-**Latest verified implementation/workflow commit before the documentation refresh:** 9a31fa0efe16f7ef671c030546bbf2a0d8e6b4b5  
+**Latest verified implementation/workflow commit before the documentation refresh:** 04274dddf445f42d54c37ec298d3f1e2f12fcdbf  
 **Stable release:** unchanged; no merge, publication, deployment or final-release approval.  
 **User acceptance:** pending.
 
