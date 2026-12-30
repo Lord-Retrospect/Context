@@ -118,7 +118,7 @@ try:
         assert offline_inventory_response.status == 200
         offline_inventory = offline_inventory_response.json()
         offline_keys = {item["key"] for item in offline_inventory.get("datasets", [])}
-        assert {"osm-infrastructure", "ourairports", "commodities", "conflicts", "orbital", "browser-infrastructure", "browser-map-tiles", "live-feeds"}.issubset(offline_keys), offline_keys
+        assert {"osm-infrastructure", "ourairports", "commodities", "conflicts", "orbital", "empire", "spaceport-logos", "live-feeds"}.issubset(offline_keys), offline_keys
         page.locator('[data-view="sources"]').click()
         page.wait_for_function("document.querySelector('#offline-manager-status')?.textContent.includes('Inventory updated')", timeout=10000)
         assert page.locator("#offline-manager-list .offline-manager-row").count() >= 8
