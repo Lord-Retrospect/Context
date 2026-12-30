@@ -172,14 +172,17 @@ Preserve all accepted existing functionality.
 - Browser acceptance test framing and terrain fixture fixed; coverage extended.
 
 
-## 1.2.2 — corrective development (in progress)
+## 1.2.2 — corrective development candidate (30 December 2026)
 
-- Corrected the workspace name to **Empire** in the project scope; retained its existing navigation position between Statistics and Events.
-- Added a controlled Geofabrik regional OSM PBF acquisition manager for approved infrastructure layers: extract catalogue, measured payload sizes, explicit selection/confirmation, resumable transfer, checksum verification, PyOsmium streaming import and SQLite/RTree storage.
-- Added regional ownership tracking and safe post-import pruning, preserving records still owned by overlapping extracts.
-- Added bulk acquisition status/progress/pause routes and Data-page controls.
-- Updated application, profile, server and Tauri version metadata to 1.2.2.
-- Added dedicated 1.2.2 validation and Windows desktop workflows with PyOsmium packaging.
-- Added 1.2.2 implementation brief, correction register and acceptance criteria.
-- No PBF data was downloaded or bundled. Temporary parser-index and final database growth remain unmeasured. Non-OSM datasets and the Empire overlay browser defect remain under validation.
-- Initial validation exposed three inherited tests still asserting version 1.2.1; those assertions were updated. Final validation results are pending.
+- Corrected the workspace name to **Empire** and retained its navigation position between Statistics and Events.
+- Added controlled Geofabrik regional OSM PBF acquisition for approved infrastructure layers: top-level extract catalogue, measured sizes, explicit selection/confirmation, disk preflight, resumable transfers, optional provider MD5, local SHA-256, PyOsmium streaming import and persistent SQLite/RTree storage.
+- Added regional dataset ownership, safe post-import pruning, progress, pause/resume and explicit failed/paused sync-state records.
+- Added an offline readiness register that distinguishes bulk OSM infrastructure from source-specific persistent caches, viewport tile caches and live feeds.
+- Added live Empire browser validation against real OHM tiles; four date-qualified features rendered before and after repeated timeline scrubbing.
+- Updated browser, profile, server, Tauri and installer identity to 1.2.2.
+- Updated Windows lifecycle validation to install the retained 1.2.1 baseline and verify in-place preservation of application data, SQLite and WebView2 profile.
+- Python syntax, 82 Python tests, Node regressions, Chromium and Edge browser acceptance passed. Bounded live OSM/OurAirports, EONET/TLS, OpenFreeMap glyph, OHM Overpass/terrain, Wikidata/Commons and ADS-B.lol checks passed.
+- Windows installer and portable build passed; package contents, ZIP integrity and SHA-256 were independently verified.
+- One successful Geofabrik catalogue check measured nine top-level extracts at 91,003,218,609 bytes (about 91.0 GB / 84.75 GiB). A later repeat was partial due intermittent provider access; remeasure before acquisition.
+- No regional or full-world PBF was downloaded or imported. Sparse index and final SQLite/RTree growth remain unmeasured. The bulk manager does not yet cover every Context source.
+- **User acceptance:** pending. No protected merge, publication, deployment or final release is authorised.

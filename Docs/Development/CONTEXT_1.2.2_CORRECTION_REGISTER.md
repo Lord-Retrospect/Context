@@ -1,34 +1,42 @@
 # Context 1.2.2 — Correction Register
 
-**Branch:** `context-1.2.2-dev`  
-**Baseline:** `93df38eb6211ab11311bce658d9c39acfdc09f7d`  
+**Branch:** context-1.2.2-dev  
+**Baseline:** 93df38eb6211ab11311bce658d9c39acfdc09f7d  
 **User acceptance:** pending  
-**Full-world data acquisition:** not started.
+**Full-world data acquisition:** not started.  
+**Release approval:** not granted.
 
-| ID | Issue / requirement | Planned or implemented correction | Status / evidence |
+| ID | Issue / requirement | Correction and evidence | Status |
 |---|---|---|---|
-| C122-001 | Empire overlays intermittently disappear during timeline navigation | Reproduce in browser; inspect OHM vector tiles, cache revalidation, source-layer, date filter and event sequencing; fix and add behavioural coverage. | Open; schema probe only, actual overlay defect not yet reproduced in browser. |
-| C122-002 | Context needs persistent infrastructure datasets rather than repeated viewport waits | Add Geofabrik regional PBF catalogue and explicit regional bulk acquisition into SQLite. | Implemented in source; validation pending. |
-| C122-003 | Large downloads must be controlled and resumable | Explicit confirmation, measured PBF sizes, disk check, resumable partial transfers, per-region progress and pause. | Implemented in source; validation pending. |
-| C122-004 | Imported datasets need safe refresh and deletion handling | Record regional feature ownership; only prune stale features after a complete successful snapshot; preserve features owned by overlapping extracts. | Implemented in source; unit tests added, validation pending. |
-| C122-005 | Bulk data must be queryable without loading entire PBF/GeoJSON into memory | PyOsmium streaming parser, disk-backed sparse location index, bounded feature batches and SQLite spatial index. | Implemented in source; PyOsmium packaging and real regional import remain unverified. |
-| C122-006 | Offline readiness must not be overstated | Distinguish static OSM infrastructure from historical, live and short-lived feeds; record source freshness and remaining adapters. | Documentation in progress; source-by-source readiness still open. |
-| C122-007 | Version labels and package metadata must agree | Advance browser/server/profile/Tauri/installer metadata and dedicated 1.2.2 workflows. | Implemented in source; CI validation pending. |
-| C122-008 | Build must retain the 1.2.1 corrections | Run Python, Node, Chromium, Edge, live-provider, Windows build, upgrade and archive checks. | Pending Actions results. |
+| C122-001 | Empire overlays intermittently disappear during timeline navigation | Live Chromium test retrieved real OHM vector tiles, rendered four dated features initially and four after repeated timeline scrubbing; no page errors. The raw Python tile client receives HTTP 403, but the application browser path succeeds. | Automated live browser pass; user-device reproduction remains pending. |
+| C122-002 | Context needs persistent infrastructure datasets rather than repeated viewport waits | Geofabrik regional PBF catalogue and explicit bulk acquisition into SQLite/RTree. One successful live catalogue run measured nine top-level extracts at 91,003,218,609 bytes. | Implemented; catalogue availability was intermittent on a later repeat. Recheck before acquisition. |
+| C122-003 | Large downloads must be controlled and resumable | Explicit confirmation, measured PBF sizes, disk preflight, HTTP Range resume, optional provider MD5, local SHA-256, progress, pause and resume. Unit tests cover matching and mismatched Range behaviour. | Implemented and regression-tested; no actual PBF transfer has been run. |
+| C122-004 | Imported datasets need safe refresh and deletion handling | Regional feature ownership; overlapping extract ownership retained; stale features pruned only after successful snapshot completion. | Implemented and regression-tested. |
+| C122-005 | Bulk data must be queryable without loading entire PBF/GeoJSON into memory | PyOsmium streaming parser, disk-backed sparse location index, bounded batches and SQLite/RTree. Local geometry fixture covers points, lines and areas; parser API and Windows packaging are tested. | Implemented and regression-tested. Actual PBF import remains unverified. |
+| C122-006 | Offline readiness must not be overstated | Added CONTEXT_1.2.2_OFFLINE_DATASET_READINESS.md, distinguishing bulk OSM infrastructure, persistent source caches, viewport tile caches and live feeds. | Assessment documented; unified Offline Data Manager and additional adapters remain future work. |
+| C122-007 | Version labels and package metadata must agree | Browser, profile, server health, Tauri and installer identity updated to 1.2.2. Windows upgrade now uses the retained 1.2.1 installer artifact. | Implemented; Windows lifecycle passed. |
+| C122-008 | Build must retain the 1.2.1 corrections | Linux validation run 52648811424 passed; Windows desktop run 52648893101 passed, including 1.2.1 in-place upgrade, app-data/SQLite/WebView profile preservation, clean install and uninstall. | Passed automated validation; user acceptance pending. |
 
-## Known storage limitation
+## Storage and acquisition limitation
 
-The PBF download payload is only one part of the disk requirement. PyOsmium's sparse location index and the final SQLite/RTree database may require substantial additional storage. The catalogue currently reports those two values as not measured. Do not describe the payload size as the total required disk space.
+One successful Geofabrik catalogue check measured **91,003,218,609 bytes (about 91.0 GB / 84.75 GiB)** across nine top-level extracts. A later catalogue repeat was partial due intermittent provider access. The PBF payload is not the total disk requirement: temporary sparse location-index growth and final SQLite/RTree growth remain unmeasured until a representative region is imported. The app must remeasure before acquisition and must not claim that payload size alone is sufficient storage.
+
+No regional or full-world PBF has been downloaded or imported by CI. No PBF is bundled in the installer or validation artefact.
 
 ## Data coverage limitation
 
-Geofabrik OSM PBF extracts populate only the approved infrastructure layers represented in the OSM tag register. They do not bulk-download aircraft positions, orbital observations, news, weather, market prices, all conflict/event history or the complete OHM historical map. Those sources require separate cache and acquisition strategies, with licensing and freshness recorded.
+The Geofabrik bulk manager populates only the approved OSM infrastructure layers. It does not bulk-download aircraft positions, orbital history, news, weather, market prices, all conflict/event history or a complete OHM historical map. Existing source-specific persistent caches are catalogued in CONTEXT_1.2.2_OFFLINE_DATASET_READINESS.md. A universal “download all Context datasets” function is not yet implemented.
 
 ## Validation evidence
 
-- Automated source and browser tests: pending 1.2.2 Actions.
-- Geofabrik catalogue/HTTP metadata smoke: pending.
-- Actual PBF download and import: not run.
-- Actual Empire timeline browser reproduction: pending.
-- Windows installer and portable build: pending.
+- Python syntax and **82 Python unit/regression tests**: passed.
+- JavaScript syntax and Node classification, clustering, source, Empire and desktop regression checks: passed.
+- Chromium and Microsoft Edge browser acceptance: passed.
+- Live Empire browser rendering: four visible date-qualified features before and after timeline scrubbing; real OHM tile requests; no browser page errors.
+- Live OSM infrastructure/OurAirports: passed; Entebbe-area Overpass returned five aerodrome features, including Entebbe International Airport and Kajjansi Airfield; OurAirports returned 52 records in its bounded London sample.
+- NASA EONET/TLS, OpenFreeMap glyphs, OHM Overpass/terrain, Wikidata/Commons spaceport metadata and ADS-B.lol checks: passed.
+- Geofabrik catalogue: passed in run 52648033695 (nine extracts, 91.0 GB); a later repeat in run 52648811424 was partial due provider availability.
+- Windows installer and portable ZIP: passed in run 52648893101; 1.2.1 in-place upgrade and data-preservation test passed.
+- Independent ZIP integrity and SHA-256 checks: passed; no PBF files in the candidate.
+- Actual regional PBF import: not run.
 - User acceptance: pending.

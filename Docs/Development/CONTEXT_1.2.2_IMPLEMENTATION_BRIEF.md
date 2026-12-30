@@ -3,7 +3,7 @@
 **Branch:** `context-1.2.2-dev`  
 **Baseline:** `93df38eb6211ab11311bce658d9c39acfdc09f7d` (1.2.1 corrective baseline)  
 **Branch creation commit:** `a69c5865ac7ace5475d25b1584f26dadedaaf9bb` (temporary OHM schema probe)  
-**Current implementation HEAD when this brief was created:** `4da39faaaec5494a083324f9a55c72248039a80e`  
+**Latest verified implementation/workflow commit before the documentation refresh:** 9a31fa0efe16f7ef671c030546bbf2a0d8e6b4b5  
 **Stable release:** unchanged; no merge, publication, deployment or final-release approval.  
 **User acceptance:** pending.
 
@@ -51,7 +51,7 @@ New UI:
 
 ## 3. Acquisition limitations and remaining source scope
 
-The new bulk manager currently covers the approved OSM infrastructure layers. It does not yet convert every live or historical Context source into a bulk-downloadable dataset.
+The new bulk manager currently covers the approved OSM infrastructure layers. It does not yet convert every live or historical Context source into a bulk-downloadable dataset. See Docs/Development/CONTEXT_1.2.2_OFFLINE_DATASET_READINESS.md for the source-by-source cache and acquisition assessment.
 
 Source classes must remain distinct:
 - Static infrastructure: regional OSM PBF bulk acquisition.
@@ -61,11 +61,13 @@ Source classes must remain distinct:
 - Aircraft and orbital observations: short-lived or versioned catalogue caches; these are not permanent static facts.
 - Weather, currency, commodities, cryptocurrency and news: refreshable observation caches with source timestamps and retention rules.
 
-Do not claim that every Context source is now fully available offline. A source-by-source offline readiness register and additional static-dataset adapters remain open work.
+Do not claim that every Context source is now fully available offline. A source-by-source offline readiness register is now recorded. Additional static-dataset adapters and a unified Offline Data Manager remain open work.
 
 The PBF payload size is measurable. Temporary sparse location-index growth and final SQLite/RTree growth are explicitly reported as **not measured** until a representative regional PBF import is benchmarked. The application must not imply that payload size alone is the full disk requirement.
 
 ## 4. Empire workspace
+
+Live Chromium browser validation now retrieves real OHM boundary tiles and renders four date-qualified features before and after repeated timeline scrubbing. The browser reports no page errors. The direct Python tile request receives HTTP 403 from the hosted runner, but the application's Chromium/browser path succeeds; the live source smoke records that distinction rather than treating it as an application failure. The user-reported intermittent issue is not yet verified on the user's own installation.
 
 Existing implementation:
 - Standard map style with modern terrain shading.
@@ -111,6 +113,8 @@ New workflows:
 PyOsmium is required by the bulk parser and must be included in validation and Windows sidecar packaging.
 
 ## 7. Validation and release boundary
+
+Validation evidence: 82 Python tests, JavaScript syntax and Node regressions, Chromium and Edge acceptance, bounded live-provider checks, Geofabrik catalogue measurement, and Windows installer/portable/1.2.1-upgrade lifecycle checks have passed in the recorded Actions runs. See Docs/Development/CONTEXT_1.2.2_CORRECTION_REGISTER.md and Source/App/BUILD_REPORT.md for exact run IDs and limitations.
 
 Required: Python unit/regression tests, Node tests, Chromium and Edge acceptance, bounded live-provider checks, Geofabrik catalogue/size smoke test (without downloading PBFs), Windows installer/portable package build, upgrade preservation, ZIP integrity and SHA-256.
 

@@ -1,44 +1,50 @@
 # Current state — Context 1.2.2 development
 
-**Application:** Context 1.2.2 development candidate; not released.  
-**Branch:** `context-1.2.2-dev`.  
-**Baseline:** `93df38eb6211ab11311bce658d9c39acfdc09f7d` (1.2.1 corrective baseline).  
-**Branch creation commit:** `a69c5865ac7ace5475d25b1584f26dadedaaf9bb`.  
-**Latest source commit at this update:** pending refresh after documentation writes.  
+**Application:** Context 1.2.2 development/validation candidate; not released.  
+**Branch:** context-1.2.2-dev.  
+**Baseline:** 93df38eb6211ab11311bce658d9c39acfdc09f7d (Context 1.2.1 corrective baseline).  
+**Latest verified application/workflow source before this documentation refresh:** 9a31fa0efe16f7ef671c030546bbf2a0d8e6b4b5.  
+**Linux validation:** run 52648811424 passed; 82 Python tests, Node regressions, Chromium, Edge and bounded live-provider checks.  
+**Windows desktop:** run 52648893101 passed; build, portable launch, upgrade from 1.2.1, data/profile preservation, clean install and uninstall.  
 **User acceptance:** pending.  
-**Bulk acquisition:** capability implemented for regional OSM infrastructure extracts; no PBF has been downloaded or imported.  
+**Bulk PBF acquisition:** capability implemented; no PBF downloaded or imported.  
 **Release approval:** not granted.
 
 ## Current implementation
 
-- Confirmed page identity is **Empire**; navigation remains between Statistics and Events.
-- Added Geofabrik top-level regional extract catalogue, measured PBF sizes, explicit selection and in-app confirmation.
-- Added resumable regional PBF download, provider MD5 verification when available, local SHA-256, PyOsmium streaming import and bounded SQLite writes.
-- Added regional dataset ownership tracking so successful snapshots can remove stale features without deleting features still owned by overlapping extracts.
-- Added acquisition status, progress and pause API/UI.
-- Added dedicated 1.2.2 Linux validation and Windows desktop workflows; PyOsmium is included in the build dependency list.
-- Updated version identity in browser branding, profile transfer, server health and Tauri package metadata.
-- Added 1.2.2 brief, correction register and acceptance criteria.
+- Workspace name is **Empire**, positioned between Statistics and Events.
+- Live Empire browser smoke retrieves actual OHM vector tiles and renders four date-qualified features before and after repeated timeline scrubbing; no page errors.
+- Geofabrik catalogue lists nine top-level, non-overlapping regional extracts. One successful live check measured 91,003,218,609 bytes (about 91.0 GB / 84.75 GiB) of compressed PBF payload. A later repeat was partial due intermittent provider access.
+- Bulk acquisition requires explicit selection and confirmation; includes disk preflight, resumable transfer, optional provider MD5, local SHA-256, PyOsmium streaming import, bounded SQLite/RTree writes, regional ownership, progress and pause/resume.
+- Failed and paused imports now update regional sync-state records instead of leaving them marked as processing.
+- PyOsmium and bulk-acquisition modules are included in Windows packaging.
+- Windows upgrade workflow installs the retained 1.2.1 baseline before testing the 1.2.2 in-place upgrade.
+- Application, profile, server, browser and Tauri version identity is 1.2.2.
+- Source-specific persistent caches and non-bulk live sources are documented in Docs/Development/CONTEXT_1.2.2_OFFLINE_DATASET_READINESS.md.
 
-## Important limitations
+## Verified limitations
 
-- The bulk manager currently covers the approved OSM infrastructure layers only. It does not yet provide bulk offline acquisition for every Context source. Dynamic observations (aircraft, orbital objects, weather, markets, news and current events) require timestamped refresh/cache policies; historical OHM coverage remains tile-cached rather than a complete global snapshot.
-- Geofabrik PBF payload sizes are measurable, but PyOsmium temporary location-index and final SQLite/RTree growth remain unmeasured until a representative PBF import is benchmarked. No full-world acquisition may start without the in-app preflight and explicit confirmation.
-- The OHM schema probe confirms sampled vector layer/date fields but does not prove that Empire overlays render correctly. The reported timeline overlay disappearance remains an open browser defect.
-- Existing 1.2.1 live provider limitations remain relevant; see the 1.2.1 correction register and validation report.
+- The 91.0 GB figure is PBF payload only. Temporary sparse location-index and final SQLite/RTree growth remain unmeasured until a representative regional import is benchmarked.
+- No regional or full-world PBF was downloaded or imported in CI. No PBF is bundled in the installer or validation archive.
+- The Geofabrik catalogue passed in run 52648033695; a later repeat in 52648811424 was partial. Remeasure immediately before acquisition.
+- The bulk manager covers approved OSM infrastructure only. It is not a universal offline downloader; see the source readiness register.
+- Live browser validation verifies the application path for OHM tiles. A direct Python tile request receives HTTP 403 from the hosted runner, while Chromium successfully retrieves and renders the tiles.
+- User acceptance remains pending. No merge, publication, deployment or final release is authorised.
 
-## Actions status at last inspection
+## Current artefacts
 
-- Initial 1.2.2 validation runs failed three inherited assertions that still expected VERSION.txt to equal 1.2.1 (`test_context_086.py`, `test_context_090.py`, `test_context_091.py`). Those assertions have been updated to 1.2.2; a new validation run is required to confirm the correction.
-- No 1.2.2 Windows build has yet been confirmed successful.
-- Geofabrik live catalogue smoke and actual PBF import are not yet verified.
-- No candidate artefact or checksum is approved for release.
+- Linux validation run: 52648811424, artifact 18198888345.
+- Windows desktop run: 52648893101, artifact 18199655383.
+- Windows installer SHA-256: e97cbc1a925cc869615899cfa22a7aa13d59ef8a5f955f6fcb9aceaec26fffd0.
+- Windows portable ZIP SHA-256: da45c551fb68edeffd1b6292ebabe46c4301a9bf330f7bad55fbd94c1b24eb87.
+- Windows x64 package SHA-256: 225c4fddd62ce94909dc0e91c6f1c3aaaf409c69cfb307f77332da6385c14763.
 
 ## Governing 1.2.2 documents
 
-- `Docs/Development/CONTEXT_1.2.2_IMPLEMENTATION_BRIEF.md`
-- `Docs/Development/CONTEXT_1.2.2_CORRECTION_REGISTER.md`
-- `Docs/Development/CONTEXT_1.2.2_ACCEPTANCE_CRITERIA.md`
+- Docs/Development/CONTEXT_1.2.2_IMPLEMENTATION_BRIEF.md
+- Docs/Development/CONTEXT_1.2.2_CORRECTION_REGISTER.md
+- Docs/Development/CONTEXT_1.2.2_ACCEPTANCE_CRITERIA.md
+- Docs/Development/CONTEXT_1.2.2_OFFLINE_DATASET_READINESS.md
 
 ---
 

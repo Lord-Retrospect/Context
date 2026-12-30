@@ -1,46 +1,53 @@
 # Current handover — Context 1.2.2 development
 
-**Branch:** `context-1.2.2-dev`  
-**Baseline:** `93df38eb6211ab11311bce658d9c39acfdc09f7d`  
-**Branch creation:** `a69c5865ac7ace5475d25b1584f26dadedaaf9bb`  
-**Development:** in progress; no release approval.
+**Branch:** context-1.2.2-dev  
+**Corrective baseline:** 93df38eb6211ab11311bce658d9c39acfdc09f7d  
+**Latest verified source/workflow commit before this documentation refresh:** 9a31fa0efe16f7ef671c030546bbf2a0d8e6b4b5  
+**Development:** implemented and automated validation passed; user acceptance pending.  
+**Release approval:** not granted.
 
 ## Read these records first
-1. `Docs/Development/CONTEXT_1.2.2_IMPLEMENTATION_BRIEF.md`
-2. `Docs/Development/CONTEXT_1.2.2_CORRECTION_REGISTER.md`
-3. `Docs/Development/CONTEXT_1.2.2_ACCEPTANCE_CRITERIA.md`
-4. `Docs/Development/CONTEXT_CURRENT_STATE.md`
-5. `Docs/Development/CONTEXT_CHANGELOG.md`
 
-## Current changes
-- Empire identity confirmed; navigation order unchanged.
-- Regional OSM infrastructure bulk acquisition implemented in source with Geofabrik catalogue, explicit confirmation, resumable PBF transfer, PyOsmium streaming parser, provider MD5 check when available, local SHA-256 and SQLite/RTree cache import.
-- Dataset ownership and safe snapshot pruning added to preserve overlapping regional data.
-- Data-page acquisition controls, progress and pause actions added.
-- Application and desktop package metadata advanced to 1.2.2.
-- Dedicated Linux validation and Windows desktop workflows created.
+1. Docs/Development/CONTEXT_1.2.2_IMPLEMENTATION_BRIEF.md
+2. Docs/Development/CONTEXT_1.2.2_CORRECTION_REGISTER.md
+3. Docs/Development/CONTEXT_1.2.2_ACCEPTANCE_CRITERIA.md
+4. Docs/Development/CONTEXT_1.2.2_OFFLINE_DATASET_READINESS.md
+5. Docs/Development/CONTEXT_CURRENT_STATE.md
+6. Docs/Development/CONTEXT_CHANGELOG.md
 
-## Immediate next steps
-1. Inspect latest 1.2.2 Actions runs, failed steps and logs; correct failures and rerun.
-2. Confirm PyOsmium installation/import and Windows PyInstaller collection.
-3. Validate catalogue results and PBF size metadata without downloading regional PBF files in CI.
-4. Verify browser interaction for catalogue selection, explicit confirmation, progress and pause.
-5. Diagnose and reproduce Empire timeline overlay disappearance in Chromium and Edge; fix before candidate acceptance.
-6. Run the actual regional PBF import only as a separately user-confirmed test after its measured payload and available disk are reviewed. Temporary location-index and final DB growth are not yet benchmarked.
-7. Complete the source-by-source offline readiness register for non-OSM datasets. Do not claim all Context data is offline until those sources are implemented and verified.
-8. Verify Windows installer/portable artefacts, checksums and retained validation evidence.
-9. Keep user acceptance pending until the user tests the candidate.
+## Implemented and verified
+
+- Empire workspace identity and navigation position retained.
+- Live Chromium Empire smoke retrieved OHM tiles and rendered four date-qualified features before and after repeated timeline scrubbing.
+- Geofabrik catalogue and measured PBF sizes; one successful live run found nine top-level extracts totalling approximately 91.0 GB.
+- Explicit selection/confirmation, disk preflight, resumable PBF transfer, provider MD5 when available, local SHA-256, PyOsmium streaming import, bounded SQLite/RTree storage, regional ownership, safe snapshot pruning, progress and pause/resume.
+- Failed/paused regional acquisition now updates sync-state records.
+- Python syntax and 82 unit/regression tests, Node source regressions, Chromium and Edge browser acceptance passed.
+- Live OSM/OurAirports, EONET/TLS, OpenFreeMap glyph, OHM Overpass/terrain, Wikidata/Commons and ADS-B.lol smoke checks passed.
+- Windows installer and portable package passed. The Windows lifecycle test used the retained 1.2.1 installer, verified app-data/SQLite/WebView profile preservation, then tested clean install and uninstall.
+- Windows installer, portable ZIP and Windows x64 ZIP integrity and SHA-256 were independently verified.
+
+## Remaining gates
+
+1. User acceptance of the 1.2.2 candidate remains pending.
+2. No regional PBF was downloaded/imported. Before any import, review the local catalogue and disk preflight; request explicit approval for a small representative region.
+3. Measure sparse location-index and final SQLite/RTree growth from that authorised sample before considering the 91 GB full-world PBF payload.
+4. The current bulk manager covers OSM infrastructure only. A universal Offline Data Manager and additional static-source adapters remain future work; use the readiness register for source-specific cache scope.
+5. Remeasure Geofabrik immediately before acquisition. One live catalogue run passed; a later repeat was partial due intermittent provider access.
+6. Verify user-specific Empire timeline behaviour on the user's own installation; automated Chromium rendering passed, but this does not replace user acceptance.
 
 ## Important boundaries
+
 - No full-world or regional PBF download has been started by development or CI.
 - No paid data providers or API keys introduced.
 - Do not re-enable automatic viewport Overpass acquisition.
-- Do not merge, publish, deploy or designate a final release without separate approval.
+- Do not merge to a protected branch, publish, deploy or designate a final release without separate user approval.
 
-## Validation findings
-- Initial 1.2.2 validation runs failed three inherited tests that expected version 1.2.1 in `test_context_086.py`, `test_context_090.py` and `test_context_091.py`. These assertions were updated to 1.2.2; the rerun is pending.
-- Empire overlay browser defect remains open.
-- Geofabrik catalogue live smoke, actual PBF parsing/import and Windows build are not yet confirmed.
+## Latest workflow evidence
+
+- Linux validation: https://github.com/Lord-Retrospect/Context/actions/runs/52648811424, artifact 18198888345.
+- Windows desktop: https://github.com/Lord-Retrospect/Context/actions/runs/52648893101, artifact 18199655383.
+- Exact hashes and test limitations are recorded in Source/App/BUILD_REPORT.md and Docs/Development/CONTEXT_CURRENT_STATE.md.
 
 ---
 
