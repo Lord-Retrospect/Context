@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install mapbox-vector-tile
-      - run: python -I Source/App/tools/build_empire_register.py empire-register.json
+      - run: python Source/App/tools/build_empire_register.py empire-register.json
       - uses: actions/upload-artifact@v4
         with:
           name: empire-register
