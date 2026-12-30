@@ -10,7 +10,7 @@
 
 - Consolidates persistent source caches and browser IndexedDB records in the Offline Data Manager, with selective refresh for supported source snapshots.
 - Keeps large Geofabrik/OpenStreetMap regional acquisition explicit, shows a live progress bar, total/downloaded/remaining payload size and an ETA based on observed transfer speed.
-- Applies a 9 GiB maximum selected PBF payload at both the interface and server boundary; local temporary and final storage preflight remains mandatory.
+- Applies a 9 GB maximum selected PBF payload at both the interface and server boundary; local temporary and final storage preflight remains mandatory.
 - Corrects infrastructure visibility state on deselection/reselection, including late provider responses and cached features.
 - Adds shared infrastructure hover detection and reuses the established detailed feature/cluster popups, including spaceport logo markers.
 - Applies a shared map icon scale and category-specific cluster-ring palette.
