@@ -406,3 +406,37 @@ understanding the lifecycle.
 - User-approved layer taxonomy: Comms Infrastructure contains Data Centres only. Remove submarine cable routes, cable landing points, IXPs and telecom towers. Ports contains Air (airports/airfields), Sea (seaports/harbours) and Land (land border crossings). Retain supported Energy layers.
 - **Not yet user-tested:** installation and use on the user's own Windows machine. Some acceptance items remain unverified end-to-end; see the 1.1.1 acceptance criteria and validation report.
 - No merge to `main`, GitHub Release, deployment or final-release designation is authorised.
+
+
+## Distribution runtime requirement and installer improvement (30 December 2026)
+
+### Context 1.0 portable ZIP — user-facing requirement
+
+- The Context 1.0 portable ZIP requires a compatible Python 3 runtime to be installed on the Windows computer before launch, unless the package itself is later verified to bundle a runtime.
+- The current release instructions must tell users to install Python first, then extract the ZIP and launch Context with `START.bat`.
+- Python must be installed from the official Python distribution for Windows. During installation, users should enable the Python PATH option if the startup script invokes Python by command name.
+- A browser (Microsoft Edge or Google Chrome) is also required to display the local application.
+- Do not imply that Node.js, Git or developer tools are required unless the package's actual runtime manifest proves otherwise.
+- **Release-page update outstanding:** the GitHub v1.0 release description needs this portable-runtime prerequisite and startup sequence. The connected GitHub capability available in this session supports reading release metadata but does not expose a release-edit operation; no release-page change has been made here.
+
+### Future Windows installer requirement
+
+For a future installer-based distribution, implement a prerequisite detection and installation stage:
+
+1. Detect whether a supported Python 3 runtime is installed and identify its version and architecture.
+2. Determine the minimum compatible Python version from Context's declared runtime requirements; do not assume that simply having any Python version is sufficient.
+3. If a compatible version is present, continue without reinstalling it.
+4. If Python is missing or below the required minimum, offer/install a compatible supported Python runtime as part of the installation flow, then continue Context installation.
+5. Do not downgrade a newer compatible Python installation. Handle multiple Python installations and interpreter discovery deterministically.
+6. Use a trusted official Python distribution or a deliberately bundled redistributable runtime; verify installer authenticity/integrity before execution.
+7. Make network failure, user cancellation, insufficient permissions and installation failure explicit; do not report Context installation as successful if a required runtime prerequisite failed.
+8. Preserve existing Python installations and user data. Do not silently change unrelated system configuration.
+9. Test clean installation (Python absent), supported Python already present, older Python requiring update, newer compatible Python, multiple interpreters, offline/failure paths, and upgrade/uninstall behaviour.
+
+### Future portable ZIP requirement
+
+- The portable package's installation/readme notes must clearly state that Python is required.
+- State both paths: install a compatible Python runtime before using the portable ZIP, or install Python as a separate prerequisite before launching Context.
+- The portable package must not imply that it installs Python automatically unless that behaviour is actually implemented and validated.
+
+**Status:** documented requirement; not implemented or validated. Applies to future installer/portable packaging work and must not be represented as a feature of Context 1.0.
