@@ -1134,9 +1134,15 @@ async function loadInfrastructure(key,force=false,allowDisabled=false){
 }
 function refreshInfrastructureVisibility(key){
  const map=state.map.instance,sourceId='infra-'+key,visible=!!state.layerEnabled[key];
- if(map?.isStyleLoaded()){
+ // isStyleLoaded() remains false while any source tile is pending. The style
+ // definition is already safe to mutate once style.load has fired; gating on
+ // all tile requests caused cached layers to ignore checkbox changes.
+ if(map&&state.map.styleDefinitionReady){
   if(visible&&state.infrastructure[key]?.features?.length)addInfrastructureLayers(key,state.infrastructure[key]);
-  for(const suffix of['line','point','fill','symbol','clusters','cluster-count','cluster-icon','neutral','neutral-cluster','entity-logo']){const id=sourceId+'-'+suffix;if(map.getLayer(id))map.setLayoutProperty(id,'visibility',visible?'visible':'none');}
+  for(const suffix of['line','point','fill','symbol','clusters','cluster-count','cluster-icon','neutral','neutral-cluster','entity-logo']){
+   const id=sourceId+'-'+suffix;
+   if(map.getLayer(id))map.setLayoutProperty(id,'visibility',visible?'visible':'none');
+  }
  }
  // Keep the visibility state authoritative even when a provider response arrives late.
  if(visible)scheduleInfrastructurePrefetch([key]);
