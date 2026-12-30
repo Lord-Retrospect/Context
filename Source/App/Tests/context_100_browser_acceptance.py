@@ -282,16 +282,26 @@ try:
             properties: {osm_type: 'node', osm_id: 900001, kind: 'airport', name: 'Cache retention fixture', source: 'OpenStreetMap'},
             geometry: {type: 'Point', coordinates: [25, 5]}
           };
-          const shape = (id, name, geometry) => ({type: 'Feature', properties: {osm_type: 'way', osm_id: id, name, source: 'OpenStreetMap'}, geometry});
+          const shape = (id, name, geometry, properties={}) => ({type: 'Feature', properties: {osm_type: 'way', osm_id: id, name, source: 'OpenStreetMap', ...properties}, geometry});
+          const point = (id, name, lon, properties={}) => ({type: 'Feature', properties: {osm_type: 'node', osm_id: id, name, source: 'OpenStreetMap', ...properties}, geometry: {type:'Point',coordinates:[lon,5]}});
           const area = shape(900002, 'Area fixture', {type: 'Polygon', coordinates: [[[25.2, 5], [25.3, 5], [25.3, 5.1], [25.2, 5]]]});
           const line = shape(900003, 'Line fixture', {type: 'LineString', coordinates: [[24.8, 5], [24.7, 5.1]]});
+          const fixtures = [
+            {layer:'ports-airports',features:[feature,area,line],type:'airport'},
+            {layer:'ports-seaports',features:[point(900004,'Seaport visibility fixture',25.03,{landuse:'port'} )],type:'seaport'},
+            {layer:'ports-border-crossings',features:[point(900005,'Land crossing visibility fixture',25.06,{barrier:'border_control'})],type:'border_crossing'},
+            {layer:'ports-spaceports',features:[point(900006,'Spaceport visibility fixture',25.09,{aeroway:'spaceport',wikidata:'Q123456'})],type:'spaceport'},
+            {layer:'energy-solar',features:[point(900007,'Solar visibility fixture',25.12,{power:'plant',plant_source:'solar'})],type:'solar'},
+            {layer:'energy-pipelines',features:[shape(900008,'Pipeline visibility fixture',{type:'LineString',coordinates:[[25.14,5],[25.18,5.04]]},{man_made:'pipeline',substance:'gas'})],type:'pipeline'}
+          ];
           await new Promise((resolve, reject) => {
             const tx = db.transaction('datasets', 'readwrite');
-            tx.objectStore('datasets').put({
-              key: 'infra:ports-airports:fixture-tile',
-              value: {geojson: {type: 'FeatureCollection', features: [feature, area, line]}, cache_bytes: 512, source_bytes: 256, geojson_bytes: 512},
-              savedAt: Date.now(), layer: 'ports-airports', type: 'airport', types: ['airport'],
-              geoIndex: {minLat: 5, maxLat: 5, minLon: 25, maxLon: 25}
+            const store = tx.objectStore('datasets');
+            for (const fixture of fixtures) store.put({
+              key: 'infra:'+fixture.layer+':fixture-tile',
+              value: {geojson: {type: 'FeatureCollection', features: fixture.features}, cache_bytes: 512, source_bytes: 256, geojson_bytes: 512},
+              savedAt: Date.now(), layer: fixture.layer, type: fixture.type, types: [fixture.type],
+              geoIndex: {minLat: 4.9, maxLat: 5.2, minLon: 24.7, maxLon: 25.2}
             });
             tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
           });
@@ -342,6 +352,45 @@ try:
         page.evaluate("window.__contextMap.jumpTo({center:[25,5],zoom:9})")
         page.wait_for_function("""() => window.__contextMap.querySourceFeatures('infra-ports-airports').some(f => Number(f.properties.osm_id) === 900001)""", timeout=15000)
         print("IndexedDB infrastructure cache rehydration and pan/zoom retention passed.")
+
+        # Repeatedly verify visibility after data is already cached and rendered.
+        for layer_key in ["ports-airports", "ports-seaports", "ports-border-crossings", "ports-spaceports", "energy-solar", "energy-pipelines"]:
+            page.evaluate("""(key) => {
+              const input=document.querySelector('#map-layer-groups input[data-layer-key="'+key+'"]');
+              if(!input)throw new Error('Layer checkbox missing: '+key);
+              for(let node=input.parentElement;node;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;
+              input.checked=true;input.dispatchEvent(new Event('change',{bubbles:true}));
+            }""", layer_key)
+            page.wait_for_function("""(key) => {
+              const m=window.__contextMap, prefix='infra-'+key;
+              const layers=(m.getStyle().layers||[]).filter(layer=>layer.id.startsWith(prefix));
+              return layers.length>0 && layers.some(layer=>m.getLayoutProperty(layer.id,'visibility')==='visible');
+            }""", layer_key, timeout=8000)
+            page.evaluate("""(key) => {
+              const input=document.querySelector('#map-layer-groups input[data-layer-key="'+key+'"]');
+              input.checked=false;input.dispatchEvent(new Event('change',{bubbles:true}));
+            }""", layer_key)
+            page.wait_for_function("""(key) => {
+              const m=window.__contextMap, prefix='infra-'+key;
+              const layers=(m.getStyle().layers||[]).filter(layer=>layer.id.startsWith(prefix));
+              return layers.length>0 && layers.every(layer=>m.getLayoutProperty(layer.id,'visibility')==='none');
+            }""", layer_key, timeout=8000)
+            page.evaluate("""(key) => {
+              const input=document.querySelector('#map-layer-groups input[data-layer-key="'+key+'"]');
+              input.checked=true;input.dispatchEvent(new Event('change',{bubbles:true}));
+            }""", layer_key)
+            page.wait_for_function("""(key) => {
+              const m=window.__contextMap, prefix='infra-'+key;
+              const layers=(m.getStyle().layers||[]).filter(layer=>layer.id.startsWith(prefix));
+              return layers.length>0 && layers.some(layer=>m.getLayoutProperty(layer.id,'visibility')==='visible');
+            }""", layer_key, timeout=8000)
+        page.evaluate("window.__contextMap.jumpTo({center:[25,5],zoom:9})")
+        cursor_point = page.evaluate("""() => {const m=window.__contextMap,p=m.project([25,5]),r=m.getCanvas().getBoundingClientRect();return{x:r.left+p.x,y:r.top+p.y};}""")
+        page.mouse.move(cursor_point["x"],cursor_point["y"])
+        page.wait_for_function("document.querySelector('#map canvas')?.style.cursor==='pointer'", timeout=5000)
+        page.mouse.click(cursor_point["x"],cursor_point["y"])
+        page.wait_for_selector(".maplibregl-popup", timeout=5000)
+        print("Infrastructure deselect/reselect, pointer cursor and click-popup regression checks passed.")
 
         # Open the actual Empire workspace and exercise its map with bounded local tile fixtures.
         empire_vector_requests = []
