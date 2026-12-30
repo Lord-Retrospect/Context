@@ -95,6 +95,9 @@ def main() -> None:
                             year_counts[year] = year_result
                         first = year_counts["1980"]
                         final = year_counts["1991"]
+                        register_loaded = "Empire register loaded" in first["status"] or "Empire register loaded" in final["status"]
+                        if not register_loaded:
+                            raise AssertionError(f"The sourced Empire relation register was not loaded by the application: {first['status']}")
                         if first["count"] <= 0:
                             raise AssertionError(f"No date-qualified Empire boundaries rendered for 1980: {first}")
                         if final["count"] <= 0:
@@ -109,7 +112,7 @@ def main() -> None:
                             raise AssertionError(f"Browser page errors: {page_errors[:5]}")
                         result.update({"status": "passed", "year_counts": year_counts, "initial_render": first, "after_timeline_scrub": final,
                                        "tile_request_count": len(tile_requests), "page_errors": page_errors,
-                                       "empire_register_loaded": "Empire register loaded" in first["status"] or "Empire register loaded" in final["status"],
+                                       "empire_register_loaded": register_loaded,
                                        "bulk_download_started": False})
                         screenshot_dir = Path(os.environ.get("CONTEXT_SCREENSHOT_DIR", str(APP / "Validation")))
                         screenshot_dir.mkdir(parents=True, exist_ok=True)
