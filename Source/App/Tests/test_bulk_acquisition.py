@@ -107,7 +107,7 @@ class BulkAcquisitionTests(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as folder:
                 destination = Path(folder) / "extract.osm.pbf"
-                destination.with_suffix(".osm.pbf.part").write_bytes(payload[:4])
+                destination.with_suffix(destination.suffix + ".part").write_bytes(payload[:4])
                 progress = []
                 received, digest = bulk_acquisition._download_resumable(
                     f"http://127.0.0.1:{server.server_port}/extract", destination, len(payload), progress.append
