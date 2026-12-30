@@ -194,7 +194,7 @@ try:
         assert page.locator("#global-data-preflight-run").count() == 1
         assert page.locator("#empire-year").get_attribute("value") == "1991"
         assert page.locator("#empire-year").get_attribute("min") == "-3000"
-        assert not bulk_acquisition_requests, f"Context 1.2.2 must remain download-free during browser acceptance: {bulk_acquisition_requests}"
+        assert not bulk_acquisition_requests, f"Context 1.2.3 must remain download-free during browser acceptance: {bulk_acquisition_requests}"
 
         # Bulk acquisition is discoverable but requires selection and a separate explicit confirmation.
         page.locator('[data-view="sources"]').click()
