@@ -11,12 +11,12 @@ if exist "%~dp0context-server.exe" (
         pause
         exit /b 2
     )
-    start "" /b powershell.exe -NoProfile -WindowStyle Hidden -Command "$deadline=(Get-Date).AddSeconds(45); do { try { $h=Invoke-RestMethod 'http://127.0.0.1:8787/api/health' -TimeoutSec 1; if ($h.version -eq '1.2.3') { Start-Process 'http://127.0.0.1:8787'; exit 0 } } catch {}; Start-Sleep -Milliseconds 500 } while ((Get-Date) -lt $deadline); exit 1"
+    start "" /b powershell.exe -NoProfile -WindowStyle Hidden -Command "$deadline=(Get-Date).AddSeconds(45); do { try { $h=Invoke-RestMethod 'http://127.0.0.1:8787/api/health' -TimeoutSec 1; if ($h.version -eq '1.2.3') { $browser=Start-Process 'http://127.0.0.1:8787' -PassThru; if (!$browser) { exit 2 }; if ($env:CONTEXT_BROWSER_OPEN_MARKER) { Set-Content -Path $env:CONTEXT_BROWSER_OPEN_MARKER -Value 'Start-Process accepted the Context URL' }; exit 0 } } catch {}; Start-Sleep -Milliseconds 500 } while ((Get-Date) -lt $deadline); exit 1"
     "%~dp0context-server.exe"
 ) else (
     set "CONTEXT_APP_DIR=%~dp0"
     set "CONTEXT_DATA_DIR=%~dp0data"
-    start "" /b powershell.exe -NoProfile -WindowStyle Hidden -Command "$deadline=(Get-Date).AddSeconds(45); do { try { $h=Invoke-RestMethod 'http://127.0.0.1:8787/api/health' -TimeoutSec 1; if ($h.version -eq '1.2.3') { Start-Process 'http://127.0.0.1:8787'; exit 0 } } catch {}; Start-Sleep -Milliseconds 500 } while ((Get-Date) -lt $deadline); exit 1"
+    start "" /b powershell.exe -NoProfile -WindowStyle Hidden -Command "$deadline=(Get-Date).AddSeconds(45); do { try { $h=Invoke-RestMethod 'http://127.0.0.1:8787/api/health' -TimeoutSec 1; if ($h.version -eq '1.2.3') { $browser=Start-Process 'http://127.0.0.1:8787' -PassThru; if (!$browser) { exit 2 }; if ($env:CONTEXT_BROWSER_OPEN_MARKER) { Set-Content -Path $env:CONTEXT_BROWSER_OPEN_MARKER -Value 'Start-Process accepted the Context URL' }; exit 0 } } catch {}; Start-Sleep -Milliseconds 500 } while ((Get-Date) -lt $deadline); exit 1"
     where py >nul 2>&1
     if not errorlevel 1 (
         py -3 server.py
