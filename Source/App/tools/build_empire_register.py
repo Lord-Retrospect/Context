@@ -3,7 +3,7 @@
 Sources: OpenHistoricalMap Overpass (CC0 unless a feature says otherwise) and Wikidata (CC0).
 Inclusion rule: admin_level 1-4 administrative relation with a wikidata tag whose item is an
 instance of a subclass of "empire" (Q48349), plus level 1-2 relations whose name contains
-"Empire" or "Caliphate". Also records what the live vector tiles carry, as evidence.
+"Empire" or "Caliphate".
 """
 import gzip, json, sys, time, urllib.parse, urllib.request
 from datetime import datetime, timezone
@@ -54,17 +54,6 @@ def main(out):
                "records": records}
     Path(out).write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("relations", len(elements), "records", len(records))
-    import mapbox_vector_tile as mvt
-    wanted = {r["osm_id"] for r in records}
-    for z, x, y in [(1, 0, 0), (1, 1, 0), (3, 4, 2)]:
-        tile = mvt.decode(get(f"https://vtiles.openhistoricalmap.org/maps/ohm_admin/{z}/{x}/{y}"))
-        for layer, content in tile.items():
-            feats = content["features"]
-            hits = [f for f in feats if abs(int(f["properties"].get("osm_id") or 0)) in wanted]
-            print("TILE", z, x, y, layer, "features", len(feats), "register hits", len(hits))
-            for f in hits[:3]:
-                p = f["properties"]
-                print("  ", json.dumps({k: p.get(k) for k in ("osm_id", "name", "type", "admin_level", "start_decdate", "end_decdate")}), f["geometry"]["type"])
 
 if __name__ == "__main__":
     main(sys.argv[1])
