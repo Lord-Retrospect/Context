@@ -301,6 +301,11 @@ def _download_resumable(url: str, destination: Path, expected_size: int | None,
     request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=90) as response:
         append = offset > 0 and response.status == 206
+        if append:
+            content_range = response.headers.get("Content-Range", "")
+            if not content_range.startswith(f"bytes {offset}-"):
+                partial.unlink(missing_ok=True)
+                raise IOError("Provider returned a mismatched Content-Range; partial extract was discarded.")
         if not append:
             offset = 0
         mode = "ab" if append else "wb"
