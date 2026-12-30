@@ -16,15 +16,17 @@ def main() -> None:
     try:
         result = bulk_acquisition.list_extracts()
         if not result.get("extracts"):
-            raise RuntimeError("Geofabrik returned no top-level PBF extracts.")
-        if not result.get("all_sizes_measured"):
-            missing = [row["id"] for row in result["extracts"] if row.get("size_bytes") is None]
-            result["status"] = "partial"
-            result["unmeasured_extracts"] = missing
-            result["error"] = "One or more regional PBF sizes could not be measured."
-        else:
+            raise RuntimeError("Geofabrik returned no regional PBF extracts.")
+        probe_id = result["extracts"][0]["id"]
+        probe = bulk_acquisition.list_extracts(measure_ids={probe_id})
+        measured = next((row for row in probe.get("extracts", []) if row["id"] == probe_id), None)
+        result["measurement_probe"] = measured
+        if measured and measured.get("size_bytes") is not None:
             result["status"] = "passed"
-        result["scope"] = "Catalogue and HTTP metadata only; no PBF data file was downloaded."
+        else:
+            result["status"] = "partial"
+            result["error"] = "The selected catalogue metadata probe did not return a measurable PBF size."
+        result["scope"] = "Complete regional hierarchy plus one selected HEAD/checksum metadata probe; no PBF data file was downloaded."
         result["full_world_download_started"] = False
     except Exception as exc:
         result = {

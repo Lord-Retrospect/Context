@@ -2598,17 +2598,27 @@ class Handler(BaseHTTPRequestHandler):
                 elif previous_preflight and previous_preflight.get("sample_measurement"):
                     result = attach_global_sample_estimate(result, previous_preflight["sample_measurement"])
                 self.send_json(result, 200 if result.get("status") in ("measured", "partial") else 503); return
+            if path == "/api/global-data/catalog/measure":
+                requested_ids = payload.get("region_ids") if isinstance(payload.get("region_ids"), list) else []
+                if not requested_ids or len(requested_ids) > bulk_acquisition.MAX_SELECTED_EXTRACTS:
+                    self.send_json({"status": "error", "error": "Select between 1 and 50 regional extracts to measure."}, 400); return
+                overlaps = bulk_acquisition.overlapping_extract_ids(requested_ids)
+                if overlaps:
+                    self.send_json({"status": "error", "error": "Parent and child extracts overlap; select only one level for each geographic area.", "overlapping_pairs": overlaps}, 409); return
+                catalogue = bulk_acquisition.list_extracts(measure_ids={str(value) for value in requested_ids})
+                by_id = {str(item.get("id")): item for item in catalogue.get("extracts", [])}
+                selected = [by_id.get(str(value)) for value in requested_ids]
+                if len(selected) != len(requested_ids) or any(item is None for item in selected):
+                    self.send_json({"status": "error", "error": "One or more selected Geofabrik extract IDs are not in the current catalogue."}, 400); return
+                measured = [item for item in selected if item.get("size_bytes") is not None]
+                self.send_json({"status": "measured" if len(measured) == len(selected) else "partial",
+                                "extracts": selected, "measured_extract_count": len(measured),
+                                "available_disk_bytes": catalogue.get("available_disk_bytes"),
+                                "maximum_download_bytes": bulk_acquisition.MAX_SELECTED_PBF_BYTES,
+                                "maximum_selected_extracts": bulk_acquisition.MAX_SELECTED_EXTRACTS,
+                                "download_started": False}); return
             if path == "/api/global-data/start":
                 requested_ids = payload.get("region_ids") if isinstance(payload.get("region_ids"), list) else []
-                catalogue = bulk_acquisition.list_extracts()
-                catalogue_rows = catalogue.get("extracts", []) if isinstance(catalogue, dict) else []
-                by_id = {str(item.get("id")): item for item in catalogue_rows}
-                selected_rows = [by_id.get(str(region_id)) for region_id in requested_ids]
-                selected_bytes = sum(int(item.get("size_bytes") or 0) for item in selected_rows if item)
-                if not requested_ids or len(selected_rows) != len(requested_ids) or any(item is None or item.get("size_bytes") is None for item in selected_rows):
-                    self.send_json({"status": "blocked", "error": "Selected regional extract sizes must all be measured before acquisition."}, 400); return
-                if selected_bytes > 9_000_000_000:
-                    self.send_json({"status": "blocked", "error": "Selected regional payload exceeds the approved 9 GB planning limit.", "download_bytes": selected_bytes, "maximum_download_bytes": 9_000_000_000}, 413); return
                 result = bulk_acquisition.start_acquisition(
                     region_ids=requested_ids,
                     confirm=payload.get("confirm") is True,

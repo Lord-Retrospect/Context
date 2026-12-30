@@ -30,6 +30,8 @@ USER_AGENT = "Context/1.2.3.1 (local open-data bulk acquisition; OSM attribution
 CHUNK_BYTES = 1024 * 1024
 MAX_RESPONSE_BYTES = 8_000_000
 CATALOGUE_MAX_WORKERS = 4
+MAX_SELECTED_EXTRACTS = 50
+MAX_SELECTED_PBF_BYTES = 9_000_000_000
 CATALOGUE_RETRY_ATTEMPTS = 3
 CATALOGUE_RETRY_BASE_SECONDS = 0.5
 STATE_NAME = "bulk-acquisition-state.json"
@@ -129,53 +131,73 @@ def _remote_md5(url: str, timeout: int = 20) -> str | None:
 
 def list_extracts(index_fetcher: Callable[[str], dict[str, Any]] = _request_json,
                   size_fetcher: Callable[[str], int | None] = _head_size,
-                  md5_fetcher: Callable[[str], str | None] = _remote_md5) -> dict[str, Any]:
-    """Return top-level, non-overlapping Geofabrik extracts and measured PBF sizes."""
+                  md5_fetcher: Callable[[str], str | None] = _remote_md5,
+                  measure_ids: set[str] | None = None) -> dict[str, Any]:
+    """Return the complete Geofabrik hierarchy; probe PBF sizes only for selected IDs."""
     payload = index_fetcher(INDEX_URL)
     features = payload.get("features") or []
-    candidates = []
+    candidates: list[tuple[str, str, str, str | None]] = []
     for feature in features:
         props = feature.get("properties") or {}
-        parent = props.get("parent")
         urls = props.get("urls") or {}
         url = urls.get("pbf")
-        extract_id = str(props.get("id") or feature.get("id") or "")
-        if parent not in (None, "") or not extract_id or not isinstance(url, str) or not url.startswith("https://download.geofabrik.de/"):
+        extract_id = str(props.get("id") or feature.get("id") or "").strip("/")
+        if not extract_id or not isinstance(url, str) or not url.startswith("https://download.geofabrik.de/"):
             continue
-        candidates.append((extract_id, str(props.get("name") or extract_id), url))
+        parent = props.get("parent")
+        parent_id = str(parent).strip("/") if parent not in (None, "") else (extract_id.rsplit("/", 1)[0] if "/" in extract_id else None)
+        candidates.append((extract_id, str(props.get("name") or extract_id.rsplit("/", 1)[-1]), url, parent_id))
 
-    def measure(candidate: tuple[str, str, str]) -> dict[str, Any]:
-        extract_id, name, url = candidate
-        size = size_fetcher(url)
+    requested = {str(value).strip("/") for value in (measure_ids or set())}
+    names = {extract_id: name for extract_id, name, _url, _parent in candidates}
+
+    def measure(candidate: tuple[str, str, str, str | None]) -> dict[str, Any]:
+        extract_id, name, url, parent_id = candidate
+        should_measure = extract_id in requested
+        size = size_fetcher(url) if should_measure else None
+        checksum = md5_fetcher(url) if should_measure else None
+        parts = extract_id.split("/")
+        ancestor_ids = ["/".join(parts[:index]) for index in range(1, len(parts))]
+        path_name = " / ".join([names.get(value, value) for value in ancestor_ids] + [name])
         return {
-            "id": extract_id, "name": name, "url": url,
-            "size_bytes": size, "size_status": "measured" if size is not None else "unknown",
-            "source_version": md5_fetcher(url),
-            "source": "Geofabrik / OpenStreetMap",
+            "id": extract_id, "name": name, "path_name": path_name,
+            "parent_id": parent_id, "depth": len(parts) - 1, "url": url,
+            "size_bytes": size, "size_status": ("measured" if size is not None else "unknown") if should_measure else "not_measured",
+            "source_version": checksum, "source": "Geofabrik / OpenStreetMap",
             "license": "ODbL 1.0; attribution required",
         }
 
-    extracts = []
+    extracts: list[dict[str, Any]] = []
     if candidates:
         with ThreadPoolExecutor(max_workers=min(CATALOGUE_MAX_WORKERS, len(candidates))) as executor:
             futures = [executor.submit(measure, candidate) for candidate in candidates]
             for future in as_completed(futures):
                 extracts.append(future.result())
-    extracts.sort(key=lambda row: row["id"])
+    extracts.sort(key=lambda row: (row["depth"], row["id"]))
+    measured = [item for item in extracts if item["size_bytes"] is not None]
+    all_sizes_measured = bool(extracts) and len(measured) == len(extracts)
+    status = "measured" if all_sizes_measured else "partial" if measured else "catalogued"
     return {
-        "status": "measured" if extracts and all(x["size_bytes"] is not None for x in extracts) else "partial",
-        "source": INDEX_URL,
-        "created_at": _now(),
+        "status": status, "source": INDEX_URL, "created_at": _now(),
         "extracts": extracts,
-        "total_download_bytes": sum(x["size_bytes"] or 0 for x in extracts) if extracts and all(x["size_bytes"] is not None for x in extracts) else None,
-        "all_sizes_measured": bool(extracts) and all(x["size_bytes"] is not None for x in extracts),
+        "total_download_bytes": sum(int(x["size_bytes"]) for x in extracts) if all_sizes_measured else None,
+        "measured_download_bytes": sum(int(x["size_bytes"]) for x in measured),
+        "measured_extract_count": len(measured), "all_sizes_measured": all_sizes_measured,
         "available_disk_bytes": shutil.disk_usage(global_data.APP_DATA).free,
         "database_and_processing_space": "not_measured",
-        "temporary_processing_bytes": None,
-        "final_database_bytes": None,
-        "required_free_disk_bytes": None,
+        "temporary_processing_bytes": None, "final_database_bytes": None,
+        "required_free_disk_bytes": None, "maximum_selected_extracts": MAX_SELECTED_EXTRACTS,
+        "maximum_selected_download_bytes": MAX_SELECTED_PBF_BYTES,
         "download_started": False,
     }
+
+
+def overlapping_extract_ids(region_ids: list[str] | set[str]) -> list[tuple[str, str]]:
+    """Return selected parent/child pairs that would download overlapping geography."""
+    ids = sorted({str(value).strip("/") for value in region_ids})
+    return [(parent, child) for parent in ids for child in ids
+            if parent != child and child.startswith(parent + "/")]
+
 
 
 def _layer_for_tags(tags: dict[str, str]) -> set[str]:
@@ -510,15 +532,25 @@ def start_acquisition(region_ids: list[str], confirm: bool, data_dir: Path | Non
     directory = Path(data_dir or global_data.APP_DATA).resolve()
     if confirm is not True:
         return {"status": "blocked", "code": "confirmation_required", "download_started": False}
+    wanted = {str(value).strip("/") for value in region_ids}
+    if not wanted:
+        return {"status": "error", "code": "invalid_extract_selection", "download_started": False}
+    if len(wanted) > MAX_SELECTED_EXTRACTS:
+        return {"status": "blocked", "code": "selection_too_large", "download_started": False,
+                "maximum_selected_extracts": MAX_SELECTED_EXTRACTS}
+    overlaps = overlapping_extract_ids(wanted)
+    if overlaps:
+        return {"status": "blocked", "code": "overlapping_extract_selection", "download_started": False,
+                "overlapping_pairs": overlaps}
     with _lock:
         if _worker and _worker.is_alive():
             return {"status": "busy", "download_started": False, "message": "A bulk acquisition is already running."}
-        catalog = (catalog_fetcher or list_extracts)()
-        wanted = {str(value) for value in region_ids}
-        selected = [item for item in catalog["extracts"] if item["id"] in wanted]
-        if not wanted or len(selected) != len(wanted):
+        catalog = catalog_fetcher() if catalog_fetcher else list_extracts(measure_ids=wanted)
+        by_id = {str(item.get("id")): item for item in catalog.get("extracts", [])}
+        selected = [by_id.get(value) for value in sorted(wanted)]
+        if len(selected) != len(wanted) or any(item is None for item in selected):
             return {"status": "error", "code": "invalid_extract_selection", "download_started": False}
-        if any(item["size_bytes"] is None for item in selected):
+        if any(item.get("size_bytes") is None for item in selected):
             return {"status": "blocked", "code": "download_size_unknown", "download_started": False}
         current = {}
         with sqlite3.connect(global_data._db_path(directory)) as db:
@@ -529,6 +561,9 @@ def start_acquisition(region_ids: list[str], confirm: bool, data_dir: Path | Non
         if not selected:
             return {"status": "complete", "download_started": False, "message": "All selected extracts already match their latest verified source checksum.", "skipped_current": skipped}
         total_bytes = sum(int(item["size_bytes"]) for item in selected)
+        if total_bytes > MAX_SELECTED_PBF_BYTES:
+            return {"status": "blocked", "code": "selection_exceeds_limit", "download_started": False,
+                    "download_bytes": total_bytes, "maximum_download_bytes": MAX_SELECTED_PBF_BYTES}
         free_bytes = shutil.disk_usage(directory).free
         safety_headroom = max(5 * 1024**3, int(total_bytes * 0.10))
         if free_bytes < total_bytes + safety_headroom:
@@ -542,6 +577,7 @@ def start_acquisition(region_ids: list[str], confirm: bool, data_dir: Path | Non
         _worker.start()
         return {"status": "started", "download_started": True, "selected_extracts": [x["id"] for x in selected],
                 "skipped_current": skipped, "download_bytes": total_bytes, "available_disk_bytes": free_bytes,
+                "maximum_download_bytes": MAX_SELECTED_PBF_BYTES,
                 "database_and_processing_space": "not_measured",
                 "warning": "The measured PBF payload does not include temporary location-index or final SQLite database growth."}
 

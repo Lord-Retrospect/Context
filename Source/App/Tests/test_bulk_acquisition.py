@@ -18,23 +18,34 @@ class BulkAcquisitionTests(unittest.TestCase):
         self.assertTrue(callable(osmium.FileProcessor))
         self.assertTrue(callable(osmium.geom.GeoJSONFactory))
 
-    def test_catalogue_selects_only_non_overlapping_top_level_extracts(self):
-        index = {
-            "features": [
-                {"properties": {"id": "europe", "name": "Europe", "urls": {"pbf": "https://download.geofabrik.de/europe-latest.osm.pbf"}}},
-                {"properties": {"id": "europe/germany", "parent": "europe", "name": "Germany", "urls": {"pbf": "https://download.geofabrik.de/europe/germany-latest.osm.pbf"}}},
-                {"properties": {"id": "asia", "name": "Asia", "urls": {"pbf": "https://download.geofabrik.de/asia-latest.osm.pbf"}}},
-            ]
-        }
-        result = bulk_acquisition.list_extracts(
-            index_fetcher=lambda _: index,
-            size_fetcher=lambda url: 100 if "/europe-" in url else 200,
-            md5_fetcher=lambda url: "a" * 32,
-        )
-        self.assertEqual([item["id"] for item in result["extracts"]], ["asia", "europe"])
-        self.assertEqual(result["total_download_bytes"], 300)
-        self.assertTrue(result["all_sizes_measured"])
-        self.assertTrue(all(item["source_version"] == "a" * 32 for item in result["extracts"]))
+    def test_catalogue_exposes_hierarchy_and_measures_only_selected_extracts(self):
+        index = {"features": [
+            {"properties": {"id": "europe", "name": "Europe", "urls": {"pbf": "https://download.geofabrik.de/europe-latest.osm.pbf"}}},
+            {"properties": {"id": "europe/germany", "parent": "europe", "name": "Germany", "urls": {"pbf": "https://download.geofabrik.de/europe/germany-latest.osm.pbf"}}},
+            {"properties": {"id": "europe/germany/bavaria", "parent": "europe/germany", "name": "Bavaria", "urls": {"pbf": "https://download.geofabrik.de/europe/germany/bavaria-latest.osm.pbf"}}},
+            {"properties": {"id": "asia", "name": "Asia", "urls": {"pbf": "https://download.geofabrik.de/asia-latest.osm.pbf"}}},
+        ]}
+        probes = []
+        fetch = lambda _url: index
+        size = lambda url: probes.append(url) or (100 if "/germany-" in url else 200)
+        unmeasured = bulk_acquisition.list_extracts(index_fetcher=fetch, size_fetcher=size, md5_fetcher=lambda _url: "a" * 32)
+        self.assertEqual([item["id"] for item in unmeasured["extracts"]], ["asia", "europe", "europe/germany", "europe/germany/bavaria"])
+        self.assertEqual(probes, [], "Initial catalogue listing must not issue per-extract HEAD probes.")
+        germany = next(item for item in unmeasured["extracts"] if item["id"] == "europe/germany")
+        self.assertEqual(germany["parent_id"], "europe")
+        self.assertEqual(germany["depth"], 1)
+        self.assertEqual(germany["path_name"], "Europe / Germany")
+        measured = bulk_acquisition.list_extracts(index_fetcher=fetch, size_fetcher=size,
+                                                  md5_fetcher=lambda _url: "b" * 32,
+                                                  measure_ids={"europe/germany", "asia"})
+        by_id = {item["id"]: item for item in measured["extracts"]}
+        self.assertEqual(by_id["europe/germany"]["size_bytes"], 100)
+        self.assertEqual(by_id["asia"]["size_bytes"], 200)
+        self.assertIsNone(by_id["europe"]["size_bytes"])
+        self.assertIsNone(by_id["europe/germany/bavaria"]["size_bytes"])
+        self.assertEqual(measured["measured_download_bytes"], 300)
+        self.assertIsNone(measured["total_download_bytes"])
+        self.assertEqual(len(probes), 2)
 
     def test_catalogue_metadata_probes_are_bounded_and_concurrent(self):
         index = {"features": [
@@ -57,6 +68,7 @@ class BulkAcquisitionTests(unittest.TestCase):
             index_fetcher=lambda _url: index,
             size_fetcher=size_fetcher,
             md5_fetcher=lambda _url: "a" * 32,
+            measure_ids={f"region-{i}" for i in range(10)},
         )
         self.assertEqual(len(result["extracts"]), 10)
         self.assertGreater(maximum, 1, "Catalogue probes should overlap instead of running serially.")
@@ -73,6 +85,22 @@ class BulkAcquisitionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             result = bulk_acquisition.start_acquisition(["unknown"], True, Path(folder), catalog_fetcher=lambda: catalog)
         self.assertEqual(result["code"], "invalid_extract_selection")
+        self.assertFalse(result["download_started"])
+
+    def test_parent_and_child_selection_is_rejected_before_catalogue_fetch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            result = bulk_acquisition.start_acquisition(
+                ["europe", "europe/germany"], True, Path(folder),
+                catalog_fetcher=lambda: self.fail("overlapping selection must be rejected before catalogue access"),
+            )
+        self.assertEqual(result["code"], "overlapping_extract_selection")
+        self.assertFalse(result["download_started"])
+
+    def test_selected_payload_cannot_exceed_nine_gigabytes(self):
+        catalog = {"extracts": [{"id": "north-america/us/florida", "size_bytes": 9_000_000_001, "source_version": "c" * 32}]}
+        with tempfile.TemporaryDirectory() as folder:
+            result = bulk_acquisition.start_acquisition(["north-america/us/florida"], True, Path(folder), catalog_fetcher=lambda: catalog)
+        self.assertEqual(result["code"], "selection_exceeds_limit")
         self.assertFalse(result["download_started"])
 
     def test_download_is_blocked_when_payload_plus_headroom_exceeds_free_disk(self):
