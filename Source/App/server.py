@@ -2318,11 +2318,14 @@ class Handler(BaseHTTPRequestHandler):
                     })
                 orbital_bytes = 0
                 orbital_count = 0
+                orbital_latest = 0.0
                 if CELESTRAK_CACHE_DIR.is_dir():
                     for cached_file in CELESTRAK_CACHE_DIR.glob("*.json"):
                         try:
-                            orbital_bytes += cached_file.stat().st_size
+                            cached_stat = cached_file.stat()
+                            orbital_bytes += cached_stat.st_size
                             orbital_count += 1
+                            orbital_latest = max(orbital_latest, cached_stat.st_mtime)
                         except OSError:
                             continue
                 datasets.append({
@@ -2331,7 +2334,8 @@ class Handler(BaseHTTPRequestHandler):
                     "/api/satellites?group=active", "/api/satellites?group=weather", "/api/satellites?group=communications",
                     "/api/satellites?group=navigation", "/api/satellites?group=military", "/api/satellites?group=science"],
                     "status": "cached" if orbital_count else "not_cached",
-                    "bytes": orbital_bytes, "modified_at": None, "age_seconds": None, "cached_files": orbital_count,
+                    "bytes": orbital_bytes, "modified_at": datetime.fromtimestamp(orbital_latest, timezone.utc).isoformat() if orbital_latest else None,
+                    "age_seconds": max(0, int(time.time() - orbital_latest)) if orbital_latest else None, "cached_files": orbital_count,
                 })
                 cache = global_data.global_cache_status(DATA_DIR)
                 acquisition = bulk_acquisition.read_state(DATA_DIR)
@@ -2348,11 +2352,20 @@ class Handler(BaseHTTPRequestHandler):
                     ("spaceport-logos", "Spaceport entity logos and attribution", "spaceport-logos", "Wikidata / Wikimedia Commons"),
                 ]:
                     folder = DATA_DIR / folder_name
-                    size = sum(item.stat().st_size for item in folder.rglob("*") if item.is_file()) if folder.is_dir() else 0
-                    count = sum(1 for item in folder.rglob("*") if item.is_file()) if folder.is_dir() else 0
+                    folder_files = [item for item in folder.rglob("*") if item.is_file()] if folder.is_dir() else []
+                    folder_stats = []
+                    for item in folder_files:
+                        try:
+                            folder_stats.append(item.stat())
+                        except OSError:
+                            continue
+                    size = sum(item.st_size for item in folder_stats)
+                    count = len(folder_stats)
+                    latest = max((item.st_mtime for item in folder_stats), default=0.0)
                     datasets.append({"key": key, "label": label, "provider": provider, "action": None,
                         "status": "cached" if count else "not_cached", "bytes": size, "cached_files": count,
-                        "modified_at": None, "age_seconds": None})
+                        "modified_at": datetime.fromtimestamp(latest, timezone.utc).isoformat() if latest else None,
+                        "age_seconds": max(0, int(time.time() - latest)) if latest else None})
                 datasets.append({"key": "empire-tiles", "label": "Historical Empire map tiles", "provider": "OpenHistoricalMap",
                     "action": None, "status": "viewport_cache", "bytes": 0, "modified_at": None, "age_seconds": None})
                 datasets.append({"key": "live-feeds", "label": "Weather, currencies, news and aircraft observations", "provider": "Source-specific live providers",
