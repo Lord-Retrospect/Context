@@ -413,18 +413,29 @@ try:
         page.wait_for_selector(".maplibregl-popup", timeout=5000)
         print("Infrastructure deselect/reselect, pointer cursor and click-popup regression checks passed.")
         icon_scales = page.evaluate("""() => {
-          const m=window.__contextMap;
+          const m=window.__contextMap, layers=m.getStyle()?.layers||[];
+          const layer=id=>layers.find(item=>item.id===id);
+          const airportSymbol=layer('infra-ports-airports-symbol');
+          const eventSymbol=layer('context-event-symbol');
+          const airportClusterIcon=layer('infra-ports-airports-cluster-icon');
+          const eventClusterIcon=layer('context-event-cluster-conflict-icon');
+          const airportRing=layer('infra-ports-airports-clusters');
+          const eventRing=layer('context-event-cluster-circles');
+          const airportCount=layer('infra-ports-airports-cluster-count');
+          const seaportRing=layer('infra-ports-seaports-clusters');
+          if(![airportSymbol,eventSymbol,airportClusterIcon,eventClusterIcon,airportRing,eventRing,airportCount,seaportRing].every(Boolean))
+            throw new Error('Expected infrastructure/established cluster style layers are missing.');
           return {
-            infrastructureIndividual:m.getLayoutProperty('infra-ports-airports-symbol','icon-size'),
-            establishedIndividual:m.getLayoutProperty('context-event-symbol','icon-size'),
-            infrastructureCluster:m.getLayoutProperty('infra-ports-airports-cluster-icon','icon-size'),
-            establishedCluster:m.getLayoutProperty('context-event-cluster-conflict-icon','icon-size'),
-            infrastructureRingRadius:m.getPaintProperty('infra-ports-airports-clusters','circle-radius'),
-            establishedRingRadius:m.getPaintProperty('context-event-cluster-circles','circle-radius'),
-            clusterCountOffset:m.getLayoutProperty('infra-ports-airports-cluster-count','text-offset'),
-            clusterFillOpacity:m.getPaintProperty('infra-ports-airports-clusters','circle-opacity'),
-            airportRing:m.getPaintProperty('infra-ports-airports-clusters','circle-stroke-color'),
-            seaportRing:m.getPaintProperty('infra-ports-seaports-clusters','circle-stroke-color')
+            infrastructureIndividual:airportSymbol.layout['icon-size'],
+            establishedIndividual:eventSymbol.layout['icon-size'],
+            infrastructureCluster:airportClusterIcon.layout['icon-size'],
+            establishedCluster:eventClusterIcon.layout['icon-size'],
+            infrastructureRingRadius:airportRing.paint['circle-radius'],
+            establishedRingRadius:eventRing.paint['circle-radius'],
+            clusterCountOffset:airportCount.layout['text-offset'],
+            clusterFillOpacity:airportRing.paint['circle-opacity'],
+            airportRing:airportRing.paint['circle-stroke-color'],
+            seaportRing:seaportRing.paint['circle-stroke-color']
           };
         }""")
         assert icon_scales["infrastructureIndividual"] == icon_scales["establishedIndividual"], icon_scales
