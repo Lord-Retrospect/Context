@@ -37,7 +37,7 @@ jobs:
           node-version: "22"
 
       - name: Install test dependencies
-        run: python -m pip install --upgrade pip pillow playwright -r Source/App/requirements-bulk.txt
+        run: python -m pip install --upgrade pip pillow playwright mapbox-vector-tile -r Source/App/requirements-bulk.txt
 
       - name: Install Chromium and system dependencies
         run: python -m playwright install --with-deps chromium msedge
