@@ -2582,8 +2582,8 @@ class Handler(BaseHTTPRequestHandler):
                 selected_bytes = sum(int(item.get("size_bytes") or 0) for item in selected_rows if item)
                 if not requested_ids or len(selected_rows) != len(requested_ids) or any(item is None or item.get("size_bytes") is None for item in selected_rows):
                     self.send_json({"status": "blocked", "error": "Selected regional extract sizes must all be measured before acquisition."}, 400); return
-                if selected_bytes > 9 * 1024 * 1024 * 1024:
-                    self.send_json({"status": "blocked", "error": "Selected regional payload exceeds the approved 9 GiB planning limit.", "download_bytes": selected_bytes, "maximum_download_bytes": 9 * 1024 * 1024 * 1024}, 413); return
+                if selected_bytes > 9_000_000_000:
+                    self.send_json({"status": "blocked", "error": "Selected regional payload exceeds the approved 9 GB planning limit.", "download_bytes": selected_bytes, "maximum_download_bytes": 9_000_000_000}, 413); return
                 result = bulk_acquisition.start_acquisition(
                     region_ids=requested_ids,
                     confirm=payload.get("confirm") is True,
