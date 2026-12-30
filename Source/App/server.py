@@ -506,7 +506,7 @@ def _parse_wb_rows(data: Any) -> list[dict[str, Any]]:
     return []
 
 
-def _load_owid_co2_csv() -> tuple[bytes, str]:
+def _load_owid_co2_csv(force: bool = False) -> tuple[bytes, str]:
     """Return a cached or freshly downloaded OWID CO2-per-capita CSV."""
     with OWID_CO2_LOCK:
         cached_raw = None
@@ -515,7 +515,7 @@ def _load_owid_co2_csv() -> tuple[bytes, str]:
             if OWID_CO2_CACHE_PATH.is_file():
                 cached_raw = OWID_CO2_CACHE_PATH.read_bytes()
                 age = max(0.0, time.time() - OWID_CO2_CACHE_PATH.stat().st_mtime)
-                if age < OWID_CO2_CACHE_TTL:
+                if age < OWID_CO2_CACHE_TTL and not force:
                     return cached_raw, "persistent"
         except OSError:
             cached_raw = None
@@ -2296,12 +2296,24 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"status": "error", "error": str(exc)}, 400); return
                 except Exception as exc:
                     self.send_json({"status": "unavailable", "error": f"Historical metadata lookup failed: {type(exc).__name__}: {str(exc)[:240]}", "osm_id": (qs.get("osm_id") or [None])[0], "year": (qs.get("year") or ["1991"])[0]}, 502); return
+            if path == "/api/offline-manager/refresh":
+                dataset = (query.get("dataset") or [""])[0]
+                if dataset == "ourairports":
+                    rows, retrieved, stale = _ourairports_rows()
+                    size = OURAIRPORTS_CACHE_PATH.stat().st_size if OURAIRPORTS_CACHE_PATH.is_file() else 0
+                    self.send_json({"status": "ok", "dataset": dataset, "records": len(rows), "bytes": size,
+                                    "retrieved_at": retrieved, "stale": stale, "source": OURAIRPORTS_URL}); return
+                if dataset == "owid-co2":
+                    raw, cache_status = _load_owid_co2_csv(force=True)
+                    self.send_json({"status": "ok", "dataset": dataset, "bytes": len(raw),
+                                    "cache": cache_status, "source": OWID_CO2_SOURCE_URL}); return
+                self.send_json({"status": "error", "error": "Unsupported offline refresh adapter."}, 400); return
             if path == "/api/offline-manager/status":
                 specs = [
-                    ("ourairports", "OurAirports airports / airfields", "ourairports-airports.csv", "OurAirports public-domain CSV", None),
+                    ("ourairports", "OurAirports airports / airfields", "ourairports-airports.csv", "OurAirports public-domain CSV", "/api/offline-manager/refresh?dataset=ourairports"),
                     ("commodities", "EIA daily commodity observations", "daily_commodities.json", "EIA public bulk datasets", "/api/commodities?refresh=1"),
                     ("conflicts", "UCDP candidate conflict snapshot", "ucdp_candidate_cache.json", "UCDP candidate dataset", "/api/conflicts"),
-                    ("owid-co2", "OWID CO2 per-capita series", "owid-co2-per-capita.csv", "Our World in Data", None),
+                    ("owid-co2", "OWID CO2 per-capita series", "owid-co2-per-capita.csv", "Our World in Data", "/api/offline-manager/refresh?dataset=owid-co2"),
                     ("eonet", "NASA EONET natural events", "natural-events-cache.json", "NASA EONET", "/api/natural-events"),
                 ]
                 datasets = []
