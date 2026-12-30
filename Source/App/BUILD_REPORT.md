@@ -4,18 +4,20 @@
 
 ## Verified source and workflow evidence
 
+This static report is a validation snapshot for the completed f9607dd candidate. Each newer Actions artefact contains its own authoritative per-run report; this file is retained for continuity.
+
 - Development branch: context-1.2.2-dev.
 - Corrective baseline: 93df38eb6211ab11311bce658d9c39acfdc09f7d (Context 1.2.1).
-- Linux validation: Actions run 52648811424, source commit 06ce0ff8c9f7a6d1c56d82bd697a113712a1b479; passed Python, JavaScript, Node, Chromium and Edge checks plus bounded live-provider checks.
-- Windows desktop: Actions run 52648893101, source commit 9a31fa0efe16f7ef671c030546bbf2a0d8e6b4b5; passed Windows installer, portable package, upgrade from the retained 1.2.1 installer, data/profile preservation, clean install and uninstall checks.
-- Windows artifact ID: 18199655383, Context-1.2.2-Windows-desktop-47.
-- Validation artifact ID: 18198888345, Context-1.2.2-validation-55.
+- Linux validation: Actions run 52651785469, source commit f9607dd061e4d7399172918bb7e739ee15c1b422; passed Python, JavaScript, Node, Chromium and Edge checks plus bounded live-provider checks.
+- Windows desktop: Actions run 52651785433, source commit f9607dd061e4d7399172918bb7e739ee15c1b422; passed Windows installer, portable package, upgrade from the retained 1.2.1 installer, data/profile preservation, clean install and uninstall checks.
+- Windows artifact ID: 18200855248, Context-1.2.2-Windows-desktop-48.
+- Validation artifact ID: 18200925219, Context-1.2.2-validation-56.
 
 ## Independently verified Windows artefacts
 
-- Context_1.2.2_x64-setup.exe — SHA-256 e97cbc1a925cc869615899cfa22a7aa13d59ef8a5f955f6fcb9aceaec26fffd0.
-- Context-1.2.2-Portable.zip — SHA-256 da45c551fb68edeffd1b6292ebabe46c4301a9bf330f7bad55fbd94c1b24eb87.
-- Context-1.2.2-Windows-x64.zip — SHA-256 225c4fddd62ce94909dc0e91c6f1c3aaaf409c69cfb307f77332da6385c14763.
+- Context_1.2.2_x64-setup.exe — SHA-256 9bb884a6e2abc88a5560a0326c1189b517d7ebddf3607af9385ab98cff26fa31.
+- Context-1.2.2-Portable.zip — SHA-256 ac2171759a6d83fb0e821cb0283ac45a2799fcd2db8dd0f2dbabb83fda7c24be.
+- Context-1.2.2-Windows-x64.zip — SHA-256 5aa9d79d23f48f7b42dc0d8e4c2ab7a88a8404642b561aac3f44e8dc25f6e49a.
 - The Actions artifact ZIP, nested Windows ZIP and portable ZIP passed integrity tests. The portable package reports version 1.2.2 and contains bulk_acquisition.py, requirements-bulk.txt, context-server.exe and START.bat.
 - No PBF data file is present in the portable package.
 
@@ -25,7 +27,7 @@
 - JavaScript syntax and Node regressions passed; regression scripts cover source/layer hierarchy, aircraft classification, composite clustering, Empire date filtering/licensing, desktop packaging and global-cache behaviour.
 - Chromium and Microsoft Edge browser acceptance passed. The live Empire browser smoke retrieved real OHM tiles and rendered four date-qualified features before and after timeline scrubbing, with no browser page errors.
 - Bounded live OSM/OurAirports, NASA EONET/TLS, OpenFreeMap glyph, OHM Overpass/terrain, Wikidata/Commons spaceport and ADS-B.lol checks passed.
-- Geofabrik live catalogue measured nine top-level regional extracts at 91,003,218,609 bytes in run 52648033695. A later repeat was partial due intermittent provider access; remeasure before any download.
+- Geofabrik live catalogue measured nine top-level regional extracts at 91,003,218,609 bytes in run 52648033695. Repeats in runs 52648811424 and 52651785469 were partial due intermittent provider access; remeasure before any download.
 - No regional or full-world PBF was downloaded or imported in CI.
 
 ## Outstanding limitations

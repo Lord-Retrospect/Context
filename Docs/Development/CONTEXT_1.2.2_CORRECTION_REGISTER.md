@@ -15,7 +15,7 @@
 | C122-005 | Bulk data must be queryable without loading entire PBF/GeoJSON into memory | PyOsmium streaming parser, disk-backed sparse location index, bounded batches and SQLite/RTree. Local geometry fixture covers points, lines and areas; parser API and Windows packaging are tested. | Implemented and regression-tested. Actual PBF import remains unverified. |
 | C122-006 | Offline readiness must not be overstated | Added CONTEXT_1.2.2_OFFLINE_DATASET_READINESS.md, distinguishing bulk OSM infrastructure, persistent source caches, viewport tile caches and live feeds. | Assessment documented; unified Offline Data Manager and additional adapters remain future work. |
 | C122-007 | Version labels and package metadata must agree | Browser, profile, server health, Tauri and installer identity updated to 1.2.2. Windows upgrade now uses the retained 1.2.1 installer artifact. | Implemented; Windows lifecycle passed. |
-| C122-008 | Build must retain the 1.2.1 corrections | Linux validation run 52648811424 passed; Windows desktop run 52648893101 passed, including 1.2.1 in-place upgrade, app-data/SQLite/WebView profile preservation, clean install and uninstall. | Passed automated validation; user acceptance pending. |
+| C122-008 | Build must retain the 1.2.1 corrections | Linux validation run 52651785469 passed; Windows desktop run 52651785433 passed, including 1.2.1 in-place upgrade, app-data/SQLite/WebView profile preservation, clean install and uninstall. | Passed automated validation; user acceptance pending. |
 
 ## Storage and acquisition limitation
 
@@ -35,8 +35,8 @@ The Geofabrik bulk manager populates only the approved OSM infrastructure layers
 - Live Empire browser rendering: four visible date-qualified features before and after timeline scrubbing; real OHM tile requests; no browser page errors.
 - Live OSM infrastructure/OurAirports: passed; Entebbe-area Overpass returned five aerodrome features, including Entebbe International Airport and Kajjansi Airfield; OurAirports returned 52 records in its bounded London sample.
 - NASA EONET/TLS, OpenFreeMap glyphs, OHM Overpass/terrain, Wikidata/Commons spaceport metadata and ADS-B.lol checks: passed.
-- Geofabrik catalogue: passed in run 52648033695 (nine extracts, 91.0 GB); a later repeat in run 52648811424 was partial due provider availability.
-- Windows installer and portable ZIP: passed in run 52648893101; 1.2.1 in-place upgrade and data-preservation test passed.
+- Geofabrik catalogue: passed in run 52648033695 (nine extracts, 91.0 GB); repeats in runs 52648811424 and 52651785469 were partial due provider availability.
+- Windows installer and portable ZIP: passed in run 52651785433; 1.2.1 in-place upgrade and data-preservation test passed. Artifact 18200855248.
 - Independent ZIP integrity and SHA-256 checks: passed; no PBF files in the candidate.
 - Actual regional PBF import: not run.
 - User acceptance: pending.

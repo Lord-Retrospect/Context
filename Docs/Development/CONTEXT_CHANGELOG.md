@@ -183,6 +183,6 @@ Preserve all accepted existing functionality.
 - Updated Windows lifecycle validation to install the retained 1.2.1 baseline and verify in-place preservation of application data, SQLite and WebView2 profile.
 - Python syntax, 82 Python tests, Node regressions, Chromium and Edge browser acceptance passed. Bounded live OSM/OurAirports, EONET/TLS, OpenFreeMap glyph, OHM Overpass/terrain, Wikidata/Commons and ADS-B.lol checks passed.
 - Windows installer and portable build passed; package contents, ZIP integrity and SHA-256 were independently verified.
-- One successful Geofabrik catalogue check measured nine top-level extracts at 91,003,218,609 bytes (about 91.0 GB / 84.75 GiB). A later repeat was partial due intermittent provider access; remeasure before acquisition.
+- One successful Geofabrik catalogue check measured nine top-level extracts at 91,003,218,609 bytes (about 91.0 GB / 84.75 GiB). Later repeats were partial due intermittent provider access; remeasure before acquisition.
 - No regional or full-world PBF was downloaded or imported. Sparse index and final SQLite/RTree growth remain unmeasured. The bulk manager does not yet cover every Context source.
 - **User acceptance:** pending. No protected merge, publication, deployment or final release is authorised.

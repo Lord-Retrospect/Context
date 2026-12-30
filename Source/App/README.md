@@ -25,7 +25,7 @@
 3. **Energy Infrastructure** — Renewable; Non-renewable; Energy Transfer/Support.
 4. **Terrestrial Events** — preserve the existing event taxonomy.
 5. **Orbital Objects** — Space Stations; Spacecraft; Satellites, preserving every existing satellite subgroup.
-6. **Ports** — Air; Sea; Land; Space.
+6. **Ports** — Airports and Airfields; Seaports and Harbours; Land Border Crossings; Spaceports.
 
 Submarine cable routes, cable landing stations, Internet Exchange Points, telecom towers/mobile infrastructure and power transmission lines are excluded.
 

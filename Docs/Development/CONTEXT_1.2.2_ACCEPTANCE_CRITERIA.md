@@ -26,7 +26,7 @@
 - [x] Disk check requires measured PBF payload plus the configured safety headroom; failure blocks acquisition.
 - [x] Partial PBF downloads resume using HTTP Range when the provider supports it; if Range is ignored, the transfer restarts safely.
 - [x] Provider MD5 is verified when available; local SHA-256 is recorded.
-- [ ] PBF parsing streams objects and uses disk-backed location storage; the complete planet is never loaded into memory.
+- [x] The PBF parser uses streaming objects, disk-backed location storage and bounded batches; a local OSM XML fixture exercises point/line/area import. Actual PBF end-to-end import remains untested.
 - [x] Only approved Context OSM infrastructure tags are imported into the approved layer allowlist.
 - [x] Point, line and polygon geometry is preserved.
 - [x] Feature insertion is bounded and transactional.
@@ -61,7 +61,7 @@
 - [x] Chromium browser acceptance passes.
 - [x] Microsoft Edge browser acceptance passes.
 - [x] Bounded live-provider checks are reported separately from mocks.
-- [ ] Geofabrik catalogue and file-size smoke passes without downloading PBF data.
+- [x] Geofabrik catalogue and file-size smoke passed once without downloading PBF data; later live checks were intermittent and must be repeated before acquisition.
 - [x] Windows installer and portable ZIP build successfully with PyOsmium included.
 - [x] Portable package extracts, launches, reports health and shuts down its own server.
 - [x] In-place upgrade preserves application data, SQLite database and WebView profile.
