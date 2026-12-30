@@ -2574,8 +2574,18 @@ class Handler(BaseHTTPRequestHandler):
                     result = attach_global_sample_estimate(result, previous_preflight["sample_measurement"])
                 self.send_json(result, 200 if result.get("status") in ("measured", "partial") else 503); return
             if path == "/api/global-data/start":
+                requested_ids = payload.get("region_ids") if isinstance(payload.get("region_ids"), list) else []
+                catalogue = bulk_acquisition.list_extracts()
+                catalogue_rows = catalogue.get("extracts", []) if isinstance(catalogue, dict) else []
+                by_id = {str(item.get("id")): item for item in catalogue_rows}
+                selected_rows = [by_id.get(str(region_id)) for region_id in requested_ids]
+                selected_bytes = sum(int(item.get("size_bytes") or 0) for item in selected_rows if item)
+                if not requested_ids or len(selected_rows) != len(requested_ids) or any(item is None or item.get("size_bytes") is None for item in selected_rows):
+                    self.send_json({"status": "blocked", "error": "Selected regional extract sizes must all be measured before acquisition."}, 400); return
+                if selected_bytes > 9 * 1024 * 1024 * 1024:
+                    self.send_json({"status": "blocked", "error": "Selected regional payload exceeds the approved 9 GiB planning limit.", "download_bytes": selected_bytes, "maximum_download_bytes": 9 * 1024 * 1024 * 1024}, 413); return
                 result = bulk_acquisition.start_acquisition(
-                    region_ids=payload.get("region_ids") if isinstance(payload.get("region_ids"), list) else [],
+                    region_ids=requested_ids,
                     confirm=payload.get("confirm") is True,
                     data_dir=DATA_DIR,
                 )
