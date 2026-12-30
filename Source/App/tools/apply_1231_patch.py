@@ -42,7 +42,9 @@ def main() -> int:
         patch = decoder.decompress(compressed)
         patch_text = patch.decode("utf-8")
         print(f"Patch diagnostics: compressed={len(compressed)} bytes; decoded={len(patch)} bytes; xz_eof={decoder.eof}.")
+        print("Patch head: " + repr(patch_text[:240]))
         print("Patch tail: " + repr(patch_text[-160:]))
+        print("Compressed tail: " + compressed[-24:].hex())
         print("Patch paths: " + ", ".join(re.findall(r"(?m)^diff --git a/(.*?) b/(.*?)$", patch_text)[:0]))
         if not decoder.eof:
             paths_preview = re.findall(r"(?m)^diff --git a/(.*?) b/(.*?)$", patch_text)
