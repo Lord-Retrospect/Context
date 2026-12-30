@@ -26,47 +26,36 @@ BBOXES = {
 
 
 def run_overpass() -> dict:
-    query = "[out:json][timeout:35];(" + "".join(BBOXES.values()) + ");out body geom;"
+    # Exercise Context's actual provider failover path, not a hard-coded
+    # single Overpass host. Keep the query local to the Entebbe area.
+    query = '[out:json][timeout:25];nwr["aeroway"="aerodrome"](-0.1,32.3,0.2,32.6);out body geom;'
     body = urllib.parse.urlencode({"data": query}).encode()
-    request = urllib.request.Request(
-        URL,
-        data=body,
-        headers={
-            "User-Agent": "Context-OSINT/1.1 source validation",
-            "Accept": "application/json",
-            "Content-Type": "application/x-www-form-urlencoded",
-        },
-        method="POST",
-    )
+    bbox = (32.3, -0.1, 32.6, 0.2)
     started = time.monotonic()
-    with urllib.request.urlopen(request, timeout=45) as response:
-        payload = json.loads(response.read().decode("utf-8-sig"))
-        elements = payload.get("elements", [])
-        counts = {key: 0 for key in BBOXES}
-        for item in elements:
-            tags = item.get("tags") or {}
-            kind = item.get("type")
-            if tags.get("aeroway") in {"aerodrome", "airfield", "heliport", "airstrip"}:
-                counts["airports"] += 1
-            if tags.get("industrial") == "port" or tags.get("landuse") == "port" or tags.get("harbour"):
-                counts["ports"] += 1
-            if tags.get("barrier") == "border_control" or tags.get("border_control") == "yes":
-                counts["border_crossings"] += 1
-            if tags.get("man_made") == "pipeline" and (tags.get("substance") in {"gas", "natural_gas"} or tags.get("content") in {"gas", "natural gas"}):
-                counts["gas_pipelines"] += 1
-            if tags.get("man_made") == "storage_tank" and (tags.get("content") or tags.get("substance")):
-                counts["energy_storage"] += 1
-            if tags.get("telecom") == "data_center":
-                counts["data_centres"] += 1
-        return {
-            "provider": URL,
-            "http_status": response.status,
-            "elapsed_seconds": round(time.monotonic() - started, 2),
-            "returned_elements": len(elements),
-            "layer_counts": counts,
-            "empty_layers": [key for key, value in counts.items() if not value],
-        }
-
+    raw, metadata, provider_errors = server.fetch_overpass(body, bbox)
+    if raw is None:
+        raise RuntimeError(f"Context Overpass provider returned no usable payload: {provider_errors}")
+    payload = json.loads(raw.decode("utf-8-sig"))
+    elements = payload.get("elements") or []
+    if not elements:
+        raise RuntimeError("Context Overpass provider returned no aerodrome features for the bounded Entebbe-area query.")
+    names = sorted({
+        str((element.get("tags") or {}).get("name"))
+        for element in elements
+        if (element.get("tags") or {}).get("name")
+    })
+    return {
+        "provider": metadata.get("provider"),
+        "provider_host": metadata.get("provider_host"),
+        "http_status": metadata.get("http_status"),
+        "attempts": metadata.get("attempts"),
+        "provider_errors": provider_errors,
+        "elapsed_seconds": round(time.monotonic() - started, 2),
+        "returned_elements": len(elements),
+        "named_features": names[:12],
+        "bbox": bbox,
+        "query_scope": "Entebbe-area aerodromes only",
+    }
 
 def run_ourairports() -> dict:
     result = server.load_ourairports_airports((-0.5, 51.2, 0.5, 51.8))

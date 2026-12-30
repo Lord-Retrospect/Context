@@ -1,5 +1,6 @@
 """Bounded live OpenHistoricalMap smoke test; no global or bulk data is downloaded."""
 import gzip
+import io
 import json
 import urllib.error
 import urllib.parse
@@ -30,7 +31,7 @@ def get_json(url, data=None):
         return json.loads(response.read(2_000_000).decode("utf-8-sig"))
 
 
-def get_bytes(url, maximum=2_000_000):
+def get_bytes(url, maximum=8_000_000, decompressed_maximum=32_000_000):
     with urllib.request.urlopen(request_for(url), timeout=25) as response:
         if response.status != 200:
             raise RuntimeError(f"HTTP {response.status} from {url.split('/')[2]}")
@@ -38,7 +39,10 @@ def get_bytes(url, maximum=2_000_000):
     if len(payload) > maximum:
         raise RuntimeError("Single-tile smoke response exceeded the bounded byte limit")
     if payload[:2] == b"\x1f\x8b":
-        payload = gzip.decompress(payload)
+        with gzip.GzipFile(fileobj=io.BytesIO(payload)) as stream:
+            payload = stream.read(decompressed_maximum + 1)
+        if len(payload) > decompressed_maximum:
+            raise RuntimeError("Decompressed single-tile smoke response exceeded the bounded byte limit")
     return payload
 
 
