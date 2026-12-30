@@ -1726,54 +1726,98 @@ async function prefetchRasterOverlayTiles(status){
  }
  return out;
 }
+const CORE_SYNC_STAGE_LABELS=[
+ 'Earthquakes and natural events',
+ 'Conflict records',
+ 'Aircraft positions',
+ 'Orbital objects',
+ 'Point weather',
+ 'Base map readiness',
+ 'Map style catalog',
+ 'Shared vector tiles',
+ 'Raster overlays',
+ 'Infrastructure layers',
+ 'Cache status'
+];
+function initCoreSyncStageList(){
+ const host=$('sync-now-stage-list');if(!host)return;
+ host.replaceChildren();host.hidden=false;
+ CORE_SYNC_STAGE_LABELS.forEach((label,index)=>{
+  const row=document.createElement('li');row.className='sync-now-stage-item is-pending';row.dataset.syncStage=String(index);
+  const state=document.createElement('span');state.className='sync-now-stage-status';state.textContent='WAITING';
+  const name=document.createElement('span');name.className='sync-now-stage-label';name.textContent=label;
+  const detail=document.createElement('small');detail.className='sync-now-stage-detail';detail.textContent='Waiting';
+  row.append(state,name,detail);host.append(row);
+ });
+}
+function setCoreSyncStage(index,state,detail){
+ const row=$('sync-now-stage-list')?.querySelector('[data-sync-stage="'+index+'"]');if(!row)return;
+ row.classList.remove('is-pending','is-running','is-complete','is-skipped','is-failed');row.classList.add('is-'+state);
+ const label=row.querySelector('.sync-now-stage-status');
+ if(label)label.textContent=state==='complete'?'COMPLETE':state==='running'?'IN PROGRESS':state==='skipped'?'SKIPPED':state==='failed'?'FAILED':'WAITING';
+ const note=row.querySelector('.sync-now-stage-detail');if(note)note.textContent=detail||'';
+}
 async function runCoreManualSync(){
  const button=$('sync-now'),status=$('sync-now-status');if(button)button.disabled=true;
- const results=[],stageCount=11;let stageIndex=0,mapReady=false;coreSyncProgressState={stageIndex,stageCount};
+ initCoreSyncStageList();
+ const results=[],stageCount=CORE_SYNC_STAGE_LABELS.length;let stageIndex=0,mapReady=false;coreSyncProgressState={stageIndex,stageCount};
  const run=async(label,fn,skipReason='')=>{
-  coreSyncProgressState.stageIndex=stageIndex;updateCoreSyncProgress(label,0,1,skipReason||'Starting');
-  if(skipReason){results.push(label+': skipped — '+skipReason);updateCoreSyncProgress(label,1,1,'Skipped — '+skipReason);stageIndex++;return;}
-  try{await fn();results.push(label+': complete');updateCoreSyncProgress(label,1,1,'Complete');}
-  catch(error){const message=error?.message||String(error);results.push(label+': failed — '+message);updateCoreSyncProgress(label,1,1,'Failed — '+message);}
+  const current=stageIndex;coreSyncProgressState.stageIndex=current;
+  updateCoreSyncProgress(label,0,1,skipReason||'Starting');
+  if(skipReason){
+   const detail='Skipped · '+skipReason;results.push(label+': '+detail);setCoreSyncStage(current,'skipped',detail);updateCoreSyncProgress(label,1,1,detail);stageIndex++;return;
+  }
+  setCoreSyncStage(current,'running','Started '+new Date().toLocaleTimeString());
+  try{
+   const output=await fn(),completedAt=new Date().toLocaleTimeString();
+   const detail=(typeof output==='string'&&output?output+' · ':'')+'Completed '+completedAt;
+   results.push(label+': complete · '+detail);setCoreSyncStage(current,'complete',detail);updateCoreSyncProgress(label,1,1,detail);
+  }catch(error){
+   const message=error?.message||String(error),detail='Failed '+new Date().toLocaleTimeString()+' · '+message;
+   results.push(label+': failed — '+message);setCoreSyncStage(current,'failed',detail);updateCoreSyncProgress(label,1,1,detail);
+  }
   stageIndex++;
  };
  try{
   if(status)status.textContent='Synchronising core data feeds…';
   await run('Earthquakes and natural events',()=>loadCoreFeeds());
   await run('Conflict records',()=>loadConflicts(true));
-  await run('Aircraft positions',()=>Promise.resolve(), 'Aircraft queries are user-initiated and excluded from Save Now');
+  await run('Aircraft positions',()=>Promise.resolve(),'Aircraft queries are user-initiated and excluded from Sync Now.');
   await run('Orbital objects',()=>loadSatellites(true),state.layerEnabled.satellite?'':'Orbital-object layer is disabled.');
   await run('Point weather',()=>loadWeatherAtCenter());
   await run('Base map readiness',async()=>{await waitForMapStyleReady();mapReady=true;});
   if(mapReady){
-   await run('Map style catalog',async()=>{const stats=await prefetchMapStyleCatalog(status);results.push('Styles: '+stats.styles+'/'+Object.keys(MAP_STYLES).length+' definitions · '+stats.downloaded+' dependencies downloaded · '+stats.reused+' reused · '+stats.uncached+' provider-noncacheable · '+stats.failed+' failures'+(stats.rateLimited?' · provider rate limit received':'')+'.');});
-   await run('Shared vector tiles',async()=>{const stats=await prefetchOpenFreeMapArea(status);results.push('Shared vector tiles: '+stats.downloaded+' downloaded · '+stats.reused+' reused · '+stats.failed+' failed'+(stats.skipped?' · no compatible vector tile source was exposed by this style':'')+(stats.limitReached?' · 3,000-tile cap reached':' · bounded')+'.');});
-   await run('Raster overlays',async()=>{const stats=await prefetchRasterOverlayTiles(status);results.push('Raster overlays: '+stats.downloaded+' downloaded · '+stats.reused+' reused · '+stats.uncached+' provider-noncacheable · '+stats.failed+' failed · '+(stats.rateLimited?'provider rate limit received':'bounded')+(stats.retryAfter?' · Retry-After '+stats.retryAfter:'')+(stats.limited?' · 900-resource/50-MB cap reached':'')+'.');});
-  }else{
-   await run('Map style catalog',null,'Skipped because the base map did not become ready.');
-   await run('Shared vector tiles',null,'Skipped because the base map did not become ready.');
-   await run('Raster overlays',null,'Skipped because the base map did not become ready.');
-  }
-  if(mapReady){
+   await run('Map style catalog',async()=>{const stats=await prefetchMapStyleCatalog(status);return stats.styles+'/'+Object.keys(MAP_STYLES).length+' styles · '+stats.downloaded+' dependencies downloaded · '+stats.reused+' reused · '+stats.uncached+' provider-noncacheable · '+stats.failed+' failures'+(stats.rateLimited?' · provider rate limit':'');});
+   await run('Shared vector tiles',async()=>{const stats=await prefetchOpenFreeMapArea(status);return stats.downloaded+' downloaded · '+stats.reused+' reused · '+stats.failed+' failed'+(stats.skipped?' · no compatible vector tile source':'')+(stats.limitReached?' · 3,000-tile cap reached':' · bounded');});
+   await run('Raster overlays',async()=>{const stats=await prefetchRasterOverlayTiles(status);return stats.downloaded+' downloaded · '+stats.reused+' reused · '+stats.uncached+' provider-noncacheable · '+stats.failed+' failed'+(stats.rateLimited?' · provider rate limit':'')+(stats.retryAfter?' · Retry-After '+stats.retryAfter:'')+(stats.limited?' · 900-resource/50-MB cap reached':'');});
    const selectedInfra=[...INFRA_KEYS].filter(key=>state.layerEnabled[key]);
-   if(selectedInfra.length){
-    coreSyncProgressState.stageIndex=9;
-    updateCoreSyncProgress('Selected infrastructure layers',0,1,'Synchronising '+selectedInfra.length+' enabled infrastructure layers for the current viewport.');
+   await run('Infrastructure layers',async()=>{
     const infra=await runInfrastructurePrefetch(selectedInfra);
     const layerSummary=Object.entries(infra.stats||{}).map(([key,value])=>(LAYER_LABELS[key]||key)+': '+(value.features||0)+' features · '+(value.success||0)+' successful tiles · '+(value.failed||0)+' failed').join(' · ');
-    results.push(infra.viewportTooBroad?'Infrastructure sync not started: '+infra.requiredTasks+' requests exceed the safe limit of '+infra.maxTasks+'. Zoom in or synchronise fewer layers.':'Infrastructure: '+(infra.success||0)+' successful/cached tile checks · '+(infra.failedCurrent?.length||0)+' failed · '+(infra.cooldown||0)+' cooling down · '+(infra.tiles||0)+' viewport tiles. '+layerSummary);
-   }else results.push('Infrastructure: skipped — no infrastructure layers are enabled.');
-  }else results.push('Infrastructure: skipped — base map was not ready.');
+    return infra.viewportTooBroad?'Not started · '+infra.requiredTasks+' requests exceed the safe limit of '+infra.maxTasks+'. Zoom in or select fewer layers.':(infra.success||0)+' successful/cached tile checks · '+(infra.failedCurrent?.length||0)+' failed · '+(infra.cooldown||0)+' cooling down · '+(infra.tiles||0)+' viewport tiles · '+layerSummary;
+   },selectedInfra.length?'':'No infrastructure layers are enabled.');
+  }else{
+   await run('Map style catalog',null,'Base map did not become ready.');
+   await run('Shared vector tiles',null,'Base map did not become ready.');
+   await run('Raster overlays',null,'Base map did not become ready.');
+   await run('Infrastructure layers',null,'Base map did not become ready.');
+  }
   await run('Cache status',()=>updateCacheStatus());
   if(status)status.textContent=results.join(' · ')+(mapReady?' · Selected infrastructure layers synchronised for the current viewport.':' · Map and infrastructure synchronisation skipped because the base map was not ready.');
-  coreSyncProgressState.stageIndex=10;
-  updateCoreSyncProgress('Synchronisation',1,1,results.some(item=>/failed/.test(item))?'Finished with failures or unavailable resources. Review the detailed status.':'Finished. Review downloaded, reused, cached and failed counts.');
-  const failed=!mapReady||results.some(item=>/failed/.test(item));
-  notify(failed?'Core data refresh finished with map preparation warnings. Review the detailed status.':'Core data and map-resource synchronisation finished. Review the detailed status.');
- }catch(error){if(status)status.textContent='Synchronisation failed: '+(error?.message||String(error));updateCoreSyncProgress('Synchronisation failed',1,1,error?.message||String(error));notify('Synchronisation failed. Review the detailed status.');}
- finally{coreSyncProgressState=null;if(button)button.disabled=false;}
+  coreSyncProgressState.stageIndex=stageCount-1;
+  updateCoreSyncProgress('Synchronisation',1,1,results.some(item=>/failed/i.test(item))?'Finished with failures or unavailable resources. Review the item list.':'Finished. Green items completed; grey items were skipped.');
+  const failed=!mapReady||results.some(item=>/failed/i.test(item));
+  notify(failed?'Core data refresh finished with warnings. Review the item list.':'Core data and map-resource synchronisation finished.');
+ }catch(error){
+  if(status)status.textContent='Synchronisation failed: '+(error?.message||String(error));
+  const pending=$('sync-now-stage-list')?.querySelectorAll('.sync-now-stage-item.is-pending');
+  pending?.forEach(row=>setCoreSyncStage(Number(row.dataset.syncStage),'skipped','Not run because an earlier step stopped.'));
+  updateCoreSyncProgress('Synchronisation failed',1,1,error?.message||String(error));notify('Synchronisation failed. Review the detailed status.');
+ }finally{coreSyncProgressState=null;if(button)button.disabled=false;}
 }
 function bindMapControls(){
  $('sync-now')?.addEventListener('click',runCoreManualSync);
+ $('open-offline-data-manager')?.addEventListener('click',()=>{document.querySelector('.nav-item[data-view="sources"]')?.click();requestAnimationFrame(()=>$('offline-data-manager')?.scrollIntoView({behavior:'smooth',block:'start'}));});
  $('map-style').addEventListener('change',e=>setMapStyle(e.target.value));$('map-language').addEventListener('change',e=>changeMapLanguage(e.target.value));$('open-non-terrestrial-finder').addEventListener('click',async()=>{const panel=$('station-finder-window');panel.hidden=!panel.hidden;$('open-non-terrestrial-finder').setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden){if(state.aircraftFinderMode==='space'){if(!state.loaded.satellites)await loadSpaceStations();$('space-station-select').focus();}else{$('aircraft-registration-search').focus();renderAircraftFinderMatches();$('aircraft-finder-status').textContent='Enter a registration / tail number and choose LOOK UP TAIL NUMBER. No civilian aircraft are bulk-loaded.';}}});
  $('close-station-finder')?.addEventListener('click',()=>{$('station-finder-window').hidden=true;$('open-non-terrestrial-finder').setAttribute('aria-expanded','false');});$('refresh-space-station-list').addEventListener('click',()=>loadSpaceStations(true));
  document.querySelectorAll('[data-asset-finder-mode]').forEach(button=>button.addEventListener('click',async()=>{state.aircraftFinderMode=button.dataset.assetFinderMode;document.querySelectorAll('[data-asset-finder-mode]').forEach(tab=>{const active=tab===button;tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active));});$('space-station-search-panel').hidden=state.aircraftFinderMode!=='space';$('aircraft-search-panel').hidden=state.aircraftFinderMode!=='aircraft';if(state.aircraftFinderMode==='space'){if(!state.loaded.satellites)await loadSpaceStations();$('space-station-select').focus();}else{$('aircraft-registration-search').focus();renderAircraftFinderMatches();$('aircraft-finder-status').textContent='Enter a registration / tail number and choose LOOK UP TAIL NUMBER. No civilian aircraft are bulk-loaded.';}}));
