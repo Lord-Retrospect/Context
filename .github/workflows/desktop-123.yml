@@ -85,6 +85,7 @@ jobs:
         uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           target: x86_64-pc-windows-msvc
+          cache: false
 
       - name: Install Tauri CLI 2
         run: cargo install tauri-cli --locked
