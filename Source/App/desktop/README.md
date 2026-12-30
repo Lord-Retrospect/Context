@@ -22,3 +22,6 @@ The Windows GitHub Actions workflow performs these steps and retains the executa
 - WebView2 data is stored in the Context per-user local application-data directory and persists across desktop app updates. The browser-launched version and the desktop app use separate browser profiles; use Data → Export / import settings and cache to transfer JSON-compatible settings and cache records. Binary cache payloads are not exported.
 
 The Windows workflow also builds a portable browser ZIP containing `START.bat`, a bundled console-enabled server executable, and the application resources. It does not require a separately installed Python runtime. The console remains visible for diagnostics; the browser opens after the local health endpoint responds, and closing the console stops the portable server. This desktop shell does not change the application UI or replace its data sources.
+
+
+**Version identity note:** The application release identity is exactly `1.2.3.1` in `VERSION.txt`, the browser UI, local health endpoint, launcher and distributable archive. Tauri/Cargo package metadata retains the valid SemVer base `1.2.3`; Cargo rejects a four-component numeric version such as `1.2.3.1`. Do not use the Cargo package version as the application’s visible version label.

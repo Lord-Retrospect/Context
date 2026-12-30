@@ -2,7 +2,7 @@
 
 ## 1.2.3.1 — corrective development candidate (30 December 2026)
 
-- Corrected application version identity across the browser UI, local server, launcher, Tauri metadata and desktop health checks.
+- Corrected application version identity across the browser UI, local server, launcher and desktop health checks. Tauri/Cargo retain valid SemVer package version 1.2.3; the application-facing version remains 1.2.3.1.
 - Added a per-item Sync Now checklist with pending, in-progress, completed, skipped and failed states; successful items display their completion time.
 - Added a direct Offline Data Manager entry point from the Local Data Cache panel and renamed the navigation destination for discoverability.
 - Remaining approved corrections are tracked in `Docs/Development/CONTEXT_1.2.3.1_CORRECTION_REGISTER.md`; this candidate is not yet validated or released.

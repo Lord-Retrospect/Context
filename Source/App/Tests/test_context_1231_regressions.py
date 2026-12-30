@@ -25,7 +25,7 @@ class Context1231IdentityTests(unittest.TestCase):
     def test_tauri_and_cargo_versions_match(self):
         config = json.loads((APP / "desktop/src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
         cargo = (APP / "desktop/src-tauri/Cargo.toml").read_text(encoding="utf-8")
-        self.assertEqual(config["version"], "1.2.3.1")
+        self.assertEqual(config["version"], "1.2.3")
         self.assertRegex(cargo, r'(?m)^version = "1\.2\.3\.1"$')
 
     def test_desktop_health_check_uses_full_version(self):

@@ -33,7 +33,7 @@
 
 ## Acceptance criteria
 
-1. Browser UI, health endpoint, startup banner, launcher, Tauri metadata and archive all identify the candidate as exactly 1.2.3.1.
+1. Browser UI, health endpoint, startup banner, launcher, VERSION.txt and archive identify the candidate as exactly 1.2.3.1. Tauri/Cargo retain valid SemVer package version 1.2.3 because Cargo rejects a four-component numeric version; this must not be used as the visible application label.
 2. Sync Now shows all 11 task names before execution; pending items are grey, running items are visibly distinct, successful items turn green with completion times, skipped items remain grey and failures are clearly marked.
 3. Offline Data Manager is reachable directly from Local Data Cache and the Offline Data navigation item.
 4. Bulk acquisition exposes preflight, catalogue, selection, the 9 GB selected-payload ceiling, explicit confirmation, total/downloaded/remaining size, transfer rate, ETA, processing phase and pause status.

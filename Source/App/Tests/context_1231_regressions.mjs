@@ -33,7 +33,7 @@ assert.match(css, /sync-now-stage-item\.is-pending/);
 assert.match(server, /ContextLocal\/1\.2\.3\.1/);
 assert.match(server, /"version": "1\.2\.3\.1"/);
 assert.match(launcher, /\$h\.version -eq '1\.2\.3\.1'/);
-assert.equal(tauri.version, '1.2.3.1');
+assert.equal(tauri.version, '1.2.3');
 assert.match(cargo, /version = "1\.2\.3\.1"/);
 assert.match(desktop, /version\.trim\(\) != "1\.2\.3\.1"/);
 
