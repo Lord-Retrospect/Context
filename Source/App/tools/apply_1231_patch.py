@@ -35,9 +35,12 @@ def git_apply(args: list[str], patch: bytes) -> subprocess.CompletedProcess[byte
 def main() -> int:
     if len(SEGMENTS) < 1:
         raise SystemExit("No Context 1.2.3.1 patch segments were found.")
-    encoded = "".join(path.read_text(encoding="ascii").strip() for path in SEGMENTS)
     try:
-        compressed = base64.b85decode(encoded.encode("ascii"))
+        # Each 4 KB segment is independently base85-encoded; decode each before joining.
+        compressed = b"".join(
+            base64.b85decode(path.read_text(encoding="ascii").strip().encode("ascii"))
+            for path in SEGMENTS
+        )
         patch = lzma.decompress(compressed)
         patch_text = patch.decode("utf-8")
     except Exception as exc:
