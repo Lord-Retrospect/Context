@@ -85,8 +85,8 @@ try:
         page.route("**/api/global-data/catalog", lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=json.dumps({"status":"measured","all_sizes_measured":True,"available_disk_bytes":20*1024**3,
-              "extracts":[{"id":"africa","name":"Africa","path_name":"Africa","parent_id":null,"depth":0,"size_bytes":1000000,"source_version":"a"*32},
-                          {"id":"europe","name":"Europe","path_name":"Europe","parent_id":null,"depth":0,"size_bytes":2000000,"source_version":"b"*32}]})))
+              "extracts":[{"id":"africa","name":"Africa","path_name":"Africa","parent_id":None,"depth":0,"size_bytes":1000000,"source_version":"a"*32},
+                          {"id":"europe","name":"Europe","path_name":"Europe","parent_id":None,"depth":0,"size_bytes":2000000,"source_version":"b"*32}]})))
         page.goto(BASE, wait_until="domcontentloaded", timeout=60000)
         try:
             page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded()", timeout=30000)
