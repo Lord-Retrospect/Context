@@ -35,8 +35,8 @@ The Geofabrik bulk manager populates only the approved OSM infrastructure layers
 - Live Empire browser rendering: four visible date-qualified features before and after timeline scrubbing; real OHM tile requests; no browser page errors.
 - Live OSM infrastructure/OurAirports: passed; Entebbe-area Overpass returned five aerodrome features, including Entebbe International Airport and Kajjansi Airfield; OurAirports returned 52 records in its bounded London sample.
 - NASA EONET/TLS, OpenFreeMap glyphs, OHM Overpass/terrain, Wikidata/Commons spaceport metadata and ADS-B.lol checks: passed.
-- Geofabrik catalogue: passed in run 52648033695 (nine extracts, 91.0 GB); repeats in runs 52648811424 and 52651785469 were partial due provider availability.
-- Windows installer and portable ZIP: passed in run 52651785433; 1.2.1 in-place upgrade and data-preservation test passed. Artifact 18201945639.
-- Independent ZIP integrity and SHA-256 checks: passed; no PBF files in the candidate.
+- Geofabrik catalogue: successful measurement in run 52653416006 (nine extracts, 91.0 GB); the final repeat in run 52655091995 was unavailable due provider access. Remeasure before acquisition.
+- Windows installer and portable ZIP: passed in run 52655091891; 1.2.1 in-place upgrade and data-preservation test passed. Artifact 18201945639.
+- Validation artifact 18200998981; independent ZIP integrity and SHA-256 checks passed; no PBF files in the candidate.
 - Actual regional PBF import: not run.
 - User acceptance: pending.
