@@ -665,7 +665,7 @@ if(!m.getLayer('context-asset-dots'))m.addLayer({id:'context-asset-dots',type:'c
   }
   strokeCases.push(strokeColor);
   const strokeExpression=['case',...strokeCases];
-  if(!m.getLayer(sourceId+'-circles'))m.addLayer({id:sourceId+'-circles',type:'circle',source:sourceId,filter:['has','point_count'],paint:{'circle-color':'#080b08','circle-opacity':0,'circle-stroke-color':strokeExpression,'circle-stroke-opacity':1,'circle-stroke-width':2.5,'circle-radius':['step',['get','point_count'],32,10,36,50,40,200,44]}});
+  if(!m.getLayer(sourceId+'-circles'))m.addLayer({id:sourceId+'-circles',type:'circle',source:sourceId,filter:['has','point_count'],paint:{'circle-color':'#080b08','circle-opacity':0,'circle-stroke-color':strokeExpression,'circle-stroke-opacity':1,'circle-stroke-width':2.5,'circle-radius':['step',['get','point_count'],34,10,38,50,42,200,46]}});
   else m.setPaintProperty(sourceId+'-circles','circle-stroke-color',strokeExpression);
   groups.forEach((group,index)=>{
    const column=index%4,row=Math.floor(index/4),offset=[Math.round((column-1.5)*10),Math.round((row-1.5)*10)-7];
