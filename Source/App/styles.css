@@ -658,3 +658,22 @@
 .bulk-acquisition-confirm{display:flex;align-items:flex-start;gap:8px;margin:12px 0;color:var(--gold2);font-size:10px;line-height:1.5}
 .bulk-acquisition-confirm input{margin-top:2px}
 @media(max-width:700px){.global-data-acquisition-catalog{grid-template-columns:1fr}}
+
+
+/* Context 1.2.3 — map-first workspace and unified infrastructure interactions */
+.map-stage{position:relative}
+.map-stage-large{height:min(76vh,900px);min-height:620px}
+.map-head-left{display:flex;align-items:center;gap:14px;min-width:0;margin-right:auto}
+.map-head-left .updated{white-space:nowrap}
+.map-head-left .panel-kicker{white-space:nowrap}
+.map-controls-panel{position:absolute;top:12px;right:12px;z-index:35;width:min(370px,calc(100% - 24px));max-width:370px;max-height:calc(100% - 24px);overflow:hidden;background:rgba(10,14,9,.96);border:1px solid rgba(200,166,75,.65);box-shadow:0 12px 34px rgba(0,0,0,.55);backdrop-filter:blur(8px)}
+.map-controls-panel>.panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-bottom:1px solid var(--line)}
+.map-controls-panel>.panel-head .panel-heading-inline{margin:0;min-width:0}
+.map-controls-collapse{flex:none;width:30px;height:28px;border:1px solid var(--line2);border-radius:5px;background:#151b12;color:var(--gold2);font-size:18px;line-height:1;cursor:pointer}
+.map-controls-panel>.map-control-body{max-height:calc(76vh - 72px);overflow:auto;padding:10px 12px}
+.map-controls-panel.is-collapsed{width:42px;min-width:42px;height:42px;max-height:42px;padding:0;border-radius:7px}
+.map-controls-panel.is-collapsed>.panel-head{height:40px;padding:2px;justify-content:center;border:0}
+.map-controls-panel.is-collapsed .panel-heading-inline,.map-controls-panel.is-collapsed .map-control-body{display:none!important}
+.map-controls-panel.is-collapsed .map-controls-collapse{width:36px;height:36px;font-size:20px;transform:rotate(-90deg)}
+.map-controls-panel .layer-setting-name{cursor:pointer}
+@media(max-width:760px){.map-stage-large{height:72vh;min-height:480px}.map-controls-panel{width:min(340px,calc(100% - 16px));top:8px;right:8px}.map-controls-panel>.map-control-body{max-height:calc(72vh - 65px)}.map-head-left{gap:8px;flex-wrap:wrap}}
