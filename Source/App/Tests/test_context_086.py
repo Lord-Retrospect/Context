@@ -15,15 +15,18 @@ class Context086AcceptanceTests(unittest.TestCase):
         cls.start = (APP / "START.bat").read_text(encoding="utf-8")
 
     def test_release_identity(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "1.2.2")
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "1.2.3")
         self.assertIn("<title>Context — OSINT</title>", self.html)
-        self.assertIn('"version": "1.2.2"', self.server)
+        self.assertIn('"version": "1.2.3"', self.server)
         self.assertIn("ContextLocal/1.2", self.server)
         self.assertIn("title Context", self.start)
 
     def test_global_activity_default_is_dominant_and_preserves_custom_layout(self):
-        self.assertIn("<h2>Global Activity Map</h2>", self.html)
-        self.assertIn("function defaultDashboardSpans(){return {map:7,'map-controls':5", self.js)
+        self.assertNotIn("<h2>Global Activity Map</h2>", self.html)
+        self.assertIn("id=\"map-controls-collapse\"", self.html)
+        self.assertIn("function initMapControlsCollapse()", self.js)
+        self.assertIn(".map-controls-panel.is-collapsed", self.css)
+        self.assertIn("function defaultDashboardSpans(){return {map:12,'map-controls':5", self.js)
         self.assertIn("function applyDashboardLayout()", self.js)
         apply = self.js[self.js.index("function applyDashboardLayout()"):self.js.index("function saveDashboardLayout()")]
         self.assertIn("hasSaved", apply)
@@ -32,7 +35,7 @@ class Context086AcceptanceTests(unittest.TestCase):
         self.assertNotIn("order.splice(0,order.length,...defaultDashboardOrder())", apply)
         self.assertIn("context.dashboardLayoutVersion','046'", apply)
         self.assertIn("window.innerHeight*.8", self.js)
-        self.assertIn("clamp(Math.round(resize.span+dx/resize.cell),7,11)", self.js)
+        self.assertIn("clamp(Math.round(resize.span+dx/resize.cell),7,12", self.js)
         self.assertIn("grid-column:span var(--widget-span,10)", self.css)
 
     def test_radius_interface_has_one_address_action_and_one_clear(self):
