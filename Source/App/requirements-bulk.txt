@@ -1,0 +1,2 @@
+# Optional dependency required only for Geofabrik PBF bulk infrastructure import.
+osmium>=4.3,<5
