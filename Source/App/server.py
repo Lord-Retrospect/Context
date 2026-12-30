@@ -2298,10 +2298,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"status": "unavailable", "error": f"Historical metadata lookup failed: {type(exc).__name__}: {str(exc)[:240]}", "osm_id": (qs.get("osm_id") or [None])[0], "year": (qs.get("year") or ["1991"])[0]}, 502); return
             if path == "/api/offline-manager/status":
                 specs = [
-                    ("ourairports", "OurAirports airports / airfields", "ourairports-airports.csv", "OurAirports public-domain CSV", "/api/infrastructure?layer=ports-airports"),
-                    ("commodities", "EIA daily commodity observations", "daily_commodities.json", "EIA public bulk datasets", "/api/commodities"),
+                    ("ourairports", "OurAirports airports / airfields", "ourairports-airports.csv", "OurAirports public-domain CSV", None),
+                    ("commodities", "EIA daily commodity observations", "daily_commodities.json", "EIA public bulk datasets", "/api/commodities?refresh=1"),
                     ("conflicts", "UCDP candidate conflict snapshot", "ucdp_candidate_cache.json", "UCDP candidate dataset", "/api/conflicts"),
-                    ("owid-co2", "OWID CO2 per-capita series", "owid-co2-per-capita.csv", "Our World in Data", "/api/indicators?indicator=EN.ATM.CO2E.PC&country=WLD"),
+                    ("owid-co2", "OWID CO2 per-capita series", "owid-co2-per-capita.csv", "Our World in Data", None),
                     ("eonet", "NASA EONET natural events", "natural-events-cache.json", "NASA EONET", "/api/natural-events"),
                 ]
                 datasets = []
@@ -2327,7 +2327,10 @@ class Handler(BaseHTTPRequestHandler):
                             continue
                 datasets.append({
                     "key": "orbital", "label": "CelesTrak orbital catalogues", "provider": "CelesTrak public OMM catalogues",
-                    "action": "/api/satellites?group=stations", "status": "cached" if orbital_count else "not_cached",
+                    "action": None, "actions": ["/api/satellites?group=stations", "/api/satellites?group=starlink",
+                    "/api/satellites?group=active", "/api/satellites?group=weather", "/api/satellites?group=communications",
+                    "/api/satellites?group=navigation", "/api/satellites?group=military", "/api/satellites?group=science"],
+                    "status": "cached" if orbital_count else "not_cached",
                     "bytes": orbital_bytes, "modified_at": None, "age_seconds": None, "cached_files": orbital_count,
                 })
                 cache = global_data.global_cache_status(DATA_DIR)
@@ -2340,7 +2343,17 @@ class Handler(BaseHTTPRequestHandler):
                     "download_started": bool(acquisition.get("download_started")),
                     "acquisition": acquisition,
                 })
-                datasets.append({"key": "empire", "label": "Historical Empire boundary tiles", "provider": "OpenHistoricalMap",
+                for key, label, folder_name, provider in [
+                    ("empire", "Historical Empire details", "empire", "OpenHistoricalMap / Wikidata"),
+                    ("spaceport-logos", "Spaceport entity logos and attribution", "spaceport-logos", "Wikidata / Wikimedia Commons"),
+                ]:
+                    folder = DATA_DIR / folder_name
+                    size = sum(item.stat().st_size for item in folder.rglob("*") if item.is_file()) if folder.is_dir() else 0
+                    count = sum(1 for item in folder.rglob("*") if item.is_file()) if folder.is_dir() else 0
+                    datasets.append({"key": key, "label": label, "provider": provider, "action": None,
+                        "status": "cached" if count else "not_cached", "bytes": size, "cached_files": count,
+                        "modified_at": None, "age_seconds": None})
+                datasets.append({"key": "empire-tiles", "label": "Historical Empire map tiles", "provider": "OpenHistoricalMap",
                     "action": None, "status": "viewport_cache", "bytes": 0, "modified_at": None, "age_seconds": None})
                 datasets.append({"key": "live-feeds", "label": "Weather, currencies, news and aircraft observations", "provider": "Source-specific live providers",
                     "action": None, "status": "live_only", "bytes": 0, "modified_at": None, "age_seconds": None})
