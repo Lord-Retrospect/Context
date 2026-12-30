@@ -1806,15 +1806,15 @@ async function runCoreManualSync(){
     return {status:infra.viewportTooBroad||infra.deferred||(infra.failedCurrent||[]).length?'warning':'complete',detail};
    },selectedInfra.length?'':'No infrastructure layers are enabled.');
   }else{
-   await run('Map style catalog',null,'Base map did not become ready.');
-   await run('Shared vector tiles',null,'Base map did not become ready.');
-   await run('Raster overlays',null,'Base map did not become ready.');
-   await run('Infrastructure layers',null,'Base map did not become ready.');
+   await run('Map style catalogue and dependencies',null,'Base map did not become ready.');
+   await run('OpenFreeMap shared vector tiles',null,'Base map did not become ready.');
+   await run('NASA GIBS / Terrarium / GEBCO overlays',null,'Base map did not become ready.');
+   await run('Enabled infrastructure (viewport / local cache)',null,'Base map did not become ready.');
   }
   await run('Local cache inventory (IndexedDB / SQLite)',async()=>{await updateCacheStatus();return {status:'complete',detail:'Browser IndexedDB and local SQLite cache diagnostics updated.'};});
   if(status)status.textContent=results.join(' · ')+(mapReady?' · Selected infrastructure layers synchronised for the current viewport.':' · Map and infrastructure synchronisation skipped because the base map was not ready.');
   coreSyncProgressState.stageIndex=stageCount-1;
-  updateCoreSyncProgress('Synchronisation',1,1,results.some(item=>/failed/i.test(item))?'Finished with failures or unavailable resources. Review the item list.':'Finished. Green items completed; grey items were skipped.');
+  updateCoreSyncProgress('Synchronisation',1,1,results.some(item=>/failed|warning/i.test(item))?'Finished with failures, stale data or unavailable resources. Review the item list.':'Finished. Green items completed; grey items were skipped.');
   const failed=!mapReady||results.some(item=>/failed|warning/i.test(item));
   notify(failed?'Core data refresh finished with warnings. Review the item list.':'Core data and map-resource synchronisation finished.');
  }catch(error){
