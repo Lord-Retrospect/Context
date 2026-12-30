@@ -9,10 +9,13 @@ const navKeys=['data-view="overview"','data-view="research"','data-view="commodi
 const navPositions=navKeys.map(key=>html.indexOf(key));
 assert.ok(navPositions.every((value,index)=>value>=0&&(index===0||value>navPositions[index-1])),"Primary navigation must include Empire in the established page sequence.");
 assert.ok(html.includes('<title>Context — OSINT</title>'),"Browser/window title must be Context without a version suffix.");
-assert.ok(html.includes('<h2>Global Activity Map</h2>'),"The primary map must be labelled Global Activity Map.");
-assert.ok(html.includes("<h2>Data Synchronization</h2>")&&html.includes("<h2>Map Controls</h2>"),"Synchronization and map-control headings must use the approved title case.");
-assert.ok(html.includes("<h2>Non-Terrestrial Asset Finder</h2>")&&html.includes("<h2>Weather Search</h2>"),"Asset Finder and Weather Search headings must use the approved singular/title case.");
-assert.ok(css.includes(".map-stage-large{height:80vh;min-height:520px;max-height:none"),"The default map workspace must occupy at least 80 percent of viewport height.");
+assert.ok(!html.includes('<h2>Global Activity Map</h2>') && html.includes('INTERACTIVE GEOGRAPHIC VIEW'),"The map must retain Interactive Geographic View and remove the redundant Global Activity Map label.");
+assert.ok(html.includes('id="updated-at"') && html.includes('id="map-controls-collapse"'),"The map header must retain its update timestamp and Map Configuration collapse control.");
+assert.ok(html.includes('id="offline-data-manager"') && html.includes('id="offline-manager-refresh-selected"'),"The unified Offline Data Manager must be available on the Data page.");
+assert.ok(!html.includes("<h2>Data Synchronization</h2>")&&!html.includes("<h2>Map Controls</h2>"),"Redundant white synchronization and map-control headings must be removed.");
+assert.ok(html.includes("NON-TERRESTRIAL ASSET FINDER")&&!html.includes("<h2>Non-Terrestrial Asset Finder</h2>")&&!html.includes("<h2>Weather Search</h2>"),"Asset Finder must use the requested gold heading and duplicate white headings must be removed.");
+assert.ok(css.includes(".map-stage-large{height:min(76vh,900px);min-height:620px"),"The default map workspace must occupy most of the viewport height.");
+assert.ok(css.includes(".map-controls-panel.is-collapsed")&&app.includes("function initMapControlsCollapse()"),"Map Configuration must collapse into and restore from a floating square.");
 assert.ok(html.includes('<option value="liberty">Standard</option>'),"Standard must be the default map style.");
 assert.ok(html.includes('<option value="default">Flat</option>'),"Flat must be the default map orientation.");
 assert.ok(html.includes('<option value="terrain">Terrain shading</option>'),"Terrain shading must be the default map overlay.");
@@ -20,8 +23,8 @@ assert.ok(html.includes('<option value="local" selected>Native/local name</optio
 assert.ok(app.includes("LOCAL.getItem('context.mapStyle')||'liberty'"),"A new profile must default to the Standard map style.");
 assert.ok(app.includes("LOCAL.getItem('context.mapLanguage')||'local'")&&app.includes("language:'local'"),"A new profile must default to native/local labels.");
 assert.ok(app.includes("terrain:safeParse('context.terrain',true)"),"A new profile must default to terrain shading while preserving saved preferences.");
-const station=html.indexOf('data-panel-id="station-finder"'),controls=html.indexOf('data-panel-id="map-controls"'),conflicts=html.indexOf('data-panel-id="conflict-events"');
-assert.ok(station>=0&&controls>station&&conflicts>controls,"Map controls must occupy the right-hand column beside the station finder, before event panels.");
+const mapStage=html.indexOf('id="map-stage"'),controls=html.indexOf('data-panel-id="map-controls"'),attribution=html.indexOf('class="map-attribution"'),station=html.indexOf('data-panel-id="station-finder"'),conflicts=html.indexOf('data-panel-id="conflict-events"');
+assert.ok(mapStage>=0&&controls>mapStage&&controls<attribution&&station>attribution&&conflicts>station,"Map Configuration must float inside the map stage, before the station finder and event panels.");
 const radiusStart=html.indexOf('id="radius-tools"'),clearButton=html.indexOf('id="clear-radii"',radiusStart),radius=html.slice(radiusStart,clearButton+100);
 assert.ok(radius.includes('id="radius-address"')&&radius.includes('id="add-radius-address"')&&radius.includes('id="clear-radii"'),"Radius tools must contain paste address, Add Address and one Clear action.");
 assert.ok(!/GeoJSON|KML|Export/i.test(radius),"Radius tools must not expose GeoJSON or KML export controls.");
