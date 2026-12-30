@@ -99,6 +99,8 @@ jobs:
         id: empire_browser
         continue-on-error: true
         working-directory: Source/App
+        env:
+          CONTEXT_SCREENSHOT_DIR: ${{ github.workspace }}/artifacts/screenshots/empire
         run: python Tests/empire_overlay_browser_smoke.py
 
       - name: Live OpenStreetMap infrastructure smoke test
@@ -226,7 +228,7 @@ jobs:
           ]
           (root / "live-provider-summary.md").write_text("\n".join(summary) + "\n", encoding="utf-8")
           PY
-          (cd Source/App && zip -qr "$GITHUB_WORKSPACE/dist/Context-1.2.2-validation.zip" . -x "Tests/*" "__pycache__/*" "*.pyc" "data/*" "logs/*" "desktop/resources/*" "desktop/src-tauri/target/*" "desktop/src-tauri/binaries/*")
+          (cd Source/App && zip -qr "$GITHUB_WORKSPACE/dist/Context-1.2.2-validation.zip" . -x "Tests/*" "__pycache__/*" "*.pyc" "data/*" "logs/*" "Validation/*" "desktop/resources/*" "desktop/src-tauri/target/*" "desktop/src-tauri/binaries/*")
           python - <<'PY'
           from pathlib import Path
           from zipfile import ZipFile
