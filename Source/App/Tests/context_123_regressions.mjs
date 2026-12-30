@@ -23,7 +23,8 @@ assert.ok(app.includes("for(const key of INFRA_KEYS)refreshInfrastructureVisibil
 assert.ok(app.includes("if(state.layerEnabled[key])addInfrastructureLayers(key,merged)"), "Late infrastructure responses must not re-render a deselected layer.");
 assert.ok(app.includes("['neutral','neutral-cluster','entity-logo']"), "Spaceport auxiliary layers must also obey visibility state.");
 assert.ok(app.includes("ensureInfrastructureInteractionHandlers(m)"), "Infrastructure features must use the shared hover/click handlers.");
-assert.ok(app.includes("map.on('mousemove'") && app.includes("map.on('click'"), "Infrastructure features must expose pointer and click interactions.");
+assert.ok(app.includes("map.on('mousemove'") && app.includes("m.on('click',async e=>"), "Infrastructure features must expose dynamic pointer and detailed click interactions.");
+assert.ok(app.includes("`infra-${k}-neutral`") && app.includes("`infra-${k}-entity-logo`"), "Spaceport neutral and logo layers must participate in click handling.");
 assert.ok(app.includes("function mapIconSizeExpression()") && app.includes("function mapClusterIconSizeExpression()"), "Infrastructure individual and cluster icons must use shared scale expressions.");
 assert.ok(app.includes("'icon-size':mapClusterIconSizeExpression()"), "Infrastructure cluster icon size must match the established cluster scale.");
 for (const key of ["ports-airports", "ports-seaports", "ports-border-crossings", "energy-solar", "energy-wind", "energy-hydro"]) {
