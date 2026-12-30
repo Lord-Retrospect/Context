@@ -1894,7 +1894,7 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     features = []
     for element in elements:
         tags = element.get("tags") or {}
-        props = {k: tags.get(k) for k in ("name", "operator", "operator:wikidata", "brand", "owner", "owner:wikidata", "owners", "icao", "iata", "icao_code", "iata_code", "gps_code", "local_code", "ref:icao", "ref:iata", "consortium", "network", "users", "ref", "manufacturer", "design", "cable_design", "cable_type", "construction_company", "construction:company", "contractor", "voltage", "frequency", "cables", "usage", "services", "service", "substance", "content", "resource", "resource_type", "storage", "storage_resource", "commodity", "connection_basis", "connection_evidence", "location", "wikidata", "wikipedia", "wikimedia_commons", "image", "logo", "website", "route", "telecom", "communication", "communication:line", "telecom:medium", "submarine", "seamark:type", "seamark:harbour:category", "power", "generator:source", "plant:source", "industrial", "amenity", "aeroway", "railway", "highway", "man_made", "building", "internet_exchange", "status", "operational_status", "operational", "pipeline:status", "disused", "abandoned", "construction", "construction:state", "start", "end", "from", "to", "destination", "origin", "connects", "endpoints", "landing_points", "linked_facilities", "connected_facilities", "facility", "facilities", "capabilities", "launch_site", "launch_complex", "launch_complexes", "launchpad", "landing_facility", "landing_facilities", "reentry_facility", "disused:aeroway", "abandoned:aeroway", "construction:aeroway", "proposed:aeroway", "planned:aeroway", "training_facility", "training_facilities", "mission_control", "mission_control_centre", "production_site", "refinery", "storage_facility", "power_station", "length", "length_km", "capacity", "diameter", "pressure", "direction", "flow_direction", "fibre_pairs", "fiber_pairs", "technology", "country", "countries", "repairs", "repair", "repair_status", "repair_date", "outage", "outage_status", "services_carried", "commissioning_date", "commissioned", "opening_date", "closed", "rfs", "ready_for_service", "start_year", "pipeline_status", "feedstock", "feedstock_source", "source_of_supply", "product", "start_date", "end_date", "description", "border_type", "crossing", "license") if tags.get(k)}
+        props = {k: tags.get(k) for k in ("name", "operator", "operator:wikidata", "brand", "owner", "owner:wikidata", "owners", "controller", "controller:wikidata", "icao", "iata", "icao_code", "iata_code", "gps_code", "local_code", "ref:icao", "ref:iata", "consortium", "network", "users", "ref", "manufacturer", "design", "cable_design", "cable_type", "construction_company", "construction:company", "contractor", "voltage", "frequency", "cables", "usage", "services", "service", "substance", "content", "resource", "resource_type", "storage", "storage_resource", "commodity", "connection_basis", "connection_evidence", "location", "wikidata", "wikipedia", "wikimedia_commons", "image", "logo", "website", "route", "telecom", "communication", "communication:line", "telecom:medium", "submarine", "seamark:type", "seamark:harbour:category", "power", "generator:source", "plant:source", "industrial", "amenity", "aeroway", "railway", "highway", "man_made", "building", "internet_exchange", "status", "operational_status", "operational", "pipeline:status", "disused", "abandoned", "construction", "construction:state", "start", "end", "from", "to", "destination", "origin", "connects", "endpoints", "landing_points", "linked_facilities", "connected_facilities", "facility", "facilities", "capabilities", "launch_site", "launch_complex", "launch_complexes", "launchpad", "landing_facility", "landing_facilities", "reentry_facility", "disused:aeroway", "abandoned:aeroway", "construction:aeroway", "proposed:aeroway", "planned:aeroway", "training_facility", "training_facilities", "mission_control", "mission_control_centre", "production_site", "refinery", "storage_facility", "power_station", "length", "length_km", "capacity", "diameter", "pressure", "direction", "flow_direction", "fibre_pairs", "fiber_pairs", "technology", "country", "countries", "repairs", "repair", "repair_status", "repair_date", "outage", "outage_status", "services_carried", "commissioning_date", "commissioned", "opening_date", "closed", "rfs", "ready_for_service", "start_year", "pipeline_status", "feedstock", "feedstock_source", "source_of_supply", "product", "start_date", "end_date", "description", "border_type", "crossing", "license") if tags.get(k)}
         status = tags.get("operational_status") or tags.get("pipeline:status") or tags.get("status")
         if not status:
             if tags.get("construction") or tags.get("construction:state") or tags.get("construction:aeroway"):
@@ -2100,6 +2100,66 @@ def _merge_airport_sources(osm_result: dict[str, Any], bbox: tuple[float, float,
     return osm_result
 
 
+def _merge_spaceport_sources(osm_result: dict[str, Any], bbox: tuple[float, float, float, float]) -> dict[str, Any]:
+    if osm_result.get("status") == "split_required":
+        return osm_result
+    try:
+        supplement = spaceport_data.load_wikidata_spaceport_features(bbox, data_dir=DATA_DIR)
+    except Exception as exc:
+        osm_result.setdefault("supplemental_errors", []).append(
+            "Wikidata spaceports: " + f"{type(exc).__name__}: {str(exc)[:220]}"
+        )
+        return osm_result
+    geojson = osm_result.get("geojson") if isinstance(osm_result.get("geojson"), dict) else {
+        "type": "FeatureCollection", "features": []
+    }
+    features = list(geojson.get("features") or [])
+    existing_qids = {
+        str((feature.get("properties") or {}).get("wikidata") or "").strip()
+        for feature in features
+    }
+    existing_names = {
+        re.sub(r"[^a-z0-9]+", "", str((feature.get("properties") or {}).get("name") or "").lower())
+        for feature in features
+    }
+    added = 0
+    for feature in supplement.get("geojson", {}).get("features", []):
+        props = feature.get("properties") or {}
+        qid = str(props.get("wikidata") or "").strip()
+        name = re.sub(r"[^a-z0-9]+", "", str(props.get("name") or "").lower())
+        if qid and qid in existing_qids:
+            continue
+        if name and name in existing_names:
+            continue
+        features.append(feature)
+        if qid:
+            existing_qids.add(qid)
+        if name:
+            existing_names.add(name)
+        added += 1
+    geojson["features"] = features
+    osm_result["geojson"] = geojson
+    osm_result["feature_count"] = len(features)
+    osm_result["count"] = len(features)
+    osm_result["wikidata_supplemental_count"] = added
+    osm_result["wikidata_status"] = supplement.get("status")
+    osm_result["wikidata_stale"] = bool(supplement.get("stale"))
+    if added:
+        osm_result["supplemental_source"] = "Wikidata Query Service (CC0)"
+        osm_result["source"] = (
+            "OpenStreetMap via Overpass + Wikidata Query Service"
+            if osm_result.get("source") else "Wikidata Query Service (CC0)"
+        )
+        if osm_result.get("status") in {"unavailable", "empty"}:
+            osm_result["status"] = "live" if not supplement.get("stale") else "stale"
+            osm_result["provider_errors"] = osm_result.get("provider_errors") or []
+    osm_result["coverage"] = (
+        "OpenStreetMap spaceport/launch-site tags supplemented by coordinate-bearing Wikidata spaceport, "
+        "launch-site and satellite-launch-centre records. Coverage depends on public-source completeness."
+    )
+    return osm_result
+
+
 def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> dict[str, Any]:
     key = (str(layer), tuple(round(float(value), 5) for value in bbox))
     with _INFRA_INFLIGHT_LOCK:
@@ -2114,6 +2174,8 @@ def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> 
         result = _load_infrastructure_uncached(layer, bbox)
         if layer == "ports-airports":
             result = _merge_airport_sources(result, bbox)
+        elif layer == "ports-spaceports":
+            result = _merge_spaceport_sources(result, bbox)
         future.set_result(result)
         return result
     except BaseException as exc:
