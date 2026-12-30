@@ -2777,11 +2777,33 @@ async function loadGlobalExtractCatalog(){
  }catch(error){if(status)status.textContent='Catalogue unavailable: '+String(error?.message||error)+'. No download was started.';}
  finally{if(button){button.disabled=false;button.textContent='REFRESH EXTRACT CATALOGUE';}}
 }
+function globalDataDurationLabel(seconds){
+ if(!Number.isFinite(seconds)||seconds<0)return'calculating';
+ const total=Math.ceil(seconds);
+ if(total<60)return total+'s';
+ if(total<3600)return Math.floor(total/60)+'m '+(total%60)+'s';
+ return Math.floor(total/3600)+'h '+Math.floor((total%3600)/60)+'m';
+}
+function globalAcquisitionEtaLabel(state){
+ if(state.phase==='processing')return'Importing features; import ETA not yet measured';
+ if(state.phase!=='downloading')return state.phase==='complete'?'Acquisition complete':state.phase==='paused'?'Paused':state.phase==='failed'?'Failed':'Preparing';
+ const started=Date.parse(state.phase_started_at||'');
+ const elapsed=(Date.now()-started)/1000;
+ const initial=Number(state.current_extract_initial_bytes||0);
+ const current=Number(state.current_extract_downloaded_bytes||0);
+ const total=Number(state.current_extract_size_bytes||0);
+ const transferred=Math.max(0,current-initial);
+ const remaining=Math.max(0,total-current);
+ if(remaining===0)return'Download complete; importing';
+ if(!Number.isFinite(started)||elapsed<3||transferred<=0)return'Download ETA calculating';
+ const rate=transferred/elapsed;
+ return'Download ETA ~'+globalDataDurationLabel(remaining/rate)+' at '+globalDataBytesLabel(rate)+'/s';
+}
 function renderGlobalAcquisitionState(state){
  const status=$('global-data-acquisition-status');if(!status)return;
  if(!state||state.status==='not_started'){status.textContent='No bulk acquisition has started.';return;}
  const pct=Number.isFinite(Number(state.progress_percent))?Number(state.progress_percent).toFixed(1)+'%':'progress unavailable';
- status.textContent='Status: '+String(state.status||'unknown')+' · '+pct+' · '+globalDataBytesLabel(state.downloaded_bytes||0)+' / '+globalDataBytesLabel(state.total_bytes||0)+' downloaded · '+fmt(state.objects_scanned||0)+' OSM objects scanned · '+fmt(state.features_written||0)+' features written'+(state.current_extract?' · Current: '+state.current_extract:'')+(state.error?' · '+state.error:'');
+ status.textContent='Status: '+String(state.status||'unknown')+' · Phase: '+String(state.phase||'unknown')+' · '+pct+' · '+globalDataBytesLabel(state.downloaded_bytes||0)+' / '+globalDataBytesLabel(state.total_bytes||0)+' downloaded · '+globalAcquisitionEtaLabel(state)+' · '+fmt(state.objects_scanned||0)+' OSM objects scanned · '+fmt(state.features_written||0)+' features written'+(state.current_extract?' · Current: '+state.current_extract:'')+(state.error?' · '+state.error:'');
  const pause=$('global-data-acquisition-pause');if(pause)pause.disabled=state.status!=='running';
  if(state.status==='running'&&globalAcquisitionPollTimer===null)globalAcquisitionPollTimer=setTimeout(pollGlobalAcquisition,1800);
  if(state.status!=='running'&&globalAcquisitionPollTimer!==null){clearTimeout(globalAcquisitionPollTimer);globalAcquisitionPollTimer=null;}
