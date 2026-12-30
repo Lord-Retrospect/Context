@@ -419,14 +419,20 @@ try:
             establishedIndividual:m.getLayoutProperty('context-event-symbol','icon-size'),
             infrastructureCluster:m.getLayoutProperty('infra-ports-airports-cluster-icon','icon-size'),
             establishedCluster:m.getLayoutProperty('context-event-cluster-conflict-icon','icon-size'),
+            infrastructureRingRadius:m.getPaintProperty('infra-ports-airports-clusters','circle-radius'),
+            establishedRingRadius:m.getPaintProperty('context-event-cluster-circles','circle-radius'),
+            clusterCountOffset:m.getLayoutProperty('infra-ports-airports-cluster-count','text-offset'),
+            clusterFillOpacity:m.getPaintProperty('infra-ports-airports-clusters','circle-opacity'),
             airportRing:m.getPaintProperty('infra-ports-airports-clusters','circle-stroke-color'),
             seaportRing:m.getPaintProperty('infra-ports-seaports-clusters','circle-stroke-color')
           };
         }""")
         assert icon_scales["infrastructureIndividual"] == icon_scales["establishedIndividual"], icon_scales
         assert icon_scales["infrastructureCluster"] == icon_scales["establishedCluster"], icon_scales
+        assert icon_scales["infrastructureRingRadius"] == icon_scales["establishedRingRadius"], icon_scales
+        assert icon_scales["clusterCountOffset"] == [0, 1.35] and icon_scales["clusterFillOpacity"] == 0, icon_scales
         assert icon_scales["airportRing"] == "#65b9df" and icon_scales["seaportRing"] == "#56c6c5", icon_scales
-        print("Infrastructure icon/cluster scales match established map layers; category cluster-ring palette verified.")
+        print("Infrastructure cluster icon and ring scales match the established layout; count remains inside the transparent, category-coloured ring.")
 
         # Open the actual Empire workspace and exercise its map with bounded local tile fixtures.
         empire_vector_requests = []
