@@ -160,7 +160,7 @@ jobs:
           $baselineHealth = $null
           $deadline = (Get-Date).AddSeconds(30)
           while ((Get-Date) -lt $deadline) { try { $baselineHealth = Invoke-RestMethod "http://127.0.0.1:$baselinePort/api/health" -TimeoutSec 2; break } catch { Start-Sleep -Milliseconds 500 } }
-          if (!$baselineHealth -or $baselineHealth.version -ne "1.2.1") { throw "The installed baseline did not report Context 1.1 health." }
+          if (!$baselineHealth -or $baselineHealth.version -ne "1.2.1") { throw "The installed baseline did not report Context 1.2.1 health." }
           Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ContextBaselineWin32 { [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam); }'
           $deadline = (Get-Date).AddSeconds(15)
           do { $baselineProcess.Refresh(); if ($baselineProcess.MainWindowHandle -ne [IntPtr]::Zero) { break }; Start-Sleep -Milliseconds 250 } while ((Get-Date) -lt $deadline)
@@ -194,7 +194,7 @@ jobs:
           python -c "import sqlite3,sys; db=sqlite3.connect(sys.argv[1]); row=db.execute('SELECT marker FROM context_upgrade_marker WHERE marker=?', ('context-1.2.1-upgrade-test',)).fetchone(); db.close(); assert row, 'SQLite marker missing after upgrade'" (Join-Path $dataDir "context.sqlite3")
           $shortcut = Join-Path $env:USERPROFILE "Desktop/Context.lnk"
           if (!(Test-Path $shortcut)) { throw "Version-independent Context desktop shortcut was not created by the installer." }
-          foreach ($oldName in @("Context 1.1.lnk","Context 1.2.1.lnk","Context 1.2.1.lnk")) {
+          foreach ($oldName in @("Context 1.1.lnk","Context 1.1.1.lnk","Context 1.2.1.lnk")) {
             if (Test-Path (Join-Path $env:USERPROFILE "Desktop/$oldName")) { throw "Stale versioned desktop shortcut was not removed during upgrade: $oldName" }
           }
           $shell = New-Object -ComObject WScript.Shell
@@ -300,7 +300,7 @@ jobs:
           $health = $null
           $deadline = (Get-Date).AddSeconds(30)
           while ((Get-Date) -lt $deadline) { try { $health = Invoke-RestMethod "http://127.0.0.1:$port/api/health" -TimeoutSec 2; break } catch { Start-Sleep -Milliseconds 500 } }
-          if (!$health -or $health.version -ne "1.2.2") { throw "Clean-installed Context did not report 1.2 health." }
+          if (!$health -or $health.version -ne "1.2.2") { throw "Clean-installed Context did not report 1.2.2 health." }
           Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ContextCleanInstallWin32 { [DllImport("user32.dll", SetLastError=true)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result); }'
           $deadline = (Get-Date).AddSeconds(15)
           do { $process.Refresh(); if ($process.MainWindowHandle -ne [IntPtr]::Zero) { break }; Start-Sleep -Milliseconds 250 } while ((Get-Date) -lt $deadline)
