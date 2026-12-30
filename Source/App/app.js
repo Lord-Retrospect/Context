@@ -2873,12 +2873,19 @@ function renderOfflineManager(inventory){
   size.append(small);row.append(main,status,size);host.append(row);
  }
  const refresh=$('offline-manager-refresh-selected');if(refresh)refresh.disabled=!host.querySelector('[data-offline-dataset]');
- const status=$('offline-manager-status');if(status)status.textContent='Inventory updated '+new Date(inventory.retrieved_at||Date.now()).toLocaleString()+'. Live feeds are not full offline archives; OSM bulk acquisition remains a separate explicit operation.';
+ const status=$('offline-manager-status'),totalBytes=(inventory.datasets||[]).reduce((sum,item)=>sum+(Number(item.bytes)||0),0),refreshable=(inventory.datasets||[]).filter(item=>(item.actions|| (item.action?[item.action]:[])).filter(Boolean).length).length;if(status)status.textContent='Inventory updated '+new Date(inventory.retrieved_at||Date.now()).toLocaleString()+' · '+offlineManagerSize(totalBytes)+' measured cached payload across '+(inventory.datasets||[]).length+' datasets · '+refreshable+' datasets support refresh here. Live feeds are not full offline archives; OSM bulk acquisition remains a separate explicit operation.';
 }
 async function refreshOfflineManagerInventory(){
  const status=$('offline-manager-status');if(status)status.textContent='Measuring local dataset caches and acquisition state…';
- try{renderOfflineManager(await getJSON('/api/offline-manager/status'));}
- catch(error){if(status)status.textContent='Offline inventory unavailable: '+String(error?.message||error);}
+ try{
+  const inventory=await getJSON('/api/offline-manager/status'),browserRows=await getCacheRowsSnapshot();
+  const byteSize=row=>Number(row.value?.cache_bytes)||Number(row.value?.byteLength)||new TextEncoder().encode(JSON.stringify(row.value||{})).length;
+  const infraRows=browserRows.filter(row=>String(row.key||'').startsWith('infra:'));
+  const tileRows=browserRows.filter(row=>String(row.key||'').startsWith('tile:'));
+  inventory.datasets.push({key:'browser-infrastructure',label:'Browser persistent infrastructure cache',provider:'Context IndexedDB',status:infraRows.length?'cached':'not_cached',bytes:infraRows.reduce((sum,row)=>sum+byteSize(row),0),cached_files:infraRows.length,record_count:infraRows.reduce((sum,row)=>sum+(row.value?.geojson?.features?.length||0),0)});
+  inventory.datasets.push({key:'browser-map-tiles',label:'Browser basemap, vector, terrain and overlay tiles',provider:'Context IndexedDB',status:tileRows.length?'cached':'not_cached',bytes:tileRows.reduce((sum,row)=>sum+byteSize(row),0),cached_files:tileRows.length});
+  renderOfflineManager(inventory);
+ }catch(error){if(status)status.textContent='Offline inventory unavailable: '+String(error?.message||error);}
 }
 async function refreshOfflineManagerSelected(){
  const host=$('offline-manager-list'),button=$('offline-manager-refresh-selected'),progress=$('offline-manager-progress');
