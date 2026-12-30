@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Context 1.2.2 — local-first OSINT dashboard.
+"""Context 1.2.3 — local-first OSINT dashboard.
 
 Only Python's standard library is required. The server binds to loopback only.
 Public data sources are proxied with caching and explicit attribution metadata.
@@ -60,7 +60,7 @@ OWID_CO2_SOURCE_URL = "https://ourworldindata.org/grapher/co2"
 OWID_CO2_LOCK = threading.Lock()
 HOST = os.environ.get("CONTEXT_HOST", "127.0.0.1")
 PORT = int(os.environ.get("CONTEXT_PORT", "8787"))
-USER_AGENT = "ContextLocal/1.2.2 (personal research dashboard; local installation)"
+USER_AGENT = "ContextLocal/1.2.3 (personal research dashboard; local installation)"
 CACHE: dict[str, dict[str, Any]] = {}
 CACHE_LOCK = threading.RLock()
 # Avoid repeatedly hitting an unavailable optional CelesTrak group during one server run.
@@ -119,7 +119,7 @@ SOURCES = [
     {"name": "World Bank Indicators API", "category": "Statistics", "access": "Public API; no key", "coverage": "Global", "url": "https://datahelpdesk.worldbank.org/knowledgebase/articles/889392-about-the-indicators-api", "licence": "CC BY 4.0 with World Bank-specific dispute provisions; attribution displayed."},
     {"name": "Our World in Data / Global Carbon Project", "category": "Statistics", "access": "Public CSV; no key", "coverage": "Global annual territorial fossil-fuel and industrial CO2 per capita", "url": "https://ourworldindata.org/grapher/co2", "licence": "CC BY 4.0 for the Global Carbon Budget data; cite the Global Carbon Project and Our World in Data, and retain original-source attribution."},
     {"name": "IEA Energy Statistics Data Browser", "category": "Statistics", "access": "Public data browser; no key for the referenced series", "coverage": "Global and country energy-use statistics", "url": "https://www.iea.org/data-and-statistics/data-tools/energy-statistics-data-browser", "licence": "CC BY 4.0; retain IEA attribution. Total energy use in Context is derived from per-capita energy use and same-year population."},
-    {"name": "IEA Africa Electricity Grids Explorer", "category": "Candidate electricity-grid infrastructure source (not integrated)", "access": "Public GIS explorer; underlying downloadable data and reuse terms not verified for Context 1.2.2", "coverage": "African electricity-grid mapping; asset scope and completeness vary", "url": "https://www.iea.org/data-and-statistics/data-tools/africa-electricity-grids-explorer", "licence": "Not integrated until the underlying dataset licence, attribution and redistribution terms are verified."},
+    {"name": "IEA Africa Electricity Grids Explorer", "category": "Candidate electricity-grid infrastructure source (not integrated)", "access": "Public GIS explorer; underlying downloadable data and reuse terms not verified for Context 1.2.3", "coverage": "African electricity-grid mapping; asset scope and completeness vary", "url": "https://www.iea.org/data-and-statistics/data-tools/africa-electricity-grids-explorer", "licence": "Not integrated until the underlying dataset licence, attribution and redistribution terms are verified."},
     {"name": "GDELT Project", "category": "News research", "access": "Public API; no key", "coverage": "International news coverage", "url": "https://www.gdeltproject.org/", "licence": "Free access; attribution and original publisher links retained. Article text is not republished."},
     {"name": "UCDP Candidate Events Dataset", "category": "Conflict events", "access": "Public CSV download; no key", "coverage": "Global; monthly candidate events", "url": "https://ucdp.uu.se/downloads/index.html", "licence": "CC BY 4.0; cite Davies, Pettersson & Öberg (2026), Journal of Peace Research, DOI 10.1093/jopres/xjag046. Candidate status is labelled."},
     {"name": "CelesTrak", "category": "Orbital elements", "access": "Public GP/OMM data; no key", "coverage": "Space stations and 100-or-so brightest satellites", "url": "https://celestrak.org/NORAD/elements/", "licence": "Public orbital element data; source credit and responsible request rates."},
@@ -139,7 +139,7 @@ SOURCES = [
     {"name": "Terrain Tiles (Mapzen / AWS Open Data)", "category": "Terrain elevation", "access": "Public S3 tiles; no key", "coverage": "Global bare-earth terrain tiles", "url": "https://registry.opendata.aws/terrain-tiles/", "licence": "Mapzen dataset credits and underlying-source attribution required; Context uses a 30-day local revalidation window; see Tilezen attribution guidance."},
     {"name": "GEBCO 2026 WMS", "category": "Bathymetry and elevation", "access": "Public WMS; no key", "coverage": "Global ocean depth and land elevation visualisation", "url": "https://www.gebco.net/data-products/gebco-web-services/web-map-service", "licence": "GEBCO_2026 Grid is public domain; acknowledge GEBCO Bathymetric Compilation Group 2026 (2026), DOI 10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa. Context uses a 30-day local revalidation window. Not for navigation or safety at sea."},
     {"name": "OpenStreetMap / Geofabrik regional extracts", "category": "Bulk offline infrastructure source", "access": "Free public PBF regional extracts; no key; resumable downloads are user-initiated", "coverage": "Regional extracts; mapping completeness varies; top-level extracts may be large", "url": "https://download.geofabrik.de/", "licence": "ODbL 1.0; attribution and share-alike obligations apply."},
-    {"name": "Global Energy Monitor", "category": "Candidate energy infrastructure source (not integrated)", "access": "Free public downloads; no data imported into Context 1.2.2", "coverage": "Global tracker coverage; inclusion thresholds and dataset-specific limitations apply", "url": "https://globalenergymonitor.org/download-data", "licence": "Dataset-specific terms must be verified for each tracker and underlying source before integration or redistribution."},
+    {"name": "Global Energy Monitor", "category": "Candidate energy infrastructure source (not integrated)", "access": "Free public downloads; no data imported into Context 1.2.3", "coverage": "Global tracker coverage; inclusion thresholds and dataset-specific limitations apply", "url": "https://globalenergymonitor.org/download-data", "licence": "Dataset-specific terms must be verified for each tracker and underlying source before integration or redistribution."},
 
 
 ]
@@ -2253,7 +2253,7 @@ def append_local_log(level: str, message: Any, source: str = "server") -> None:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ContextLocal/1.2.2"
+    server_version = "ContextLocal/1.2.3"
 
     def log_message(self, fmt: str, *args):
         append_local_log("INFO", f"{self.address_string()} {fmt % args}", "http")
@@ -2296,6 +2296,57 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"status": "error", "error": str(exc)}, 400); return
                 except Exception as exc:
                     self.send_json({"status": "unavailable", "error": f"Historical metadata lookup failed: {type(exc).__name__}: {str(exc)[:240]}", "osm_id": (qs.get("osm_id") or [None])[0], "year": (qs.get("year") or ["1991"])[0]}, 502); return
+            if path == "/api/offline-manager/status":
+                specs = [
+                    ("ourairports", "OurAirports airports / airfields", "ourairports-airports.csv", "OurAirports public-domain CSV", "/api/infrastructure?layer=ports-airports"),
+                    ("commodities", "EIA daily commodity observations", "daily_commodities.json", "EIA public bulk datasets", "/api/commodities"),
+                    ("conflicts", "UCDP candidate conflict snapshot", "ucdp_candidate_cache.json", "UCDP candidate dataset", "/api/conflicts"),
+                    ("owid-co2", "OWID CO2 per-capita series", "owid-co2-per-capita.csv", "Our World in Data", "/api/indicators?indicator=EN.ATM.CO2E.PC&country=WLD"),
+                    ("eonet", "NASA EONET natural events", "natural-events-cache.json", "NASA EONET", "/api/natural-events"),
+                ]
+                datasets = []
+                for key, label, filename, provider, action in specs:
+                    target = DATA_DIR / filename
+                    exists = target.is_file()
+                    stat = target.stat() if exists else None
+                    datasets.append({
+                        "key": key, "label": label, "provider": provider, "action": action,
+                        "status": "cached" if exists else "not_cached",
+                        "bytes": stat.st_size if stat else 0,
+                        "modified_at": datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat() if stat else None,
+                        "age_seconds": max(0, int(time.time() - stat.st_mtime)) if stat else None,
+                    })
+                orbital_bytes = 0
+                orbital_count = 0
+                if CELESTRAK_CACHE_DIR.is_dir():
+                    for cached_file in CELESTRAK_CACHE_DIR.glob("*.json"):
+                        try:
+                            orbital_bytes += cached_file.stat().st_size
+                            orbital_count += 1
+                        except OSError:
+                            continue
+                datasets.append({
+                    "key": "orbital", "label": "CelesTrak orbital catalogues", "provider": "CelesTrak public OMM catalogues",
+                    "action": "/api/satellites?group=stations", "status": "cached" if orbital_count else "not_cached",
+                    "bytes": orbital_bytes, "modified_at": None, "age_seconds": None, "cached_files": orbital_count,
+                })
+                cache = global_data.global_cache_status(DATA_DIR)
+                acquisition = bulk_acquisition.read_state(DATA_DIR)
+                datasets.insert(0, {
+                    "key": "osm-infrastructure", "label": "OpenStreetMap infrastructure", "provider": "Geofabrik regional PBF / OpenStreetMap",
+                    "action": None, "status": acquisition.get("status", "not_started"),
+                    "bytes": int(cache.get("database_bytes") or 0), "record_count": int(cache.get("record_count") or 0),
+                    "modified_at": None, "age_seconds": None,
+                    "download_started": bool(acquisition.get("download_started")),
+                    "acquisition": acquisition,
+                })
+                datasets.append({"key": "empire", "label": "Historical Empire boundary tiles", "provider": "OpenHistoricalMap",
+                    "action": None, "status": "viewport_cache", "bytes": 0, "modified_at": None, "age_seconds": None})
+                datasets.append({"key": "live-feeds", "label": "Weather, currencies, news and aircraft observations", "provider": "Source-specific live providers",
+                    "action": None, "status": "live_only", "bytes": 0, "modified_at": None, "age_seconds": None})
+                self.send_json({"status": "ok", "retrieved_at": utc_now(), "datasets": datasets,
+                                "database": cache, "acquisition": acquisition,
+                                "notes": ["Live feeds are not complete offline archives.", "Refreshing a source creates or updates its supported local snapshot; it does not download a full historical archive.", "OpenStreetMap PBF acquisition remains a separate explicit size/disk preflight and confirmation."]}); return
             if path == "/api/global-data/status":
                 preflight = global_data.read_preflight()
                 cache = global_data.global_cache_status(DATA_DIR)
@@ -2333,7 +2384,7 @@ class Handler(BaseHTTPRequestHandler):
                     lines = []
                 self.send_json({"status": "ok", "retrieved_at": utc_now(), "count": len(lines), "lines": lines}); return
             if path == "/api/health":
-                self.send_json({"status": "ok", "app": "Context", "version": "1.2.2", "time": utc_now()}); return
+                self.send_json({"status": "ok", "app": "Context", "version": "1.2.3", "time": utc_now()}); return
             if path == "/api/sources":
                 self.send_json({"status": "ok", "count": len(SOURCES), "items": SOURCES}); return
             if path == "/api/infrastructure-imports":
