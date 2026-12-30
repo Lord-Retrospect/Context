@@ -24,7 +24,8 @@ assert.ok(app.includes("if(state.layerEnabled[key])addInfrastructureLayers(key,m
 assert.ok(app.includes("['neutral','neutral-cluster','entity-logo']"), "Spaceport auxiliary layers must also obey visibility state.");
 assert.ok(app.includes("ensureInfrastructureInteractionHandlers(m)"), "Infrastructure features must use the shared hover/click handlers.");
 assert.ok(app.includes("map.on('mousemove'") && app.includes("map.on('click'"), "Infrastructure features must expose pointer and click interactions.");
-assert.ok(app.includes("function mapIconSizeExpression()"), "Infrastructure and established map icons must use a shared scale expression.");
+assert.ok(app.includes("function mapIconSizeExpression()") && app.includes("function mapClusterIconSizeExpression()"), "Infrastructure individual and cluster icons must use shared scale expressions.");
+assert.ok(app.includes("'icon-size':mapClusterIconSizeExpression()"), "Infrastructure cluster icon size must match the established cluster scale.");
 for (const key of ["ports-airports", "ports-seaports", "ports-border-crossings", "energy-solar", "energy-wind", "energy-hydro"]) {
   assert.ok(app.includes("'" + key + "':"), "A consistent layer colour must be defined for " + key + ".");
 }
