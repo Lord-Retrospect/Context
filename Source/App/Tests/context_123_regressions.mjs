@@ -52,8 +52,8 @@ assert.ok(css.includes(".map-controls-panel.is-collapsed") && css.includes("posi
 assert.ok(css.includes(".map-stage-large{height:min(76vh,900px)"), "The Situation Map must allocate most of the available vertical workspace to the map.");
 
 assert.ok(server.includes('path == "/api/offline-manager/status"'), "The server must expose the unified offline cache inventory.");
-assert.ok(server.includes("selected_bytes > 9 * 1024 * 1024 * 1024"), "The server must enforce the 9 GiB acquisition planning limit.");
+assert.ok(server.includes("selected_bytes > 9_000_000_000"), "The server must enforce the 9 GiB acquisition planning limit.");
 assert.ok(app.includes("Download size '+globalDataBytesLabel(totalBytes)") && app.includes("Remaining '+globalDataBytesLabel(remainingBytes)"), "Bulk acquisition progress must show total and remaining download size.");
-assert.ok(app.includes("9*1024*1024*1024"), "The browser must prevent starting an acquisition above the 9 GiB limit.");
+assert.ok(app.includes("9000000000"), "The browser must prevent starting an acquisition above the 9 GiB limit.");
 
 console.log(JSON.stringify({status:"passed",checks:31,coverage:"1.2.3 version identity, portable startup gate, infrastructure visibility/interactions/scaling, Empire register/date filtering, map-first layout, redundant headings, offline manager and 9 GiB acquisition cap"}));
