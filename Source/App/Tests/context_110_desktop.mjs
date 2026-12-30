@@ -53,4 +53,5 @@ assert.ok(desktopWorkflow.includes("context-upgrade-exe.txt")&&desktopWorkflow.i
 assert.ok(rust.includes('"version": \\"1.2.3\\"')||rust.includes('1.2'),"Desktop server health check must require Context 1.2.3.");
 assert.ok(rust.includes('.title("Context")')&&!rust.includes('.title("Context 1.2.3")'),"The installed application window title must be Context without a version suffix.");
 assert.ok(rust.includes("app_handle.exit(0)")&&rust.includes("api.prevent_close()")&&rust.includes("thread::spawn(move ||"),"Closing the main window must exit the desktop runtime after owned-server shutdown.");
+assert.ok(rust.includes("window_to_destroy.destroy()"),"Desktop close must explicitly destroy the window after owned-server cleanup before exiting.");
 console.log(JSON.stringify({status:"passed",checks:31,coverage:"desktop packaging, profile/data preservation and process lifecycle source assertions"}));
