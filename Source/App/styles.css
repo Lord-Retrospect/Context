@@ -720,3 +720,5 @@
 @media(max-width:760px){.sync-now-stage-list{grid-template-columns:1fr}.sync-now-stage-item{grid-template-columns:76px minmax(0,1fr)}}
 
 .sync-now-stage-item.is-pending{opacity:.78}.sync-now-stage-item.is-pending .sync-now-stage-status{color:#8f9a86}
+
+.sync-now-stage-item.is-warning{border-color:rgba(200,166,75,.62);background:rgba(120,92,28,.12)}.sync-now-stage-item.is-warning .sync-now-stage-status{color:var(--gold2)}

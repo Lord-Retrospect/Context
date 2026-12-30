@@ -56,7 +56,7 @@ async function exportContextProfile(){
    if(containsBinaryPayload(row.value)){skippedBinary++;continue;}
    try{rows.push(JSON.parse(JSON.stringify(row)));}catch{skippedBinary++;}
   }
-  const payload={schema:'context-profile-transfer',format_version:1,app_version:'1.2.2',exported_at:new Date().toISOString(),localStorage:localStorageEntries,indexedDb:{database:CACHE_DB,store:CACHE_STORE,rows},skipped_binary_records:skippedBinary};
+  const payload={schema:'context-profile-transfer',format_version:1,app_version:'1.2.3.1',exported_at:new Date().toISOString(),localStorage:localStorageEntries,indexedDb:{database:CACHE_DB,store:CACHE_STORE,rows},skipped_binary_records:skippedBinary};
   const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
   const url=URL.createObjectURL(blob),anchor=document.createElement('a');
   anchor.href=url;anchor.download='Context-1.2.2-profile-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
@@ -70,7 +70,7 @@ async function importContextProfile(file){
  try{
   const payload=JSON.parse(await file.text());
   if(payload.schema!=='context-profile-transfer'||payload.format_version!==1)throw new Error('Unsupported profile transfer format.');
-  if(!['1.0','1.1','1.1.1','1.2','1.2.2','1.2.3'].includes(String(payload.app_version)))throw new Error('Only supported Context profile exports can be imported.');
+  if(!['1.0','1.1','1.1.1','1.2','1.2.2','1.2.3','1.2.3.1'].includes(String(payload.app_version)))throw new Error('Only supported Context profile exports can be imported.');
   const entries=Object.entries(payload.localStorage||{}).filter(([key,value])=>key.startsWith('context.')&&typeof value==='string');
   const rows=Array.isArray(payload.indexedDb?.rows)?payload.indexedDb.rows:[];
   const acceptedRows=rows.filter(row=>row&&typeof row.key==='string'&&!containsBinaryPayload(row.value));
@@ -1727,17 +1727,17 @@ async function prefetchRasterOverlayTiles(status){
  return out;
 }
 const CORE_SYNC_STAGE_LABELS=[
- 'Earthquakes and natural events',
- 'Conflict records',
- 'Aircraft positions',
- 'Orbital objects',
- 'Point weather',
+ 'USGS earthquakes, NASA EONET events and weather alerts',
+ 'UCDP conflict snapshot',
+ 'Aircraft positions (manual query only)',
+ 'CelesTrak orbital catalogues',
+ 'Open-Meteo point weather',
  'Base map readiness',
- 'Map style catalog',
- 'Shared vector tiles',
- 'Raster overlays',
- 'Infrastructure layers',
- 'Cache status'
+ 'Map style catalogue and dependencies',
+ 'OpenFreeMap shared vector tiles',
+ 'NASA GIBS / Terrarium / GEBCO overlays',
+ 'Enabled infrastructure (viewport / local cache)',
+ 'Local cache inventory (IndexedDB / SQLite)'
 ];
 function initCoreSyncStageList(){
  const host=$('sync-now-stage-list');if(!host)return;
@@ -1752,9 +1752,9 @@ function initCoreSyncStageList(){
 }
 function setCoreSyncStage(index,state,detail){
  const row=$('sync-now-stage-list')?.querySelector('[data-sync-stage="'+index+'"]');if(!row)return;
- row.classList.remove('is-pending','is-running','is-complete','is-skipped','is-failed');row.classList.add('is-'+state);
+ row.classList.remove('is-pending','is-running','is-complete','is-warning','is-skipped','is-failed');row.classList.add('is-'+state);
  const label=row.querySelector('.sync-now-stage-status');
- if(label)label.textContent=state==='complete'?'COMPLETE':state==='running'?'IN PROGRESS':state==='skipped'?'SKIPPED':state==='failed'?'FAILED':'WAITING';
+ if(label)label.textContent=state==='complete'?'COMPLETE':state==='warning'?'WARNING':state==='running'?'IN PROGRESS':state==='skipped'?'SKIPPED':state==='failed'?'FAILED':'WAITING';
  const note=row.querySelector('.sync-now-stage-detail');if(note)note.textContent=detail||'';
 }
 async function runCoreManualSync(){
@@ -1770,8 +1770,13 @@ async function runCoreManualSync(){
   setCoreSyncStage(current,'running','Started '+new Date().toLocaleTimeString());
   try{
    const output=await fn(),completedAt=new Date().toLocaleTimeString();
-   const detail=(typeof output==='string'&&output?output+' · ':'')+'Completed '+completedAt;
-   results.push(label+': complete · '+detail);setCoreSyncStage(current,'complete',detail);updateCoreSyncProgress(label,1,1,detail);
+   const outputStatus=String(output?.status||'').toLowerCase();
+   const failed=output===false||['failed','unavailable','error'].includes(outputStatus);
+   const warning=!failed&&(outputStatus==='warning'||outputStatus==='stale'||Number(output?.failed||0)>0||Number(output?.failedCurrent?.length||0)>0||output?.rateLimited===true||output?.limited===true||output?.viewportTooBroad===true);
+   const outcome=failed?'failed':warning?'warning':'complete';
+   const baseDetail=typeof output==='string'?output:output?.detail||'';
+   const detail=(baseDetail?baseDetail+' · ':'')+(failed?'Failed ':warning?'Completed with warning ':'Completed ')+completedAt;
+   results.push(label+': '+outcome+' · '+detail);setCoreSyncStage(current,outcome,detail);updateCoreSyncProgress(label,1,1,detail);
   }catch(error){
    const message=error?.message||String(error),detail='Failed '+new Date().toLocaleTimeString()+' · '+message;
    results.push(label+': failed — '+message);setCoreSyncStage(current,'failed',detail);updateCoreSyncProgress(label,1,1,detail);
@@ -1780,21 +1785,25 @@ async function runCoreManualSync(){
  };
  try{
   if(status)status.textContent='Synchronising core data feeds…';
-  await run('Earthquakes and natural events',()=>loadCoreFeeds());
-  await run('Conflict records',()=>loadConflicts(true));
-  await run('Aircraft positions',()=>Promise.resolve(),'Aircraft queries are user-initiated and excluded from Sync Now.');
-  await run('Orbital objects',()=>loadSatellites(true),state.layerEnabled.satellite?'':'Orbital-object layer is disabled.');
-  await run('Point weather',()=>loadWeatherAtCenter());
+  await run('USGS earthquakes, NASA EONET events and weather alerts',()=>loadCoreFeeds());
+  await run('UCDP conflict snapshot',()=>loadConflicts(true));
+  await run('Aircraft positions (manual query only)',()=>Promise.resolve(),'Aircraft queries are user-initiated and excluded from Sync Now.');
+  await run('CelesTrak orbital catalogues',async()=>{
+   const ok=await loadSatellites(true),detail=$('orbital-data-status')?.textContent||'';
+   return {status:!ok?'failed':/warning|unavailable|retaining/i.test(detail)?'warning':'complete',detail:detail||'No orbital catalogue status was returned.'};
+  },state.layerEnabled.satellite?'':'Orbital-object layer is disabled.');
+  await run('Open-Meteo point weather',()=>loadWeatherAtCenter());
   await run('Base map readiness',async()=>{await waitForMapStyleReady();mapReady=true;});
   if(mapReady){
-   await run('Map style catalog',async()=>{const stats=await prefetchMapStyleCatalog(status);return stats.styles+'/'+Object.keys(MAP_STYLES).length+' styles · '+stats.downloaded+' dependencies downloaded · '+stats.reused+' reused · '+stats.uncached+' provider-noncacheable · '+stats.failed+' failures'+(stats.rateLimited?' · provider rate limit':'');});
-   await run('Shared vector tiles',async()=>{const stats=await prefetchOpenFreeMapArea(status);return stats.downloaded+' downloaded · '+stats.reused+' reused · '+stats.failed+' failed'+(stats.skipped?' · no compatible vector tile source':'')+(stats.limitReached?' · 3,000-tile cap reached':' · bounded');});
-   await run('Raster overlays',async()=>{const stats=await prefetchRasterOverlayTiles(status);return stats.downloaded+' downloaded · '+stats.reused+' reused · '+stats.uncached+' provider-noncacheable · '+stats.failed+' failed'+(stats.rateLimited?' · provider rate limit':'')+(stats.retryAfter?' · Retry-After '+stats.retryAfter:'')+(stats.limited?' · 900-resource/50-MB cap reached':'');});
+   await run('Map style catalogue and dependencies',async()=>{const stats=await prefetchMapStyleCatalog(status);return {status:stats.failed||stats.rateLimited?'warning':'complete',detail:stats.styles+'/'+Object.keys(MAP_STYLES).length+' styles · '+stats.downloaded+' dependencies downloaded · '+stats.reused+' reused · '+stats.uncached+' provider-noncacheable · '+stats.failed+' failures'+(stats.rateLimited?' · provider rate limit':'')};});
+   await run('OpenFreeMap shared vector tiles',async()=>{const stats=await prefetchOpenFreeMapArea(status);return {status:stats.failed||stats.rateLimited||stats.skipped||stats.limitReached?'warning':'complete',detail:stats.downloaded+' downloaded · '+stats.reused+' reused · '+stats.failed+' failed'+(stats.skipped?' · no compatible vector tile source':'')+(stats.limitReached?' · 3,000-tile cap reached':' · bounded')};});
+   await run('NASA GIBS / Terrarium / GEBCO overlays',async()=>{const stats=await prefetchRasterOverlayTiles(status);return {status:stats.failed||stats.rateLimited||stats.limited?'warning':'complete',detail:stats.downloaded+' downloaded · '+stats.reused+' reused · '+stats.uncached+' provider-noncacheable · '+stats.failed+' failed'+(stats.rateLimited?' · provider rate limit':'')+(stats.retryAfter?' · Retry-After '+stats.retryAfter:'')+(stats.limited?' · 900-resource/50-MB cap reached':'')};});
    const selectedInfra=[...INFRA_KEYS].filter(key=>state.layerEnabled[key]);
-   await run('Infrastructure layers',async()=>{
+   await run('Enabled infrastructure (viewport / local cache)',async()=>{
     const infra=await runInfrastructurePrefetch(selectedInfra);
     const layerSummary=Object.entries(infra.stats||{}).map(([key,value])=>(LAYER_LABELS[key]||key)+': '+(value.features||0)+' features · '+(value.success||0)+' successful tiles · '+(value.failed||0)+' failed').join(' · ');
-    return infra.viewportTooBroad?'Not started · '+infra.requiredTasks+' requests exceed the safe limit of '+infra.maxTasks+'. Zoom in or select fewer layers.':(infra.success||0)+' successful/cached tile checks · '+(infra.failedCurrent?.length||0)+' failed · '+(infra.cooldown||0)+' cooling down · '+(infra.tiles||0)+' viewport tiles · '+layerSummary;
+    const detail=infra.viewportTooBroad?'Not started · '+infra.requiredTasks+' requests exceed the safe limit of '+infra.maxTasks+'. Zoom in or select fewer layers.':(infra.success||0)+' successful/cached tile checks · '+(infra.failedCurrent?.length||0)+' failed · '+(infra.cooldown||0)+' cooling down · '+(infra.tiles||0)+' viewport tiles · '+layerSummary;
+    return {status:infra.viewportTooBroad||infra.deferred||(infra.failedCurrent||[]).length?'warning':'complete',detail};
    },selectedInfra.length?'':'No infrastructure layers are enabled.');
   }else{
    await run('Map style catalog',null,'Base map did not become ready.');
@@ -1802,11 +1811,11 @@ async function runCoreManualSync(){
    await run('Raster overlays',null,'Base map did not become ready.');
    await run('Infrastructure layers',null,'Base map did not become ready.');
   }
-  await run('Cache status',()=>updateCacheStatus());
+  await run('Local cache inventory (IndexedDB / SQLite)',async()=>{await updateCacheStatus();return {status:'complete',detail:'Browser IndexedDB and local SQLite cache diagnostics updated.'};});
   if(status)status.textContent=results.join(' · ')+(mapReady?' · Selected infrastructure layers synchronised for the current viewport.':' · Map and infrastructure synchronisation skipped because the base map was not ready.');
   coreSyncProgressState.stageIndex=stageCount-1;
   updateCoreSyncProgress('Synchronisation',1,1,results.some(item=>/failed/i.test(item))?'Finished with failures or unavailable resources. Review the item list.':'Finished. Green items completed; grey items were skipped.');
-  const failed=!mapReady||results.some(item=>/failed/i.test(item));
+  const failed=!mapReady||results.some(item=>/failed|warning/i.test(item));
   notify(failed?'Core data refresh finished with warnings. Review the item list.':'Core data and map-resource synchronisation finished.');
  }catch(error){
   if(status)status.textContent='Synchronisation failed: '+(error?.message||String(error));
@@ -1818,7 +1827,7 @@ async function runCoreManualSync(){
 function bindMapControls(){
  $('sync-now')?.addEventListener('click',runCoreManualSync);
  $('open-offline-data-manager')?.addEventListener('click',()=>{document.querySelector('.nav-item[data-view="sources"]')?.click();requestAnimationFrame(()=>$('offline-data-manager')?.scrollIntoView({behavior:'smooth',block:'start'}));});
- $('open-bulk-acquisition')?.addEventListener('click',()=>{$('global-data-preflight-panel')?.scrollIntoView({behavior:'smooth',block:'start'});$('global-data-preflight-run')?.focus();});
+ $('open-bulk-acquisition')?.addEventListener('click',async()=>{$('global-data-preflight-panel')?.scrollIntoView({behavior:'smooth',block:'start'});$('global-data-preflight-run')?.focus();if(!globalExtractCatalog)await loadGlobalExtractCatalog();});
  $('map-style').addEventListener('change',e=>setMapStyle(e.target.value));$('map-language').addEventListener('change',e=>changeMapLanguage(e.target.value));$('open-non-terrestrial-finder').addEventListener('click',async()=>{const panel=$('station-finder-window');panel.hidden=!panel.hidden;$('open-non-terrestrial-finder').setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden){if(state.aircraftFinderMode==='space'){if(!state.loaded.satellites)await loadSpaceStations();$('space-station-select').focus();}else{$('aircraft-registration-search').focus();renderAircraftFinderMatches();$('aircraft-finder-status').textContent='Enter a registration / tail number and choose LOOK UP TAIL NUMBER. No civilian aircraft are bulk-loaded.';}}});
  $('close-station-finder')?.addEventListener('click',()=>{$('station-finder-window').hidden=true;$('open-non-terrestrial-finder').setAttribute('aria-expanded','false');});$('refresh-space-station-list').addEventListener('click',()=>loadSpaceStations(true));
  document.querySelectorAll('[data-asset-finder-mode]').forEach(button=>button.addEventListener('click',async()=>{state.aircraftFinderMode=button.dataset.assetFinderMode;document.querySelectorAll('[data-asset-finder-mode]').forEach(tab=>{const active=tab===button;tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active));});$('space-station-search-panel').hidden=state.aircraftFinderMode!=='space';$('aircraft-search-panel').hidden=state.aircraftFinderMode!=='aircraft';if(state.aircraftFinderMode==='space'){if(!state.loaded.satellites)await loadSpaceStations();$('space-station-select').focus();}else{$('aircraft-registration-search').focus();renderAircraftFinderMatches();$('aircraft-finder-status').textContent='Enter a registration / tail number and choose LOOK UP TAIL NUMBER. No civilian aircraft are bulk-loaded.';}}));
@@ -1993,51 +2002,67 @@ function aircraftClassName(kind) {
 }
 function renderStream() { renderEventStream(); }
 async function loadCoreFeeds() {
-  const status = $('map-center-detail'); if (status) status.textContent = 'Refreshing event feeds in the background…';
-  const warnings=[];
+  const status = $('map-center-detail'); if (status) status.textContent = 'Refreshing core event feeds…';
+  const warnings=[],summaries=[];
   const tasks = [
-    ['/api/earthquakes', 'earthquake', 'metric-quakes'],
-    ['/api/natural-events', 'natural-event', 'metric-natural'],
-    ['/api/weather-alerts', 'weather-alert', 'metric-alerts']
+    ['/api/earthquakes', 'earthquake', 'metric-quakes', 'USGS earthquakes'],
+    ['/api/natural-events', 'natural-event', 'metric-natural', 'NASA EONET natural events'],
+    ['/api/weather-alerts', 'weather-alert', 'metric-alerts', 'Weather alerts (Uganda DMS / GDACS / NOAA)']
   ];
-  await Promise.all(tasks.map(async ([url, kind, metric]) => {
+  await Promise.all(tasks.map(async ([url, kind, metric, label]) => {
     try {
       const d = await getJSON(url);
-      if(d.status==='unavailable'){
+      if(d.status==='unavailable'||d.status==='error'){
         const message=d.error||d.warning||'Provider unavailable and no cached records exist.';
-        warnings.push((kind==='natural-event'?'NASA EONET':kind)+' unavailable: '+message);
+        warnings.push(label+' unavailable: '+message);summaries.push(label+': unavailable');
         $(metric).textContent='Unavailable';$(metric).title=message;return;
       }
       normalise(kind, d);$(metric).textContent=fmt(d.count ?? d.items?.length);
-      if(d.cache==='stale'||d.status==='stale'){
-        const message=d.warning||'Provider refresh failed; showing the last saved records.';
-        warnings.push((kind==='natural-event'?'NASA EONET':kind)+' is showing stale cached data.');
-        $(metric).title=message;
-      }else $(metric).title='';
-    } catch (e) { console.warn(url, e); warnings.push(kind+' unavailable: '+String(e?.message||e)); $(metric).textContent = 'Unavailable'; $(metric).title=String(e?.message||e); }
+      const cacheState=d.cache||d.status||'loaded',providerErrors=Array.isArray(d.provider_errors)?d.provider_errors:[];
+      if(d.cache==='stale'||d.status==='stale'||d.status==='partial'||providerErrors.length){
+        const message=d.warning||providerErrors.join(' · ')||'One or more providers returned partial data.';
+        warnings.push(label+' has stale or partial data.');
+        summaries.push(label+': '+cacheState+' · '+fmt(d.count ?? d.items?.length)+' records · partial/stale');$(metric).title=message;
+      }else{
+        summaries.push(label+': '+cacheState+' · '+fmt(d.count ?? d.items?.length)+' records');
+        $(metric).title=cacheState==='fresh'?'Reused fresh local cache':'';
+      }
+    } catch (e) {
+      console.warn(url, e);warnings.push(label+' unavailable: '+String(e?.message||e));
+      summaries.push(label+': failed');$(metric).textContent='Unavailable';$(metric).title=String(e?.message||e);
+    }
   }));
-  state.loaded.core = true;
-  $('updated-at').textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
+  state.loaded.core = true;$('updated-at').textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
   renderEventStream(); renderMap();
   if (status && !status.dataset.userSelection) status.textContent = warnings.length?'Event feeds refreshed with source limitations: '+warnings.join(' · '):'Event feeds refreshed. Select a record for details.';
+  return {status:warnings.length?'warning':'complete',detail:summaries.join(' · ')};
 }
 async function loadConflicts(force = false) {
-  if (state.loaded.conflicts && !force) return;
+  if (state.loaded.conflicts && !force) return {status:'complete',detail:'UCDP candidate snapshot already loaded in this session.'};
   $('metric-conflicts').textContent = '…';
   try {
-    const d = await getJSON('/api/conflicts'); normalise('conflict-event', d); trackNewConflictRecords(state.feeds['conflict-event']); state.loaded.conflicts = true;
-    $('metric-conflicts').textContent = fmt(d.count);
-    renderEventStream(); renderMap();
+    const d = await getJSON('/api/conflicts');
+    if(d?.status==='unavailable'||d?.status==='error')throw new Error(d.error||'UCDP provider unavailable.');
+    normalise('conflict-event', d); trackNewConflictRecords(state.feeds['conflict-event']); state.loaded.conflicts = true;
+    $('metric-conflicts').textContent = fmt(d.count);renderEventStream(); renderMap();
     if ($('map-center-detail')) $('map-center-detail').textContent = d.coverage || 'UCDP candidate records loaded.';
+    const stale=d.cache==='stale'||d.status==='stale'||d.status==='partial';
+    return {status:stale?'warning':'complete',detail:'UCDP '+(d.cache||d.status||'loaded')+' · '+fmt(d.count||0)+' candidate records'+(stale?' · stale/partial source data':'')};
   } catch (e) {
     $('metric-conflicts').textContent = 'Unavailable';
-    if ($('map-center-detail')) $('map-center-detail').textContent = `Conflict dataset unavailable: ${e.message}`;
+    if ($('map-center-detail')) $('map-center-detail').textContent = 'Conflict dataset unavailable: '+e.message;
+    return {status:'failed',detail:'UCDP conflict snapshot unavailable: '+String(e?.message||e)};
   }
 }
-async function loadWeatherForCoordinates(lat,lon,label='Selected location'){const la=Number(lat),lo=Number(lon);if(!Number.isFinite(la)||!Number.isFinite(lo))throw new Error('Invalid location coordinates.');$('weather-summary').innerHTML='<div class="empty-state">Retrieving point forecast…</div>';try{const d=await getJSON(`/api/weather?lat=${encodeURIComponent(la)}&lon=${encodeURIComponent(lo)}`),cur=d.data.current||{},daily=d.data.daily||{},max=daily.temperature_2m_max?.[0],min=daily.temperature_2m_min?.[0];$('weather-summary').innerHTML=`<div class="weather-main"><div class="weather-temp">${cur.temperature_2m??'—'}°</div><div><div class="weather-desc">${weatherText(cur.weather_code)}</div><div class="weather-desc">Feels like ${cur.apparent_temperature??'—'}°</div></div></div><div class="weather-details">${cur.relative_humidity_2m??'—'}% humidity · Wind ${cur.wind_speed_10m??'—'} km/h · Gusts ${cur.wind_gusts_10m??'—'} km/h<br>Today ${min??'—'}° / ${max??'—'}° · Rain chance ${daily.precipitation_probability_max?.[0]??'—'}%</div><div class="small-status">${escapeHTML(label)} · ${la.toFixed(3)}, ${lo.toFixed(3)} · ${escapeHTML(cur.time||'')}</div>`;}catch(e){$('weather-summary').innerHTML=`<div class="empty-state">Weather unavailable: ${escapeHTML(e.message)}</div>`;throw e;}}
+
+async function loadWeatherForCoordinates(lat,lon,label='Selected location'){const la=Number(lat),lo=Number(lon);if(!Number.isFinite(la)||!Number.isFinite(lo))throw new Error('Invalid location coordinates.');$('weather-summary').innerHTML='<div class="empty-state">Retrieving point forecast…</div>';try{const d=await getJSON(`/api/weather?lat=${encodeURIComponent(la)}&lon=${encodeURIComponent(lo)}`),cur=d.data.current||{},daily=d.data.daily||{},max=daily.temperature_2m_max?.[0],min=daily.temperature_2m_min?.[0];$('weather-summary').innerHTML=`<div class="weather-main"><div class="weather-temp">${cur.temperature_2m??'—'}°</div><div><div class="weather-desc">${weatherText(cur.weather_code)}</div><div class="weather-desc">Feels like ${cur.apparent_temperature??'—'}°</div></div></div><div class="weather-details">${cur.relative_humidity_2m??'—'}% humidity · Wind ${cur.wind_speed_10m??'—'} km/h · Gusts ${cur.wind_gusts_10m??'—'} km/h<br>Today ${min??'—'}° / ${max??'—'}° · Rain chance ${daily.precipitation_probability_max?.[0]??'—'}%</div><div class="small-status">${escapeHTML(label)} · ${la.toFixed(3)}, ${lo.toFixed(3)} · ${escapeHTML(cur.time||'')}</div>`;return d;}catch(e){$('weather-summary').innerHTML=`<div class="empty-state">Weather unavailable: ${escapeHTML(e.message)}</div>`;throw e;}}
 async function searchWeatherLocation(){const q=$('weather-location-query').value.trim(),status=$('weather-location-status');if(!q){status.textContent='Enter a place name or coordinates.';return;}status.textContent='Searching geographical names…';try{let lat,lon,label=q;const pair=q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)\s*$/);if(pair){lat=Number(pair[1]);lon=Number(pair[2]);if(Math.abs(lat)>90||Math.abs(lon)>180)throw new Error('Coordinates are outside valid latitude/longitude ranges.');}else{const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=en&format=json`);if(!r.ok)throw new Error(`Geocoding service returned ${r.status}.`);const d=await r.json();if(!d.results?.length)throw new Error('No matching locations found.');const x=d.results[0];lat=x.latitude;lon=x.longitude;label=[x.name,x.admin1,x.country].filter(Boolean).join(', ');}await loadWeatherForCoordinates(lat,lon,label);navigateMapTo(lat,lon,8,label);status.textContent=`Forecast loaded for ${label}.`;}catch(e){status.textContent=`Location search failed: ${e.message}`;}}
 $('weather-location-search')?.addEventListener('click',searchWeatherLocation);$('weather-location-query')?.addEventListener('keydown',e=>{if(e.key==='Enter')searchWeatherLocation();});
-async function loadWeatherAtCenter(){const{lat,lon}=state.map;try{await loadWeatherForCoordinates(lat,lon,'Map centre');}catch{}}
+async function loadWeatherAtCenter(){
+ const{lat,lon}=state.map;
+ try{const result=await loadWeatherForCoordinates(lat,lon,'Map centre');return {status:result?.cache==='stale'||result?.status==='stale'?'warning':'complete',detail:'Open-Meteo point forecast '+(result?.cache||result?.status||'loaded')+' for map centre.'};}
+ catch(error){return {status:'failed',detail:'Open-Meteo point forecast failed: '+String(error?.message||error)};}
+}
 
 function weatherText(code) { const codes = {0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Depositing rime fog',51:'Light drizzle',53:'Drizzle',55:'Dense drizzle',61:'Slight rain',63:'Rain',65:'Heavy rain',71:'Slight snow',73:'Snow',75:'Heavy snow',80:'Rain showers',81:'Rain showers',82:'Violent rain showers',95:'Thunderstorm',96:'Thunderstorm with hail',99:'Thunderstorm with hail'}; return codes[code] || 'Weather conditions'; }
 $('refresh-events').addEventListener('click', async () => { await loadCoreFeeds(); await loadConflicts(true); renderEventStream(); });
@@ -2833,7 +2858,7 @@ async function loadGlobalExtractCatalog(){
   const selection=document.createElement('div');selection.id='global-data-acquisition-selection';selection.className='small-status';host.append(selection);
   host.querySelectorAll('[data-global-extract]').forEach(box=>box.addEventListener('change',updateGlobalAcquisitionSelection));
   updateGlobalAcquisitionSelection();
-  if(status)status.textContent=(result.status==='measured'?'All regional PBF sizes measured. ':'Some regional sizes remain unknown. ')+(result.extracts?.length||0)+' non-overlapping top-level extracts listed. Database and temporary processing space are not yet measured.';
+  if(status)status.textContent=(result.status==='measured'?'All regional PBF sizes measured. ':'Some regional sizes remain unknown. ')+(result.extracts?.length||0)+' non-overlapping top-level extracts listed · combined catalogue payload '+globalDataBytesLabel(result.total_download_bytes)+'. Select no more than 9 GB per acquisition. Temporary location-index and final database growth remain unmeasured.';
  }catch(error){if(status)status.textContent='Catalogue unavailable: '+String(error?.message||error)+'. No download was started.';}
  finally{if(button){button.disabled=false;button.textContent='REFRESH EXTRACT CATALOGUE';}}
 }
@@ -2933,7 +2958,7 @@ async function refreshOfflineManagerInventory(){
   const inventory=await getJSON('/api/offline-manager/status'),browserRows=await getCacheRowsSnapshot();
   const byteSize=row=>Number(row.value?.cache_bytes)||Number(row.value?.byteLength)||new TextEncoder().encode(JSON.stringify(row.value||{})).length;
   const infraRows=browserRows.filter(row=>String(row.key||'').startsWith('infra:'));
-  const tileRows=browserRows.filter(row=>String(row.key||'').startsWith('tile:'));
+  const tileRows=browserRows.filter(row=>String(row.key||'').startsWith('tile:')||String(row.key||'').startsWith('maptile:'));
   const infraLatest=Math.max(0,...infraRows.map(row=>Number(row.savedAt)||0)),tileLatest=Math.max(0,...tileRows.map(row=>Number(row.savedAt)||0));
   inventory.datasets.push({key:'browser-infrastructure',label:'Browser persistent infrastructure cache',provider:'Context IndexedDB',status:infraRows.length?'cached':'not_cached',bytes:infraRows.reduce((sum,row)=>sum+byteSize(row),0),cached_files:infraRows.length,record_count:infraRows.reduce((sum,row)=>sum+(row.value?.geojson?.features?.length||0),0),modified_at:infraLatest?new Date(infraLatest).toISOString():null,age_seconds:infraLatest?Math.max(0,(Date.now()-infraLatest)/1000):null});
   inventory.datasets.push({key:'browser-map-tiles',label:'Browser basemap, vector, terrain and overlay tiles',provider:'Context IndexedDB',status:tileRows.length?'cached':'not_cached',bytes:tileRows.reduce((sum,row)=>sum+byteSize(row),0),cached_files:tileRows.length,modified_at:tileLatest?new Date(tileLatest).toISOString():null,age_seconds:tileLatest?Math.max(0,(Date.now()-tileLatest)/1000):null});
@@ -2975,7 +3000,7 @@ async function initGlobalDataPreflight(){
   const status=$('global-data-preflight-status');if(status)status.textContent='Querying Taginfo metadata and four small representative geometry samples. No global download will start.';
   try{const result=await postJSON('/api/global-data/preflight',{include_sample:true});renderGlobalDataPreflight(result);}
   catch(error){const result=error?.details;if(result)renderGlobalDataPreflight(result);else if(status)status.textContent='Preflight failed: '+String(error?.message||error)+'. No global download was started.';}
-  finally{button.disabled=false;button.textContent='RUN PREFLIGHT + SAMPLE';scheduleInfrastructureSync();}
+  finally{button.disabled=false;button.textContent='RUN ACQUISITION PREFLIGHT';scheduleInfrastructureSync();}
  });
 }
 let empireMap=null,empireSelectedOsmId=null,empireSelectedName=null,empireRegisterIds=null,empireRegisterLoadStatus='not loaded';

@@ -16,7 +16,7 @@ assert.equal(version, "1.2.3.1", "The exact application version must be 1.2.3.1.
 assert.ok(server.includes('"version": "1.2.3.1"'), "The health endpoint must report the exact version.");
 assert.ok(launcher.includes("$h.version -eq '1.2.3.1'"), "Portable launcher must open the browser only after the 1.2.3.1 health check.");
 assert.ok(prepare.includes('version != "1.2.3.1"'), "Desktop resource staging must reject stale application resources.");
-assert.ok(tauri.includes('"version": "1.2.3.1"') && cargo.includes('version = "1.2.3.1"'), "Tauri and Rust package metadata must use 1.2.3.1.");
+assert.ok(tauri.includes('"version": "1.2.3"') && cargo.includes('version = "1.2.3"'), "Tauri and Cargo metadata must retain valid SemVer 1.2.3; the app-facing version is 1.2.3.1.");
 assert.ok(desktop.includes('"version": \\"1.2.3.1\\"') || desktop.includes('1.2.3.1'), "Desktop runtime health checks must target 1.2.3.1.");
 
 assert.ok(app.includes("for(const key of INFRA_KEYS)refreshInfrastructureVisibility(key)"), "Every infrastructure checkbox change must apply visibility to already-created layers.");

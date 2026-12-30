@@ -338,10 +338,18 @@ jobs:
           do { $process.Refresh(); if ($process.MainWindowHandle -ne [IntPtr]::Zero) { break }; Start-Sleep -Milliseconds 250 } while ((Get-Date) -lt $deadline)
           if ($process.MainWindowHandle -eq [IntPtr]::Zero) { throw "Clean-installed Context did not create a window." }
           $messageResult = [IntPtr]::Zero
-          [ContextCleanInstallWin32]::SendMessageTimeout($process.MainWindowHandle, 0x0112, [IntPtr]0xF060, [IntPtr]::Zero, 0x0002, 15000, [ref]$messageResult) | Out-Null
+          [ContextCleanInstallWin32]::SendMessageTimeout($process.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero, 0x0002, 15000, [ref]$messageResult) | Out-Null
           $process.WaitForExit(20000) | Out-Null
-          if (!$process.HasExited) { Stop-Process -Id $process.Id -Force; throw "Clean-installed Context did not close cleanly." }
-          Write-Output "Clean installation, Context shortcut, 1.2 health and window lifecycle passed."
+          if (!$process.HasExited) {
+            Write-Output "Clean-installed Context process did not exit after WM_CLOSE. PID=$($process.Id) HWND=$($process.MainWindowHandle) port=$port"
+            $contextProcesses = Get-CimInstance Win32_Process | Where-Object { $_.Name -match "Context|context-server" }
+            $contextProcesses | Select-Object ProcessId,ParentProcessId,Name,CommandLine | Format-List | Out-String | Write-Output
+            $desktopLogs = Get-ChildItem $env:APPDATA,$env:LOCALAPPDATA -Filter "desktop.log" -Recurse -File -ErrorAction SilentlyContinue
+            if ($desktopLogs) { foreach ($item in $desktopLogs) { Write-Output "Desktop log: $($item.FullName)"; Get-Content $item.FullName -Tail 80 | Write-Output } } else { Write-Output "No desktop.log file was found in the application-data trees." }
+            Stop-Process -Id $process.Id -Force
+            throw "Clean-installed Context did not close cleanly."
+          }
+          Write-Output "Clean installation, Context shortcut, 1.2.3.1 health and window lifecycle passed."
 
       - name: Uninstall clean installation
         shell: pwsh
