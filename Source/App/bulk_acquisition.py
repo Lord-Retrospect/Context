@@ -560,7 +560,7 @@ def start_acquisition(region_ids: list[str], confirm: bool, data_dir: Path | Non
                 return {"status": "blocked", "code": "measurement_changed", "download_started": False,
                         "measured_extracts": changed,
                         "message": "One or more PBF sizes changed since the user reviewed the catalogue. Review the updated measurements and confirm again."}
-        current = {
+        current = {}
         with sqlite3.connect(global_data._db_path(directory)) as db:
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='global_sync_state'").fetchone():
                 current = {row[0]: (row[1], row[2]) for row in db.execute("SELECT dataset_id,source_version,status FROM global_sync_state").fetchall()}
