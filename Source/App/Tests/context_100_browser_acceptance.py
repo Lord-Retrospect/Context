@@ -85,8 +85,8 @@ try:
         page.route("**/api/global-data/catalog", lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=json.dumps({"status":"measured","all_sizes_measured":True,"available_disk_bytes":20*1024**3,
-              "extracts":[{"id":"africa","name":"Africa","size_bytes":1000000,"source_version":"a"*32},
-                          {"id":"europe","name":"Europe","size_bytes":2000000,"source_version":"b"*32}]})))
+              "extracts":[{"id":"africa","name":"Africa","path_name":"Africa","parent_id":null,"depth":0,"size_bytes":1000000,"source_version":"a"*32},
+                          {"id":"europe","name":"Europe","path_name":"Europe","parent_id":null,"depth":0,"size_bytes":2000000,"source_version":"b"*32}]})))
         page.goto(BASE, wait_until="domcontentloaded", timeout=60000)
         try:
             page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded()", timeout=30000)
@@ -190,11 +190,11 @@ try:
         }""")
         assert icon_meta["hasHot"] and icon_meta["hasCold"], icon_meta
 
-        # Context 1.2.3 must expose preflight and the 1991-default Empire timeline without starting a bulk download.
+        # Context 1.2.3.1 must expose preflight and the 1991-default Empire timeline without starting a bulk download.
         assert page.locator("#global-data-preflight-run").count() == 1
         assert page.locator("#empire-year").get_attribute("value") == "1991"
         assert page.locator("#empire-year").get_attribute("min") == "-3000"
-        assert not bulk_acquisition_requests, f"Context 1.2.3 must remain download-free during browser acceptance: {bulk_acquisition_requests}"
+        assert not bulk_acquisition_requests, f"Context 1.2.3.1 must remain download-free during browser acceptance: {bulk_acquisition_requests}"
 
         # Bulk acquisition is discoverable but requires selection and a separate explicit confirmation.
         page.locator('[data-view="sources"]').click()
