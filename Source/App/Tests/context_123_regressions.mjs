@@ -35,7 +35,8 @@ assert.ok(app.includes("if(map&&state.map.styleDefinitionReady)") && !app.includ
 assert.ok(app.includes("state.layerEnabled[key]?'visible':'none'"), "Infrastructure map layers must be hidden when deselected.");
 
 assert.ok(app.includes("function loadEmpireRegister()"), "Empire map must load the generated local register when available.");
-assert.ok(app.includes("['literal',empireRegisterIds]"), "Empire map must filter vector-tile boundaries against the sourced relation register.");
+assert.ok(app.includes("['abs',['to-number',['get','osm_id'],0]]") && app.includes("['literal',empireRegisterIds]"), "Empire map must normalise signed OHM relation IDs before matching the sourced relation register.");
+assert.ok(app.includes("osmId=Math.abs(Number(properties.osm_id))"), "Empire territory selection must normalise signed OHM relation IDs before metadata lookup.");
 assert.ok(app.includes("['Polygon','MultiPolygon']"), "Empire overlays must support both Polygon and MultiPolygon geometry.");
 assert.ok(!app.includes("['==',['get','type'],'administrative'],empireOrSubordinate"), "Empire filtering must not discard valid records solely due to an over-restrictive type property.");
 assert.ok(app.includes("function updateEmpireMapYear(year)"), "Empire timeline year changes must reapply the date filter.");
