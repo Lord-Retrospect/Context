@@ -21,7 +21,7 @@ try:
             break
         except Exception:
             time.sleep(0.25)
-    assert health and health.get("version") == "1.2.2", f"server health/version mismatch: {health}"
+    assert health and health.get("version") == "1.2.3", f"server health/version mismatch: {health}"
     served_app_js = urllib.request.urlopen(BASE + "/app.js", timeout=5).read()
     local_app_js = (ROOT / "app.js").read_bytes()
     assert served_app_js == local_app_js, f"Static app.js response differs from source: served={len(served_app_js)} bytes/{hashlib.sha256(served_app_js).hexdigest()}, local={len(local_app_js)} bytes/{hashlib.sha256(local_app_js).hexdigest()}"
@@ -64,7 +64,7 @@ try:
         page.on("request", lambda req: bulk_acquisition_requests.append(req.url) if "/api/global-data/start" in req.url or "overpass-api." in req.url else None)
 
         fixture_style = {
-            "version": 8, "name": "Context 1.2.2 browser fixture",
+            "version": 8, "name": "Context 1.2.3 browser fixture",
             "sources": {"fixture": {"type": "geojson", "data": {
                 "type": "FeatureCollection", "features": [{
                     "type": "Feature", "properties": {"name": "Fixture"},
@@ -91,6 +91,29 @@ try:
         try:
             page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded()", timeout=30000)
             assert not bulk_acquisition_requests, f"Startup/map rendering must not start bulk or viewport-based OSM acquisition: {bulk_acquisition_requests}"
+        page.wait_for_function("document.querySelector('#map-controls-collapse') && document.querySelector('#dashboard-workspace')", timeout=10000)
+        assert page.locator(".map-page-heading").count() == 0
+        assert page.locator(".map-panel-head #updated-at").count() == 1
+        map_panel_width = page.locator(".map-panel").evaluate("(el)=>el.getBoundingClientRect().width")
+        workspace_width = page.locator("#dashboard-workspace").evaluate("(el)=>el.getBoundingClientRect().width")
+        assert map_panel_width >= workspace_width * 0.95, {"map_panel_width":map_panel_width,"workspace_width":workspace_width}
+        controls = page.locator(".map-controls-panel")
+        collapse = page.locator("#map-controls-collapse")
+        collapse.click()
+        page.wait_for_function("document.querySelector('.map-controls-panel').classList.contains('is-collapsed')")
+        collapsed_box = controls.bounding_box()
+        assert collapsed_box and 38 <= collapsed_box["width"] <= 46 and 38 <= collapsed_box["height"] <= 46, collapsed_box
+        assert collapse.get_attribute("aria-expanded") == "false"
+        collapse.click()
+        page.wait_for_function("!document.querySelector('.map-controls-panel').classList.contains('is-collapsed')")
+        assert collapse.get_attribute("aria-expanded") == "true"
+        sidebar = page.locator("#sidebar-collapse")
+        shell = page.locator(".app-shell")
+        sidebar.click()
+        page.wait_for_function("document.querySelector('.app-shell').classList.contains('sidebar-collapsed')")
+        sidebar.click()
+        page.wait_for_function("!document.querySelector('.app-shell').classList.contains('sidebar-collapsed')")
+        assert page.locator("#map-controls-collapse").count() == 1
         except Exception:
             diagnostic = page.evaluate("""() => { const m=window.__contextMap; const el=document.querySelector('#map-stage'); return {mapExists:!!m,styleLoaded:m?.isStyleLoaded?.()||false,loaded:m?.loaded?.()||false,style:m?.getStyle?.()?.name||null,styleLayers:m?.getStyle?.()?.layers?.length||0,container:el?{width:el.clientWidth,height:el.clientHeight}:null,iconDiagnostics:window.__contextIconDiagnostics||null}; }""")
             early_errors = page.evaluate("window.__contextEarlyErrors || []")
@@ -157,7 +180,7 @@ try:
         }""")
         assert icon_meta["hasHot"] and icon_meta["hasCold"], icon_meta
 
-        # Context 1.2.2 must expose preflight and the 1991-default Empire timeline without starting a bulk download.
+        # Context 1.2.3 must expose preflight and the 1991-default Empire timeline without starting a bulk download.
         assert page.locator("#global-data-preflight-run").count() == 1
         assert page.locator("#empire-year").get_attribute("value") == "1991"
         assert page.locator("#empire-year").get_attribute("min") == "-3000"
