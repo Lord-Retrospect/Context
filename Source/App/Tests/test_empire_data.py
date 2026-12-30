@@ -173,6 +173,21 @@ class EmpireDataTests(unittest.TestCase):
             self.assertFalse(result["license_eligible"])
             self.assertIn("licence", result["excluded_reason"])
 
+    def test_bce_historical_details_are_accepted_and_cached(self):
+        with tempfile.TemporaryDirectory() as folder:
+            calls = {"relation": 0}
+            def relation(_osm_id):
+                calls["relation"] += 1
+                return {"tags": {"name": "Persia", "license": "CC0"}}
+            first = load_empire_details(2692870, -91, name="Persia", data_dir=Path(folder), relation_fetcher=relation)
+            second = load_empire_details(2692870, -91, name="Persia", data_dir=Path(folder), relation_fetcher=relation)
+            self.assertEqual(first["year"], -91)
+            self.assertEqual(first["name"], "Persia")
+            self.assertEqual(first["status"], "partial")
+            self.assertEqual(second["year"], -91)
+            self.assertEqual(calls["relation"], 1)
+            self.assertTrue((Path(folder) / "empire" / "2692870--91.json").is_file())
+
     def test_bce_wikidata_time_qualifiers_are_supported(self):
         from empire_data import _year_from_time
         self.assertEqual(_year_from_time("-00000000753-01-01T00:00:00Z"), -753)

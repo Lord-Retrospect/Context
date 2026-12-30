@@ -39,6 +39,7 @@ import global_data
 import bulk_acquisition
 import empire_data
 import spaceport_data
+import geocoding
 
 APP_DIR = Path(os.environ.get("CONTEXT_APP_DIR", Path(__file__).resolve().parent)).resolve()
 ROOT = APP_DIR  # Static application root; retained for existing path-safety checks.
@@ -2286,6 +2287,14 @@ class Handler(BaseHTTPRequestHandler):
                     controller_qid=(qs.get("controller_qid") or [None])[0],
                 )
                 self.send_json(result); return
+            if path == "/api/geocode/reverse":
+                lat = float((qs.get("lat") or [""])[0])
+                lon = float((qs.get("lon") or [""])[0])
+                zoom = int((qs.get("zoom") or ["10"])[0])
+                self.send_json(geocoding.reverse_lookup(lat, lon, zoom)); return
+            if path == "/api/geocode/search":
+                address = (qs.get("q") or [""])[0]
+                self.send_json(geocoding.search_address(address)); return
             if path == "/api/empire/details":
                 try:
                     osm_id = int((qs.get("osm_id") or ["0"])[0])

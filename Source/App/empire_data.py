@@ -233,8 +233,8 @@ def load_empire_details(
     if int(osm_id) <= 0:
         raise ValueError("A positive OpenHistoricalMap relation ID is required")
     year = int(year)
-    if not 0 <= year <= 2026:
-        raise ValueError("Historical year must be between 0 and 2026")
+    if not -3000 <= year <= 2026:
+        raise ValueError("Historical year must be between 3000 BCE and 2026 CE")
     directory = Path(data_dir or DATA_DIR).resolve()
     cache_path = directory / "empire" / f"{int(osm_id)}-{year}.json"
     try:
