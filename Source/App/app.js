@@ -2962,7 +2962,8 @@ async function startGlobalBulkAcquisition(){
  }
  button.disabled=true;button.textContent='STARTING…';
  try{
-  const result=await postJSON('/api/global-data/start',{region_ids:regionIds,confirm:true});
+  const expected_sizes=Object.fromEntries(selected.map(item=>[item.id,item.size_bytes]));
+  const result=await postJSON('/api/global-data/start',{region_ids:regionIds,expected_sizes,confirm:true});
   if(status)status.textContent='Acquisition started for '+regionIds.length+' regional extracts. '+globalDataBytesLabel(result.download_bytes)+' measured PBF payload. Temporary location-index and final database growth remain unmeasured.';
   $('global-data-acquisition-confirm').checked=false;
   renderGlobalAcquisitionState(await getJSON('/api/global-data/acquisition'));

@@ -526,7 +526,8 @@ def _run_worker(data_dir: Path, extracts: list[dict[str, Any]], total_bytes: int
 
 
 def start_acquisition(region_ids: list[str], confirm: bool, data_dir: Path | None = None,
-                      catalog_fetcher: Callable[[], dict[str, Any]] | None = None) -> dict[str, Any]:
+                      catalog_fetcher: Callable[[], dict[str, Any]] | None = None,
+                      expected_sizes: dict[str, int] | None = None) -> dict[str, Any]:
     """Start explicitly confirmed selected regional extracts in a background worker."""
     global _worker
     directory = Path(data_dir or global_data.APP_DATA).resolve()
@@ -552,7 +553,14 @@ def start_acquisition(region_ids: list[str], confirm: bool, data_dir: Path | Non
             return {"status": "error", "code": "invalid_extract_selection", "download_started": False}
         if any(item.get("size_bytes") is None for item in selected):
             return {"status": "blocked", "code": "download_size_unknown", "download_started": False}
-        current = {}
+        if expected_sizes is not None:
+            changed = [{"id": item["id"], "size_bytes": int(item["size_bytes"]), "source_version": item.get("source_version")}
+                       for item in selected if str(expected_sizes.get(item["id"], "")) != str(item["size_bytes"])]
+            if changed:
+                return {"status": "blocked", "code": "measurement_changed", "download_started": False,
+                        "measured_extracts": changed,
+                        "message": "One or more PBF sizes changed since the user reviewed the catalogue. Review the updated measurements and confirm again."}
+        current = {
         with sqlite3.connect(global_data._db_path(directory)) as db:
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='global_sync_state'").fetchone():
                 current = {row[0]: (row[1], row[2]) for row in db.execute("SELECT dataset_id,source_version,status FROM global_sync_state").fetchall()}

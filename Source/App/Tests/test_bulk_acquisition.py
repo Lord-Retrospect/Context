@@ -96,6 +96,17 @@ class BulkAcquisitionTests(unittest.TestCase):
         self.assertEqual(result["code"], "overlapping_extract_selection")
         self.assertFalse(result["download_started"])
 
+    def test_start_requires_reconfirmation_when_selected_size_changes(self):
+        catalog = {"extracts": [{"id": "europe/germany", "size_bytes": 120, "source_version": "d" * 32}]}
+        with tempfile.TemporaryDirectory() as folder:
+            result = bulk_acquisition.start_acquisition(
+                ["europe/germany"], True, Path(folder), catalog_fetcher=lambda: catalog,
+                expected_sizes={"europe/germany": 100},
+            )
+        self.assertEqual(result["code"], "measurement_changed")
+        self.assertFalse(result["download_started"])
+        self.assertEqual(result["measured_extracts"][0]["size_bytes"], 120)
+
     def test_selected_payload_cannot_exceed_nine_gigabytes(self):
         catalog = {"extracts": [{"id": "north-america/us/florida", "size_bytes": 9_000_000_001, "source_version": "c" * 32}]}
         with tempfile.TemporaryDirectory() as folder:

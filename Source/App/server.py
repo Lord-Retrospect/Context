@@ -2623,6 +2623,7 @@ class Handler(BaseHTTPRequestHandler):
                     region_ids=requested_ids,
                     confirm=payload.get("confirm") is True,
                     data_dir=DATA_DIR,
+                    expected_sizes=payload.get("expected_sizes") if isinstance(payload.get("expected_sizes"), dict) else None,
                 )
                 status = 202 if result.get("status") == "started" else 409 if result.get("status") in {"blocked", "busy"} else 400
                 self.send_json(result, status); return
