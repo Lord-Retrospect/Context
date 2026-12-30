@@ -8,7 +8,7 @@ class Context110Acceptance(unittest.TestCase):
  def setUpClass(cls):
   cls.js=(APP/'app.js').read_text(encoding='utf-8'); cls.server=(APP/'server.py').read_text(encoding='utf-8'); cls.html=(APP/'index.html').read_text(encoding='utf-8')
  def test_version_and_active_layer_catalogue(self):
-  self.assertEqual((APP/'VERSION.txt').read_text().strip(),'1.2.2')
+  self.assertEqual((APP/'VERSION.txt').read_text().strip(),'1.2.3')
   self.assertIn('<title>Context — OSINT</title>',self.html)
   self.assertIn('const MVP_INFRASTRUCTURE_ENABLED=true',self.js)
   self.assertIn("makeDetails('Ports'",self.js)
@@ -93,7 +93,7 @@ class Context110Acceptance(unittest.TestCase):
   self.assertIn("'cluster-count','cluster-icon'",self.js)
   self.assertIn("infrastructure records",self.js)
   self.assertIn("m.on('mouseenter',id",self.js)
-  self.assertIn("1,.48,5,.58,9,.72,13,.88,16,1.0",self.js)
+  self.assertIn("1,.72,3,.88,6,1.08,10,1.32,15,1.55",self.js)
  def test_1111_aircraft_registration_only(self):
   self.assertIn("def load_aircraft_registration(registration: str)",self.server)
   self.assertIn("AIRCRAFT_PROVIDER_ROLLING_24H_LIMIT = 400",self.server)
