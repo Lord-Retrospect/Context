@@ -10,9 +10,9 @@ assert.ok(start >= 0 && end > start, 'Road-shield style normalizer must be prese
 const sandbox = {};
 vm.runInNewContext(source.slice(start, end) + '\nglobalThis.normalizeMapStyleDefinition=normalizeMapStyleDefinition;', sandbox);
 const style = { layers: [
-  { id: 'highway-shield-non-us', type: 'symbol', filter: ['all', ['<=', ['get', 'ref_length'], 6], ['match', ['get', 'network'], ['us-highway', 'us-interstate', 'us-state'], false, true]], layout: {} },
-  { id: 'highway-shield-us-interstate', type: 'symbol', filter: ['all', ['<=', ['get', 'ref_length'], 6], ['match', ['get', 'network'], ['us-interstate'], true, false]], layout: {} },
-  { id: 'road_shield_us', type: 'symbol', filter: ['all', ['<=', ['get', 'ref_length'], 6], ['match', ['get', 'network'], ['us-highway', 'us-state'], true, false]], layout: {} },
+  { id: 'highway-shield-non-us', type: 'symbol', filter: ['all', ['<=', 'ref_length', null], ['match', ['get', 'network'], ['us-highway', 'us-interstate', 'us-state'], false, true]], layout: {} },
+  { id: 'highway-shield-us-interstate', type: 'symbol', filter: ['all', ['<=', 'ref_length', null], ['match', ['get', 'network'], ['us-interstate'], true, false]], layout: {} },
+  { id: 'road_shield_us', type: 'symbol', filter: ['all', ['<=', 'ref_length', null], ['match', ['get', 'network'], ['us-highway', 'us-state'], true, false]], layout: {} },
   { id: 'unrelated-layer', type: 'line', filter: ['==', ['get', 'class'], 'primary'], layout: {} }
 ] };
 const normalized = sandbox.normalizeMapStyleDefinition(style);
