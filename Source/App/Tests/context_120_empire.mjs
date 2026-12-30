@@ -9,7 +9,8 @@ const smoke=readFileSync(new URL("./empire_live_smoke.py",import.meta.url),"utf8
 
 assert.ok(app.includes("EMPIRE_BOUNDARY_TYPES=['empire','caliphate','principate','sultanate','khanate'"),"Empire map must include documented empire/polity border types.");
 assert.ok(app.includes("['==',['to-number',['get','admin_level'],0],1]")&&app.includes("['get','border_type']"),"Empire map must include OHM empire/union admin_level 1 and explicitly typed historical polities.");
-assert.ok(app.includes("['==',['get','type'],'administrative']"),"Empire map must exclude non-administrative boundary layers.");
+assert.ok(app.includes("function loadEmpireRegister()") && app.includes("['literal',empireRegisterIds]"),"Empire map must use the generated relation register to select Empire boundaries.");
+assert.ok(!app.includes("['==',['get','type'],'administrative'],empireOrSubordinate"),"Empire filtering must not discard registered relations solely because their tile type differs.");
 assert.ok(app.includes("['has','start_decdate']")&&app.includes("['<=',['to-number',['get','start_decdate'],999999],Number(year)]"),"Undated boundaries must not be presented as active in an arbitrary year.");
 assert.ok(app.includes("['>=',['to-number',['get','end_decdate'],-999999],Number(year)]"),"Dissolution dates must be respected by the timeline.");
 assert.ok(app.includes("empireApplyHeraldry(imageUrl,data.emblem_license_eligible)"),"Territory heraldry must be applied only after Commons licence verification.");
