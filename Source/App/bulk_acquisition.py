@@ -222,52 +222,64 @@ def _feature_from_object(obj: Any, factory: Any) -> tuple[str, dict[str, Any], s
 
 def import_pbf(path: Path, data_dir: Path, dataset_id: str,
                progress: Callable[[int, int], None] | None = None, batch_size: int = 500) -> dict[str, Any]:
-    """Stream a regional PBF into the persistent SQLite cache; no whole-file GeoJSON load."""
+    """Stream a regional PBF into SQLite using a disk-backed OSM node-location index."""
     try:
         import osmium
     except ImportError as exc:
         raise RuntimeError("The PyOsmium parser is not installed in this Context build.") from exc
     global_data.begin_global_dataset_refresh(dataset_id, data_dir)
-    processor = osmium.FileProcessor(str(path)).with_locations("sparse_file_array").with_areas()
+    index_dir = Path(data_dir) / STAGING_DIR
+    index_dir.mkdir(parents=True, exist_ok=True)
+    index_file = index_dir / f"{dataset_id.replace('/', '_')}.node-locations.idx"
+    index_file.unlink(missing_ok=True)
+    processor = osmium.FileProcessor(str(path)).with_locations(f"sparse_file_array,{index_file}").with_areas()
     factory = osmium.geom.GeoJSONFactory()
     batches: dict[str, list[dict[str, Any]]] = {}
     written = 0
     seen = 0
-    for obj in processor:
-        if _cancel.is_set():
-            raise InterruptedError("Bulk acquisition was paused by the user.")
-        seen += 1
-        parsed = _feature_from_object(obj, factory)
-        if parsed is None:
-            continue
-        geometry, properties, _ = parsed
-        for layer in _layer_for_tags(properties["tags"]):
-            batches.setdefault(layer, []).append({
-                "type": "Feature", "geometry": geometry, "properties": properties,
-            })
-            if len(batches[layer]) >= batch_size:
+    try:
+        for obj in processor:
+            if _cancel.is_set():
+                raise InterruptedError("Bulk acquisition was paused by the user.")
+            seen += 1
+            parsed = _feature_from_object(obj, factory)
+            if parsed is None:
+                continue
+            geometry, properties, _ = parsed
+            for layer in _layer_for_tags(properties["tags"]):
+                batches.setdefault(layer, []).append({
+                    "type": "Feature", "geometry": geometry, "properties": properties,
+                })
+                if len(batches[layer]) >= batch_size:
+                    result = global_data.upsert_global_features(
+                        layer, {"type": "FeatureCollection", "features": batches[layer]},
+                        source="Geofabrik / OpenStreetMap", data_dir=data_dir, dataset_id=dataset_id,
+                    )
+                    written += result["written"]
+                    batches[layer].clear()
+            if progress and seen % 100_000 == 0:
+                progress(seen, written)
+        for layer, features in batches.items():
+            if features:
                 result = global_data.upsert_global_features(
-                    layer, {"type": "FeatureCollection", "features": batches[layer]},
+                    layer, {"type": "FeatureCollection", "features": features},
                     source="Geofabrik / OpenStreetMap", data_dir=data_dir, dataset_id=dataset_id,
                 )
                 written += result["written"]
-                batches[layer].clear()
-        if progress and seen % 100_000 == 0:
+        if progress:
             progress(seen, written)
-    for layer, features in batches.items():
-        if features:
-            result = global_data.upsert_global_features(
-                layer, {"type": "FeatureCollection", "features": features},
-                source="Geofabrik / OpenStreetMap", data_dir=data_dir, dataset_id=dataset_id,
-            )
-            written += result["written"]
-    if progress:
-        progress(seen, written)
-    snapshot = global_data.finish_global_dataset_refresh(dataset_id, data_dir)
-    return {"objects_scanned": seen, "features_written": written,
-            "dataset_feature_count": snapshot["dataset_feature_count"],
-            "database_bytes": snapshot["database_bytes"]}
-
+        snapshot = global_data.finish_global_dataset_refresh(dataset_id, data_dir)
+        return {"objects_scanned": seen, "features_written": written,
+                "dataset_feature_count": snapshot["dataset_feature_count"],
+                "database_bytes": snapshot["database_bytes"]}
+    finally:
+        processor = None
+        import gc
+        gc.collect()
+        try:
+            index_file.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 def _download_resumable(url: str, destination: Path, expected_size: int | None,
                         progress: Callable[[int], None]) -> tuple[int, str]:
