@@ -1,5 +1,6 @@
 import hashlib
 import tempfile
+import time
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -34,6 +35,32 @@ class BulkAcquisitionTests(unittest.TestCase):
         self.assertEqual(result["total_download_bytes"], 300)
         self.assertTrue(result["all_sizes_measured"])
         self.assertTrue(all(item["source_version"] == "a" * 32 for item in result["extracts"]))
+
+    def test_catalogue_metadata_probes_are_bounded_and_concurrent(self):
+        index = {"features": [
+            {"properties": {"id": f"region-{i}", "name": f"Region {i}", "urls": {"pbf": f"https://download.geofabrik.de/region-{i}-latest.osm.pbf"}}}
+            for i in range(10)
+        ]}
+        active = 0
+        maximum = 0
+        lock = threading.Lock()
+        def size_fetcher(_url):
+            nonlocal active, maximum
+            with lock:
+                active += 1
+                maximum = max(maximum, active)
+            time.sleep(0.03)
+            with lock:
+                active -= 1
+            return 100
+        result = bulk_acquisition.list_extracts(
+            index_fetcher=lambda _url: index,
+            size_fetcher=size_fetcher,
+            md5_fetcher=lambda _url: "a" * 32,
+        )
+        self.assertEqual(len(result["extracts"]), 10)
+        self.assertGreater(maximum, 1, "Catalogue probes should overlap instead of running serially.")
+        self.assertLessEqual(maximum, bulk_acquisition.CATALOGUE_MAX_WORKERS)
 
     def test_download_requires_explicit_confirmation_before_catalogue_access(self):
         result = bulk_acquisition.start_acquisition([], False, catalog_fetcher=lambda: self.fail("catalogue must not be queried"))
