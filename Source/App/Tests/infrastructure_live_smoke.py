@@ -72,8 +72,74 @@ def run_ourairports() -> dict:
     }
 
 
+def run_regional_coverage_samples() -> dict:
+    """Exercise Context's real layer loaders outside Africa in Florida and Russia."""
+    samples = [
+        ("Florida / Miami airports", "ports-airports", (-80.45, 25.65, -80.05, 26.0), True),
+        ("Florida / PortMiami seaports", "ports-seaports", (-80.35, 25.72, -80.08, 25.86), True),
+        ("Russia / Moscow airports", "ports-airports", (37.1, 55.5, 37.9, 56.1), True),
+        ("Russia / St Petersburg seaports", "ports-seaports", (29.7, 59.7, 30.7, 60.1), True),
+        ("Russia / Moscow energy pipelines", "energy-pipelines", (37.1, 55.5, 37.9, 56.1), False),
+        ("Florida / Space Coast energy pipelines", "energy-pipelines", (-80.9, 28.3, -80.3, 28.8), False),
+    ]
+    results = []
+    missing_required = []
+    for label, layer, bbox, required in samples:
+        started = time.monotonic()
+        try:
+            result = server.load_infrastructure(layer, bbox)
+            features = ((result.get("geojson") or {}).get("features") or [])
+            names = sorted({
+                str((feature.get("properties") or {}).get("name") or
+                    (feature.get("properties") or {}).get("operator") or "")
+                for feature in features
+                if (feature.get("properties") or {}).get("name") or
+                   (feature.get("properties") or {}).get("operator")
+            })
+            row = {
+                "area": label, "layer": layer, "status": result.get("status"),
+                "count": len(features), "sample_names": names[:12],
+                "provider": result.get("provider"),
+                "provider_host": result.get("provider_host"),
+                "source": result.get("source"),
+                "elapsed_seconds": round(time.monotonic() - started, 2),
+                "bbox_wsen": bbox,
+                "required_sample": required,
+            }
+            if required and not features:
+                missing_required.append(label)
+            if result.get("status") in {"unavailable", "split_required"}:
+                row["error"] = result.get("error") or result.get("split_reason") or result.get("status")
+                if required:
+                    missing_required.append(label)
+        except Exception as exc:
+            row = {
+                "area": label, "layer": layer, "status": "error",
+                "error": f"{type(exc).__name__}: {str(exc)[:240]}",
+                "elapsed_seconds": round(time.monotonic() - started, 2),
+                "bbox_wsen": bbox, "required_sample": required,
+            }
+            if required:
+                missing_required.append(label)
+        results.append(row)
+    return {
+        "status": "passed" if not missing_required else "partial",
+        "samples": results,
+        "required_samples_missing_or_unavailable": sorted(set(missing_required)),
+        "scope": "Bounded Florida and Russia layer-loader samples; not a complete global coverage proof.",
+    }
+
+
 def main() -> None:
     report = {"status": "passed", "providers": {}}
+    try:
+        regional = run_regional_coverage_samples()
+        report["regional_coverage"] = regional
+        if regional["status"] != "passed":
+            report["status"] = "partial"
+    except Exception as exc:
+        report["regional_coverage"] = {"status": "unavailable", "error": f"{type(exc).__name__}: {str(exc)[:240]}"}
+        report["status"] = "partial"
     try:
         report["providers"]["openstreetmap_overpass"] = run_overpass()
     except Exception as exc:
