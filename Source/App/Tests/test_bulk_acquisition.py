@@ -1,5 +1,8 @@
+import hashlib
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -83,6 +86,66 @@ class BulkAcquisitionTests(unittest.TestCase):
             self.assertEqual(points["records"], 2)
             self.assertEqual(pipelines["records"], 1)
             self.assertFalse((root / "data" / bulk_acquisition.STAGING_DIR / "sample-region.node-locations.idx").exists())
+
+    def test_resumable_download_appends_only_a_matching_http_range(self):
+        payload = b"0123456789"
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                start = int(self.headers.get("Range", "bytes=0-").split("=")[1].split("-")[0])
+                body = payload[start:]
+                self.send_response(206 if start else 200)
+                if start:
+                    self.send_header("Content-Range", f"bytes {start}-{len(payload)-1}/{len(payload)}")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            def log_message(self, *_args):
+                pass
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                destination = Path(folder) / "extract.osm.pbf"
+                destination.with_suffix(".osm.pbf.part").write_bytes(payload[:4])
+                progress = []
+                received, digest = bulk_acquisition._download_resumable(
+                    f"http://127.0.0.1:{server.server_port}/extract", destination, len(payload), progress.append
+                )
+                self.assertEqual(received, len(payload))
+                self.assertEqual(destination.read_bytes(), payload)
+                self.assertEqual(digest, hashlib.sha256(payload).hexdigest())
+                self.assertEqual(progress[-1], len(payload))
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
+    def test_mismatched_http_range_discards_partial_extract(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(206)
+                self.send_header("Content-Range", "bytes 0-3/8")
+                self.send_header("Content-Length", "4")
+                self.end_headers()
+                self.wfile.write(b"abcd")
+            def log_message(self, *_args):
+                pass
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                destination = Path(folder) / "extract.osm.pbf"
+                partial = destination.with_suffix(".osm.pbf.part")
+                partial.write_bytes(b"1234")
+                with self.assertRaisesRegex(IOError, "mismatched Content-Range"):
+                    bulk_acquisition._download_resumable(f"http://127.0.0.1:{server.server_port}/extract", destination, 8, lambda _value: None)
+                self.assertFalse(partial.exists())
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
 
     def test_tag_mapping_covers_approved_infrastructure_layers(self):
         cases = [
