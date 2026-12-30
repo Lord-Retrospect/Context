@@ -2953,7 +2953,8 @@ function empireDateFilter(year){
  // OHM's vector-tile encoder stores relation osm_id values as negative numbers;
  // the generated relation register uses the canonical positive OSM IDs.
  const registerFilter=Array.isArray(empireRegisterIds)&&empireRegisterIds.length?['in',['abs',['to-number',['get','osm_id'],0]],['literal',empireRegisterIds]]:null;
- const empireOrSubordinate=registerFilter||['any',['in',['get','border_type'],['literal',EMPIRE_BOUNDARY_TYPES]],['all',['==',['to-number',['get','admin_level'],0],1],['any',['!=',['index-of','empire',['downcase',['to-string',['coalesce',['get','name'],['get','name_en'],'']]]],-1],['!=',['index-of','caliphate',['downcase',['to-string',['coalesce',['get','name'],['get','name_en'],'']]]],-1]]]];
+ const tileClassification=['any',['in',['get','border_type'],['literal',EMPIRE_BOUNDARY_TYPES]],['all',['==',['to-number',['get','admin_level'],0],1],['any',['!=',['index-of','empire',['downcase',['to-string',['coalesce',['get','name'],['get','name_en'],'']]]],-1],['!=',['index-of','caliphate',['downcase',['to-string',['coalesce',['get','name'],['get','name_en'],'']]]],-1]]]];
+ const empireOrSubordinate=registerFilter?['any',registerFilter,tileClassification]:tileClassification;
  return ['all',['in',['geometry-type'],['literal',['Polygon','MultiPolygon']]],empireOrSubordinate,activeStart,activeEnd];
 }
 let empireFilterSequence=0;
