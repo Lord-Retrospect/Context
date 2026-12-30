@@ -34,7 +34,7 @@ assert.match(server, /ContextLocal\/1\.2\.3\.1/);
 assert.match(server, /"version": "1\.2\.3\.1"/);
 assert.match(launcher, /\$h\.version -eq '1\.2\.3\.1'/);
 assert.equal(tauri.version, '1.2.3');
-assert.match(cargo, /version = "1\.2\.3\.1"/);
+assert.match(cargo, /^version = "1\.2\.3"$/m);
 assert.match(desktop, /version\.trim\(\) != "1\.2\.3\.1"/);
 
 console.log('Context 1.2.3.1 identity, Sync Now checklist and Offline Data Manager entrypoint checks passed.');
