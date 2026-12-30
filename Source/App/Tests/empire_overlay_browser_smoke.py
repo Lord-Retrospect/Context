@@ -76,15 +76,21 @@ def main() -> None:
                             catch (_) { return false; }
                         }""", timeout=45000)
                         year_counts = {}
-                        for year in ["1066", "1500", "1980", "1991"]:
+                        for year in ["1980", "1991", "1066", "1500"]:
                             page.locator("#empire-year").evaluate("(el, value) => { el.value=value; el.dispatchEvent(new Event('input',{bubbles:true})); }", year)
-                            page.wait_for_timeout(350)
+                            if year == "1980":
+                                page.wait_for_function("""() => {
+                                    const map=window.__contextEmpireMap;
+                                    return map && map.isSourceLoaded('empire-boundaries') && map.queryRenderedFeatures({layers:['empire-boundary-fill']}).length > 0;
+                                }""", timeout=45000)
+                            else:
+                                page.wait_for_timeout(500)
                             year_result = page.evaluate("""() => {
                                 const map=window.__contextEmpireMap;
                                 const features=map.queryRenderedFeatures({layers:['empire-boundary-fill']});
                                 const ids=new Set(features.map(feature=>feature.properties?.osm_id??feature.id??JSON.stringify(feature.geometry)));
                                 return {count:ids.size,raw_rendered_feature_count:features.length,year:document.querySelector('#empire-year')?.value,
-                                  status:document.querySelector('#empire-map-status')?.textContent||'',filter:map.getFilter('empire-boundary-fill')};
+                                  status:document.querySelector('#empire-map-status')?.textContent||''};
                             }""")
                             year_counts[year] = year_result
                         first = year_counts["1980"]
@@ -95,6 +101,8 @@ def main() -> None:
                             raise AssertionError(f"No date-qualified Empire boundaries rendered for 1991: {final}")
                         if not any(year_counts[year]["count"] > 0 for year in ["1066", "1500"]):
                             raise AssertionError(f"No overlays rendered for either tested earlier historical period: {year_counts}")
+                        page.locator("#empire-year").evaluate("(el) => { el.value='1980'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
+                        page.wait_for_timeout(350)
                         if not tile_requests:
                             raise AssertionError("Empire map did not request a live OHM boundary vector tile.")
                         if page_errors:
