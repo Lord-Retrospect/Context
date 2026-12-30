@@ -70,7 +70,7 @@ async function importContextProfile(file){
  try{
   const payload=JSON.parse(await file.text());
   if(payload.schema!=='context-profile-transfer'||payload.format_version!==1)throw new Error('Unsupported profile transfer format.');
-  if(!['1.0','1.1','1.1.1','1.2','1.2.2'].includes(String(payload.app_version)))throw new Error('Only supported Context profile exports can be imported.');
+  if(!['1.0','1.1','1.1.1','1.2','1.2.2','1.2.3'].includes(String(payload.app_version)))throw new Error('Only supported Context profile exports can be imported.');
   const entries=Object.entries(payload.localStorage||{}).filter(([key,value])=>key.startsWith('context.')&&typeof value==='string');
   const rows=Array.isArray(payload.indexedDb?.rows)?payload.indexedDb.rows:[];
   const acceptedRows=rows.filter(row=>row&&typeof row.key==='string'&&!containsBinaryPayload(row.value));
@@ -2965,3 +2965,11 @@ function initEmpireTimeline(){
 initGlobalDataPreflight();
 initGlobalBulkAcquisition();
 initEmpireTimeline();
+function initMapControlsCollapse(){
+ const panel=document.querySelector('.map-controls-panel'),button=$('map-controls-collapse');if(!panel||!button||button.dataset.bound==='1')return;
+ button.dataset.bound='1';
+ const apply=collapsed=>{panel.classList.toggle('is-collapsed',collapsed);button.setAttribute('aria-expanded',String(!collapsed));button.setAttribute('aria-label',collapsed?'Expand map configuration':'Collapse map configuration');button.title=collapsed?'Expand map configuration':'Collapse map configuration';button.textContent=collapsed?'›':'⌄';LOCAL.setItem('context.mapControlsCollapsed',String(collapsed));requestAnimationFrame(()=>{try{state.map.instance?.resize();}catch{}});};
+ apply(LOCAL.getItem('context.mapControlsCollapsed')==='true');
+ button.addEventListener('click',()=>apply(!panel.classList.contains('is-collapsed')));
+}
+initMapControlsCollapse();
