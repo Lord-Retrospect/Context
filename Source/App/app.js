@@ -2592,8 +2592,8 @@ document.querySelectorAll('.nav-item').forEach(b=>b.addEventListener('click',()=
 function setupDashboardWorkspace(){
  document.querySelectorAll('#selected-location-panel,.selected-location-panel,.map-info-panel,[data-panel-id="map-centre"]').forEach(el=>el.remove());
  const overview=$('view-overview');if(!overview||$('dashboard-workspace'))return;
- const heading=overview.querySelector('.map-page-heading');const workspace=document.createElement('div');workspace.id='dashboard-workspace';workspace.className='dashboard-workspace';heading.after(workspace);
- const map=overview.querySelector('.map-panel'),sync=$('sync-panel'),metrics=$('dashboard-metrics'),below=overview.querySelector('.map-below-grid');
+ const map=overview.querySelector('.map-panel');if(!map)return;const workspace=document.createElement('div');workspace.id='dashboard-workspace';workspace.className='dashboard-workspace';map.before(workspace);
+ const sync=$('sync-panel'),metrics=$('dashboard-metrics'),below=overview.querySelector('.map-below-grid');
  let ops=null,reports=null;
  const tools=$('dashboard-layout-tools'),manager=$('dashboard-widget-manager'),manage=$('manage-dashboard-widgets'),reset=$('reset-dashboard-layout');
  let items=[];if(map)items.push(map);if(sync)items.push(sync);
@@ -2615,7 +2615,7 @@ function setupDashboardWorkspace(){
   below.remove();
  }
  const ids=new Map([[map,'map'],[sync,'sync']]);
- const defaultSpans={map:7,'map-controls':5,sync:12,'operational-tools':12,'event-reports':12};
+ const defaultSpans={map:12,'map-controls':5,sync:12,'operational-tools':12,'event-reports':12};
  for(const el of items){if(!el)continue;let id=ids.get(el)||el.dataset.widgetId||el.dataset.panelId||el.dataset.metricId||(el.classList.contains('event-panel-below')?'conflict-events':el.classList.contains('map-info-panel')?'map-centre':el.classList.contains('weather-panel')?'point-weather':el.classList.contains('map-controls-panel')?'map-controls':el.classList.contains('station-finder-panel')?'station-finder':'widget-'+items.indexOf(el));if(el.dataset.metricId)id=el.dataset.metricId;el.dataset.widgetId=id;el.classList.add('dashboard-widget');el.style.setProperty('--widget-span',String(defaultSpans[id]||4));if(id==='map'){el.classList.add('dashboard-map-widget');el.style.setProperty('--widget-height',Math.round(window.innerHeight*.8)+'px');}if(id==='sync')el.classList.add('dashboard-sync-widget');
   if(!el.querySelector('.widget-resize-handle')){const grip=document.createElement('button');grip.type='button';grip.className='widget-resize-handle';grip.title='Resize widget';grip.setAttribute('aria-label','Resize '+id+' widget');grip.textContent='◢';el.append(grip);}
   const head=el.querySelector('.map-panel-head,.sync-panel-head,.panel-head');if(head&&!head.querySelector('.widget-drag-handle,.panel-drag-handle')){const drag=document.createElement('button');drag.type='button';drag.className='widget-drag-handle';drag.title='Drag widget to reposition';drag.setAttribute('aria-label','Move '+id+' widget');drag.textContent='⠿';head.prepend(drag);}
@@ -2683,7 +2683,7 @@ function installDashboardSubwidgetSorting(ops,reports,metrics){
  installDashboardSubwidgetResizing(ops,reports,metrics);
 }
 function defaultDashboardOrder(){return ['map','map-controls','sync','operational-tools','event-reports'];}
-function defaultDashboardSpans(){return {map:7,'map-controls':5,sync:12,'operational-tools':12,'event-reports':12};}
+function defaultDashboardSpans(){return {map:12,'map-controls':5,sync:12,'operational-tools':12,'event-reports':12};}
 function dashboardWidgetLabel(el){const id=el.dataset.widgetId;const map={map:'Map',sync:'Data synchronisation','operational-tools':'Operational tools','event-reports':'Event reports','map-controls':'Map controls'};return map[id]||id;}
 function getDashboardWidgets(){return [...document.querySelectorAll('#dashboard-workspace > .dashboard-widget')];}
 function applyDashboardSubwidgetVisibility(groups){const childHidden=new Set(safeParse('context.dashboardSubHidden',[])),groupHidden=safeParse('context.dashboardGroupHidden',{});for(const group of Object.values(groups))for(const id of group.children){const el=document.querySelector(`#dashboard-workspace [data-subwidget-id="${CSS.escape(id)}"]`);if(el)el.hidden=!!groupHidden[group.id]||childHidden.has(id);}}
