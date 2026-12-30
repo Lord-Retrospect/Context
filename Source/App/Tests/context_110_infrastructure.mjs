@@ -35,7 +35,8 @@ for(const key of [
  "comms-data-centres"
 ])assert.ok(app.includes("'"+key+"'")||server.includes('"'+key+'"'),"Missing infrastructure layer "+key);
 assert.ok(server.includes('nwr["industrial"="port"]'),"Seaports must include port/harbour tags.");
-assert.ok(server.includes('nwr["aeroway"="spaceport"]')&&server.includes('"ports-spaceports"'),"Spaceports must have a dedicated OSM feature query.");
+assert.ok(server.includes('nwr["aeroway"~"^(spaceport|launchpad)$"]')&&server.includes('nwr["man_made"~"^(launch_site|launchpad|launch_pad)$"]')&&server.includes('"ports-spaceports"'),"Spaceports must query dedicated spaceport and launch-site OSM tags.");
+assert.ok(server.includes("_merge_spaceport_sources")&&server.includes("load_wikidata_spaceport_features"),"Spaceports must merge the cached public Wikidata geodata supplement.");
 assert.ok(server.includes('nwr["industrial"~"^(data_center|data_centre)$"]'),"Data-centre query must include the industrial=data_centre tag.");
 assert.ok(server.includes("OURAIRPORTS_URL")&&server.includes("load_ourairports_airports"),"Airport coverage must be supplemented by public-domain OurAirports.");
 assert.ok(server.includes('licence": "Public domain'),"OurAirports data must be attributed as public domain.");
