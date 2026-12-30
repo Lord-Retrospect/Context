@@ -278,7 +278,7 @@ const defaultLayerColors = {
   aircraftCommercial:'#38c977',aircraftPrivate:'#a78bfa',aircraftMilitary:'#ef625d',aircraftUnknown:'#e6d8a1',
   satellite:'#bfc8d5','space-station':'#e2bd57',spacecraft:'#67c9d0','satellite-communications':'#4da3e8','satellite-weather':'#58bd83','satellite-navigation':'#a78bfa','satellite-science':'#e5b45b','satellite-military':'#d96a6a','satellite-other':'#bfc8d5',airports:'#65b9df',seaports:'#56c6c5',
   'power-plants':'#8dcf6b',substations:'#b8d68b',renewables:'#a9d65e',pipelines:'#e18b48','oil-facilities':'#d58b44','fuel-stations':'#c5a36a',
-  'data-centres':'#68b7c7','ports-airports':'#65b9df','ports-seaports':'#56c6c5','ports-border-crossings':'#d4b36b','ports-spaceports':'#a7aa9e','energy-solar':'#a9d65e','energy-wind':'#8dcf6b','energy-hydro':'#3d9fe2','energy-bioenergy':'#5bc58c','energy-geothermal':'#e3a445','energy-oil':'#d58b44','energy-gas':'#e18b48','energy-coal':'#697063','energy-nuclear':'#b8d68b','energy-pipelines':'#e18b48','energy-refineries':'#d58b44','energy-substations':'#b8d68b','energy-lng-terminals':'#56c6c5','energy-storage-facilities':'#a7aa9e'
+  'data-centres':'#68b7c7','ports-airports':'#65b9df','ports-seaports':'#56c6c5','ports-border-crossings':'#d4b36b','ports-spaceports':'#009B68','energy-solar':'#a9d65e','energy-wind':'#8dcf6b','energy-hydro':'#3d9fe2','energy-bioenergy':'#5bc58c','energy-geothermal':'#e3a445','energy-oil':'#d58b44','energy-gas':'#e18b48','energy-coal':'#697063','energy-nuclear':'#b8d68b','energy-pipelines':'#e18b48','energy-refineries':'#d58b44','energy-substations':'#b8d68b','energy-lng-terminals':'#56c6c5','energy-storage-facilities':'#a7aa9e'
 };
 // Context 0.8.8 infrastructure layers use bounded public Overpass acquisition and local imports.
 // Provider limits and geographic coverage remain variable; no paid API is required.
@@ -931,47 +931,62 @@ function setMapOverlay(overlay){
  const select=$('map-overlay');if(select)select.value=overlay;const map=state.map.instance;if(mapStyleReady(map))addRasterOverlays();
  notify(overlay==='none'?'Map overlays disabled.':overlay==='terrain'?'Terrain shading overlay enabled.':'GEBCO depth/elevation overlay enabled.');
 }
-const INFRA_GLYPHS={airports:'✈',seaports:'⚓','power-plants':'⚡',substations:'▦',renewables:'☼',pipelines:'◆','oil-facilities':'▤','fuel-stations':'⛽','submarine-cables':'≋','cable-landings':'⚓','fibre-networks':'⌁','internet-exchanges':'⇄','data-centres':'▣','telecom-sites':'⌖','ports-airports':'✈','ports-seaports':'⚓','ports-border-crossings':'⇄','ports-spaceports':'◇','energy-wind':'✦','energy-solar':'☼','energy-hydro':'≈','energy-bioenergy':'♻','energy-geothermal':'♨','energy-marine':'≋','energy-oil':'▤','energy-gas':'◉','energy-coal':'◆','energy-nuclear':'☢','energy-refineries':'⚗','energy-substations':'▦','energy-lng-terminals':'◈','energy-storage-facilities':'▣','comms-data-centres':'▣'};
+const INFRA_GLYPHS={airports:'✈',seaports:'⚓','power-plants':'⚡',substations:'▦',renewables:'☼',pipelines:'◆','oil-facilities':'▤','fuel-stations':'⛽','submarine-cables':'≋','cable-landings':'⚓','fibre-networks':'⌁','internet-exchanges':'⇄','data-centres':'▣','telecom-sites':'⌖','ports-airports':'✈','ports-seaports':'⚓','ports-border-crossings':'⇄','ports-spaceports':'🚀','energy-wind':'✦','energy-solar':'☼','energy-hydro':'≈','energy-bioenergy':'♻','energy-geothermal':'♨','energy-marine':'≋','energy-oil':'▤','energy-gas':'◉','energy-coal':'◆','energy-nuclear':'☢','energy-refineries':'⚗','energy-substations':'▦','energy-lng-terminals':'◈','energy-storage-facilities':'▣','comms-data-centres':'▣'};
 function mapIconSizeExpression(){return ['interpolate',['linear'],['zoom'],1,.72,3,.88,6,1.08,10,1.32,15,1.55];}
-function mapClusterIconSizeExpression(){return ['interpolate',['linear'],['zoom'],1,.74,8,.78,16,.82];}
+function mapClusterIconSizeExpression(){return ['interpolate',['linear'],['zoom'],1,.38,8,.44,16,.50];}
+let spaceportRocketIconPromise=null;
+function registerSpaceportRocketIcon(){
+ const m=state.map.instance;if(!m)return Promise.resolve(false);
+ const id='ctx-spaceport-rocket';if(m.hasImage(id))return Promise.resolve(true);
+ if(spaceportRocketIconPromise)return spaceportRocketIconPromise;
+ spaceportRocketIconPromise=new Promise(resolve=>{
+  const image=new Image();
+  image.onload=()=>{try{if(!m.hasImage(id))m.addImage(id,image,{pixelRatio:2});resolve(m.hasImage(id));}catch(error){console.warn('Spaceport rocket image registration failed:',error);resolve(false);}};
+  image.onerror=()=>{console.warn('Spaceport rocket SVG could not be loaded; using the text-glyph fallback.');resolve(false);};
+  image.src='/assets/icons/ports-spaceports.svg';
+ }).finally(()=>{spaceportRocketIconPromise=null;});
+ return spaceportRocketIconPromise;
+}
 function ensureInfraGlyph(key,color){
  const m=state.map.instance;if(!mapStyleReady(m))return;
- const source=`infra-${key}`;
+ const source='infra-'+key;
  if(key==='ports-spaceports'){
   if(!m.getSource(source))return;
-  const neutralLayer=source+'-neutral',neutralCluster=source+'-neutral-cluster',logoLayer=source+'-entity-logo',point=source+'-point';
-  const pointFilter=['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']]];
-  if(!m.getLayer(neutralLayer))m.addLayer({id:neutralLayer,type:'symbol',source,filter:['all',...pointFilter.slice(1),['!', ['has','entity_logo_id']]],layout:{'text-field':'◇','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,17,6,20,12,24,16,28],'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#a7aa9e','text-halo-color':'#080b08','text-halo-width':1.2}});
-  if(!m.getLayer(neutralCluster))m.addLayer({id:neutralCluster,type:'symbol',source,filter:['has','point_count'],layout:{'text-field':'◇','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,19,8,23,16,27],'text-offset':[0,-.58],'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#a7aa9e','text-halo-color':'#080b08','text-halo-width':1.2}});
-  if(!m.getLayer(logoLayer))m.addLayer({id:logoLayer,type:'symbol',source,filter:['all',...pointFilter.slice(1),['has','entity_logo_id']],layout:{'icon-image':['get','entity_logo_id'],'icon-size':['interpolate',['linear'],['zoom'],3,.12,7,.16,11,.2,16,.24],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':1}});
-  for(const id of [neutralLayer,neutralCluster,logoLayer])m.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');
-  if(m.getLayer(point))m.setLayoutProperty(point,'visibility','none');
+  registerSpaceportRocketIcon().then(iconReady=>{
+   if(!mapStyleReady(m)||!m.getSource(source))return;
+   const layer=source+'-symbol',clusterIcon=source+'-cluster-icon',logoLayer=source+'-entity-logo',point=source+'-point';
+   const pointFilter=['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['!', ['has','entity_logo_id']]];
+   const iconLayout=iconReady?{'icon-image':'ctx-spaceport-rocket','icon-size':mapIconSizeExpression(),'icon-allow-overlap':true,'icon-ignore-placement':true}:{'text-field':'🚀','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,17,6,20,12,24,16,28],'text-allow-overlap':true,'text-ignore-placement':true};
+   if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:pointFilter,layout:iconLayout,paint:iconReady?{}:{'text-color':'#009B68','text-halo-color':'#080b08','text-halo-width':1.2}});
+   const clusterLayout=iconReady?{'icon-image':'ctx-spaceport-rocket','icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-.52],'icon-allow-overlap':true,'icon-ignore-placement':true}:{'text-field':'🚀','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,12,8,14,16,16],'text-offset':[0,-.52],'text-allow-overlap':true,'text-ignore-placement':true};
+   if(!m.getLayer(clusterIcon))m.addLayer({id:clusterIcon,type:'symbol',source,filter:['has','point_count'],layout:clusterLayout,paint:iconReady?{}:{'text-color':'#009B68','text-halo-color':'#080b08','text-halo-width':1.1}});
+   if(!m.getLayer(logoLayer))m.addLayer({id:logoLayer,type:'symbol',source,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['has','entity_logo_id']],layout:{'icon-image':['get','entity_logo_id'],'icon-size':['interpolate',['linear'],['zoom'],3,.12,7,.16,11,.2,16,.24],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':1}});
+   for(const id of [layer,clusterIcon,logoLayer])m.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');
+   if(m.getLayer(point))m.setLayoutProperty(point,'visibility','none');
+   const oldNeutral=source+'-neutral',oldNeutralCluster=source+'-neutral-cluster';
+   if(m.getLayer(oldNeutral))m.setLayoutProperty(oldNeutral,'visibility','none');
+   if(m.getLayer(oldNeutralCluster))m.setLayoutProperty(oldNeutralCluster,'visibility','none');
+  }).catch(error=>console.warn('Spaceport marker registration failed:',error));
   return;
  }
  const aliases={'energy-oil':'energy-oil-fields','energy-gas':'energy-gas-fields','energy-coal':'energy-coal-mines'};
- const sprite=aliases[key]||key,id='ctx-approved-'+sprite,layer=`${source}-symbol`,spaceport=key==='ports-spaceports',logoLayer=`${source}-entity-logo`;
+ const sprite=aliases[key]||key,id='ctx-approved-'+sprite,layer=source+'-symbol';
  registerApprovedMapIcons().then(()=>{
   if(!m||!mapStyleReady(m)||!m.getSource(source))return;
   const iconAvailable=m.hasImage(id);
   if(iconAvailable){
-   const standardFilter=spaceport?['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['!', ['has','entity_logo_id']]]:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']]];
+   const standardFilter=['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']]];
    if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:standardFilter,layout:{'icon-image':id,'icon-size':mapIconSizeExpression(),'icon-allow-overlap':true,'icon-ignore-placement':true}});
    else m.setFilter(layer,standardFilter);
-   const clusterIconLayer=`${source}-cluster-icon`;
-   if(!m.getLayer(clusterIconLayer))m.addLayer({id:clusterIconLayer,type:'symbol',source,filter:['has','point_count'],layout:{'icon-image':id,'icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-.58],'icon-allow-overlap':true,'icon-ignore-placement':true}});
+   const clusterIconLayer=source+'-cluster-icon';
+   if(!m.getLayer(clusterIconLayer))m.addLayer({id:clusterIconLayer,type:'symbol',source,filter:['has','point_count'],layout:{'icon-image':id,'icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-.52],'icon-allow-overlap':true,'icon-ignore-placement':true}});
    m.setLayoutProperty(clusterIconLayer,'visibility',state.layerEnabled[key]?'visible':'none');
    m.setLayoutProperty(layer,'visibility',state.layerEnabled[key]?'visible':'none');
-   const point=`${source}-point`;if(m.getLayer(point))m.setLayoutProperty(point,'visibility','none');
-  }
-  if(spaceport){
-   if(!m.getLayer(logoLayer))m.addLayer({id:logoLayer,type:'symbol',source,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['has','entity_logo_id']],layout:{'icon-image':['get','entity_logo_id'],'icon-size':['interpolate',['linear'],['zoom'],3,.12,7,.16,11,.2,16,.24],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':1}});
-   m.setLayoutProperty(logoLayer,'visibility',state.layerEnabled[key]?'visible':'none');
-   const point=`${source}-point`;
-   if(m.getLayer(point))m.setFilter(point,['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['!', ['has','entity_logo_id']]]);
-   if(iconAvailable){const standard=m.getLayer(layer);if(standard)m.setFilter(layer,['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['!', ['has','entity_logo_id']]]);}
+   const point=source+'-point';if(m.getLayer(point))m.setLayoutProperty(point,'visibility','none');
   }
  }).catch(error=>console.warn('Infrastructure catalogue icon registration failed',key,error));
 }
+
 function infrastructureLineColorExpression(key){
  if(key!=='energy-pipelines')return state.layerColors[key]||'#c8a64b';
  const status=['downcase',['to-string',['coalesce',['get','asset_status'],['get','operational_status'],['get','pipeline_status'],['get','status'],'']]];
@@ -1160,7 +1175,7 @@ function renderLayerControls(){
   const spriteId=approvedIconId(icon||key),spriteName=spriteId?.startsWith('ctx-approved-')?spriteId.slice('ctx-approved-'.length):'',spriteIndex=APPROVED_MAP_ICON_INDEX[spriteName];
   if(Number.isInteger(spriteIndex))glyph.style.backgroundPosition='-'+(spriteIndex%5)*30+'px -'+Math.floor(spriteIndex/5)*30+'px';
   else if(icon&&icon.startsWith('terrestrial-')){const uri=terrestrialIconDataUri(icon);if(uri){glyph.style.backgroundImage='url("'+uri+'")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';}else glyph.hidden=true;}
-  else if(icon==='spacecraft'){glyph.style.backgroundImage='url("'+spacecraftIconDataUri()+'")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';}
+  else if(icon==='spacecraft'){glyph.style.backgroundImage='url("'+spacecraftIconDataUri()+'")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';}else if(icon==='ports-spaceports'){glyph.style.backgroundImage='url("/assets/icons/ports-spaceports.svg")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';}
   else glyph.hidden=true;
   const text=document.createElement('span');text.className='layer-setting-label';text.textContent=label;
   name.append(check);if(icon)name.append(glyph);name.append(text);parent.append(name);return check;

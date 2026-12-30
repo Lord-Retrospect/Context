@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>Spaceport rocket</title>
+  <defs>
+    <mask id="rocket-cutouts">
+      <rect width="128" height="128" fill="#fff"/>
+      <circle cx="64" cy="43" r="8" fill="#000"/>
+      <path d="M58 80h12v8H58z" fill="#000"/>
+    </mask>
+  </defs>
+  <g fill="#009B68" mask="url(#rocket-cutouts)">
+    <path d="M64 5C45 20 35 43 35 72v19l15-9h28l15 9V72C93 43 83 20 64 5z"/>
+    <path d="M36 54 17 72l5 31 27-18-3-16z"/>
+    <path d="M92 54l19 18-5 31-27-18 3-16z"/>
+    <path d="M52 88c-5 12-2 24 12 35 14-11 17-23 12-35l-12 5z"/>
+    <path d="M45 34c-10 7-16 18-19 32l13-5z"/>
+    <path d="M83 34c10 7 16 18 19 32l-13-5z"/>
+  </g>
+</svg>
