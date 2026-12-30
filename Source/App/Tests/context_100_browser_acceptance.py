@@ -79,6 +79,14 @@ try:
         }
         page.route("https://tiles.openfreemap.org/styles/**",
                    lambda route: (style_routes.append(route.request.url), route.fulfill(status=200, content_type="application/json", body=json.dumps(fixture_style))))
+        page.route("**/api/global-data/acquisition", lambda route: route.fulfill(
+            status=200, content_type="application/json",
+            body=json.dumps({"status":"not_started","download_started":False,"download_active":False})))
+        page.route("**/api/global-data/catalog", lambda route: route.fulfill(
+            status=200, content_type="application/json",
+            body=json.dumps({"status":"measured","all_sizes_measured":True,"available_disk_bytes":20*1024**3,
+              "extracts":[{"id":"africa","name":"Africa","size_bytes":1000000,"source_version":"a"*32},
+                          {"id":"europe","name":"Europe","size_bytes":2000000,"source_version":"b"*32}]})))
         page.goto(BASE, wait_until="domcontentloaded", timeout=60000)
         try:
             page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded()", timeout=30000)
@@ -154,6 +162,18 @@ try:
         assert page.locator("#empire-year").get_attribute("value") == "1991"
         assert page.locator("#empire-year").get_attribute("min") == "-3000"
         assert not bulk_acquisition_requests, f"Context 1.2.2 must remain download-free during browser acceptance: {bulk_acquisition_requests}"
+
+        # Bulk acquisition is discoverable but requires selection and a separate explicit confirmation.
+        page.locator('[data-view="sources"]').click()
+        page.locator("#global-data-catalog-refresh").click()
+        page.locator("[data-global-extract]").first.wait_for(state="attached", timeout=10000)
+        page.locator("#global-data-select-all").click()
+        assert page.locator("[data-global-extract]:checked").count() == 2
+        start_button = page.locator("#global-data-acquisition-start")
+        assert start_button.is_disabled(), "Bulk acquisition must remain disabled until explicit user confirmation."
+        page.locator("#global-data-acquisition-confirm").check()
+        assert not start_button.is_disabled(), "Explicit confirmation should enable the selected regional acquisition action."
+        assert not bulk_acquisition_requests, f"Opening and confirming the UI must not start acquisition: {bulk_acquisition_requests}"
 
         # Natural events and orbital assets use separate composite cluster sources.
         page.evaluate("""() => {
