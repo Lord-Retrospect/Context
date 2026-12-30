@@ -113,7 +113,7 @@ function mapResourceTransform(url,resourceType){
 const ROAD_SHIELD_LAYER_IDS=new Set(['highway-shield-non-us','highway-shield-us-interstate','road_shield_us']);
 function normalizeRoadShieldRefLengthFilter(expression){
  if(!Array.isArray(expression))return expression;
- if(expression[0]==='<='&&Array.isArray(expression[1])&&expression[1][0]==='get'&&expression[1][1]==='ref_length'&&Number(expression[2])===6){
+ if(expression[0]==='<='&&((expression[1]==='ref_length'&&(expression[2]===null||Number(expression[2])===6))||(Array.isArray(expression[1])&&expression[1][0]==='get'&&expression[1][1]==='ref_length'&&(expression[2]===null||Number(expression[2])===6)))){
   const numeric=['to-number',['get','ref_length'],0];
   return ['all',['has','ref_length'],['>=',numeric,1],['<=',numeric,6]];
  }
