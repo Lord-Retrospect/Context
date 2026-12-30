@@ -36,13 +36,18 @@ def main() -> int:
     if len(SEGMENTS) < 1:
         raise SystemExit("No Context 1.2.3.1 patch segments were found.")
     try:
-        # Each 4 KB segment is independently base85-encoded; decode each before joining.
-        compressed = b"".join(
-            base64.b85decode(path.read_text(encoding="ascii").strip().encode("ascii"))
-            for path in SEGMENTS
-        )
-        patch = lzma.decompress(compressed)
+        encoded = "".join(path.read_text(encoding="ascii").strip() for path in SEGMENTS)
+        compressed = base64.b85decode(encoded.encode("ascii"))
+        decoder = lzma.LZMADecompressor()
+        patch = decoder.decompress(compressed)
         patch_text = patch.decode("utf-8")
+        print(f"Patch diagnostics: compressed={len(compressed)} bytes; decoded={len(patch)} bytes; xz_eof={decoder.eof}.")
+        print("Patch tail: " + repr(patch_text[-160:]))
+        print("Patch paths: " + ", ".join(re.findall(r"(?m)^diff --git a/(.*?) b/(.*?)$", patch_text)[:0]))
+        if not decoder.eof:
+            paths_preview = re.findall(r"(?m)^diff --git a/(.*?) b/(.*?)$", patch_text)
+            print("Decoded diff paths: " + ", ".join(dict.fromkeys(b for _, b in paths_preview)))
+            raise SystemExit("Staged XZ patch stream is incomplete; refusing to apply until the payload is verified.")
     except Exception as exc:
         raise SystemExit(f"Could not decode the staged 1.2.3.1 patch: {exc}") from exc
 
