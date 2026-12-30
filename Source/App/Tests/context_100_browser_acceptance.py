@@ -91,39 +91,39 @@ try:
         try:
             page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded()", timeout=30000)
             assert not bulk_acquisition_requests, f"Startup/map rendering must not start bulk or viewport-based OSM acquisition: {bulk_acquisition_requests}"
-        page.wait_for_function("document.querySelector('#map-controls-collapse') && document.querySelector('#dashboard-workspace')", timeout=10000)
-        assert page.locator(".map-page-heading").count() == 0
-        assert page.locator(".map-panel-head #updated-at").count() == 1
-        map_panel_width = page.locator(".map-panel").evaluate("(el)=>el.getBoundingClientRect().width")
-        workspace_width = page.locator("#dashboard-workspace").evaluate("(el)=>el.getBoundingClientRect().width")
-        assert map_panel_width >= workspace_width * 0.95, {"map_panel_width":map_panel_width,"workspace_width":workspace_width}
-        controls = page.locator(".map-controls-panel")
-        collapse = page.locator("#map-controls-collapse")
-        collapse.click()
-        page.wait_for_function("document.querySelector('.map-controls-panel').classList.contains('is-collapsed')")
-        collapsed_box = controls.bounding_box()
-        assert collapsed_box and 38 <= collapsed_box["width"] <= 46 and 38 <= collapsed_box["height"] <= 46, collapsed_box
-        assert collapse.get_attribute("aria-expanded") == "false"
-        collapse.click()
-        page.wait_for_function("!document.querySelector('.map-controls-panel').classList.contains('is-collapsed')")
-        assert collapse.get_attribute("aria-expanded") == "true"
-        sidebar = page.locator("#sidebar-collapse")
-        shell = page.locator(".app-shell")
-        sidebar.click()
-        page.wait_for_function("document.querySelector('.app-shell').classList.contains('sidebar-collapsed')")
-        sidebar.click()
-        page.wait_for_function("!document.querySelector('.app-shell').classList.contains('sidebar-collapsed')")
-        assert page.locator("#map-controls-collapse").count() == 1
-        offline_inventory_response = page.request.get(BASE + "/api/offline-manager/status")
-        assert offline_inventory_response.status == 200
-        offline_inventory = offline_inventory_response.json()
-        offline_keys = {item["key"] for item in offline_inventory.get("datasets", [])}
-        assert {"osm-infrastructure", "ourairports", "commodities", "conflicts", "orbital", "empire", "spaceport-logos", "live-feeds"}.issubset(offline_keys), offline_keys
-        page.locator('[data-view="sources"]').click()
-        page.wait_for_function("document.querySelector('#offline-manager-status')?.textContent.includes('Inventory updated')", timeout=10000)
-        assert page.locator("#offline-manager-list .offline-manager-row").count() >= 8
-        assert page.locator("#offline-manager-refresh-selected").is_enabled()
-        page.locator('[data-view="overview"]').click()
+            page.wait_for_function("document.querySelector('#map-controls-collapse') && document.querySelector('#dashboard-workspace')", timeout=10000)
+            assert page.locator(".map-page-heading").count() == 0
+            assert page.locator(".map-panel-head #updated-at").count() == 1
+            map_panel_width = page.locator(".map-panel").evaluate("(el)=>el.getBoundingClientRect().width")
+            workspace_width = page.locator("#dashboard-workspace").evaluate("(el)=>el.getBoundingClientRect().width")
+            assert map_panel_width >= workspace_width * 0.95, {"map_panel_width":map_panel_width,"workspace_width":workspace_width}
+            controls = page.locator(".map-controls-panel")
+            collapse = page.locator("#map-controls-collapse")
+            collapse.click()
+            page.wait_for_function("document.querySelector('.map-controls-panel').classList.contains('is-collapsed')")
+            collapsed_box = controls.bounding_box()
+            assert collapsed_box and 38 <= collapsed_box["width"] <= 46 and 38 <= collapsed_box["height"] <= 46, collapsed_box
+            assert collapse.get_attribute("aria-expanded") == "false"
+            collapse.click()
+            page.wait_for_function("!document.querySelector('.map-controls-panel').classList.contains('is-collapsed')")
+            assert collapse.get_attribute("aria-expanded") == "true"
+            sidebar = page.locator("#sidebar-collapse")
+            shell = page.locator(".app-shell")
+            sidebar.click()
+            page.wait_for_function("document.querySelector('.app-shell').classList.contains('sidebar-collapsed')")
+            sidebar.click()
+            page.wait_for_function("!document.querySelector('.app-shell').classList.contains('sidebar-collapsed')")
+            assert page.locator("#map-controls-collapse").count() == 1
+            offline_inventory_response = page.request.get(BASE + "/api/offline-manager/status")
+            assert offline_inventory_response.status == 200
+            offline_inventory = offline_inventory_response.json()
+            offline_keys = {item["key"] for item in offline_inventory.get("datasets", [])}
+            assert {"osm-infrastructure", "ourairports", "commodities", "conflicts", "orbital", "empire", "spaceport-logos", "live-feeds"}.issubset(offline_keys), offline_keys
+            page.locator('[data-view="sources"]').click()
+            page.wait_for_function("document.querySelector('#offline-manager-status')?.textContent.includes('Inventory updated')", timeout=10000)
+            assert page.locator("#offline-manager-list .offline-manager-row").count() >= 8
+            assert page.locator("#offline-manager-refresh-selected").is_enabled()
+            page.locator('[data-view="overview"]').click()
         except Exception:
             diagnostic = page.evaluate("""() => { const m=window.__contextMap; const el=document.querySelector('#map-stage'); return {mapExists:!!m,styleLoaded:m?.isStyleLoaded?.()||false,loaded:m?.loaded?.()||false,style:m?.getStyle?.()?.name||null,styleLayers:m?.getStyle?.()?.layers?.length||0,container:el?{width:el.clientWidth,height:el.clientHeight}:null,iconDiagnostics:window.__contextIconDiagnostics||null}; }""")
             early_errors = page.evaluate("window.__contextEarlyErrors || []")
