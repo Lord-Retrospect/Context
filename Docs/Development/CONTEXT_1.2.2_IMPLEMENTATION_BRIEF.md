@@ -67,7 +67,7 @@ The PBF payload size is measurable. Temporary sparse location-index growth and f
 
 ## 4. Empire workspace
 
-Live Chromium browser validation now retrieves real OHM boundary tiles and renders four date-qualified features before and after repeated timeline scrubbing. The browser reports no page errors. The direct Python tile request receives HTTP 403 from the hosted runner, but the application's Chromium/browser path succeeds; the live source smoke records that distinction rather than treating it as an application failure. The user-reported intermittent issue is not yet verified on the user's own installation.
+Live Chromium browser validation now retrieves real OHM boundary tiles and renders three distinct date-qualified boundary polygons before and after repeated timeline scrubbing (four raw tile render instances are deduplicated by OSM ID). The browser reports no page errors. The direct Python tile request receives HTTP 403 from the hosted runner, but the application's Chromium/browser path succeeds; the live source smoke records that distinction rather than treating it as an application failure. The user-reported intermittent issue is not yet verified on the user's own installation.
 
 Existing implementation:
 - Standard map style with modern terrain shading.

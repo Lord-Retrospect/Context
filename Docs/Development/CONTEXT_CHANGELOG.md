@@ -178,7 +178,7 @@ Preserve all accepted existing functionality.
 - Added controlled Geofabrik regional OSM PBF acquisition for approved infrastructure layers: top-level extract catalogue, measured sizes, explicit selection/confirmation, disk preflight, resumable transfers, optional provider MD5, local SHA-256, PyOsmium streaming import and persistent SQLite/RTree storage.
 - Added regional dataset ownership, safe post-import pruning, progress, pause/resume and explicit failed/paused sync-state records.
 - Added an offline readiness register that distinguishes bulk OSM infrastructure from source-specific persistent caches, viewport tile caches and live feeds.
-- Added live Empire browser validation against real OHM tiles; four date-qualified features rendered before and after repeated timeline scrubbing.
+- Added live Empire browser validation against real OHM tiles; three distinct date-qualified boundary polygons rendered before and after repeated timeline scrubbing (four raw tile render instances deduplicated by OSM ID).
 - Updated browser, profile, server, Tauri and installer identity to 1.2.2.
 - Updated Windows lifecycle validation to install the retained 1.2.1 baseline and verify in-place preservation of application data, SQLite and WebView2 profile.
 - Python syntax, 82 Python tests, Node regressions, Chromium and Edge browser acceptance passed. Bounded live OSM/OurAirports, EONET/TLS, OpenFreeMap glyph, OHM Overpass/terrain, Wikidata/Commons and ADS-B.lol checks passed.

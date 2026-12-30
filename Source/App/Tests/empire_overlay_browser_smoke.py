@@ -75,11 +75,16 @@ def main() -> None:
                             try { return map.isSourceLoaded('empire-boundaries') && map.queryRenderedFeatures({layers:['empire-boundary-fill']}).length > 0; }
                             catch (_) { return false; }
                         }""", timeout=45000)
-                        first = page.evaluate("""() => ({
-                            count: window.__contextEmpireMap.queryRenderedFeatures({layers:['empire-boundary-fill']}).length,
-                            status: document.querySelector('#empire-map-status')?.textContent || '',
-                            year: document.querySelector('#empire-year')?.value
-                        })""")
+                        first = page.evaluate("""() => {
+                            const features = window.__contextEmpireMap.queryRenderedFeatures({layers:['empire-boundary-fill']});
+                            const ids = new Set(features.map(feature => feature.properties?.osm_id ?? feature.id ?? JSON.stringify(feature.geometry)));
+                            return {
+                                count: ids.size,
+                                raw_rendered_feature_count: features.length,
+                                status: document.querySelector('#empire-map-status')?.textContent || '',
+                                year: document.querySelector('#empire-year')?.value
+                            };
+                        }""")
                         for year in ["1991", "1066", "1500", "1980"]:
                             page.locator("#empire-year").evaluate("(el, value) => { el.value=value; el.dispatchEvent(new Event('input',{bubbles:true})); }", year)
                             page.wait_for_timeout(180)
@@ -89,11 +94,16 @@ def main() -> None:
                             try { return map.queryRenderedFeatures({layers:['empire-boundary-fill']}).length > 0; }
                             catch (_) { return false; }
                         }""", timeout=25000)
-                        final = page.evaluate("""() => ({
-                            count: window.__contextEmpireMap.queryRenderedFeatures({layers:['empire-boundary-fill']}).length,
-                            status: document.querySelector('#empire-map-status')?.textContent || '',
-                            year: document.querySelector('#empire-year')?.value
-                        })""")
+                        final = page.evaluate("""() => {
+                            const features = window.__contextEmpireMap.queryRenderedFeatures({layers:['empire-boundary-fill']});
+                            const ids = new Set(features.map(feature => feature.properties?.osm_id ?? feature.id ?? JSON.stringify(feature.geometry)));
+                            return {
+                                count: ids.size,
+                                raw_rendered_feature_count: features.length,
+                                status: document.querySelector('#empire-map-status')?.textContent || '',
+                                year: document.querySelector('#empire-year')?.value
+                            };
+                        }""")
                         if not tile_requests:
                             raise AssertionError("Empire map did not request a live OHM boundary vector tile.")
                         if page_errors:

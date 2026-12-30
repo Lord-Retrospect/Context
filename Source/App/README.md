@@ -62,7 +62,7 @@ One successful live catalogue measurement found nine regional extracts totalling
 - Timeline defaults to **1991** and supports the documented historical range.
 - OpenHistoricalMap administrative boundary tiles are filtered by recorded effective dates.
 - The map uses modern Mapzen Terrarium DEM hillshade as a clearly identified terrain reference.
-- Live Chromium validation retrieved real OHM boundary tiles and rendered four dated features before and after repeated timeline scrubbing.
+- Live Chromium validation retrieved real OHM boundary tiles and rendered three distinct dated boundary polygons before and after repeated timeline scrubbing (four raw tile render instances were deduplicated by OSM ID).
 - Selected boundary metadata, historical summaries and heraldry remain source-, date- and licence-qualified.
 - A successful browser smoke test does not establish complete historical coverage or user acceptance.
 

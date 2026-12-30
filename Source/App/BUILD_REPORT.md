@@ -25,7 +25,7 @@ This static report is a validation snapshot for the completed f9607dd candidate.
 
 - Python: 82 unit/regression tests passed, including PyOsmium streaming geometry and failed-import sync-state handling.
 - JavaScript syntax and Node regressions passed; regression scripts cover source/layer hierarchy, aircraft classification, composite clustering, Empire date filtering/licensing, desktop packaging and global-cache behaviour.
-- Chromium and Microsoft Edge browser acceptance passed. The live Empire browser smoke retrieved real OHM tiles and rendered four date-qualified features before and after timeline scrubbing, with no browser page errors.
+- Chromium and Microsoft Edge browser acceptance passed. The live Empire browser smoke retrieved real OHM tiles and rendered three distinct date-qualified boundary polygons before and after timeline scrubbing (four raw tile render instances were deduplicated by OSM ID), with no browser page errors.
 - Bounded live OSM/OurAirports, NASA EONET/TLS, OpenFreeMap glyph, OHM Overpass/terrain, Wikidata/Commons spaceport and ADS-B.lol checks passed.
 - Geofabrik live catalogue measured nine top-level regional extracts at 91,003,218,609 bytes in run 52648033695. Repeats in runs 52648811424 and 52651785469 were partial due intermittent provider access; remeasure before any download.
 - No regional or full-world PBF was downloaded or imported in CI.
