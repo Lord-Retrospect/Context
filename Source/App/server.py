@@ -2300,7 +2300,7 @@ class Handler(BaseHTTPRequestHandler):
                 preflight = global_data.read_preflight()
                 cache = global_data.global_cache_status(DATA_DIR)
                 acquisition = bulk_acquisition.read_state(DATA_DIR)
-                cache["bulk_download_started"] = bool(acquisition.get("download_started"))
+                cache["bulk_download_started"] = bool(acquisition.get("download_active"))
                 cache["bulk_acquisition_status"] = acquisition.get("status", "not_started")
                 self.send_json({"status": "ok", "preflight": preflight, "cache": cache, "acquisition": acquisition, "download_started": bool(acquisition.get("download_started"))}); return
             if path == "/api/global-data/catalog":
