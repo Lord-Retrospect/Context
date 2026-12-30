@@ -378,11 +378,14 @@ def _run_worker(data_dir: Path, extracts: list[dict[str, Any]], total_bytes: int
              "features_written": 0, "error": None, "source": "Geofabrik / OpenStreetMap"}
     _write_state(data_dir, state)
     completed_bytes = 0
+    active_extract_id: str | None = None
     try:
         for extract in extracts:
+            active_extract_id = None
             if _cancel.is_set():
                 raise InterruptedError("Bulk acquisition was paused by the user.")
             extract_id = extract["id"]
+            active_extract_id = extract_id
             destination = data_dir / STAGING_DIR / f"{extract_id.replace('/', '_')}.osm.pbf"
             state["current_extract"] = extract["name"]
             partial_path = destination.with_suffix(destination.suffix + ".part")
@@ -434,14 +437,39 @@ def _run_worker(data_dir: Path, extracts: list[dict[str, Any]], total_bytes: int
                                           "imported": imported})
             state["downloaded_bytes"] = completed_bytes
             _write_state(data_dir, state)
-            destination.unlink(missing_ok=True)
+            try:
+                destination.unlink(missing_ok=True)
+            except OSError as cleanup_error:
+                state["extracts"][-1]["cleanup_warning"] = str(cleanup_error)[:300]
+            active_extract_id = None
         state.update({"status": "complete", "phase": "complete", "finished_at": _now(), "current_extract": None,
                       "progress_percent": 100, "elapsed_seconds": round(time.time() - started, 1)})
     except InterruptedError as exc:
         state.update({"status": "paused", "phase": "paused", "error": str(exc), "finished_at": _now()})
+        if active_extract_id:
+            try:
+                _set_sync_state(data_dir, active_extract_id, source="Geofabrik / OpenStreetMap",
+                                last_checked_at=_now(), status="paused", error=str(exc)[:500])
+            except Exception as sync_error:
+                state["sync_state_error"] = str(sync_error)[:300]
+            for item in reversed(state["extracts"]):
+                if item.get("id") == active_extract_id:
+                    item.update({"status": "paused", "error": str(exc)[:300]})
+                    break
     except Exception as exc:
-        state.update({"status": "failed", "phase": "failed", "error": f"{type(exc).__name__}: {str(exc)[:500]}",
+        error_text = f"{type(exc).__name__}: {str(exc)[:500]}"
+        state.update({"status": "failed", "phase": "failed", "error": error_text,
                       "finished_at": _now()})
+        if active_extract_id:
+            try:
+                _set_sync_state(data_dir, active_extract_id, source="Geofabrik / OpenStreetMap",
+                                last_checked_at=_now(), status="failed", error=error_text)
+            except Exception as sync_error:
+                state["sync_state_error"] = str(sync_error)[:300]
+            for item in reversed(state["extracts"]):
+                if item.get("id") == active_extract_id:
+                    item.update({"status": "failed", "error": error_text[:300]})
+                    break
     finally:
         state["download_active"] = state.get("status") == "running"
         _write_state(data_dir, state)

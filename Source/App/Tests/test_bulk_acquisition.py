@@ -163,6 +163,30 @@ class BulkAcquisitionTests(unittest.TestCase):
             with self.subTest(tags=tags):
                 self.assertIn(expected, bulk_acquisition._layer_for_tags(tags))
 
+    def test_failed_streaming_import_marks_regional_sync_state_failed(self):
+        extract = {
+            "id": "test-region", "name": "Test Region",
+            "url": "https://download.geofabrik.de/test-region-latest.osm.pbf",
+            "size_bytes": 4, "source_version": "b" * 32,
+        }
+        def fake_download(_url, destination, _expected_size, progress):
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(b"test")
+            progress(4)
+            return 4, hashlib.sha256(b"test").hexdigest()
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with patch.object(bulk_acquisition, "_download_resumable", side_effect=fake_download), \
+                 patch.object(bulk_acquisition, "_verify_md5", return_value={"status": "unavailable", "verified": False}), \
+                 patch.object(bulk_acquisition, "import_pbf", side_effect=RuntimeError("fixture parser failure")):
+                bulk_acquisition._run_worker(root, [extract], 4)
+            state = bulk_acquisition.read_state(root)
+            cache = global_data.global_cache_status(root)
+            self.assertEqual(state["status"], "failed")
+            self.assertEqual(state["extracts"][0]["status"], "failed")
+            self.assertTrue(any(item["dataset_id"] == "test-region" and item["status"] == "failed"
+                                and "fixture parser failure" in item["error"] for item in cache["sync_state"]))
+
     def test_snapshot_refresh_prunes_deleted_features_only_after_success(self):
         with tempfile.TemporaryDirectory() as folder:
             data_dir = Path(folder)
