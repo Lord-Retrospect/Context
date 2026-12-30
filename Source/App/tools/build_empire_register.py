@@ -15,26 +15,38 @@ UA = {"User-Agent": "Context/1.2.3 empire register (github.com/Lord-Retrospect/C
 def get(url, data=None, accept=None):
     headers = dict(UA)
     if accept: headers["Accept"] = accept
+    with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=180) as r:
+        body = r.read()
+    return gzip.decompress(body) if body[:2] == b"\x1f\x8b" else body
+
+
+def get_json(url, data=None, accept="application/json"):
+    last_error = None
     for attempt in range(4):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=180) as r:
-                body = r.read()
-            return gzip.decompress(body) if body[:2] == b"\x1f\x8b" else body
-        except Exception:
-            if attempt == 3: raise
-            time.sleep(10 * (attempt + 1))
+            payload = json.loads(get(url, data=data, accept=accept))
+            if not isinstance(payload, dict):
+                raise ValueError("Expected a JSON object from " + url)
+            return payload
+        except (OSError, urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError) as exc:
+            last_error = exc
+            if attempt < 3:
+                time.sleep(5 * (attempt + 1))
+    raise RuntimeError("JSON provider response remained invalid after four attempts: " + url) from last_error
 
 def main(out):
     query = '[out:json][timeout:170];rel["boundary"="administrative"]["admin_level"~"^[1-4]$"];out tags;'
-    elements = json.loads(get("https://overpass-api.openhistoricalmap.org/api/interpreter",
-                              urllib.parse.urlencode({"data": query}).encode()))["elements"]
+    elements = get_json("https://overpass-api.openhistoricalmap.org/api/interpreter",
+                        urllib.parse.urlencode({"data": query}).encode()).get("elements", [])
+    if not isinstance(elements, list):
+        raise ValueError("OpenHistoricalMap returned no usable relation list.")
     ids = sorted({e["tags"]["wikidata"] for e in elements
                   if e.get("tags", {}).get("wikidata", "").startswith("Q") and e["tags"]["wikidata"][1:].isdigit()})
     empires = set()
     for i in range(0, len(ids), 250):
         sparql = "SELECT DISTINCT ?i WHERE { VALUES ?i {%s} ?i wdt:P31/wdt:P279* wd:Q48349 }" % " ".join("wd:" + q for q in ids[i:i+250])
-        rows = json.loads(get("https://query.wikidata.org/sparql", urllib.parse.urlencode({"query": sparql}).encode(),
-                              "application/sparql-results+json"))["results"]["bindings"]
+        rows = get_json("https://query.wikidata.org/sparql", urllib.parse.urlencode({"query": sparql}).encode(),
+                        "application/sparql-results+json")["results"]["bindings"]
         empires.update(r["i"]["value"].rsplit("/", 1)[1] for r in rows)
         time.sleep(1)
     records = []
