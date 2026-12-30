@@ -2253,7 +2253,7 @@ def append_local_log(level: str, message: Any, source: str = "server") -> None:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ContextLocal/1.2.3"
+    server_version = "ContextLocal/1.2.3.1"
 
     def log_message(self, fmt: str, *args):
         append_local_log("INFO", f"{self.address_string()} {fmt % args}", "http")
