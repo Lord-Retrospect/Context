@@ -2834,33 +2834,78 @@ function renderGlobalDataPreflight(result){
 }
 let globalExtractCatalog=null;
 let globalAcquisitionPollTimer=null;
+const GLOBAL_DATA_MAX_SELECTED_EXTRACTS=50;
+const GLOBAL_DATA_MAX_SELECTED_BYTES=9000000000;
 function globalAcquisitionSelectedIds(){return [...document.querySelectorAll('[data-global-extract]:checked')].map(box=>box.value);}
+function globalExtractHasMeasuredSize(item){return !!item&&typeof item.size_bytes==='number'&&Number.isFinite(item.size_bytes)&&item.size_bytes>=0;}
+function globalExtractOverlaps(ids){
+ const values=[...new Set(ids.map(value=>String(value).replace(/^\/+|\/+$/g,'')))],pairs=[];
+ for(const parent of values)for(const child of values)if(parent!==child&&child.startsWith(parent+'/'))pairs.push([parent,child]);
+ return pairs;
+}
+function filterGlobalExtractCatalog(){
+ const query=String($('global-data-extract-search')?.value||'').trim().toLowerCase();
+ document.querySelectorAll('[data-global-extract-row]').forEach(row=>{row.hidden=!!query&&!String(row.dataset.search||'').includes(query);});
+}
+function renderGlobalExtractCatalog(selectedIds=[]){
+ const host=$('global-data-acquisition-catalog');if(!host)return;
+ const selected=new Set(selectedIds),extracts=globalExtractCatalog?.extracts||[];
+ host.innerHTML=extracts.map(item=>{
+  const depth=Math.max(0,Math.min(8,Number(item.depth)||0)),measured=globalExtractHasMeasuredSize(item);
+  const pathName=String(item.path_name||item.id||item.name||'');
+  const searchText=(String(item.name||'')+' '+pathName+' '+String(item.id||'')).toLowerCase();
+  return '<label class="global-extract-option" data-global-extract-row data-search="'+escapeAttr(searchText)+'" style="margin-left:'+depth*12+'px"><input type="checkbox" data-global-extract value="'+escapeAttr(item.id)+'" '+(selected.has(item.id)?'checked':'')+'><span><b>'+escapeHTML(item.name)+'</b><small>'+escapeHTML(pathName)+' · '+escapeHTML(item.id)+' · '+(measured?globalDataBytesLabel(item.size_bytes):'size not measured')+'</small></span></label>';
+ }).join('')||'<div class="empty-state">No regional extracts were returned by Geofabrik.</div>';
+ const selection=document.createElement('div');selection.id='global-data-acquisition-selection';selection.className='small-status';host.append(selection);
+ host.querySelectorAll('[data-global-extract]').forEach(box=>box.addEventListener('change',updateGlobalAcquisitionSelection));
+ filterGlobalExtractCatalog();updateGlobalAcquisitionSelection();
+}
 function updateGlobalAcquisitionSelection(){
- const selected=globalAcquisitionSelectedIds(),rows=(globalExtractCatalog?.extracts||[]).filter(x=>selected.includes(x.id));
- const sizeKnown=rows.length>0&&rows.every(x=>Number.isFinite(Number(x.size_bytes)));
- const total=sizeKnown?rows.reduce((n,x)=>n+Number(x.size_bytes),0):null;
- const maxBytes=9000000000,withinPlanningLimit=sizeKnown&&total<=maxBytes;
- const free=globalExtractCatalog?.available_disk_bytes;
- const host=$('global-data-acquisition-selection');
- if(host)host.textContent=rows.length+' extracts selected · '+(sizeKnown?globalDataBytesLabel(total):'download size incomplete')+' payload · available disk '+globalDataBytesLabel(free)+' · 9 GB planning limit '+(withinPlanningLimit?'within limit':'exceeded');
- const confirm=$('global-data-acquisition-confirm')?.checked===true;
- const start=$('global-data-acquisition-start');
- if(start)start.disabled=!confirm||!sizeKnown||!rows.length||!withinPlanningLimit;
+ const selected=globalAcquisitionSelectedIds(),rows=(globalExtractCatalog?.extracts||[]).filter(item=>selected.includes(item.id));
+ const unknown=rows.filter(item=>!globalExtractHasMeasuredSize(item)).length;
+ const measuredBytes=rows.reduce((sum,item)=>sum+(globalExtractHasMeasuredSize(item)?item.size_bytes:0),0);
+ const overlaps=globalExtractOverlaps(selected),withinLimit=unknown===0&&measuredBytes<=GLOBAL_DATA_MAX_SELECTED_BYTES;
+ const free=globalExtractCatalog?.available_disk_bytes,host=$('global-data-acquisition-selection');
+ if(host){
+  if(!rows.length)host.textContent='No extracts selected. Search the hierarchy, select one or more areas, then measure their PBF sizes.';
+  else host.textContent=rows.length+' extracts selected · '+(unknown?'at least ':'')+globalDataBytesLabel(measuredBytes)+' measured PBF payload · '+unknown+' size(s) still to measure · available disk '+globalDataBytesLabel(free)+' · 9 GB limit '+(unknown?'pending measurement':withinLimit?'within limit':'exceeded')+(overlaps.length?' · OVERLAPPING PARENT/CHILD SELECTION — choose one level only':'')+(rows.length>GLOBAL_DATA_MAX_SELECTED_EXTRACTS?' · select no more than 50 extracts per measurement':'');
+ }
+ const measure=$('global-data-measure-selected');
+ if(measure)measure.disabled=!rows.length||!unknown||overlaps.length>0||rows.length>GLOBAL_DATA_MAX_SELECTED_EXTRACTS;
+ const confirm=$('global-data-acquisition-confirm')?.checked===true,start=$('global-data-acquisition-start');
+ if(start)start.disabled=!confirm||!rows.length||unknown>0||overlaps.length>0||!withinLimit||rows.length>GLOBAL_DATA_MAX_SELECTED_EXTRACTS;
 }
 async function loadGlobalExtractCatalog(){
  const host=$('global-data-acquisition-catalog'),status=$('global-data-acquisition-status'),button=$('global-data-catalog-refresh');
  if(!host)return;
  if(button){button.disabled=true;button.textContent='LOADING CATALOGUE…';}
- if(status)status.textContent='Retrieving the public Geofabrik regional extract catalogue and measured PBF sizes. No data files are being downloaded.';
+ if(status)status.textContent='Retrieving the complete Geofabrik regional hierarchy. This reads catalogue metadata only; no PBF data files are downloaded and size probes are deferred until you select areas.';
  try{
-  const result=await getJSON('/api/global-data/catalog');globalExtractCatalog=result;
-  host.innerHTML=(result.extracts||[]).map(item=>'<label class="global-extract-option"><input type="checkbox" data-global-extract value="'+escapeAttr(item.id)+'" '+(item.size_bytes===null?'disabled':'')+'><span><b>'+escapeHTML(item.name)+'</b><small>'+escapeHTML(item.id)+' · '+(item.size_bytes===null?'size unavailable':globalDataBytesLabel(item.size_bytes))+'</small></span></label>').join('')||'<div class="empty-state">No top-level regional extracts were returned.</div>';
-  const selection=document.createElement('div');selection.id='global-data-acquisition-selection';selection.className='small-status';host.append(selection);
-  host.querySelectorAll('[data-global-extract]').forEach(box=>box.addEventListener('change',updateGlobalAcquisitionSelection));
-  updateGlobalAcquisitionSelection();
-  if(status)status.textContent=(result.status==='measured'?'All regional PBF sizes measured. ':'Some regional sizes remain unknown. ')+(result.extracts?.length||0)+' non-overlapping top-level extracts listed · combined catalogue payload '+globalDataBytesLabel(result.total_download_bytes)+'. Select no more than 9 GB per acquisition. Temporary location-index and final database growth remain unmeasured.';
+  const result=await getJSON('/api/global-data/catalog');
+  if(!Array.isArray(result.extracts))throw new Error('Geofabrik returned no usable regional catalogue.');
+  globalExtractCatalog=result;renderGlobalExtractCatalog();
+  if(status)status.textContent=(result.extracts.length||0)+' regional extracts loaded across all available hierarchy levels. Select up to 50 non-overlapping areas, then measure their compressed PBF sizes. No PBF data has been downloaded.';
  }catch(error){if(status)status.textContent='Catalogue unavailable: '+String(error?.message||error)+'. No download was started.';}
  finally{if(button){button.disabled=false;button.textContent='REFRESH EXTRACT CATALOGUE';}}
+}
+async function measureGlobalSelectedExtracts(){
+ const ids=globalAcquisitionSelectedIds(),button=$('global-data-measure-selected'),status=$('global-data-acquisition-status');
+ if(!ids.length)return;
+ if(ids.length>GLOBAL_DATA_MAX_SELECTED_EXTRACTS){if(status)status.textContent='Measure no more than 50 regional extracts at a time.';return;}
+ const overlaps=globalExtractOverlaps(ids);if(overlaps.length){if(status)status.textContent='Measurement blocked: the selection includes overlapping parent and child extracts. Choose one level for each area.';return;}
+ if(button){button.disabled=true;button.textContent='MEASURING SELECTED…';}
+ if(status)status.textContent='Measuring selected PBF Content-Length values and source checksums. This is metadata-only; no PBF data files are being downloaded.';
+ try{
+  const result=await postJSON('/api/global-data/catalog/measure',{region_ids:ids});
+  const measured=new Map((result.extracts||[]).map(item=>[item.id,item]));
+  globalExtractCatalog.extracts=(globalExtractCatalog.extracts||[]).map(item=>measured.has(item.id)?{...item,...measured.get(item.id)}:item);
+  globalExtractCatalog.available_disk_bytes=result.available_disk_bytes??globalExtractCatalog.available_disk_bytes;
+  renderGlobalExtractCatalog(ids);
+  const rows=ids.map(id=>measured.get(id)).filter(Boolean),unknown=rows.filter(item=>!globalExtractHasMeasuredSize(item)).length;
+  const total=rows.reduce((sum,item)=>sum+(globalExtractHasMeasuredSize(item)?item.size_bytes:0),0);
+  if(status)status.textContent=rows.length+' selected extracts checked · '+globalDataBytesLabel(total)+' measured compressed PBF payload · '+unknown+' size(s) unavailable. '+(unknown?'Retry measurement or choose another extract.':'Review available disk space and the 9 GB cap before confirming.');
+ }catch(error){if(status)status.textContent='Selected size measurement failed: '+String(error?.message||error)+'. No data download was started.';}
+ finally{if(button){button.textContent='MEASURE SELECTED SIZES';updateGlobalAcquisitionSelection();}}
 }
 function globalDataDurationLabel(seconds){
  if(!Number.isFinite(seconds)||seconds<0)return'calculating';
@@ -2907,15 +2952,18 @@ async function pollGlobalAcquisition(){
 }
 async function startGlobalBulkAcquisition(){
  const status=$('global-data-acquisition-status'),button=$('global-data-acquisition-start');
- const regionIds=globalAcquisitionSelectedIds();
- const selected=(globalExtractCatalog?.extracts||[]).filter(item=>regionIds.includes(item.id));
- const selectedBytes=selected.reduce((sum,item)=>sum+(Number(item.size_bytes)||0),0);
+ const regionIds=globalAcquisitionSelectedIds(),selected=(globalExtractCatalog?.extracts||[]).filter(item=>regionIds.includes(item.id));
+ const selectedBytes=selected.reduce((sum,item)=>sum+(globalExtractHasMeasuredSize(item)?item.size_bytes:0),0);
+ const overlaps=globalExtractOverlaps(regionIds),unknown=selected.some(item=>!globalExtractHasMeasuredSize(item));
  if(!regionIds.length||!$('global-data-acquisition-confirm')?.checked)return;
- if(selected.length!==regionIds.length||selected.some(item=>!Number.isFinite(Number(item.size_bytes)))||selectedBytes>9000000000){if(status)status.textContent='Acquisition blocked: select known-size regional extracts totalling no more than 9 GB.';return;}
+ if(unknown||overlaps.length||selected.length!==regionIds.length||selectedBytes>GLOBAL_DATA_MAX_SELECTED_BYTES){
+  if(status)status.textContent='Acquisition blocked: measure every selected extract, remove overlapping parent/child selections and stay within the 9 GB compressed-PBF limit.';
+  return;
+ }
  button.disabled=true;button.textContent='STARTING…';
  try{
   const result=await postJSON('/api/global-data/start',{region_ids:regionIds,confirm:true});
-  if(status)status.textContent='Acquisition started for '+regionIds.length+' regional extracts. '+globalDataBytesLabel(result.download_bytes)+' measured PBF payload. Temporary processing and final database growth remain unmeasured.';
+  if(status)status.textContent='Acquisition started for '+regionIds.length+' regional extracts. '+globalDataBytesLabel(result.download_bytes)+' measured PBF payload. Temporary location-index and final database growth remain unmeasured.';
   $('global-data-acquisition-confirm').checked=false;
   renderGlobalAcquisitionState(await getJSON('/api/global-data/acquisition'));
  }catch(error){if(status)status.textContent='Acquisition not started: '+String(error?.message||error)+'. Review free space and catalogue measurements.';}
@@ -2923,7 +2971,13 @@ async function startGlobalBulkAcquisition(){
 }
 async function initGlobalBulkAcquisition(){
  $('global-data-catalog-refresh')?.addEventListener('click',loadGlobalExtractCatalog);
- $('global-data-select-all')?.addEventListener('click',()=>{document.querySelectorAll('[data-global-extract]:not(:disabled)').forEach(box=>{box.checked=true;});updateGlobalAcquisitionSelection();});
+ $('global-data-select-all')?.addEventListener('click',()=>{
+  const topLevel=new Set((globalExtractCatalog?.extracts||[]).filter(item=>Number(item.depth)===0).map(item=>item.id));
+  document.querySelectorAll('[data-global-extract]').forEach(box=>{box.checked=topLevel.has(box.value);});
+  updateGlobalAcquisitionSelection();
+ });
+ $('global-data-extract-search')?.addEventListener('input',filterGlobalExtractCatalog);
+ $('global-data-measure-selected')?.addEventListener('click',measureGlobalSelectedExtracts);
  $('global-data-acquisition-confirm')?.addEventListener('change',updateGlobalAcquisitionSelection);
  $('global-data-acquisition-start')?.addEventListener('click',startGlobalBulkAcquisition);
  $('global-data-acquisition-pause')?.addEventListener('click',async()=>{
@@ -2933,6 +2987,7 @@ async function initGlobalBulkAcquisition(){
  });
  try{renderGlobalAcquisitionState(await getJSON('/api/global-data/acquisition'));}catch{}
 }
+
 let offlineManagerInventory=null;
 function offlineManagerSize(bytes){const value=Number(bytes)||0;if(value<1024)return value+' B';const units=['KB','MB','GB','TB'];let amount=value/1024,index=0;while(amount>=1024&&index<units.length-1){amount/=1024;index++;}return amount.toFixed(amount>=100?0:amount>=10?1:2)+' '+units[index];}
 function offlineManagerAge(seconds){if(!Number.isFinite(Number(seconds)))return'update time unavailable';const n=Math.max(0,Number(seconds));if(n<60)return'updated less than a minute ago';if(n<3600)return Math.floor(n/60)+' minutes old';if(n<86400)return Math.floor(n/3600)+' hours old';return Math.floor(n/86400)+' days old';}

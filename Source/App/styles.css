@@ -722,3 +722,5 @@
 .sync-now-stage-item.is-pending{opacity:.78}.sync-now-stage-item.is-pending .sync-now-stage-status{color:#8f9a86}
 
 .sync-now-stage-item.is-warning{border-color:rgba(200,166,75,.62);background:rgba(120,92,28,.12)}.sync-now-stage-item.is-warning .sync-now-stage-status{color:var(--gold2)}
+
+.bulk-acquisition-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.global-data-acquisition-filter{flex:1 1 260px;min-width:180px;max-width:520px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:9px 11px}.global-extract-option[hidden]{display:none}
