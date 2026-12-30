@@ -59,7 +59,7 @@ async function exportContextProfile(){
   const payload={schema:'context-profile-transfer',format_version:1,app_version:'1.2.3.1',exported_at:new Date().toISOString(),localStorage:localStorageEntries,indexedDb:{database:CACHE_DB,store:CACHE_STORE,rows},skipped_binary_records:skippedBinary};
   const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
   const url=URL.createObjectURL(blob),anchor=document.createElement('a');
-  anchor.href=url;anchor.download='Context-1.2.2-profile-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+  anchor.href=url;anchor.download='Context-1.2.3.1-profile-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
   document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   if(status)status.textContent='Exported '+Object.keys(localStorageEntries).length+' settings and '+rows.length+' JSON-compatible cache records. '+skippedBinary+' binary cache records were excluded (map tiles may be re-downloaded). Source profile was not changed.';
  }catch(error){if(status)status.textContent='Profile export failed: '+String(error?.message||error);}

@@ -28,6 +28,8 @@ assert.match(app, /USGS earthquakes, NASA EONET events and weather alerts/);
 assert.match(app, /Open-Meteo point weather/);
 assert.match(app, /Aircraft positions \(manual query only\)/);
 assert.match(app, /app_version:'1\.2\.3\.1'/);
+assert.match(app, /Context-1\\.2\\.3\\.1-profile-/);
+assert.doesNotMatch(app, /Context-1\\.2\\.2-profile-/);
 assert.match(app, /'1\.2\.3\.1'\]\.includes/);
 assert.match(app, /startsWith\('maptile:'\)/);
 assert.match(app, /if\(!globalExtractCatalog\)await loadGlobalExtractCatalog\(\)/);
