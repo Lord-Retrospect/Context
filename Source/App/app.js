@@ -665,14 +665,14 @@ if(!m.getLayer('context-asset-dots'))m.addLayer({id:'context-asset-dots',type:'c
   }
   strokeCases.push(strokeColor);
   const strokeExpression=['case',...strokeCases];
-  if(!m.getLayer(sourceId+'-circles'))m.addLayer({id:sourceId+'-circles',type:'circle',source:sourceId,filter:['has','point_count'],paint:{'circle-color':'#080b08','circle-opacity':0,'circle-stroke-color':strokeExpression,'circle-stroke-opacity':1,'circle-stroke-width':2.5,'circle-radius':['step',['get','point_count'],34,10,38,50,42,200,46]}});
+  if(!m.getLayer(sourceId+'-circles'))m.addLayer({id:sourceId+'-circles',type:'circle',source:sourceId,filter:['has','point_count'],paint:{'circle-color':'#080b08','circle-opacity':0,'circle-stroke-color':strokeExpression,'circle-stroke-opacity':1,'circle-stroke-width':2.5,'circle-radius':['step',['get','point_count'],32,10,36,50,40,200,44]}});
   else m.setPaintProperty(sourceId+'-circles','circle-stroke-color',strokeExpression);
   groups.forEach((group,index)=>{
    const column=index%4,row=Math.floor(index/4),offset=[Math.round((column-1.5)*10),Math.round((row-1.5)*10)-7];
    const mixedLayerId=sourceId+'-icon-'+group.id,singleLayerId=sourceId+'-single-'+group.id;
    const singleFilter=['all',['has','point_count'],['>', ['get',group.id],0],...groups.filter(other=>other.id!==group.id).map(other=>['==',['get',other.id],0])];
    const mixedFilter=['all',['has','point_count'],['>', ['get',group.id],0],['>',activeCount,1]];
-   if(!m.getLayer(singleLayerId))m.addLayer({id:singleLayerId,type:'symbol',source:sourceId,filter:singleFilter,layout:{'icon-image':group.icon,'icon-size':['interpolate',['linear'],['zoom'],1,.52,8,.62,16,.72],'icon-offset':[0,-.58],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':0}});
+   if(!m.getLayer(singleLayerId))m.addLayer({id:singleLayerId,type:'symbol',source:sourceId,filter:singleFilter,layout:{'icon-image':group.icon,'icon-size':['interpolate',['linear'],['zoom'],1,.52,8,.62,16,.72],'icon-offset':[0,-.3],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':0}});
    if(!m.getLayer(mixedLayerId))m.addLayer({id:mixedLayerId,type:'symbol',source:sourceId,filter:mixedFilter,layout:{'icon-image':group.icon,'icon-size':['interpolate',['linear'],['zoom'],1,.44,8,.52,16,.62],'icon-offset':offset,'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':0}});
   });
   const fallbackIcon=sourceId.includes('event')?'ctx-approved-event-manmade':'ctx-approved-satellite-unknown';
@@ -962,7 +962,7 @@ function ensureInfraGlyph(key,color){
    const pointFilter=['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['!', ['has','entity_logo_id']]];
    const iconLayout=iconReady?{'icon-image':'ctx-spaceport-rocket','icon-size':mapIconSizeExpression(),'icon-allow-overlap':true,'icon-ignore-placement':true}:{'text-field':'🚀','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,17,6,20,12,24,16,28],'text-allow-overlap':true,'text-ignore-placement':true};
    if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:pointFilter,layout:iconLayout,paint:iconReady?{}:{'text-color':'#009B68','text-halo-color':'#080b08','text-halo-width':1.2}});
-   const clusterLayout=iconReady?{'icon-image':'ctx-spaceport-rocket','icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-.58],'icon-allow-overlap':true,'icon-ignore-placement':true}:{'text-field':'🚀','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,12,8,14,16,16],'text-offset':[0,-.52],'text-allow-overlap':true,'text-ignore-placement':true};
+   const clusterLayout=iconReady?{'icon-image':'ctx-spaceport-rocket','icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-.58],'icon-allow-overlap':true,'icon-ignore-placement':true}:{'text-field':'🚀','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,12,8,14,16,16],'text-offset':[0,-.3],'text-allow-overlap':true,'text-ignore-placement':true};
    if(!m.getLayer(clusterIcon))m.addLayer({id:clusterIcon,type:'symbol',source,filter:['has','point_count'],layout:clusterLayout,paint:iconReady?{}:{'text-color':'#009B68','text-halo-color':'#080b08','text-halo-width':1.1}});
    if(!m.getLayer(logoLayer))m.addLayer({id:logoLayer,type:'symbol',source,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['has','entity_logo_id']],layout:{'icon-image':['get','entity_logo_id'],'icon-size':['interpolate',['linear'],['zoom'],3,.12,7,.16,11,.2,16,.24],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':1}});
    for(const id of [layer,clusterIcon,logoLayer])m.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');
@@ -983,7 +983,7 @@ function ensureInfraGlyph(key,color){
    if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:standardFilter,layout:{'icon-image':id,'icon-size':mapIconSizeExpression(),'icon-allow-overlap':true,'icon-ignore-placement':true}});
    else m.setFilter(layer,standardFilter);
    const clusterIconLayer=source+'-cluster-icon';
-   if(!m.getLayer(clusterIconLayer))m.addLayer({id:clusterIconLayer,type:'symbol',source,filter:['has','point_count'],layout:{'icon-image':id,'icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-.52],'icon-allow-overlap':true,'icon-ignore-placement':true}});
+   if(!m.getLayer(clusterIconLayer))m.addLayer({id:clusterIconLayer,type:'symbol',source,filter:['has','point_count'],layout:{'icon-image':id,'icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-.3],'icon-allow-overlap':true,'icon-ignore-placement':true}});
    m.setLayoutProperty(clusterIconLayer,'visibility',state.layerEnabled[key]?'visible':'none');
    m.setLayoutProperty(layer,'visibility',state.layerEnabled[key]?'visible':'none');
    const point=source+'-point';if(m.getLayer(point))m.setLayoutProperty(point,'visibility','none');
