@@ -29,11 +29,11 @@
       <button class="nav-item" data-view="empire"><span class="nav-glyph" aria-hidden="true">⌛</span><span class="nav-text">Empire</span></button>
       <button class="nav-item" data-view="events"><span class="nav-glyph" aria-hidden="true">📅</span><span class="nav-text">Events</span></button>
       <button class="nav-item" data-view="news"><span class="nav-glyph" aria-hidden="true">📣</span><span class="nav-text">News</span></button>
-      <button class="nav-item" data-view="sources"><span class="nav-glyph" aria-hidden="true">💡</span><span class="nav-text">Data</span></button>
+      <button class="nav-item" data-view="sources"><span class="nav-glyph" aria-hidden="true">💡</span><span class="nav-text">Offline Data</span></button>
     </nav>
     <div class="sidebar-bottom">
       <div class="local-status"><i class="status-led"></i><div><b>LOCAL INSTANCE</b><span>No account · No subscription</span></div></div>
-      <div class="side-version">CONTEXT 1.2.2 <span>·</span> OSINT</div>
+      <div class="side-version">CONTEXT 1.2.3.1.1 <span>·</span> OSINT</div>
     </div>
   </aside>
 
@@ -49,7 +49,7 @@
 
     <!-- SITUATION MAP -->
     <section class="view active" id="view-overview">
-            <section class="panel sync-panel" id="sync-panel"><div class="sync-panel-head"><div class="sync-heading-inline"><span class="panel-kicker">LOCAL DATA CACHE</span></div><div class="sync-actions"><span class="small-status" id="sync-core-status">CORE-ENABLED LAYERS IN SYNC NOW</span><button class="btn primary small" id="sync-now" type="button">SYNC NOW</button></div></div><p class="sync-description">Core event, orbital, point-weather and enabled infrastructure records are synchronised and cached locally. Aircraft queries remain user-initiated and are excluded from Save Now.</p><p class="sync-progress" id="sync-now-status" role="status" aria-live="polite">Map and data resources have not been synchronised in this session.</p><div class="sync-now-progress" id="sync-now-progress" hidden><div class="sync-now-progress-meta"><span id="sync-now-progress-stage">Waiting to start</span><strong id="sync-now-progress-percent">0%</strong></div><progress id="sync-now-progress-bar" max="100" value="0" aria-label="Data and map resource synchronisation progress"></progress><div class="sync-now-progress-detail" id="sync-now-progress-detail">Progress will be reported by stage, with download, reuse and failure counts.</div></div></section>
+            <section class="panel sync-panel" id="sync-panel"><div class="sync-panel-head"><div class="sync-heading-inline"><span class="panel-kicker">LOCAL DATA CACHE</span></div><div class="sync-actions"><span class="small-status" id="sync-core-status">CORE-ENABLED LAYERS IN SYNC NOW</span><button class="btn subtle small" id="open-offline-data-manager" type="button">OFFLINE DATA MANAGER</button><button class="btn primary small" id="sync-now" type="button">SYNC NOW</button></div></div><p class="sync-description">Core event, orbital, point-weather and enabled infrastructure records are synchronised and cached locally. Aircraft queries remain user-initiated and are excluded from Sync Now.</p><p class="sync-progress" id="sync-now-status" role="status" aria-live="polite">Map and data resources have not been synchronised in this session.</p><div class="sync-now-progress" id="sync-now-progress" hidden><div class="sync-now-progress-meta"><span id="sync-now-progress-stage">Waiting to start</span><strong id="sync-now-progress-percent">0%</strong></div><progress id="sync-now-progress-bar" max="100" value="0" aria-label="Data and map resource synchronisation progress"></progress><div class="sync-now-progress-detail" id="sync-now-progress-detail">Progress will be reported by stage, with download, reuse and failure counts.</div></div></section><ol class="sync-now-stage-list" id="sync-now-stage-list" aria-label="Sync Now task status" hidden></ol>
       <div class="metric-strip sortable-metrics" id="dashboard-metrics">
         <article class="metric-chip" data-metric-id="earthquakes"><button class="metric-drag-handle" type="button" aria-label="Drag earthquakes counter" title="Drag to reorder">⠿</button><span>EARTHQUAKES</span><b id="metric-quakes">—</b></article>
         <article class="metric-chip" data-metric-id="natural"><button class="metric-drag-handle" type="button" aria-label="Drag natural events counter" title="Drag to reorder">⠿</button><span>NATURAL EVENTS</span><b id="metric-natural">—</b></article>
@@ -232,12 +232,12 @@
       
     </section>
 
-    <footer class="app-footer"><span>CONTEXT 1.2.3 <i>·</i> OSINT</span><span>NO PAID DATA SERVICES <i>·</i> LOCAL RESEARCH STORAGE <i>·</i> NO ACCOUNT</span></footer>
+    <footer class="app-footer"><span>CONTEXT 1.2.3.1 <i>·</i> OSINT</span><span>NO PAID DATA SERVICES <i>·</i> LOCAL RESEARCH STORAGE <i>·</i> NO ACCOUNT</span></footer>
   </main>
 </div>
 <dialog id="conflict-report-dialog" class="context-dialog"><div class="dialog-head"><div><div class="panel-kicker">EVENT CONTEXT</div><h2 id="conflict-report-title">Conflict event report</h2></div><button id="close-conflict-report" class="btn subtle small">CLOSE</button></div><div id="conflict-report-body" class="conflict-report-body"></div><div class="panel-head"><h3>Related reporting</h3><span id="conflict-news-status" class="small-status"></span></div><div id="conflict-related-news" class="conflict-related-news"><div class="empty-state">Related news loads when a report is opened.</div></div></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<div id="context-splash" class="context-splash" role="status" aria-label="Context loading"><img src="/assets/context-logo-outline.png" alt="Context logo"><span>CONTEXT 1.2.3</span></div>
+<div id="context-splash" class="context-splash" role="status" aria-label="Context loading"><img src="/assets/context-logo-outline.png" alt="Context logo"><span>CONTEXT 1.2.3.1</span></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
