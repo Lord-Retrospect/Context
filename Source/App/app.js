@@ -1863,7 +1863,7 @@ function bindMapControls(){
 function toggleTerrain(force){setMapOverlay(force===false?'none':'terrain');}
 function renderLayerPopup(props,layer){
  const fields=[
-  ['Asset / cable / pipeline',props.name],['Category',props.layer||layer],['Airport type',props.airport_type],['Identifier',props.identifier],['IATA code',props.iata_code],['GPS code',props.gps_code],['Local code',props.local_code],['Municipality',props.municipality],['Scheduled service',props.scheduled_service],['Elevation',props.elevation_ft?props.elevation_ft+' ft':null],['Dataset file refreshed',props.dataset_date],['Source data freshness',props.source_status],['Operator',props.operator],['Owner',props.owner],['Controlling entity',props.owner||props['owner:wikidata']],['Operating entity',props.operator||props['operator:wikidata']],['Co-owners',props.owners],['Consortium',props.consortium],['Construction company',props.construction_company||props['construction:company']||props.contractor],
+  ['Asset / cable / pipeline',props.name],['Category',props.layer||layer],['Airport type',props.airport_type],['Identifier',props.identifier],['IATA code',props.iata_code],['GPS code',props.gps_code],['Local code',props.local_code],['Municipality',props.municipality],['Scheduled service',props.scheduled_service],['Elevation',props.elevation_ft?props.elevation_ft+' ft':null],['Dataset file refreshed',props.dataset_date],['Source data freshness',props.source_status],['Operator',props.operator],['Owner',props.owner],['Controlling entity',props.owner||props['owner:wikidata']],['Operating entity',props.operator||props['operator:wikidata']],['Controller',props.controller||props['controller:wikidata']],['Co-owners',props.owners],['Consortium',props.consortium],['Construction company',props.construction_company||props['construction:company']||props.contractor],
   ['Launch complexes',props.launch_complexes||props.launch_complex||props.launch_site],
   ['Landing / re-entry facilities',props.landing_facilities||props.landing_facility||props.reentry_facility],
   ['Training facilities',props.training_facilities||props.training_facility],
@@ -1876,7 +1876,7 @@ function renderLayerPopup(props,layer){
   ['Route',props.route],['Connects',props.connects||props.endpoints||props.landing_points],['Landing stations / endpoints',props.landing_points||props.endpoints],['Linked facilities (source-provided)',props.linked_facilities||props.connected_facilities||props.facility||props.production_site||props.refinery||props.storage_facility||props.power_station],['Connection evidence',props.connection_basis||props.connection_evidence],['From',props.from||props.start||props.origin],['To',props.to||props.end||props.destination],
   ['Length',props.length||props.length_km],['Capacity',props.capacity],['Diameter',props.diameter],['Pressure',props.pressure],['Direction',props.direction||props.flow_direction],['Fibre pairs',props.fibre_pairs||props.fiber_pairs],['Design',props.design||props.cable_design||props.cable_type],['Technology',props.technology],['Services carried',props.services_carried||props.services||props.service||props.usage],['Repairs',props.repairs||props.repair],['Repair status / date',props.repair_status||props.repair_date],['Outages',props.outage||props.outage_status],
   ['Commissioned',props.commissioning_date||props.commissioned||props.rfs||props.ready_for_service],['Start year',props.start_year||props.start_date],['End date',props.end_date],['Voltage',props.voltage],['Reference',props.ref],['Website',props.website],
-  ['Spaceport Wikidata',props.wikidata],['Owner Wikidata',props['owner:wikidata']],['Operator Wikidata',props['operator:wikidata']],['Official emblem reference',props.wikimedia_commons||props.image||props.logo],
+  ['Spaceport Wikidata',props.wikidata],['Owner Wikidata',props['owner:wikidata']],['Operator Wikidata',props['operator:wikidata']],['Controller Wikidata',props['controller:wikidata']],['Official emblem reference',props.wikimedia_commons||props.image||props.logo],
   ['Dataset',props.dataset],['Dataset date',props.dataset_date],['Licence',props.licence],['Source',props.source||'OpenStreetMap']
  ].filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1]).trim()!=='');
  const logoPanel=layer==='ports-spaceports'?'<div class="spaceport-logo-panel">Checking verified controlling and operating entity logos…</div>':'';
@@ -1912,32 +1912,34 @@ function applySpaceportMapLogo(properties,logoUrl,qid){
 }
 async function loadSpaceportLogos(popup,properties){
  const host=popup?.getElement?.()?.querySelector('.spaceport-logo-panel');if(!host)return;
- const ownerQid=properties?.['owner:wikidata']||'',operatorQid=properties?.['operator:wikidata']||'';
- if(!ownerQid&&!operatorQid){host.textContent='No owner/operator Wikidata identifier is present in this source record. No logo is inferred; the neutral map marker remains.';return;}
+ const ownerQid=properties?.['owner:wikidata']||'',operatorQid=properties?.['operator:wikidata']||'',controllerQid=properties?.['controller:wikidata']||'';
+ if(!ownerQid&&!operatorQid&&!controllerQid){host.textContent='No owner, operator or controller Wikidata identifier is present in this source record. No logo is inferred; the generic rocket marker remains.';return;}
  host.textContent='Verifying official entity logos and image licences…';
  try{
-  const query='/api/spaceport/logos?owner_qid='+encodeURIComponent(ownerQid)+'&operator_qid='+encodeURIComponent(operatorQid);
+  const query='/api/spaceport/logos?owner_qid='+encodeURIComponent(ownerQid)+'&operator_qid='+encodeURIComponent(operatorQid)+'&controller_qid='+encodeURIComponent(controllerQid);
   const result=await getJSON(query);const element=popup?.getElement?.();const panel=element?.querySelector('.spaceport-logo-panel');if(!panel)return;panel.innerHTML='';
-  for(const key of ['owner','operator']){
+  const labels={owner:'Controlling entity',operator:'Operating entity',controller:'Controller'};
+  const seen=new Set();
+  for(const key of ['owner','operator','controller']){
    const item=result?.[key];if(!item)continue;
-   if(key==='operator'&&result?.owner?.qid&&result.owner.qid===item.qid)continue;
+   if(item.qid&&seen.has(item.qid))continue;if(item.qid)seen.add(item.qid);
    const block=document.createElement('div');block.className='spaceport-logo-item';
    if(item.status==='verified'&&item.logo_url){
     const img=document.createElement('img');img.src=item.logo_url;img.alt=(item.entity_name||key)+' official logo';img.loading='lazy';img.referrerPolicy='no-referrer';
-    const label=document.createElement('span');label.textContent=(key==='owner'?'Controlling entity: ':'Operating entity: ')+(item.entity_name||item.qid);
+    const label=document.createElement('span');label.textContent=labels[key]+': '+(item.entity_name||item.qid);
     block.append(img,label);
     if(item.commons_url||item.filename){const source=document.createElement('small');source.textContent='Source: Wikimedia Commons · '+(item.filename||'verified file');block.append(source);}
     if(item.attribution){const credit=document.createElement('small');credit.textContent='Credit: '+item.attribution;block.append(credit);}
     if(item.license){const licence=document.createElement('small');licence.textContent='Licence: '+item.license;block.append(licence);}
    }else{
-    block.textContent=(key==='owner'?'Controlling entity':'Operating entity')+': '+(item.entity_name||item.qid||'not identified')+' · '+(item.status==='excluded'?'logo excluded by licence':item.status==='no_verified_logo'?'no verified official logo':'logo verification unavailable');
+    block.textContent=labels[key]+': '+(item.entity_name||item.qid||'not identified')+' · '+(item.status==='excluded'?'logo excluded by licence':item.status==='no_verified_logo'?'no verified official logo':'logo verification unavailable');
    }
    panel.append(block);
   }
-  if(!panel.childElementCount)panel.textContent='No verified controlling/operating entity logo was found. The neutral map marker remains.';
-  const markerLogo=result?.owner?.status==='verified'?result.owner:(result?.operator?.status==='verified'?result.operator:null);
+  if(!panel.childElementCount)panel.textContent='No verified controlling, operating or controller logo was found. The generic rocket marker remains.';
+  const markerLogo=[result?.owner,result?.operator,result?.controller].find(item=>item?.status==='verified'&&item.logo_url);
   if(markerLogo)applySpaceportMapLogo(properties,markerLogo.logo_url,markerLogo.qid);
- }catch(error){const panel=popup?.getElement?.()?.querySelector('.spaceport-logo-panel');if(panel)panel.textContent='Entity-logo verification unavailable: '+String(error?.message||error)+'. The neutral map marker remains.';}
+ }catch(error){const panel=popup?.getElement?.()?.querySelector('.spaceport-logo-panel');if(panel)panel.textContent='Entity-logo verification unavailable: '+String(error?.message||error)+'. The generic rocket marker remains.';}
 }
 
 function bindInfrastructureClicks(){
