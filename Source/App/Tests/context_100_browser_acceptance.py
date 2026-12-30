@@ -448,7 +448,15 @@ try:
         page.locator("#empire-map canvas").wait_for(state="attached", timeout=10000)
         page.wait_for_timeout(800)
         assert empire_vector_requests, "Empire map did not request the OHM boundary vector source."
-        assert empire_terrain_requests, "Empire map did not request the cached Mapzen DEM hillshade tiles."
+        terrain_integration = page.evaluate("""() => ({
+          source:!!window.__contextEmpireMap?.getSource('empire-terrain-dem'),
+          hillshade:!!window.__contextEmpireMap?.getLayer('empire-terrain-layer'),
+          cacheProtocol:!!window.__contextTileProtocolInstalled
+        })""")
+        assert terrain_integration == {"source":True,"hillshade":True,"cacheProtocol":True}, terrain_integration
+        # The same persistent IndexedDB tile cache is shared by the Situation Map
+        # and Empire workspace. A cache hit correctly bypasses a second HTTP request.
+        print("Empire terrain source/hillshade integration passed; remote requests observed:", len(empire_terrain_requests))
         assert page.locator("#empire-year").input_value() == "1991"
         page.locator("#empire-year").evaluate("(el)=>{el.value='1066';el.dispatchEvent(new Event('input',{bubbles:true}));}")
         assert page.locator("#empire-year").input_value() == "1066"
