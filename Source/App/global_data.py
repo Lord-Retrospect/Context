@@ -140,7 +140,7 @@ def _geometry_bounds(geometry: dict[str, Any]) -> tuple[float, float, float, flo
     return min(lons), min(lats), max(lons), max(lats)
 
 def upsert_global_features(layer: str, feature_collection: dict[str, Any], source: str = "OpenStreetMap", data_dir: Path | None = None, dataset_id: str | None = None) -> dict[str, int]:
-    """Transactional insertion primitive for a future separately approved acquisition pipeline."""
+    """Transactional insertion into the persistent local global-feature cache."""
     if layer not in GLOBAL_LAYER_KEYS:
         raise ValueError("Layer is not in the approved Context global-cache register")
     features = feature_collection.get("features") or []
