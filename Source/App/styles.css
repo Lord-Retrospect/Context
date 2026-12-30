@@ -701,3 +701,20 @@
 
 .offline-manager-acquisition{margin:18px 0 0;padding:16px;background:#0b100a;border:1px solid var(--line2);box-shadow:none}
 .offline-manager-acquisition>.panel-head{margin-bottom:12px}
+
+
+/* Context 1.2.3.1: per-item Sync Now completion states and offline manager entrypoint. */
+.sync-now-stage-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:10px 0 0;padding:0;list-style:none}
+.sync-now-stage-list[hidden]{display:none!important}
+.sync-now-stage-item{display:grid;grid-template-columns:82px minmax(0,1fr);gap:3px 8px;align-items:center;min-width:0;padding:7px 8px;border:1px solid var(--line);border-radius:5px;background:#0b100b;color:var(--muted);font-size:9px}
+.sync-now-stage-status{font-size:7px;font-weight:800;letter-spacing:.08em;color:#8f9a86}
+.sync-now-stage-label{min-width:0;font-weight:700;color:var(--text);overflow-wrap:anywhere}
+.sync-now-stage-detail{grid-column:2;color:var(--muted);font-size:8px;line-height:1.35;overflow-wrap:anywhere}
+.sync-now-stage-item.is-complete{border-color:rgba(78,164,96,.48);background:rgba(40,80,42,.14)}
+.sync-now-stage-item.is-complete .sync-now-stage-status,.sync-now-stage-item.is-complete .sync-now-stage-label{color:var(--green2)}
+.sync-now-stage-item.is-running{border-color:rgba(200,166,75,.65);background:rgba(120,92,28,.12)}
+.sync-now-stage-item.is-running .sync-now-stage-status{color:var(--gold2)}
+.sync-now-stage-item.is-failed{border-color:rgba(190,80,80,.6);background:rgba(100,25,25,.12)}
+.sync-now-stage-item.is-failed .sync-now-stage-status{color:#e58c8c}
+.sync-now-stage-item.is-skipped{opacity:.72}
+@media(max-width:760px){.sync-now-stage-list{grid-template-columns:1fr}.sync-now-stage-item{grid-template-columns:76px minmax(0,1fr)}}
