@@ -39,6 +39,19 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path Source/App/assets | Out-Null
           python Source/App/tools/build_empire_register.py Source/App/assets/empire-register.json
+      - name: Restore last verified Empire register if the live provider is unavailable
+        if: steps.build_empire_register.outcome != 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: empire-register
+          repository: ${{ github.repository }}
+          run-id: 52687102611
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: Source/App/assets
+      - name: Verify Empire register asset
+        run: |
+          python -c "import json,pathlib; p=pathlib.Path('Source/App/assets/empire-register.json'); d=json.loads(p.read_text(encoding='utf-8')); assert len(d.get('records',[])) > 0; print('Empire register records:',len(d['records']))"
+
 
       - name: Stage existing application resources and approved logo
         run: python Source/App/desktop/scripts/prepare_desktop.py
