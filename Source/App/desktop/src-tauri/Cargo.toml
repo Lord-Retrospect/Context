@@ -1,6 +1,6 @@
 [package]
 name = "context-desktop"
-version = "1.2.2"
+version = "1.2.3"
 description = "Context local-first OSINT desktop application"
 authors = ["Context"]
 edition = "2021"
