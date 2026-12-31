@@ -50,6 +50,8 @@ assert.match(app, /ringColor=ICON_RING_COLORS\[key\]/);
 assert.match(app, /setPaintProperty\(clusterId,'circle-stroke-color',ringColor\)/);
 assert.match(app, /data.name_language==='en'/);
 assert.match(app, /const englishName=props\['name:en'\]\|\|props.name_en/);
+assert.match(app, /props=new Proxy\(sourceProps/);
+assert.match(app, /tags\['name:en'\]/);
 assert.match(app, /props\['operator:en'\]\|\|props.operator/);
 assert.match(app, /Original source name:/);
 assert.match(app, /English name unavailable/);
