@@ -25,7 +25,7 @@ function render(state){
   $('gd-start').disabled=running;
   $('gd-start').textContent=running?'DOWNLOADING…':'DOWNLOAD ALL GLOBAL DATA';
   $('gd-pause').hidden=!running;
-  if(plan)$('gd-preflight').textContent=plan.packet_count+' regional packets plus worldwide spaceports and airports. Compressed download: '+size(plan.download_bytes)+'. Largest packet: '+size(plan.largest_packet_bytes)+'. Free disk: '+size(plan.available_disk_bytes)+'. '+plan.storage_note+' '+plan.restrictions+(plan.unavailable.length?' Unavailable: '+plan.unavailable.map(x=>x.name).join(', ')+'.':'')+' Live only, not included: '+plan.live_only.join('; ')+'.';
+  if(plan)$('gd-preflight').textContent=plan.packet_count+' non-overlapping Geofabrik regional packets cover the whole globe and contain the supported OpenStreetMap infrastructure categories. Measured compressed PBF payload: '+size(plan.download_bytes)+'. Largest packet: '+size(plan.largest_packet_bytes)+'. Worldwide airport and spaceport datasets are separate source responses; their sizes are not included in the measured PBF total because the providers do not publish comparable compressed packet sizes. Free disk: '+size(plan.available_disk_bytes)+'. '+plan.storage_note+' '+plan.restrictions+(plan.unavailable.length?' Unavailable: '+plan.unavailable.map(x=>x.name).join(', ')+'.':'')+' Live only, not included: '+plan.live_only.join('; ')+'.';
   if(!state.datasets?.length)return;
   state.datasets.forEach(row);
   const total=state.total_bytes||0,done=state.downloaded_bytes||0,speed=state.speed_bytes_per_s||0,c=state.counts||{};
