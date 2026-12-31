@@ -109,9 +109,11 @@ def run_regional_coverage_samples() -> dict:
             })
             expected = expected_name_tokens.get(label, [])
             matched_names = [name for name in names if any(token.casefold() in name.casefold() for token in expected)]
+            detail_fields = ("name", "name:en", "name:ru", "official_name:en", "operator", "operator:en", "owner", "owner:en", "wikidata", "wikipedia", "power", "plant:source", "generator:source", "ref", "description:en", "site", "brand")
+            sample_details = [{key: props.get(key) for key in detail_fields if props.get(key)} for props in [(feature.get("properties") or {}) for feature in features[:6]]]
             row = {
                 "area": label, "layer": layer, "status": result.get("status"),
-                "count": len(features), "sample_names": names[:12],
+                "count": len(features), "sample_names": names[:12], "sample_details": sample_details,
                 "expected_name_tokens": expected, "matched_expected_names": matched_names,
                 "expected_name_match": bool(matched_names) if expected else None,
                 "provider": result.get("provider"),
