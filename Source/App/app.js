@@ -3231,7 +3231,7 @@ async function loadCliopatriaSelection(feature,requestedYear){
   empireSetText('empire-aliases',data.aliases||[]);
   empireSetText('empire-vassals',data.subordinate_territories||[]);
   if(details){
-   const paragraphs=[data.summary,data.summary_note,data.historical_claims_note,'Boundary snapshot: '+empireYearLabel(snapshot)+'; selected period: '+empireYearLabel(requested)+'.'];
+   const paragraphs=[data.name_language==='en'?null:'English Wikidata label unavailable; original source name retained.',data.summary,data.summary_note,data.historical_claims_note,'Boundary snapshot: '+empireYearLabel(snapshot)+'; selected period: '+empireYearLabel(requested)+'.'];
    details.textContent=paragraphs.filter(Boolean).join(' ');
   }
   if(source)source.textContent='Source: Aligned Cliopatria v1.2 (CC BY 4.0) · Wikidata (CC0)'+(data.summary_source_license?' · English Wikipedia '+data.summary_source_license:'')+(data.emblem_license?' · Heraldry licence: '+data.emblem_license:'')+(data.emblem_attribution?' · Heraldry attribution: '+data.emblem_attribution:'');
