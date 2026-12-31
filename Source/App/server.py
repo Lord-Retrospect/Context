@@ -1420,6 +1420,7 @@ OVERPASS_SEMAPHORES = {item["host"]: threading.BoundedSemaphore(1) for item in O
 OVERPASS_TASK_LOCKS: dict[str, threading.Lock] = {}
 MAX_OVERPASS_RESPONSE_BYTES = 8_000_000
 MAX_OVERPASS_FEATURES = 3000
+MAX_OVERPASS_PROVIDER_ATTEMPTS = 3
 MIN_OVERPASS_TILE_WIDTH = 4.5
 MIN_OVERPASS_TILE_HEIGHT = 3.0
 
@@ -1625,7 +1626,7 @@ def fetch_overpass(body: bytes, bbox: tuple[float, float, float, float]) -> tupl
                     "error": response_error,
                     "excerpt": raw[:240].decode("utf-8", errors="replace").strip().replace("\\n", " ")[:240],
                 })
-                if attempts >= 2:
+                if attempts >= MAX_OVERPASS_PROVIDER_ATTEMPTS:
                     break
                 continue
             _overpass_record_success(host, meta["elapsed_ms"], len(raw))
@@ -1648,7 +1649,7 @@ def fetch_overpass(body: bytes, bbox: tuple[float, float, float, float]) -> tupl
                            "excerpt": exc.excerpt})
         finally:
             semaphore.release()
-        if attempts >= 2:
+        if attempts >= MAX_OVERPASS_PROVIDER_ATTEMPTS:
             break
     retry_values = [e.get("retry_after_seconds") for e in errors if e.get("retry_after_seconds") is not None]
     retry = min(retry_values) if retry_values else 30

@@ -34,5 +34,14 @@ class Context1231IdentityTests(unittest.TestCase):
         self.assertIn('1.2.3.1', source)
 
 
+
+
+class Context1231GlobalCoverageTests(unittest.TestCase):
+    def test_global_overpass_failover_tries_three_eligible_providers(self):
+        source = (APP / "server.py").read_text(encoding="utf-8")
+        self.assertIn("MAX_OVERPASS_PROVIDER_ATTEMPTS = 3", source)
+        self.assertNotIn("if attempts >= 2:", source)
+        self.assertIn("candidates = [p for p in OVERPASS_PROVIDERS if not p.get(\"africa_only\")", source)
+
 if __name__ == "__main__":
     unittest.main()

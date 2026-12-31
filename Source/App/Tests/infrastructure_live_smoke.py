@@ -79,8 +79,10 @@ def run_regional_coverage_samples() -> dict:
         ("Florida / PortMiami seaports", "ports-seaports", (-80.35, 25.72, -80.08, 25.86), True),
         ("Russia / Moscow airports", "ports-airports", (37.1, 55.5, 37.9, 56.1), True),
         ("Russia / St Petersburg seaports", "ports-seaports", (29.7, 59.7, 30.7, 60.1), True),
-        ("Russia / Moscow energy pipelines", "energy-pipelines", (37.1, 55.5, 37.9, 56.1), False),
-        ("Florida / Space Coast energy pipelines", "energy-pipelines", (-80.9, 28.3, -80.3, 28.8), False),
+        ("Russia / Moscow energy pipelines", "energy-pipelines", (37.1, 55.5, 37.9, 56.1), True),
+        ("Florida / Space Coast energy pipelines", "energy-pipelines", (-80.9, 28.3, -80.3, 28.8), True),
+        ("Florida / Turkey Point nuclear plant", "energy-nuclear", (-80.5, 25.3, -80.1, 25.6), False),
+        ("Russia / Leningrad nuclear plant", "energy-nuclear", (27.8, 59.7, 28.3, 60.0), False),
     ]
     results = []
     missing_required = []
