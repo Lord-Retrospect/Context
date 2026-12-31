@@ -8,5 +8,5 @@ assert.ok(app.includes("const singleFilter=['all',['has','point_count']")&&app.i
 assert.ok(app.includes("const mixedFilter=['all',['has','point_count']")&&app.includes("['>',activeCount,1]"),"Mixed-category clusters must show multiple component icons only when more than one category is present.");
 assert.ok(app.includes("const column=index%4,row=Math.floor(index/4)")&&app.includes("icon-offset':offset"),"Mixed-category component icons must use a grid layout rather than stacking.");
 assert.ok(app.includes("const fallbackLayer=sourceId+'-fallback-icon'"),"Unclassified composite clusters must retain a visible fallback icon rather than becoming numeric-only markers.");
-assert.ok(app.includes("'circle-stroke-color':color")&&app.includes("circle-stroke-width':2.4"),"Single-layer infrastructure clusters must retain their category-coloured outline.");
+assert.ok(app.includes("'circle-stroke-color':ringColor")&&app.includes("setPaintProperty(clusterId,'circle-stroke-color',ringColor)")&&app.includes("circle-stroke-width':2.4"),"Single-layer infrastructure clusters must retain their category-coloured outline.");
 console.log(JSON.stringify({status:"passed",checks:8,scope:"composite event/orbital cluster outlines, centered single icons, mixed-category grid and fallback"}));
