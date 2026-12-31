@@ -75,13 +75,13 @@ try:
             stack: event.reason?.stack || null
           }));
         })();""")
-        page.add_init_script("""() => {
+        page.add_init_script("""(() => {
           const key='context.layerEnabled';
           let saved={};
           try { saved=JSON.parse(localStorage.getItem(key)||'{}'); } catch {}
           Object.assign(saved, {'ports-spaceports':true,'comms-data-centres':true,'energy-nuclear':true});
           localStorage.setItem(key,JSON.stringify(saved));
-        }""")
+        })();""")
         errors = []
         console_messages = []
         failed_requests = []
