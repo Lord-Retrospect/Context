@@ -82,8 +82,8 @@ def run_regional_coverage_samples() -> dict:
         ("Russia / St Petersburg seaports", "ports-seaports", (29.7, 59.7, 30.7, 60.1), True),
         ("Russia / Moscow energy pipelines", "energy-pipelines", (37.1, 55.5, 37.9, 56.1), True),
         ("Florida / Space Coast energy pipelines", "energy-pipelines", (-80.9, 28.3, -80.3, 28.8), True),
-        ("Florida / Turkey Point nuclear plant", "energy-nuclear", (-80.5, 25.3, -80.1, 25.6), False),
-        ("Russia / Leningrad nuclear plant", "energy-nuclear", (27.8, 59.7, 28.3, 60.0), False),
+        ("Florida / Turkey Point nuclear plant", "energy-nuclear", (-80.5, 25.3, -80.1, 25.6), True),
+        ("Russia / Leningrad nuclear plant", "energy-nuclear", (28.9, 59.7, 29.3, 60.1), True),
     ]
     expected_name_tokens = {
         "Florida / Miami airports": ["miami international"],
@@ -91,6 +91,8 @@ def run_regional_coverage_samples() -> dict:
         "Russia / Moscow airports": ["sheremetyevo", "шереметьево", "uuee", "svo"],
         "Russia / St Petersburg airports": ["pulkovo", "пулково", "ulli", "led"],
         "Russia / St Petersburg seaports": ["санкт-петербург", "saint petersburg", "st petersburg"],
+        "Florida / Turkey Point nuclear plant": ["turkey point"],
+        "Russia / Leningrad nuclear plant": ["leningrad", "ленинград"],
     }
     results = []
     missing_required = []
