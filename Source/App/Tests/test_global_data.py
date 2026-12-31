@@ -76,6 +76,29 @@ class GlobalDataPreflightTests(unittest.TestCase):
             reread = query_global_features("comms-data-centres", (9.0, 19.0, 11.0, 21.0), data_dir=Path(folder))
             self.assertEqual(reread["features"][0]["properties"]["name"], "Renamed Data Centre")
 
+    def test_osm_polygon_and_wikidata_nuclear_point_deduplicate_by_qid(self):
+        with tempfile.TemporaryDirectory() as folder:
+            initialize_global_cache(Path(folder))
+            osm = {
+                "type": "Feature",
+                "geometry": {"type": "Polygon", "coordinates": [[[ -80.7, 25.4 ], [ -80.5, 25.4 ], [ -80.5, 25.6 ], [ -80.7, 25.6 ], [ -80.7, 25.4 ]]]},
+                "properties": {"osm_type": "way", "osm_id": 116686106, "name": "Turkey Point Nuclear Generating Station", "tags": {"wikidata": "Q1739486", "name": "Turkey Point Nuclear Generating Station"}},
+            }
+            supplement = {
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [-80.55, 25.5]},
+                "properties": {"osm_type": "wikidata", "osm_id": "Q1739486", "wikidata": "Q1739486", "name": "Turkey Point Nuclear Generating Station", "name:en": "Turkey Point Nuclear Generating Station", "operator:en": "Florida Power & Light", "source": "Wikidata Query Service"},
+            }
+            upsert_global_features("energy-nuclear", {"type": "FeatureCollection", "features": [supplement]}, source="Wikidata Query Service", data_dir=Path(folder))
+            upsert_global_features("energy-nuclear", {"type": "FeatureCollection", "features": [osm]}, source="OpenStreetMap", data_dir=Path(folder))
+            result = query_global_features("energy-nuclear", (-81.0, 25.0, -80.0, 26.0), data_dir=Path(folder))
+            self.assertEqual(result["records"], 1)
+            feature = result["features"][0]
+            self.assertEqual(feature["geometry"]["type"], "Polygon")
+            self.assertEqual(feature["properties"]["wikidata"], "Q1739486")
+            self.assertEqual(feature["properties"]["name:en"], "Turkey Point Nuclear Generating Station")
+            self.assertEqual(feature["properties"]["operator:en"], "Florida Power & Light")
+
     def test_failed_incremental_upsert_rolls_back_without_corrupting_cache(self):
         with tempfile.TemporaryDirectory() as folder:
             initialize_global_cache(Path(folder))
