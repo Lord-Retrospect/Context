@@ -2269,8 +2269,16 @@ def global_supplements() -> list:
             feature["properties"]["source_id"] = feature["properties"]["key"]
         return features
 
+    def nuclear_plants() -> list:
+        collection = energy_data.nuclear_plant_feature_collection(world, data_dir=DATA_DIR)
+        features = collection.get("features") or []
+        for feature in features:
+            feature["properties"].update(layer="energy-nuclear", source_id=feature["properties"]["wikidata"])
+        return features
+
     return [("spaceports-wikidata", "Spaceports (Wikidata, worldwide)", "ports-spaceports", "Wikidata", spaceports),
-            ("airports-ourairports", "Airports and airfields (OurAirports, worldwide)", "ports-airports", "OurAirports", airports)]
+            ("airports-ourairports", "Airports and airfields (OurAirports, worldwide)", "ports-airports", "OurAirports", airports),
+            ("energy-nuclear-wikidata", "Nuclear power plants (Wikidata, worldwide)", "energy-nuclear", "Wikidata", nuclear_plants)]
 
 
 def _rdap_service_for_domain(domain: str) -> list[str]:
