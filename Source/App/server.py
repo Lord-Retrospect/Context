@@ -2396,6 +2396,16 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"status": "error", "error": str(exc)}, 400); return
                 except Exception as exc:
                     self.send_json({"status": "unavailable", "error": f"Historical metadata lookup failed: {type(exc).__name__}: {str(exc)[:240]}", "osm_id": (qs.get("osm_id") or [None])[0], "year": (qs.get("year") or ["1991"])[0]}, 502); return
+            if path == "/api/empire/wikidata-details":
+                try:
+                    qid = (qs.get("qid") or [""])[0]
+                    year = int((qs.get("year") or ["1991"])[0])
+                    result = empire_data.load_wikidata_polity_details(qid, year, commons_verifier=empire_data.verify_commons_emblem, wikipedia_fetcher=empire_data.fetch_wikipedia_summary)
+                    self.send_json(result); return
+                except ValueError as exc:
+                    self.send_json({"status": "error", "error": str(exc)}, 400); return
+                except Exception as exc:
+                    self.send_json({"status": "unavailable", "error": f"Wikidata polity lookup failed: {type(exc).__name__}: {str(exc)[:240]}", "qid": (qs.get("qid") or [None])[0], "year": (qs.get("year") or ["1991"])[0]}, 502); return
             if path == "/api/empire/cliopatria":
                 try:
                     year = int((qs.get("year") or ["1991"])[0])
