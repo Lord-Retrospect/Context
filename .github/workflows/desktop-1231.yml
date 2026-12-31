@@ -254,7 +254,7 @@ jobs:
           }
           if (!$health -or $health.version -ne "1.2.3.1") { throw "Packaged server health check did not report Context 1.2.3.1." }
           if ($process.HasExited) { throw "Context desktop process exited during startup." }
-          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ContextWin32 { [DllImport("user32.dll", SetLastError=true)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result); }'
+          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ContextWin32 { [DllImport("user32.dll", SetLastError=true)] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam); [DllImport("user32.dll", SetLastError=true)] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId); }'
           $windowDeadline = (Get-Date).AddSeconds(15)
           do {
             $process.Refresh()
@@ -262,10 +262,12 @@ jobs:
             Start-Sleep -Milliseconds 250
           } while ((Get-Date) -lt $windowDeadline)
           if ($process.MainWindowHandle -eq [IntPtr]::Zero) { throw "Context desktop window handle was not created." }
-          $messageResult = [IntPtr]::Zero
-          # Send WM_CLOSE directly, matching the normal title-bar close path.
-          [ContextWin32]::SendMessageTimeout($process.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero, 0x0002, 15000, [ref]$messageResult) | Out-Null
-          $process.WaitForExit(20000) | Out-Null
+          $windowPid = [uint32]0
+          [ContextWin32]::GetWindowThreadProcessId($process.MainWindowHandle, [ref]$windowPid) | Out-Null
+          if ($windowPid -ne [uint32]$process.Id) { throw "Upgrade-test window handle belongs to PID $windowPid, not Context PID $($process.Id)." }
+          Start-Sleep -Seconds 2
+          if (![ContextWin32]::PostMessage($process.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)) { throw "Could not post WM_CLOSE to the upgraded Context window." }
+          $process.WaitForExit(25000) | Out-Null
           if (!$process.HasExited) {
             $desktopLog = Get-ChildItem $env:APPDATA,$env:LOCALAPPDATA -Filter "desktop.log" -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($desktopLog) { Get-Content $desktopLog.FullName -Tail 80 | Write-Output }
