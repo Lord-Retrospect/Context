@@ -119,7 +119,7 @@ def main() -> None:
                         # The live OHM viewport is source-dependent. Test its real 1500/1510
                         # rendering separately from the deterministic date-filter regression.
                         live_year_counts = {}
-                        for year in ["1500", "1510"]:
+                        for year in ["-666", "-91", "1066", "1500", "1510", "1800", "1914", "1980", "1991"]:
                             page.locator("#empire-year").evaluate("(el, value) => { el.value=value; el.dispatchEvent(new Event('input',{bubbles:true})); }", year)
                             page.wait_for_timeout(1100)
                             live_year_counts[year] = page.evaluate("""() => {
@@ -193,9 +193,9 @@ def main() -> None:
                         first = live_year_counts["1500"]
                         final = live_year_counts["1510"]
                         live_coverage_gaps = {
-                            year: live_year_counts.get(year, {"count": 0})
+                            year: live_year_counts[year]
                             for year in ["-666", "-91", "1066", "1500", "1510", "1800", "1914", "1980", "1991"]
-                            if year not in live_year_counts
+                            if live_year_counts[year]["count"] <= 0
                         }
                         register_state = page.evaluate("window.__contextEmpireRegister || null")
                         register_loaded = bool(register_state and register_state.get("status") == "loaded" and register_state.get("count", 0) > 0)
