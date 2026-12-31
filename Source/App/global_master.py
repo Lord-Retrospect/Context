@@ -1,7 +1,7 @@
 """One-action, whole-globe offline acquisition.
 
 Builds a non-overlapping set of Geofabrik extracts (each within the approved
-per-operation ceiling), then imports them one at a time beside two small
+per-operation ceiling), then imports them one at a time beside the approved small
 worldwide point datasets. Each dataset succeeds or fails on its own, and
 completed datasets are not downloaded again.
 """
