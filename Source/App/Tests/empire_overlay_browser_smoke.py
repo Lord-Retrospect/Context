@@ -116,26 +116,84 @@ def main() -> None:
                         }""", selected_osm_id)
                         if bce_details["http_status"] == 400:
                             raise AssertionError(f"BCE details request was rejected as invalid: {bce_details}")
-                        year_counts = {}
-                        for year in ["-666", "-91", "1066", "1500", "1510", "1800", "1914", "1980", "1991"]:
+                        # The live OHM viewport is source-dependent. Test its real 1500/1510
+                        # rendering separately from the deterministic date-filter regression.
+                        live_year_counts = {}
+                        for year in ["1500", "1510"]:
                             page.locator("#empire-year").evaluate("(el, value) => { el.value=value; el.dispatchEvent(new Event('input',{bubbles:true})); }", year)
-                            if year == "1500":
-                                page.wait_for_function("""() => {
-                                    const map=window.__contextEmpireMap;
-                                    return map && map.isSourceLoaded('empire-boundaries') && map.queryRenderedFeatures({layers:['empire-boundary-fill']}).length > 0;
-                                }""", timeout=45000)
-                            else:
-                                page.wait_for_timeout(900)
-                            year_result = page.evaluate("""() => {
+                            page.wait_for_timeout(1100)
+                            live_year_counts[year] = page.evaluate("""() => {
                                 const map=window.__contextEmpireMap;
                                 const features=map.queryRenderedFeatures({layers:['empire-boundary-fill']});
                                 const ids=new Set(features.map(feature=>feature.properties?.osm_id??feature.id??JSON.stringify(feature.geometry)));
                                 return {count:ids.size,raw_rendered_feature_count:features.length,year:document.querySelector('#empire-year')?.value,
                                   status:document.querySelector('#empire-map-status')?.textContent||''};
                             }""")
+                        first = live_year_counts["1500"]
+                        final = live_year_counts["1510"]
+
+                        # A small deterministic fixture exercises the same live application
+                        # filter expression at every requested BCE/CE checkpoint. It does not
+                        # claim that OHM has complete real-world coverage for every period.
+                        fixture_features = []
+                        fixture_ranges = {
+                            "-666": (-900, -600), "-91": (-300, 100), "1066": (1000, 1100),
+                            "1500": (1450, 1600), "1510": (1450, 1600), "1800": (1750, 1850),
+                            "1914": (1900, 1950), "1980": (1950, 1990), "1991": (1990, 2026)
+                        }
+                        for index, (year, (start_year, end_year)) in enumerate(fixture_ranges.items()):
+                            west = 48.0 + index * 0.03
+                            south = 38.0 + index * 0.03
+                            fixture_features.append({
+                                "type": "Feature",
+                                "properties": {
+                                    "osm_id": -(900000 + index), "name": "Dated filter test fixture",
+                                    "admin_level": "1", "border_type": "empire",
+                                    "start_decdate": start_year, "end_decdate": end_year
+                                },
+                                "geometry": {"type": "Polygon", "coordinates": [[
+                                    [west, south], [west + 0.02, south], [west + 0.02, south + 0.02],
+                                    [west, south + 0.02], [west, south]
+                                ]]}
+                            })
+                        fixture_setup = page.evaluate("""features => {
+                            const map=window.__contextEmpireMap;
+                            if(!map.getSource('empire-date-regression-fixtures'))
+                                map.addSource('empire-date-regression-fixtures',{type:'geojson',data:{type:'FeatureCollection',features}});
+                            else map.getSource('empire-date-regression-fixtures').setData({type:'FeatureCollection',features});
+                            const filter=map.getFilter('empire-boundary-fill');
+                            if(!map.getLayer('empire-date-regression-fixture-fill'))
+                                map.addLayer({id:'empire-date-regression-fixture-fill',type:'fill',source:'empire-date-regression-fixtures',
+                                    filter,paint:{'fill-color':'#f1c75b','fill-opacity':0.35,'fill-outline-color':'#fff0a0'}});
+                            return {filter:map.getFilter('empire-boundary-fill'),sourceLoaded:map.isSourceLoaded('empire-date-regression-fixtures')};
+                        }""", fixture_features)
+                        year_counts = {}
+                        for year in fixture_ranges:
+                            page.locator("#empire-year").evaluate("(el, value) => { el.value=value; el.dispatchEvent(new Event('input',{bubbles:true})); }", year)
+                            page.wait_for_timeout(650)
+                            year_result = page.evaluate("""() => {
+                                const map=window.__contextEmpireMap;
+                                const filter=map.getFilter('empire-boundary-fill');
+                                map.setFilter('empire-date-regression-fixture-fill',filter);
+                                const features=map.queryRenderedFeatures({layers:['empire-date-regression-fixture-fill']});
+                                const ids=new Set(features.map(feature=>feature.properties?.osm_id??feature.id??JSON.stringify(feature.geometry)));
+                                return {count:ids.size,raw_rendered_feature_count:features.length,year:document.querySelector('#empire-year')?.value,
+                                  filter:filter,status:document.querySelector('#empire-map-status')?.textContent||''};
+                            }""")
                             year_counts[year] = year_result
-                        first = year_counts["1500"]
-                        final = year_counts["1510"]
+                        missing_years = {year: year_counts[year] for year in fixture_ranges if year_counts[year]["count"] != 1}
+                        if missing_years:
+                            raise AssertionError(f"Application date filter did not select exactly one dated fixture at each BCE/CE checkpoint: {missing_years}")
+                        # Restore a real-source year for the rest of the live smoke assertions.
+                        page.locator("#empire-year").evaluate("(el) => { el.value='1500'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
+                        page.wait_for_timeout(900)
+                        first = live_year_counts["1500"]
+                        final = live_year_counts["1510"]
+                        live_coverage_gaps = {
+                            year: live_year_counts.get(year, {"count": 0})
+                            for year in ["-666", "-91", "1066", "1500", "1510", "1800", "1914", "1980", "1991"]
+                            if year not in live_year_counts
+                        }
                         register_state = page.evaluate("window.__contextEmpireRegister || null")
                         register_loaded = bool(register_state and register_state.get("status") == "loaded" and register_state.get("count", 0) > 0)
                         if not register_loaded:
@@ -144,10 +202,10 @@ def main() -> None:
                             raise AssertionError(f"No date-qualified Empire boundaries rendered for the known 1500 historical sample: {first}")
                         if final["count"] <= 0:
                             raise AssertionError(f"No date-qualified Empire boundaries rendered after timeline scrubbing to 1510: {final}")
-                        required_years = ["-666", "-91", "1066", "1500", "1800", "1914", "1980", "1991"]
-                        missing_years = {year: year_counts[year] for year in required_years if year_counts[year]["count"] <= 0}
-                        if missing_years:
-                            raise AssertionError(f"Expected dated OHM boundaries were not visible at one or more BCE/CE checkpoints: {missing_years}")
+                        if first["count"] <= 0:
+                            raise AssertionError(f"No live date-qualified OHM boundaries rendered for the known 1500 historical sample: {first}")
+                        if final["count"] <= 0:
+                            raise AssertionError(f"No live date-qualified OHM boundaries rendered after timeline scrubbing to 1510: {final}")
                         if style_warnings:
                             raise AssertionError(f"MapLibre style null-number warnings remain: {style_warnings[:5]}")
                         if direct_nominatim_requests:
@@ -160,7 +218,9 @@ def main() -> None:
                             raise AssertionError("Empire map did not request a live OHM boundary vector tile.")
                         if page_errors:
                             raise AssertionError(f"Browser page errors: {page_errors[:5]}")
-                        result.update({"status": "passed", "year_counts": year_counts, "initial_render": first, "after_timeline_scrub": final,
+                        result.update({"status": "passed", "year_counts": year_counts, "fixture_year_counts": year_counts,
+                                       "live_year_counts": live_year_counts, "live_coverage_gaps": live_coverage_gaps,
+                                       "initial_render": first, "after_timeline_scrub": final,
                                        "bce_details_api": bce_details, "tile_request_count": len(tile_requests), "page_errors": page_errors,
                                        "maplibre_null_filter_warnings": style_warnings, "direct_nominatim_requests": direct_nominatim_requests,
                                        "empire_register_loaded": register_loaded, "bulk_download_started": False})

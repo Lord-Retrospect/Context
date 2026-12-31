@@ -36,9 +36,14 @@ def _request_json(url: str, data: bytes | None = None, timeout: int = 25) -> dic
         if response.status != 200:
             raise RuntimeError(f"Source returned HTTP {response.status}")
         raw = response.read(8_000_000)
-    payload = json.loads(raw.decode("utf-8-sig"))
+    try:
+        payload = json.loads(raw.decode("utf-8-sig"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        # A malformed upstream response is a provider failure, not invalid user input.
+        # Keep it out of the HTTP 400 validation path in the local API handler.
+        raise RuntimeError("Historical metadata provider returned malformed JSON") from exc
     if not isinstance(payload, dict):
-        raise ValueError("Source returned a non-object JSON response")
+        raise RuntimeError("Historical metadata provider returned a non-object JSON response")
     return payload
 
 def fetch_ohm_relation(osm_id: int) -> dict[str, Any]:

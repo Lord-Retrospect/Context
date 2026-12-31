@@ -208,6 +208,21 @@ class EmpireDataTests(unittest.TestCase):
                 self.assertFalse(result["license_eligible"])
                 self.assertEqual(called, [])
 
+    def test_malformed_provider_json_is_an_upstream_failure_not_invalid_user_input(self):
+        from empire_data import _request_json
+        from unittest.mock import patch
+        class Response:
+            status = 200
+            def __enter__(self):
+                return self
+            def __exit__(self, *_args):
+                return False
+            def read(self, _limit):
+                return b"<html>upstream maintenance</html>"
+        with patch("empire_data.urllib.request.urlopen", return_value=Response()):
+            with self.assertRaisesRegex(RuntimeError, "provider returned malformed JSON"):
+                _request_json("https://example.invalid/overpass")
+
     def test_invalid_relation_and_year_are_rejected(self):
         with self.assertRaises(ValueError):
             load_empire_details(0, 1991)
