@@ -274,7 +274,7 @@ jobs:
           Write-Output "Upgrade installed the current Context executable and updated the version-independent shortcut: $($exe.FullName)"
           $env:CONTEXT_NO_DIALOG = "1"
           $process = Start-Process -FilePath $exe.FullName -PassThru
-          $logPath = Join-Path $env:APPDATA "com.context.osint/desktop.log"
+          $logPath = Join-Path $env:APPDATA "com.context.osint/logs/desktop.log"
           $log = $null
           $port = $null
           $launchMarker = Get-Date
