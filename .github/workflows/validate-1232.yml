@@ -295,6 +295,7 @@ jobs:
               f"- Wikidata / Commons spaceport logos: {checks[4]['status']}.",
               f"- ADS-B.lol aircraft: {checks[5]['status']}.",
               f"- Geofabrik catalogue: {checks[6]['status']}; measured payload: {(bulk_catalogue or {}).get('total_download_bytes', 'not measured')}.",
+              f"- Real small PBF import: {checks[7]['status']}; packet bytes: {(pbf_import or {}).get('packet_bytes', 'not measured')}; persisted features: {(pbf_import or {}).get('persisted_record_count', 'not measured')}.",
               f"- Empire overlay browser rendering: {checks[8]['status']}; initial visible features: {(empire_browser or {}).get('initial_render', {}).get('count', 'not measured')}; after timeline scrub: {(empire_browser or {}).get('after_timeline_scrub', {}).get('count', 'not measured')}.",
               "- One bounded Malta PBF sample may be downloaded for import validation; no full-world dataset download was started or included.",
           ]
@@ -329,7 +330,7 @@ jobs:
             cat Source/App/Validation/live-provider-summary.md
             echo "- Workflow step outcomes: OSM=${{ steps.live_provider.outcome }}, sample=${{ steps.global_sample.outcome }}, real-PBF-import=${{ steps.real_pbf_import.outcome }}, OHM=${{ steps.empire_live.outcome }}, spaceport=${{ steps.spaceport_live.outcome }}, ADS-B.lol=${{ steps.adsb_live.outcome }}."
             echo "- Whole-globe OSM bulk acquisition: included. A small Malta PBF is used only for live import/persistence validation; no full-world packet set is downloaded in CI or bundled in the candidate."
-            echo "- Temporary PBF location-index and final SQLite growth remain unmeasured until a representative regional import is benchmarked."
+            echo "- The Malta sample records one regional PBF-to-SQLite measurement; it is not sufficient to extrapolate final whole-globe database growth or peak temporary processing space."
             echo "- Sourced Empire relation register build: ${{ steps.empire_register_build.outcome }}; fallback snapshot: ${{ steps.empire_register_fallback.outcome }}."
             echo "- User acceptance: pending."
             echo "- Release approval: not granted; this is a development validation candidate."
