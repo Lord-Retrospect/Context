@@ -29,7 +29,7 @@ def copy_application_resources() -> None:
                 destination,
                 ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", "*.env", "*.pem", "*.key"),
             )
-        elif source.suffix.lower() not in EXCLUDED_SUFFIXES:
+        elif source.suffix.lower() not in EXCLUDED_SUFFIXES or source.name == "cacert.pem":
             shutil.copy2(source, destination)
 
     required = [
@@ -38,6 +38,11 @@ def copy_application_resources() -> None:
         RESOURCE_APP / "server.py",
         RESOURCE_APP / "global_data.py",
         RESOURCE_APP / "bulk_acquisition.py",
+        RESOURCE_APP / "netutil.py",
+        RESOURCE_APP / "global_master.py",
+        RESOURCE_APP / "global-download.js",
+        RESOURCE_APP / "cacert.pem",
+        RESOURCE_APP / "assets" / "cliopatria-manifest.json",
         RESOURCE_APP / "empire_data.py",
         RESOURCE_APP / "spaceport_data.py",
         RESOURCE_APP / "VERSION.txt",
@@ -47,8 +52,8 @@ def copy_application_resources() -> None:
     if missing:
         raise RuntimeError(f"Desktop resource staging is incomplete: {missing}")
     version = (RESOURCE_APP / "VERSION.txt").read_text(encoding="utf-8").strip()
-    if version != "1.2.3.1":
-        raise RuntimeError(f"Expected Context 1.2.3.1 resources, found {version!r}")
+    if version != "1.2.3.2":
+        raise RuntimeError(f"Expected Context 1.2.3.2 resources, found {version!r}")
 
 
 def build_windows_icons() -> None:

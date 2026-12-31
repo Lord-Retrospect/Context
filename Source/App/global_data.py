@@ -7,6 +7,7 @@ reported as a lower/upper object-count interval.
 """
 from __future__ import annotations
 
+import netutil
 import hashlib
 import json
 import os
@@ -208,7 +209,7 @@ def query_global_features(layer: str, bbox: tuple[float, float, float, float], l
                 where = "f.layer=? AND (r.max_lon>=? OR r.min_lon<=?) AND r.max_lat>=? AND r.min_lat<=?"
                 params = (layer, west, east, south, north)
             matching_total = int(db.execute("SELECT COUNT(*) FROM global_features f JOIN global_features_rtree r ON r.id=f.rowid WHERE " + where, params).fetchone()[0])
-            rows = db.execute("SELECT f.geometry_json,f.properties_json FROM global_features f JOIN global_features_rtree r ON r.id=f.rowid WHERE " + where + " LIMIT ?", (*params, safe_limit)).fetchall()
+            rows = db.execute("SELECT f.geometry_json,f.properties_json FROM global_features f JOIN global_features_rtree r ON r.id=f.rowid WHERE " + where + " ORDER BY (f.rowid * 2654435761) % 4294967296 LIMIT ?", (*params, safe_limit)).fetchall()
         else:
             if west <= east:
                 where = "layer=? AND max_lon>=? AND min_lon<=? AND max_lat>=? AND min_lat<=?"
@@ -217,7 +218,7 @@ def query_global_features(layer: str, bbox: tuple[float, float, float, float], l
                 where = "layer=? AND (max_lon>=? OR min_lon<=?) AND max_lat>=? AND min_lat<=?"
                 params = (layer, west, east, south, north)
             matching_total = int(db.execute("SELECT COUNT(*) FROM global_features WHERE " + where, params).fetchone()[0])
-            rows = db.execute("SELECT geometry_json,properties_json FROM global_features WHERE " + where + " LIMIT ?", (*params, safe_limit)).fetchall()
+            rows = db.execute("SELECT geometry_json,properties_json FROM global_features WHERE " + where + " ORDER BY (rowid * 2654435761) % 4294967296 LIMIT ?", (*params, safe_limit)).fetchall()
     features = [{"type": "Feature", "geometry": json.loads(row["geometry_json"]), "properties": json.loads(row["properties_json"])} for row in rows]
     return {"type": "FeatureCollection", "features": features, "source": "local-global-cache", "records": len(features), "viewport_record_count": matching_total, "layer_record_count": layer_total, "truncated": matching_total > len(features), "cache_status": "populated" if layer_total else "empty"}
 
@@ -340,7 +341,7 @@ def _fetch_tag_counts(timeout: int = 20) -> dict[str, Any]:
     tags = ",".join(f"{key}={','.join(values)}" for key, values in grouped.items())
     url = TAGINFO_URL + "?" + urllib.parse.urlencode({"tags": tags})
     request = urllib.request.Request(url, headers={"User-Agent": "Context/1.2 (local open-data preflight; no bulk download)"})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with netutil.urlopen(request, timeout=timeout) as response:
         if response.status != 200:
             raise RuntimeError(f"Taginfo returned HTTP {response.status}")
         raw = response.read(2_000_000)

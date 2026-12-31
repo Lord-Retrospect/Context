@@ -1,6 +1,7 @@
 """Verified Wikidata/Commons logos for spaceport controlling and operating entities."""
 from __future__ import annotations
 
+import netutil
 import html
 import json
 import os
@@ -19,7 +20,7 @@ DATA_DIR = Path(os.environ.get("CONTEXT_DATA_DIR", Path(__file__).resolve().pare
 
 def _request_json(url: str, timeout: int = 20) -> dict[str, Any]:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with netutil.urlopen(request, timeout=timeout) as response:
         if response.status != 200:
             raise RuntimeError(f"Source returned HTTP {response.status}")
         payload = json.loads(response.read(3_000_000).decode("utf-8-sig"))
@@ -52,7 +53,7 @@ def _request_sparql(query: str = SPACEPORT_SPARQL_QUERY, timeout: int = 45) -> d
         },
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with netutil.urlopen(request, timeout=timeout) as response:
         raw = response.read(6_000_000)
         if response.status != 200:
             raise RuntimeError(f"Wikidata Query Service returned HTTP {response.status}")

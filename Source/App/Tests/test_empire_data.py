@@ -117,7 +117,7 @@ class EmpireDataTests(unittest.TestCase):
             )
             self.assertEqual(result["historical_name"], "Legacy cache boundary")
             self.assertIsNone(result["emblem_url"])
-            self.assertEqual(result["cache_schema_version"], 2)
+            self.assertEqual(result["cache_schema_version"], 3)
 
     def test_unlicensed_commons_emblem_is_withheld_without_excluding_open_boundary(self):
         with tempfile.TemporaryDirectory() as folder:

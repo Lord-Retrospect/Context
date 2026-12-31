@@ -21,7 +21,7 @@ try:
             break
         except Exception:
             time.sleep(0.25)
-    assert health and health.get("version") == "1.2.3.1", f"server health/version mismatch: {health}"
+    assert health and health.get("version") == "1.2.3.2", f"server health/version mismatch: {health}"
     served_app_js = urllib.request.urlopen(BASE + "/app.js", timeout=5).read()
     local_app_js = (ROOT / "app.js").read_bytes()
     assert served_app_js == local_app_js, f"Static app.js response differs from source: served={len(served_app_js)} bytes/{hashlib.sha256(served_app_js).hexdigest()}, local={len(local_app_js)} bytes/{hashlib.sha256(local_app_js).hexdigest()}"
@@ -190,11 +190,11 @@ try:
         }""")
         assert icon_meta["hasHot"] and icon_meta["hasCold"], icon_meta
 
-        # Context 1.2.3.1 must expose preflight and the 1991-default Empire timeline without starting a bulk download.
+        # Context 1.2.3.2 must expose preflight and the 1991-default Empire timeline without starting a bulk download.
         assert page.locator("#global-data-preflight-run").count() == 1
         assert page.locator("#empire-year").get_attribute("value") == "1991"
         assert page.locator("#empire-year").get_attribute("min") == "-3000"
-        assert not bulk_acquisition_requests, f"Context 1.2.3.1 must remain download-free during browser acceptance: {bulk_acquisition_requests}"
+        assert not bulk_acquisition_requests, f"Context 1.2.3.2 must remain download-free during browser acceptance: {bulk_acquisition_requests}"
 
         # Bulk acquisition is discoverable but requires selection and a separate explicit confirmation.
         page.locator('[data-view="sources"]').click()

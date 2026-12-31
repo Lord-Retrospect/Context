@@ -56,10 +56,10 @@ async function exportContextProfile(){
    if(containsBinaryPayload(row.value)){skippedBinary++;continue;}
    try{rows.push(JSON.parse(JSON.stringify(row)));}catch{skippedBinary++;}
   }
-  const payload={schema:'context-profile-transfer',format_version:1,app_version:'1.2.3.1',exported_at:new Date().toISOString(),localStorage:localStorageEntries,indexedDb:{database:CACHE_DB,store:CACHE_STORE,rows},skipped_binary_records:skippedBinary};
+  const payload={schema:'context-profile-transfer',format_version:1,app_version:'1.2.3.2',exported_at:new Date().toISOString(),localStorage:localStorageEntries,indexedDb:{database:CACHE_DB,store:CACHE_STORE,rows},skipped_binary_records:skippedBinary};
   const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
   const url=URL.createObjectURL(blob),anchor=document.createElement('a');
-  anchor.href=url;anchor.download='Context-1.2.3.1-profile-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+  anchor.href=url;anchor.download='Context-1.2.3.2-profile-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
   document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   if(status)status.textContent='Exported '+Object.keys(localStorageEntries).length+' settings and '+rows.length+' JSON-compatible cache records. '+skippedBinary+' binary cache records were excluded (map tiles may be re-downloaded). Source profile was not changed.';
  }catch(error){if(status)status.textContent='Profile export failed: '+String(error?.message||error);}
@@ -70,7 +70,7 @@ async function importContextProfile(file){
  try{
   const payload=JSON.parse(await file.text());
   if(payload.schema!=='context-profile-transfer'||payload.format_version!==1)throw new Error('Unsupported profile transfer format.');
-  if(!['1.0','1.1','1.1.1','1.2','1.2.2','1.2.3','1.2.3.1'].includes(String(payload.app_version)))throw new Error('Only supported Context profile exports can be imported.');
+  if(!['1.0','1.1','1.1.1','1.2','1.2.2','1.2.3','1.2.3.1','1.2.3.2'].includes(String(payload.app_version)))throw new Error('Only supported Context profile exports can be imported.');
   const entries=Object.entries(payload.localStorage||{}).filter(([key,value])=>key.startsWith('context.')&&typeof value==='string');
   const rows=Array.isArray(payload.indexedDb?.rows)?payload.indexedDb.rows:[];
   const acceptedRows=rows.filter(row=>row&&typeof row.key==='string'&&!containsBinaryPayload(row.value));
@@ -318,6 +318,9 @@ state.layerEnabled={
  satellite:savedLayerEnabled.satellite??true,
  ...Object.fromEntries([...INFRA_KEYS].map(key=>[key,savedLayerEnabled[key]??false])),
 };
+const ICON_RING_COLORS={'energy-solar':'#1f7ab8','energy-wind':'#1f9a9a','energy-hydro':'#2f5fc8','energy-bioenergy':'#189858','energy-geothermal':'#d84818','energy-oil':'#b4b4ac','energy-gas':'#f04838','energy-coal':'#9c9c94','energy-nuclear':'#f0a808','energy-pipelines':'#f04838','energy-refineries':'#7050d8','energy-substations':'#b85818','energy-lng-terminals':'#0878a8','energy-storage-facilities':'#3458b8','ports-airports':'#189868','ports-seaports':'#3858c8','ports-border-crossings':'#0878a8','ports-spaceports':'#009B68'};
+Object.assign(defaultLayerColors,ICON_RING_COLORS);
+if(LOCAL.getItem('context.iconRingColours')!=='1232'){Object.assign(state.layerColors,ICON_RING_COLORS);LOCAL.setItem('context.layerColors',JSON.stringify(state.layerColors));LOCAL.setItem('context.iconRingColours','1232');}
 if(LOCAL.getItem('context.layerColorsLockedVersion')!=='080'){state.layerColors={...defaultLayerColors};LOCAL.setItem('context.layerColors',JSON.stringify(state.layerColors));LOCAL.setItem('context.layerColorsLockedVersion','080');}
 // 0.7.0 stores map view mode and a single overlay independently from basemap style.
 (function migrateMapControls(){
@@ -937,7 +940,7 @@ function setMapOverlay(overlay){
 }
 const INFRA_GLYPHS={airports:'✈',seaports:'⚓','power-plants':'⚡',substations:'▦',renewables:'☼',pipelines:'◆','oil-facilities':'▤','fuel-stations':'⛽','submarine-cables':'≋','cable-landings':'⚓','fibre-networks':'⌁','internet-exchanges':'⇄','data-centres':'▣','telecom-sites':'⌖','ports-airports':'✈','ports-seaports':'⚓','ports-border-crossings':'⇄','ports-spaceports':'🚀','energy-wind':'✦','energy-solar':'☼','energy-hydro':'≈','energy-bioenergy':'♻','energy-geothermal':'♨','energy-marine':'≋','energy-oil':'▤','energy-gas':'◉','energy-coal':'◆','energy-nuclear':'☢','energy-refineries':'⚗','energy-substations':'▦','energy-lng-terminals':'◈','energy-storage-facilities':'▣','comms-data-centres':'▣'};
 function mapIconSizeExpression(){return ['interpolate',['linear'],['zoom'],1,.72,3,.88,6,1.08,10,1.32,15,1.55];}
-function mapClusterIconSizeExpression(){return ['interpolate',['linear'],['zoom'],1,.74,8,.78,16,.82];}
+function mapClusterIconSizeExpression(){return ['interpolate',['linear'],['zoom'],1,.48,8,.52,16,.56];}
 let spaceportRocketIconPromise=null;
 function registerSpaceportRocketIcon(){
  const m=state.map.instance;if(!m)return Promise.resolve(false);
@@ -945,7 +948,7 @@ function registerSpaceportRocketIcon(){
  if(spaceportRocketIconPromise)return spaceportRocketIconPromise;
  spaceportRocketIconPromise=new Promise(resolve=>{
   const image=new Image();
-  image.onload=()=>{try{if(!m.hasImage(id))m.addImage(id,image,{pixelRatio:2});resolve(m.hasImage(id));}catch(error){console.warn('Spaceport rocket image registration failed:',error);resolve(false);}};
+  image.onload=()=>{try{if(!m.hasImage(id))m.addImage(id,image,{pixelRatio:image.width/48||2});resolve(m.hasImage(id));}catch(error){console.warn('Spaceport rocket image registration failed:',error);resolve(false);}};
   image.onerror=()=>{console.warn('Spaceport rocket SVG could not be loaded; using the text-glyph fallback.');resolve(false);};
   image.src='/assets/icons/ports-spaceports.svg';
  }).finally(()=>{spaceportRocketIconPromise=null;});
@@ -962,9 +965,10 @@ function ensureInfraGlyph(key,color){
    const pointFilter=['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['!', ['has','entity_logo_id']]];
    const iconLayout=iconReady?{'icon-image':'ctx-spaceport-rocket','icon-size':mapIconSizeExpression(),'icon-allow-overlap':true,'icon-ignore-placement':true}:{'text-field':'🚀','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,17,6,20,12,24,16,28],'text-allow-overlap':true,'text-ignore-placement':true};
    if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:pointFilter,layout:iconLayout,paint:iconReady?{}:{'text-color':'#009B68','text-halo-color':'#080b08','text-halo-width':1.2}});
-   const clusterLayout=iconReady?{'icon-image':'ctx-spaceport-rocket','icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-.3],'icon-allow-overlap':true,'icon-ignore-placement':true}:{'text-field':'🚀','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,12,8,14,16,16],'text-offset':[0,-.3],'text-allow-overlap':true,'text-ignore-placement':true};
+   const clusterLayout=iconReady?{'icon-image':'ctx-spaceport-rocket','icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-18],'icon-allow-overlap':true,'icon-ignore-placement':true}:{'text-field':'🚀','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,12,8,14,16,16],'text-offset':[0,-.3],'text-allow-overlap':true,'text-ignore-placement':true};
    if(!m.getLayer(clusterIcon))m.addLayer({id:clusterIcon,type:'symbol',source,filter:['has','point_count'],layout:clusterLayout,paint:iconReady?{}:{'text-color':'#009B68','text-halo-color':'#080b08','text-halo-width':1.1}});
    if(!m.getLayer(logoLayer))m.addLayer({id:logoLayer,type:'symbol',source,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['has','entity_logo_id']],layout:{'icon-image':['get','entity_logo_id'],'icon-size':['interpolate',['linear'],['zoom'],3,.12,7,.16,11,.2,16,.24],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':1}});
+   if(m.getLayer(source+'-cluster-count'))m.moveLayer(source+'-cluster-count');
    for(const id of [layer,clusterIcon,logoLayer])m.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');
    if(m.getLayer(point))m.setLayoutProperty(point,'visibility','none');
    const oldNeutral=source+'-neutral',oldNeutralCluster=source+'-neutral-cluster';
@@ -983,7 +987,8 @@ function ensureInfraGlyph(key,color){
    if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:standardFilter,layout:{'icon-image':id,'icon-size':mapIconSizeExpression(),'icon-allow-overlap':true,'icon-ignore-placement':true}});
    else m.setFilter(layer,standardFilter);
    const clusterIconLayer=source+'-cluster-icon';
-   if(!m.getLayer(clusterIconLayer))m.addLayer({id:clusterIconLayer,type:'symbol',source,filter:['has','point_count'],layout:{'icon-image':id,'icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-.3],'icon-allow-overlap':true,'icon-ignore-placement':true}});
+   if(!m.getLayer(clusterIconLayer))m.addLayer({id:clusterIconLayer,type:'symbol',source,filter:['has','point_count'],layout:{'icon-image':id,'icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-18],'icon-allow-overlap':true,'icon-ignore-placement':true}});
+   if(m.getLayer(source+'-cluster-count'))m.moveLayer(source+'-cluster-count');
    m.setLayoutProperty(clusterIconLayer,'visibility',state.layerEnabled[key]?'visible':'none');
    m.setLayoutProperty(layer,'visibility',state.layerEnabled[key]?'visible':'none');
    const point=source+'-point';if(m.getLayer(point))m.setLayoutProperty(point,'visibility','none');
@@ -1042,7 +1047,7 @@ function addInfrastructureLayers(key,fc,replace=true){
  else{m.setPaintProperty(fillId,'fill-color',color);m.setPaintProperty(fillId,'fill-opacity',opacity*.28);}
  if(!m.getLayer(pointId))m.addLayer({id:pointId,type:'circle',source:sourceId,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']]],paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,4,12,8,16,11],'circle-color':color,'circle-stroke-color':'#10150f','circle-stroke-width':1.8,'circle-opacity':opacity}});
  if(!m.getLayer(clusterId))m.addLayer({id:clusterId,type:'circle',source:sourceId,filter:['has','point_count'],paint:{'circle-color':'#080b08','circle-opacity':0,'circle-stroke-color':color,'circle-stroke-opacity':1,'circle-stroke-width':2.4,'circle-radius':['step',['get','point_count'],32,10,36,50,40,200,44]}});
- if(!m.getLayer(clusterCountId))m.addLayer({id:clusterCountId,type:'symbol',source:sourceId,filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':['interpolate',['linear'],['zoom'],2,10,10,12,16,14],'text-offset':[0,1.35],'text-allow-overlap':true},paint:{'text-color':'#f5f5f0','text-halo-color':'#080b08','text-halo-width':1.2}});
+ if(!m.getLayer(clusterCountId))m.addLayer({id:clusterCountId,type:'symbol',source:sourceId,filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':['interpolate',['linear'],['zoom'],2,10,10,12,16,14],'text-offset':[0,.95],'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#f5f5f0','text-halo-color':'#080b08','text-halo-width':1.2}});
  const visibility=state.layerEnabled[key]?'visible':'none';for(const id of[lineId,pointId,fillId,clusterId,clusterCountId,`${sourceId}-cluster-icon`])if(m.getLayer(id))m.setLayoutProperty(id,'visibility',visibility);
  ensureInfraGlyph(key,color);
  const symbolId=`${sourceId}-symbol`;if(m.getLayer(symbolId))m.setLayoutProperty(symbolId,'visibility',visibility);
@@ -3113,6 +3118,7 @@ function empireDateFilter(year){
  const empireOrSubordinate=registerFilter?['any',registerFilter,tileClassification]:tileClassification;
  return ['all',['in',['geometry-type'],['literal',['Polygon','MultiPolygon']]],empireOrSubordinate,activeStart,activeEnd];
 }
+const EMPIRE_PALETTE=['#e6584f','#4f8fe6','#57c26b','#b070d8','#e6c34f','#3fc3c3','#e67fb0','#8fae3f','#7f86e6','#c98455','#59b3e0','#b8b8a0'];
 let empireFilterSequence=0;
 let empireCliopatriaRequestSequence=0;
 function updateEmpireMapYear(year){
@@ -3120,6 +3126,14 @@ function updateEmpireMapYear(year){
  const filter=empireDateFilter(year),sequence=++empireFilterSequence;
  empireMap.setFilter('empire-boundary-fill',filter);
  empireMap.setFilter('empire-boundary-outline',filter);
+ const chosen=empireSelectedFeature?.properties;
+ if(empireSelectedOsmId!==null&&chosen&&((chosen.start_decdate!=null&&Number(chosen.start_decdate)>Number(year))||(chosen.end_decdate!=null&&Number(chosen.end_decdate)<Number(year)))){
+  empireSelectedFeature=null;empireSelectedOsmId=null;empireSelectedName=null;empireSelectionSequence++;clearTimeout(empireDetailsTimer);
+  empireMap.setFilter('empire-boundary-selected',['==',['get','osm_id'],0]);
+  ['empire-selected-name','empire-territory','empire-seat','empire-ruler','empire-government','empire-aliases','empire-vassals'].forEach(id=>empireSetText(id,'—'));
+  empireSetText('empire-selected-details','Select a historical boundary to inspect its source and date.');
+  const old=$('empire-emblem');if(old){old.hidden=true;old.removeAttribute('src');}
+ }
  if(empireSelectedOsmId!==null)empireMap.setFilter('empire-boundary-selected',['all',filter,['==',['abs',['to-number',['get','osm_id'],0]],Number(empireSelectedOsmId)]]);
  const fallbackSource=empireMap.getSource('empire-cliopatria-boundaries');
  if(fallbackSource)fallbackSource.setData({type:'FeatureCollection',features:[]});
@@ -3130,6 +3144,7 @@ function updateEmpireMapYear(year){
  }
  const status=$('empire-map-status'),label=empireYearLabel(Number(year));
  if(status)status.textContent='Applying historical boundary filter for '+label+'…';
+ loadEmpireCliopatriaFallback(Number(year),sequence);
  empireMap.once('idle',()=>{
   if(sequence!==empireFilterSequence||!empireMap)return;
   try{
@@ -3139,7 +3154,6 @@ function updateEmpireMapYear(year){
     if(status)status.textContent=ids.size+' dated OpenHistoricalMap boundary polygons visible · '+label;
     return;
    }
-   loadEmpireCliopatriaFallback(Number(year),sequence);
   }catch(error){if(status)status.textContent='Historical filter applied for '+label+'; visible feature count unavailable.';console.debug('Empire visible-feature diagnostic unavailable',error);}
  });
 }
@@ -3149,7 +3163,7 @@ async function loadEmpireCliopatriaFallback(year,sequence){
  const bounds=map.getBounds(),bbox=[bounds.getWest(),bounds.getSouth(),bounds.getEast(),bounds.getNorth()];
  const params=new URLSearchParams({year:String(year),bbox:bbox.join(',')});
  const status=$('empire-map-status');
- if(status)status.textContent='No OpenHistoricalMap boundaries in this view for '+empireYearLabel(year)+'; checking the supplemental historical polity atlas…';
+ if(status)status.textContent='Loading historical polities for '+empireYearLabel(year)+'…';
  const request=++empireCliopatriaRequestSequence;
  try{
   const result=await getJSON('/api/empire/cliopatria?'+params.toString());
@@ -3162,13 +3176,13 @@ async function loadEmpireCliopatriaFallback(year,sequence){
    const snapshot=Number(result.snapshot_year),offset=Math.abs(Number(result.snapshot_offset_years)||0);
    window.__contextCliopatriaFallback={status:result.status,count:ids.size,snapshot_year:snapshot,requested_year:year,offset_years:offset,source:result.source,license:result.license};
    if(status)status.textContent=ids.size
-    ?'No OpenHistoricalMap boundaries in this view · showing '+ids.size+' supplemental polity boundaries from '+empireYearLabel(snapshot)+' (nearest published snapshot; '+offset+' year difference) · '+(result.status==='stale'?'cached copy':'Cliopatria v1.2')+'. Indicative boundaries; select a polygon for source details.'
-    :'No matching OpenHistoricalMap or supplemental polity polygons in the current view for '+empireYearLabel(year)+'. '+(result.status==='stale'?'Cached data was used.':'The nearest Cliopatria snapshot was '+empireYearLabel(snapshot)+'.');
+    ?'Showing '+ids.size+' supplemental polity boundaries from '+empireYearLabel(snapshot)+' (nearest published snapshot; '+offset+' year difference) · '+(result.status==='stale'?'cached copy':'Cliopatria v1.2')+'. Indicative boundaries; select a polygon for source details.'
+    :'No supplemental polity polygons in the current view for '+empireYearLabel(year)+'. '+(result.status==='stale'?'Cached data was used.':'The nearest Cliopatria snapshot was '+empireYearLabel(snapshot)+'.');
   });
  }catch(error){
   if(request!==empireCliopatriaRequestSequence||sequence!==empireFilterSequence)return;
   window.__contextCliopatriaFallback={status:'unavailable',count:0,requested_year:year,error:String(error?.message||error)};
-  if(status)status.textContent='No OpenHistoricalMap boundaries in this view for '+empireYearLabel(year)+'. Supplemental Cliopatria data is unavailable: '+String(error?.message||error);
+  if(status)status.textContent=empireYearLabel(year)+': Supplemental Cliopatria data is unavailable: '+String(error?.message||error);
  }
 }
 function loadCliopatriaSelection(feature,requestedYear){
@@ -3205,7 +3219,7 @@ function empireApplyHeraldry(url,licenseEligible){
 }
 async function loadEmpireSelection(feature,year){
  const properties=feature.properties||{},osmId=Math.abs(Number(properties.osm_id)),selectedYear=Number(year);if(!Number.isSafeInteger(osmId)||osmId<=0||!Number.isInteger(selectedYear))return;
- clearTimeout(empireDetailsTimer);empireSelectedFeature=feature;empireSelectedOsmId=osmId;empireSelectedName=String(properties.name||properties.name_en||'Historical polity');
+ clearTimeout(empireDetailsTimer);empireSelectedFeature=feature;empireSelectedOsmId=osmId;empireSelectedName=String(properties.name_en||properties.name||'Historical polity');
  const requestSequence=++empireSelectionSequence;
  const name=$('empire-selected-name');if(name)name.textContent=empireSelectedName;
  empireSetText('empire-territory',empireSelectedName+' · '+(properties.start_date||'start date not recorded')+' – '+(properties.end_date||'end date not recorded')+(properties.border_type?' · '+properties.border_type:'')+(properties.disputed?' · disputed':''));
@@ -3256,15 +3270,15 @@ function initEmpireMap(){
    empireMap.addLayer({id:'empire-terrain-layer',type:'hillshade',source:'empire-terrain-dem',paint:{'hillshade-exaggeration':0.55,'hillshade-shadow-color':'#171b16','hillshade-highlight-color':'#c9bd9c','hillshade-accent-color':'#8c967b'}});
    empireMap.addSource('empire-boundaries',{type:'vector',tiles:['https://vtiles.openhistoricalmap.org/maps/ohm_admin/{z}/{x}/{y}'],minzoom:0,maxzoom:20,attribution:'OpenHistoricalMap boundary polygons (CC0 unless otherwise noted)'});
    const filter=empireDateFilter(Number($('empire-year')?.value||1991));
-   empireMap.addLayer({id:'empire-boundary-fill',type:'fill',source:'empire-boundaries','source-layer':'boundaries',filter,paint:{'fill-color':'#9da984','fill-opacity':0.22,'fill-outline-color':'#d9b85e'}});
+   empireMap.addLayer({id:'empire-boundary-fill',type:'fill',source:'empire-boundaries','source-layer':'boundaries',filter,paint:{'fill-color':['to-color',['at',['%',['abs',['to-number',['get','osm_id'],0]],12],['literal',EMPIRE_PALETTE]]],'fill-opacity':0.34,'fill-outline-color':'#d9b85e'}});
    empireMap.addLayer({id:'empire-boundary-selected',type:'fill',source:'empire-boundaries','source-layer':'boundaries',filter:['==',['get','osm_id'],-1],paint:{'fill-color':'#d9b85e','fill-opacity':0.48}});
    empireMap.addLayer({id:'empire-boundary-outline',type:'line',source:'empire-boundaries','source-layer':'boundaries',filter,paint:{'line-color':'#e0c16d','line-width':['interpolate',['linear'],['zoom'],1,0.8,5,1.7],'line-opacity':0.96}});
    empireMap.addSource('empire-cliopatria-boundaries',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-   empireMap.addLayer({id:'empire-cliopatria-fill',type:'fill',source:'empire-cliopatria-boundaries',paint:{'fill-color':['coalesce',['get','Color'],'#9da984'],'fill-opacity':0.14,'fill-outline-color':'#d9b85e'}});
+   empireMap.addLayer({id:'empire-cliopatria-fill',type:'fill',source:'empire-cliopatria-boundaries',paint:{'fill-color':['coalesce',['get','Color'],'#9da984'],'fill-opacity':0.3,'fill-outline-color':'#d9b85e'}},'empire-boundary-fill');
    empireMap.addLayer({id:'empire-cliopatria-outline',type:'line',source:'empire-cliopatria-boundaries',paint:{'line-color':'#e0c16d','line-width':['interpolate',['linear'],['zoom'],1,0.8,5,1.7],'line-opacity':0.92,'line-dasharray':[2,2]}});
    empireMap.addLayer({id:'empire-cliopatria-selected',type:'line',source:'empire-cliopatria-boundaries',filter:['==',['get','OBJECTID'],-1],paint:{'line-color':'#fff0a0','line-width':3,'line-opacity':1}});
    empireMap.on('click','empire-boundary-fill',event=>{const feature=event.features?.[0];if(feature)loadEmpireSelection(feature,Number($('empire-year')?.value||1991));});
-   empireMap.on('click','empire-cliopatria-fill',event=>{const feature=event.features?.[0];if(feature)loadCliopatriaSelection(feature,Number($('empire-year')?.value||1991));});
+   empireMap.on('click','empire-cliopatria-fill',event=>{if(empireMap.queryRenderedFeatures(event.point,{layers:['empire-boundary-fill']}).length)return;const feature=event.features?.[0];if(feature)loadCliopatriaSelection(feature,Number($('empire-year')?.value||1991));});
    empireMap.on('mouseenter','empire-boundary-fill',()=>{empireMap.getCanvas().style.cursor='pointer';});
    empireMap.on('mouseleave','empire-boundary-fill',()=>{empireMap.getCanvas().style.cursor='';});
    empireMap.on('mouseenter','empire-cliopatria-fill',()=>{empireMap.getCanvas().style.cursor='pointer';});

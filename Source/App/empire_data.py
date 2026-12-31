@@ -6,6 +6,7 @@ entity; it does not download a global historical dataset.
 """
 from __future__ import annotations
 
+import netutil
 import html
 import math
 import hashlib
@@ -24,7 +25,7 @@ WIKIDATA_ENTITY = "https://www.wikidata.org/wiki/Special:EntityData/"
 WIKIDATA_API = "https://www.wikidata.org/w/api.php"
 COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 WIKIPEDIA_SUMMARY_API = "https://en.wikipedia.org/api/rest_v1/page/summary/"
-CACHE_SCHEMA_VERSION = 2
+CACHE_SCHEMA_VERSION = 3
 USER_AGENT = "Context/1.2 (local historical map; contact via project repository)"
 DATA_DIR = Path(os.environ.get("CONTEXT_DATA_DIR", Path(__file__).resolve().parent / "data")).resolve()
 
@@ -34,10 +35,10 @@ def _request_json(url: str, data: bytes | None = None, timeout: int = 25) -> dic
         "Accept": "application/json",
         "Content-Type": "application/x-www-form-urlencoded" if data else "application/json",
     })
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with netutil.urlopen(request, timeout=timeout) as response:
         if response.status != 200:
             raise RuntimeError(f"Source returned HTTP {response.status}")
-        raw = response.read(8_000_000)
+        raw = response.read(40_000_000)
     try:
         payload = json.loads(raw.decode("utf-8-sig"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -268,21 +269,21 @@ def load_empire_details(
         "status": "partial",
         "osm_id": int(osm_id),
         "osm_type": relation.get("osm_type") or "relation",
-        "name": str(tags.get("name") or name or f"Historical territory {osm_id}")[:240],
+        "name": str(tags.get("name:en") or name or tags.get("name") or f"Historical territory {osm_id}")[:240],
         "year": year,
         "start_date": tags.get("start_date"),
         "end_date": tags.get("end_date"),
         "admin_level": tags.get("admin_level"),
         "boundary_type": tags.get("type") or tags.get("boundary"),
         "territory_note": "Boundary geometry and its effective date come from OpenHistoricalMap vector tiles.",
-        "historical_name": tags.get("official_name") or tags.get("name"),
-        "aliases": [value for value in (tags.get("alt_name"), tags.get("old_name"), tags.get("short_name")) if value],
+        "historical_name": tags.get("official_name:en") or tags.get("name:en") or tags.get("official_name") or tags.get("name"),
+        "aliases": [value for value in (tags.get("name") if tags.get("name:en") else None, tags.get("alt_name"), tags.get("old_name"), tags.get("short_name")) if value],
         "administrative_seat": None,
         "head_of_state": None,
         "government": None,
         "subordinate_territories": None,
         "subordinate_territories_note": "Only date-qualified Wikidata P150 administrative subentities are listed. They are not confirmed vassals and the register may be incomplete.",
-        "summary": tags.get("description") or tags.get("wikipedia"),
+        "summary": tags.get("description:en") or "No verified English description is available for this boundary.",
         "summary_note": "Wikidata or boundary descriptions are general entity descriptions; a dated historical summary may not be available.",
         "summary_source_url": None,
         "summary_source_license": None,
@@ -328,6 +329,18 @@ def load_empire_details(
         subordinate_ids = _qid_values(claims, "P150", year, 20, require_date=True)
         emblem_values = _text_values(claims, "P94", year, require_date=True)
         emblem_check = commons_verifier(emblem_values[0]) if emblem_values and commons_verifier else ({"status": "verification_not_run", "license_eligible": False} if emblem_values else {"status": "not_date_qualified", "license_eligible": False})
+        undated = False
+        if not emblem_values:
+            for prop in ("P94", "P41"):
+                emblem_values = [value for statement in claims.get(prop, []) or []
+                                 if statement.get("rank") != "deprecated"
+                                 and not {"P580", "P582"} & set(statement.get("qualifiers") or {})
+                                 for value in [(statement.get("mainsnak") or {}).get("datavalue", {}).get("value")]
+                                 if isinstance(value, str)]
+                if emblem_values:
+                    undated = True
+                    emblem_check = commons_verifier(emblem_values[0]) if commons_verifier else emblem_check
+                    break
         related_ids.extend(subordinate_ids)
         labels_payload = labels_fetcher(list(dict.fromkeys(related_ids)))
         label_for = lambda value: _label(labels_payload.get(value, {})) or value
@@ -343,7 +356,8 @@ def load_empire_details(
                 wiki_summary = None
         result.update({
             "status": "ok",
-            "historical_name": _first_text_claim(claims, "P1448", year) or result["historical_name"] or _label(entity),
+            "name": _label(entity) or result["name"],
+            "historical_name": result["historical_name"] or _label(entity),
             "aliases": list(dict.fromkeys(result["aliases"] + [entry.get("value") for entry in (entity.get("aliases") or {}).get("en", []) if entry.get("value")]))[:30],
             "administrative_seat": label_for(capitals[0]) if capitals else result["administrative_seat"],
             "head_of_state": label_for(rulers[0]) if rulers else result["head_of_state"],
@@ -363,7 +377,8 @@ def load_empire_details(
             "emblem_commons_url": emblem_check.get("commons_url"),
             "emblem_reason": emblem_check.get("reason"),
             "logo_url": None,
-            "heraldry_date_qualified": bool(emblem_values),
+            "heraldry_date_qualified": bool(emblem_values) and not undated,
+            "historical_claims_note": result["historical_claims_note"] + (" The emblem or flag shown has no date on Wikidata and may belong to a different period." if undated and emblem_check.get("status") == "verified" else ""),
             "wikipedia_url": (
                 (wiki_summary or {}).get("url") or ("https://en.wikipedia.org/wiki/" + urllib.parse.quote(wiki_title.replace(" ", "_")))
                 if wiki_title else None
@@ -377,7 +392,7 @@ def load_empire_details(
     return result
 
 
-CLIOPATRIA_MANIFEST_PATH = Path(__file__).resolve().parent / "assets" / "cliopatria-manifest.json"
+CLIOPATRIA_MANIFEST_PATH = netutil.APP_DIR / "assets" / "cliopatria-manifest.json"
 CLIOPATRIA_SERVICE_URL = "https://services2.arcgis.com/wx8u046p68e0iGuj/arcgis/rest/services/Aligned_Cliopatria_v1_2_WGS84/FeatureServer/0"
 CLIOPATRIA_SOURCE_RELEASE = "https://github.com/ucmerced-giscenter/cliopatria/releases/tag/v1.2-dev"
 CLIOPATRIA_LICENSE = "CC BY 4.0"
@@ -454,6 +469,7 @@ def load_cliopatria_polities(
         "returnGeometry": "true",
         "outSR": "4326",
         "resultRecordCount": "1000",
+        "maxAllowableOffset": "0.05",
         "f": "geojson",
     })
     url = CLIOPATRIA_SERVICE_URL + "/query?" + params

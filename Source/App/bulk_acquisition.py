@@ -7,6 +7,7 @@ starts automatically: the caller must explicitly confirm a selected set.
 """
 from __future__ import annotations
 
+import netutil
 import hashlib
 import json
 import os
@@ -26,7 +27,7 @@ from typing import Any, Callable
 import global_data
 
 INDEX_URL = "https://download.geofabrik.de/index-v1-nogeom.json"
-USER_AGENT = "Context/1.2.3.1 (local open-data bulk acquisition; OSM attribution retained)"
+USER_AGENT = "Context/1.2.3.2 (local open-data bulk acquisition; OSM attribution retained)"
 CHUNK_BYTES = 1024 * 1024
 MAX_RESPONSE_BYTES = 8_000_000
 CATALOGUE_MAX_WORKERS = 4
@@ -71,6 +72,10 @@ def _write_state(data_dir: Path, payload: dict[str, Any]) -> None:
     global_data._atomic_json(_state_path(data_dir), payload)
 
 
+def _write_state_file(path: Path, payload: dict[str, Any]) -> None:
+    global_data._atomic_json(path, {key: value for key, value in payload.items() if not key.startswith("_")})
+
+
 def read_state(data_dir: Path | None = None) -> dict[str, Any]:
     directory = Path(data_dir or global_data.APP_DATA).resolve()
     try:
@@ -85,7 +90,7 @@ def _request_json(url: str, timeout: int = 45) -> dict[str, Any]:
     last_error = None
     for attempt in range(CATALOGUE_RETRY_ATTEMPTS):
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with netutil.urlopen(request, timeout=timeout) as response:
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
             if len(raw) > MAX_RESPONSE_BYTES:
                 raise ValueError("Geofabrik index exceeded the safe response-size limit")
@@ -106,7 +111,7 @@ def _head_size(url: str, timeout: int = 30) -> int | None:
     request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
     for attempt in range(CATALOGUE_RETRY_ATTEMPTS):
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with netutil.urlopen(request, timeout=timeout) as response:
                 value = response.headers.get("Content-Length")
                 return int(value) if value and value.isdigit() else None
         except (OSError, urllib.error.URLError, TimeoutError, ValueError):
@@ -119,7 +124,7 @@ def _remote_md5(url: str, timeout: int = 20) -> str | None:
     request = urllib.request.Request(url + ".md5", headers={"User-Agent": USER_AGENT})
     for attempt in range(CATALOGUE_RETRY_ATTEMPTS):
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with netutil.urlopen(request, timeout=timeout) as response:
                 text = response.read(4096).decode("ascii", "replace")
             match = re.search(r"\b([a-fA-F0-9]{32})\b", text)
             return match.group(1).lower() if match else None
@@ -200,6 +205,24 @@ def overlapping_extract_ids(region_ids: list[str] | set[str]) -> list[tuple[str,
 
 
 
+class BadGeometry(RuntimeError):
+    """One tagged object could not be turned into geometry; skip it, keep the extract."""
+
+
+def _site_relations(osmium, path: Path) -> dict[tuple[str, int], tuple[int, dict[str, str]]]:
+    """Map a member of each tagged type=site spaceport relation to that relation."""
+    members: dict[tuple[str, int], tuple[int, dict[str, str]]] = {}
+    for relation in osmium.FileProcessor(str(path), osmium.osm.RELATION):
+        tags = {str(tag.k): str(tag.v) for tag in relation.tags}
+        if tags.get("type") != "site" or "ports-spaceports" not in _layer_for_tags(tags):
+            continue
+        for member in relation.members:
+            if member.type in ("n", "w"):
+                members[(member.type, int(member.ref))] = (int(relation.id), tags)
+                break
+    return members
+
+
 def _layer_for_tags(tags: dict[str, str]) -> set[str]:
     layers: set[str] = set()
     for category, key, value in global_data.TAG_REGISTER:
@@ -257,9 +280,9 @@ def _feature_from_object(obj: Any, factory: Any) -> tuple[str, dict[str, Any], s
         else:
             return None
     except Exception as exc:
-        raise RuntimeError(f"Unable to assemble geometry for tagged OSM {getattr(obj, 'id', 'unknown')}: {type(exc).__name__}: {str(exc)[:160]}") from exc
+        raise BadGeometry(f"{getattr(obj, 'id', 'unknown')}: {str(exc)[:160]}") from exc
     if not isinstance(geometry, dict) or not geometry.get("coordinates"):
-        raise RuntimeError(f"Tagged OSM object {getattr(obj, 'id', 'unknown')} produced no usable geometry.")
+        raise BadGeometry(f"{getattr(obj, 'id', 'unknown')}: no usable geometry")
     properties = {
         "osm_type": osm_type,
         "osm_id": osm_id,
@@ -285,6 +308,8 @@ def import_pbf(path: Path, data_dir: Path, dataset_id: str,
     processor = osmium.FileProcessor(str(path)).with_locations(f"sparse_file_array,{index_file}").with_areas()
     factory = osmium.geom.GeoJSONFactory()
     batches: dict[str, list[dict[str, Any]]] = {}
+    sites = _site_relations(osmium, path)
+    skipped = 0
     written = 0
     seen = 0
     try:
@@ -292,7 +317,24 @@ def import_pbf(path: Path, data_dir: Path, dataset_id: str,
             if _cancel.is_set():
                 raise InterruptedError("Bulk acquisition was paused by the user.")
             seen += 1
-            parsed = _feature_from_object(obj, factory)
+            if sites and (obj.is_node() or obj.is_way()):
+                site = sites.get(("n" if obj.is_node() else "w", int(obj.id)))
+                point = None
+                if site and obj.is_node() and obj.location.valid():
+                    point = [obj.location.lon, obj.location.lat]
+                elif site and obj.is_way():
+                    point = next(([n.location.lon, n.location.lat] for n in obj.nodes if n.location.valid()), None)
+                if point:
+                    relation_id, tags = site
+                    batches.setdefault("ports-spaceports", []).append({"type": "Feature",
+                        "geometry": {"type": "Point", "coordinates": point},
+                        "properties": {"osm_type": "relation", "osm_id": relation_id, "name": tags.get("name:en") or tags.get("name") or "",
+                                       "tags": tags, "source": "Geofabrik / OpenStreetMap"}})
+            try:
+                parsed = _feature_from_object(obj, factory)
+            except BadGeometry:
+                skipped += 1
+                continue
             if parsed is None:
                 continue
             geometry, properties, _ = parsed
@@ -319,7 +361,7 @@ def import_pbf(path: Path, data_dir: Path, dataset_id: str,
         if progress:
             progress(seen, written)
         snapshot = global_data.finish_global_dataset_refresh(dataset_id, data_dir)
-        return {"objects_scanned": seen, "features_written": written,
+        return {"objects_scanned": seen, "features_written": written, "objects_skipped": skipped,
                 "dataset_feature_count": snapshot["dataset_feature_count"],
                 "database_bytes": snapshot["database_bytes"]}
     finally:
@@ -349,7 +391,7 @@ def _download_resumable(url: str, destination: Path, expected_size: int | None,
     if offset:
         headers["Range"] = f"bytes={offset}-"
     request = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(request, timeout=90) as response:
+    with netutil.urlopen(request, timeout=90) as response:
         append = offset > 0 and response.status == 206
         if append:
             content_range = response.headers.get("Content-Range", "")
@@ -385,7 +427,7 @@ def _download_resumable(url: str, destination: Path, expected_size: int | None,
 def _verify_md5(url: str, file_path: Path) -> dict[str, Any]:
     request = urllib.request.Request(url + ".md5", headers={"User-Agent": USER_AGENT})
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with netutil.urlopen(request, timeout=20) as response:
             text = response.read(4096).decode("ascii", "replace")
         match = re.search(r"\b([a-fA-F0-9]{32})\b", text)
         if not match:

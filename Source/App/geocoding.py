@@ -1,6 +1,7 @@
 """Policy-compliant, cached local proxy for user-triggered Nominatim lookups."""
 from __future__ import annotations
 
+import netutil
 import copy
 import json
 import os
@@ -15,7 +16,7 @@ DEFAULT_BASE_URL = "https://nominatim.openstreetmap.org"
 BASE_URL = os.environ.get("CONTEXT_NOMINATIM_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
 USER_AGENT = os.environ.get(
     "CONTEXT_NOMINATIM_USER_AGENT",
-    "Context/1.2.3.1 (+https://github.com/Lord-Retrospect/Context)",
+    "Context/1.2.3.2 (+https://github.com/Lord-Retrospect/Context)",
 )
 MIN_REQUEST_INTERVAL_SECONDS = 1.0
 CACHE_TTL_SECONDS = 30 * 24 * 60 * 60
@@ -102,7 +103,7 @@ def _request_json(
             url,
             headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
         )
-        fetch = opener or urllib.request.urlopen
+        fetch = opener or netutil.urlopen
         with fetch(request, timeout=12) as response:
             raw = response.read()
         payload = json.loads(raw.decode("utf-8"))

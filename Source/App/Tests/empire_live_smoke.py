@@ -8,7 +8,7 @@ from pathlib import Path
 
 import mapbox_vector_tile
 
-USER_AGENT = "Mozilla/5.0 (compatible; Context/1.2.3.1 source verification)"
+USER_AGENT = "Mozilla/5.0 (compatible; Context/1.2.3.2 source verification)"
 REFERER = "https://www.openhistoricalmap.org/"
 TILE_BASE = "https://vtiles.openhistoricalmap.org/maps/ohm_admin"
 

@@ -1,4 +1,4 @@
-# Context 1.2.3.1 Windows desktop package
+# Context 1.2.3.2 Windows desktop package
 
 This folder contains the Tauri 2 desktop shell. The existing Python application server remains the application backend; the WebView2 window loads the existing local web UI from the packaged resources.
 
@@ -14,7 +14,7 @@ The Windows GitHub Actions workflow performs these steps and retains the executa
 ## Runtime lifecycle
 
 - A single-instance guard prevents duplicate desktop windows.
-- The desktop process prefers a stable per-user loopback port (saved in application data) so its WebView2 origin and local storage remain stable across restarts. If that port is already serving Context 1.2.3.1, the desktop app attaches without claiming ownership. On first launch, it selects and persists an available port. If a different process later occupies the saved port, startup fails with a diagnostic instead of silently changing the WebView2 origin and hiding existing profile data. It starts a Python sidecar only when needed.
+- The desktop process prefers a stable per-user loopback port (saved in application data) so its WebView2 origin and local storage remain stable across restarts. If that port is already serving Context 1.2.3.2, the desktop app attaches without claiming ownership. On first launch, it selects and persists an available port. If a different process later occupies the saved port, startup fails with a diagnostic instead of silently changing the WebView2 origin and hiding existing profile data. It starts a Python sidecar only when needed.
 - The sidecar receives an explicit read-only application resource path and a writable per-user application-data path.
 - A random shutdown token authorises the desktop shell to request graceful shutdown from its own server process.
 - The sidecar process handle is retained; if graceful shutdown does not complete, only that owned child process is terminated.
@@ -24,4 +24,4 @@ The Windows GitHub Actions workflow performs these steps and retains the executa
 The Windows workflow also builds a portable browser ZIP containing `START.bat`, a bundled console-enabled server executable, and the application resources. It does not require a separately installed Python runtime. The console remains visible for diagnostics; the browser opens after the local health endpoint responds, and closing the console stops the portable server. This desktop shell does not change the application UI or replace its data sources.
 
 
-**Version identity note:** The application release identity is exactly `1.2.3.1` in `VERSION.txt`, the browser UI, local health endpoint, launcher and distributable archive. Tauri/Cargo package metadata retains the valid SemVer base `1.2.3`; Cargo rejects a four-component numeric version such as `1.2.3.1`. Do not use the Cargo package version as the application’s visible version label.
+**Version identity note:** The application release identity is exactly `1.2.3.2` in `VERSION.txt`, the browser UI, local health endpoint, launcher and distributable archive. Tauri/Cargo package metadata retains the valid SemVer base `1.2.3`; Cargo rejects a four-component numeric version such as `1.2.3.2`. Do not use the Cargo package version as the application’s visible version label.

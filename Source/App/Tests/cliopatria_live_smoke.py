@@ -21,7 +21,7 @@ def main():
         "f": "geojson",
     })
     url = SERVICE + "/query?" + params
-    request = urllib.request.Request(url, headers={"User-Agent": "Context/1.2.3.1 historical source verification", "Accept": "application/geo+json, application/json"})
+    request = urllib.request.Request(url, headers={"User-Agent": "Context/1.2.3.2 historical source verification", "Accept": "application/geo+json, application/json"})
     with urllib.request.urlopen(request, timeout=35) as response:
         if response.status != 200:
             raise RuntimeError(f"Cliopatria returned HTTP {response.status}")

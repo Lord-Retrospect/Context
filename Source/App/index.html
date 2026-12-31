@@ -33,7 +33,7 @@
     </nav>
     <div class="sidebar-bottom">
       <div class="local-status"><i class="status-led"></i><div><b>LOCAL INSTANCE</b><span>No account · No subscription</span></div></div>
-      <div class="side-version">CONTEXT 1.2.3.1 <span>·</span> OSINT</div>
+      <div class="side-version">CONTEXT 1.2.3.2 <span>·</span> OSINT</div>
     </div>
   </aside>
 
@@ -192,6 +192,14 @@
         <div id="offline-manager-status" class="small-status" role="status" aria-live="polite">Offline dataset inventory has not been loaded.</div>
         <div id="offline-manager-list" class="offline-manager-list"><div class="empty-state">Loading offline dataset inventory…</div></div>
         <div class="offline-manager-progress" id="offline-manager-progress" hidden><div class="sync-progress-meta"><b id="offline-manager-progress-stage">Preparing refresh…</b><strong id="offline-manager-progress-percent">0%</strong></div><progress id="offline-manager-progress-bar" max="100" value="0" aria-label="Offline snapshot refresh progress"></progress><div class="sync-progress-foot"><span id="offline-manager-progress-detail">No refresh is active.</span><span id="offline-manager-progress-eta">Calculating remaining time…</span></div></div>
+      <section class="panel global-download" id="global-download">
+        <div class="panel-kicker">WHOLE GLOBE · OFFLINE</div>
+        <p id="gd-preflight">Downloads infrastructure, ports, spaceports and data centres for the whole world. You see the size and confirm before anything is downloaded.</p>
+        <button class="btn gold" id="gd-start" type="button">DOWNLOAD ALL GLOBAL DATA</button> <button class="btn subtle small" id="gd-pause" type="button" hidden>PAUSE</button>
+        <p id="gd-summary" role="status" aria-live="polite">Not started.</p>
+        <progress id="gd-overall" max="100" value="0"></progress>
+        <div class="gd-datasets" id="gd-datasets"></div>
+      </section>
       <section class="panel global-data-preflight-panel offline-manager-acquisition" id="global-data-preflight-panel">
         <div class="panel-head"><div><div class="panel-kicker">OPENSTREETMAP · REGIONAL DATASET ACQUISITION</div><h2>OpenStreetMap regional acquisition</h2><p>Run preflight, inspect the free Geofabrik catalogue, choose regional extracts within the 9 GB compressed-payload ceiling, then explicitly confirm acquisition into the local SQLite cache. The catalogue may exceed the cap; no download starts automatically.</p></div><button class="btn primary small" id="global-data-preflight-run" type="button">RUN ACQUISITION PREFLIGHT</button></div>
         <div class="global-data-preflight-status" id="global-data-preflight-status" role="status" aria-live="polite">Preflight has not been run. No global download has started.</div>
@@ -233,12 +241,13 @@
       
     </section>
 
-    <footer class="app-footer"><span>NO PAID DATA SERVICES <i>·</i> LOCAL RESEARCH STORAGE <i>·</i> NO ACCOUNT</span><span>CONTEXT 1.2.3.1 <i>·</i> OSINT</span></footer>
+    <footer class="app-footer"><span>NO PAID DATA SERVICES <i>·</i> LOCAL RESEARCH STORAGE <i>·</i> NO ACCOUNT</span><span>CONTEXT 1.2.3.2 <i>·</i> OSINT</span></footer>
   </main>
 </div>
 <dialog id="conflict-report-dialog" class="context-dialog"><div class="dialog-head"><div><div class="panel-kicker">EVENT CONTEXT</div><h2 id="conflict-report-title">Conflict event report</h2></div><button id="close-conflict-report" class="btn subtle small">CLOSE</button></div><div id="conflict-report-body" class="conflict-report-body"></div><div class="panel-head"><h3>Related reporting</h3><span id="conflict-news-status" class="small-status"></span></div><div id="conflict-related-news" class="conflict-related-news"><div class="empty-state">Related news loads when a report is opened.</div></div></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<div id="context-splash" class="context-splash" role="status" aria-label="Context loading"><img src="/assets/context-logo-outline.png" alt="Context logo"><span>CONTEXT 1.2.3.1</span></div>
+<div id="context-splash" class="context-splash" role="status" aria-label="Context loading"><img src="/assets/context-logo-outline.png" alt="Context logo"><span>CONTEXT 1.2.3.2</span></div>
 <script type="module" src="app.js"></script>
+<script type="module" src="global-download.js"></script>
 </body>
 </html>
