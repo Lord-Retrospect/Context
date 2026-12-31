@@ -33,6 +33,12 @@ def main():
     if not polities:
         raise RuntimeError("Cliopatria returned no polity features for the published 675 BCE panel.")
     names = sorted({str((feature.get("properties") or {}).get("Name") or "") for feature in polities if (feature.get("properties") or {}).get("Name")})
+    colors = sorted({str((feature.get("properties") or {}).get("Color") or "").strip() for feature in polities if (feature.get("properties") or {}).get("Color")})
+    wikidata_ids = sorted({str((feature.get("properties") or {}).get("Wikidata") or "").strip() for feature in polities if (feature.get("properties") or {}).get("Wikidata")})
+    sample_polities = [
+        {key: (feature.get("properties") or {}).get(key) for key in ("OBJECTID", "Name", "Color", "Wikidata", "Wikipedia", "AreaSqKM") if (feature.get("properties") or {}).get(key) not in (None, "")}
+        for feature in polities[:15]
+    ]
     result = {
         "status": "passed",
         "provider": SERVICE,
@@ -43,6 +49,11 @@ def main():
         "snapshot_offset_years": -9,
         "feature_count": len(polities),
         "named_polities": names[:25],
+        "unique_color_count": len(colors),
+        "sample_colors": colors[:20],
+        "wikidata_linked_count": len(wikidata_ids),
+        "sample_wikidata_ids": wikidata_ids[:20],
+        "sample_polities": sample_polities,
         "geometry_types": sorted({str((feature.get("geometry") or {}).get("type")) for feature in polities}),
         "bulk_download_started": False,
     }
