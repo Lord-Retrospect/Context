@@ -84,6 +84,12 @@ def run_regional_coverage_samples() -> dict:
         ("Florida / Turkey Point nuclear plant", "energy-nuclear", (-80.5, 25.3, -80.1, 25.6), False),
         ("Russia / Leningrad nuclear plant", "energy-nuclear", (27.8, 59.7, 28.3, 60.0), False),
     ]
+    expected_name_tokens = {
+        "Florida / Miami airports": ["miami international"],
+        "Florida / PortMiami seaports": ["portmiami", "port of miami"],
+        "Russia / Moscow airports": ["sheremetyevo"],
+        "Russia / St Petersburg seaports": ["санкт-петербург", "saint petersburg", "st petersburg"],
+    }
     results = []
     missing_required = []
     for label, layer, bbox, required in samples:
@@ -98,9 +104,13 @@ def run_regional_coverage_samples() -> dict:
                 if (feature.get("properties") or {}).get("name") or
                    (feature.get("properties") or {}).get("operator")
             })
+            expected = expected_name_tokens.get(label, [])
+            matched_names = [name for name in names if any(token.casefold() in name.casefold() for token in expected)]
             row = {
                 "area": label, "layer": layer, "status": result.get("status"),
                 "count": len(features), "sample_names": names[:12],
+                "expected_name_tokens": expected, "matched_expected_names": matched_names,
+                "expected_name_match": bool(matched_names) if expected else None,
                 "provider": result.get("provider"),
                 "provider_host": result.get("provider_host"),
                 "source": result.get("source"),
@@ -110,6 +120,8 @@ def run_regional_coverage_samples() -> dict:
             }
             if required and not features:
                 missing_required.append(label)
+            if required and expected and not matched_names:
+                missing_required.append(label + " (expected named asset not found)")
             if result.get("status") in {"unavailable", "split_required"}:
                 row["error"] = result.get("error") or result.get("split_reason") or result.get("status")
                 if required:
