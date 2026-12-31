@@ -1893,7 +1893,7 @@ function renderLayerPopup(props,layer){
   ['Dataset',props.dataset],['Dataset date',props.dataset_date],['Licence',props.licence],['Source',props.source||'OpenStreetMap']
  ].filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1]).trim()!=='');
  const logoPanel=layer==='ports-spaceports'?'<div class="spaceport-logo-panel">Checking verified controlling and operating entity logos…</div>':'';
- const html=`<div class="infra-popup"><b>${escapeHTML(displayName)}</b>${fields.map(([k,v])=>`<div><span>${escapeHTML(k)}</span><b>${escapeHTML(v)}</b></div>`).join('')}${logoPanel}<small>Geometry: ${escapeHTML(props.geometry_type||'map feature')} · ${escapeHTML(props.osm_type||'dataset')} ${escapeHTML(props.osm_id||props.id||'')}</small></div>`;
+ const html=`<div class="infra-popup"><b>${escapeHTML(displayName)}</b>${fields.map(([k,v])=>`<div><span>${escapeHTML(k)}</span><b>${escapeHTML(v)}</b></div>`).join('')}${logoPanel}<small>English-tagged values are preferred; where no English value is supplied, the original source value is shown verbatim.</small><small>Geometry: ${escapeHTML(props.geometry_type||'map feature')} · ${escapeHTML(props.osm_type||'dataset')} ${escapeHTML(props.osm_id||props.id||'')}</small></div>`;
  const popup=new maplibregl.Popup({closeButton:true,maxWidth:'360px'}).setLngLat(state.map.lastPopupLngLat||[state.map.lon,state.map.lat]).setHTML(html).addTo(state.map.instance);
  return popup;
 }
