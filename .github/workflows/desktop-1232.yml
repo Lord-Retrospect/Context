@@ -18,6 +18,10 @@ permissions:
   contents: read
   actions: read
 
+concurrency:
+  group: context-1232-windows-desktop
+  cancel-in-progress: true
+
 jobs:
   windows-desktop:
     name: Build and smoke-test Windows desktop installer
