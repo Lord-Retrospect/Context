@@ -78,6 +78,7 @@ def run_regional_coverage_samples() -> dict:
         ("Florida / Miami airports", "ports-airports", (-80.45, 25.65, -80.05, 26.0), True),
         ("Florida / PortMiami seaports", "ports-seaports", (-80.35, 25.72, -80.08, 25.86), True),
         ("Russia / Moscow airports", "ports-airports", (37.1, 55.5, 37.9, 56.1), True),
+        ("Russia / St Petersburg airports", "ports-airports", (29.5, 59.6, 30.6, 60.2), True),
         ("Russia / St Petersburg seaports", "ports-seaports", (29.7, 59.7, 30.7, 60.1), True),
         ("Russia / Moscow energy pipelines", "energy-pipelines", (37.1, 55.5, 37.9, 56.1), True),
         ("Florida / Space Coast energy pipelines", "energy-pipelines", (-80.9, 28.3, -80.3, 28.8), True),
@@ -87,7 +88,8 @@ def run_regional_coverage_samples() -> dict:
     expected_name_tokens = {
         "Florida / Miami airports": ["miami international"],
         "Florida / PortMiami seaports": ["portmiami", "port of miami"],
-        "Russia / Moscow airports": ["sheremetyevo"],
+        "Russia / Moscow airports": ["sheremetyevo", "шереметьево", "uuee", "svo"],
+        "Russia / St Petersburg airports": ["pulkovo", "пулково", "ulli", "led"],
         "Russia / St Petersburg seaports": ["санкт-петербург", "saint petersburg", "st petersburg"],
     }
     results = []
@@ -98,11 +100,10 @@ def run_regional_coverage_samples() -> dict:
             result = server.load_infrastructure(layer, bbox)
             features = ((result.get("geojson") or {}).get("features") or [])
             names = sorted({
-                str((feature.get("properties") or {}).get("name") or
-                    (feature.get("properties") or {}).get("operator") or "")
+                str((feature.get("properties") or {}).get(field) or "").strip()
                 for feature in features
-                if (feature.get("properties") or {}).get("name") or
-                   (feature.get("properties") or {}).get("operator")
+                for field in ("name", "name:en", "name:ru", "operator", "icao", "icao_code", "gps_code", "iata_code", "ref")
+                if (feature.get("properties") or {}).get(field)
             })
             expected = expected_name_tokens.get(label, [])
             matched_names = [name for name in names if any(token.casefold() in name.casefold() for token in expected)]
