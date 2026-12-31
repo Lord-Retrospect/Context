@@ -66,6 +66,7 @@ assert.match(app, /const outcome=failed\?'failed':warning\?'warning':'complete'/
 assert.match(app, /setCoreSyncStage\(current,outcome,detail\)/);
 assert.match(app, /empireSelectionSequence/);
 assert.match(app, /async function loadCliopatriaSelection/);
+assert.match(server, /\/api\/empire\/wikidata-details/);
 assert.match(app, /api\\/empire\\/wikidata-details/);
 assert.match(app, /data\.emblem_license_eligible/);
 assert.match(app, /data\.summary/);
