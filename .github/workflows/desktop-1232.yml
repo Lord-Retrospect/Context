@@ -283,7 +283,7 @@ jobs:
             if (Test-Path $logPath) {
               $log = Get-Item $logPath
               $text = Get-Content $logPath -Raw
-              $launchMatches = [regex]::Matches($text, "Starting Context 1\.2\.3\.1 server on 127\.0\.0\.1:(\d+)")
+              $launchMatches = [regex]::Matches($text, "Starting Context 1\.2\.3\.2 server on 127\.0\.0\.1:(\d+)")
               if ($launchMatches.Count -gt 0) { $port = [int]$launchMatches[$launchMatches.Count - 1].Groups[1].Value; break }
             }
             Start-Sleep -Milliseconds 500
