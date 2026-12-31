@@ -142,8 +142,6 @@ def main() -> None:
                             "1914": (1900, 1950), "1980": (1950, 1990), "1991": (1990, 2026)
                         }
                         for index, (year, (start_year, end_year)) in enumerate(fixture_ranges.items()):
-                            west = 48.0 + index * 0.03
-                            south = 38.0 + index * 0.03
                             fixture_features.append({
                                 "type": "Feature",
                                 "properties": {
@@ -152,8 +150,7 @@ def main() -> None:
                                     "start_decdate": start_year, "end_decdate": end_year
                                 },
                                 "geometry": {"type": "Polygon", "coordinates": [[
-                                    [west, south], [west + 0.02, south], [west + 0.02, south + 0.02],
-                                    [west, south + 0.02], [west, south]
+                                    [45, 35], [55, 35], [55, 45], [45, 45], [45, 35]
                                 ]]}
                             })
                         fixture_setup = page.evaluate("""features => {
@@ -187,6 +184,11 @@ def main() -> None:
                         # Restore a real-source year for the rest of the live smoke assertions.
                         page.locator("#empire-year").evaluate("(el) => { el.value='1500'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
                         page.wait_for_timeout(900)
+                        page.evaluate("""() => {
+                            const map=window.__contextEmpireMap;
+                            if(map.getLayer('empire-date-regression-fixture-fill'))map.removeLayer('empire-date-regression-fixture-fill');
+                            if(map.getSource('empire-date-regression-fixtures'))map.removeSource('empire-date-regression-fixtures');
+                        }""")
                         first = live_year_counts["1500"]
                         final = live_year_counts["1510"]
                         live_coverage_gaps = {
