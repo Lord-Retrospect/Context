@@ -65,6 +65,28 @@ class EmpireDataTests(unittest.TestCase):
             self.assertEqual(second["name"], result["name"])
             self.assertEqual(calls, {"relation": 1, "entity": 1, "labels": 1, "commons": 1, "wikipedia": 1})
 
+    def test_english_wikidata_label_overrides_non_english_boundary_name(self):
+        with tempfile.TemporaryDirectory() as folder:
+            result = load_empire_details(
+                1999, 1800, data_dir=Path(folder),
+                relation_fetcher=lambda _id: {"tags": {
+                    "name": "Империя Цин", "official_name": "Великая Цин",
+                    "alt_name": "大清", "wikidata": "Q12345",
+                }},
+                entity_fetcher=lambda _qid: {"entities": {"Q12345": {
+                    "labels": {"en": {"value": "Qing Empire"}},
+                    "descriptions": {"en": {"value": "A Chinese imperial dynasty"}},
+                    "aliases": {"en": [{"value": "Great Qing"}]},
+                    "claims": {},
+                }}},
+                labels_fetcher=lambda _ids: {},
+            )
+            self.assertEqual(result["name"], "Qing Empire")
+            self.assertEqual(result["historical_name"], "Qing Empire")
+            self.assertEqual(result["name_language"], "en")
+            self.assertEqual(result["source_name"], "Империя Цин")
+            self.assertEqual(result["aliases"], ["Great Qing"])
+
     def test_relation_without_wikidata_returns_source_tags_without_inventing_ruler(self):
         with tempfile.TemporaryDirectory() as folder:
             result = load_empire_details(
@@ -115,9 +137,11 @@ class EmpireDataTests(unittest.TestCase):
                 1004, 1991, data_dir=Path(folder),
                 relation_fetcher=lambda _id: {"tags": {"name": "Legacy cache boundary"}},
             )
-            self.assertEqual(result["historical_name"], "Legacy cache boundary")
+            self.assertIsNone(result["historical_name"])
+            self.assertEqual(result["source_name"], "Legacy cache boundary")
+            self.assertEqual(result["name_language"], "source")
             self.assertIsNone(result["emblem_url"])
-            self.assertEqual(result["cache_schema_version"], 3)
+            self.assertEqual(result["cache_schema_version"], 4)
 
     def test_unlicensed_commons_emblem_is_withheld_without_excluding_open_boundary(self):
         with tempfile.TemporaryDirectory() as folder:
