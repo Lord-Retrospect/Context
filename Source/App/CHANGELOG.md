@@ -1,5 +1,12 @@
 # Context changelog
 
+## 1.2.3.2 (development validation candidate)
+
+- Download All Global Data with per-packet progress, pause and resume.
+- Fixed certificate and packaged-file failures behind the 502/503 errors.
+- Cluster counts, ring colours, spaceport icon size and import fixes.
+- Empire polities coloured, English names preferred, stale selection cleared.
+
 ## 1.2.3.1 — corrective development candidate (30 December 2026)
 
 - Corrected application version identity across the browser UI, local server, launcher and desktop health checks. Tauri/Cargo retain valid SemVer package version 1.2.3; the application-facing version remains 1.2.3.1.
