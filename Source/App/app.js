@@ -3192,25 +3192,66 @@ async function loadEmpireCliopatriaFallback(year,sequence){
   if(status)status.textContent=empireYearLabel(year)+': Supplemental Cliopatria data is unavailable: '+String(error?.message||error);
  }
 }
-function loadCliopatriaSelection(feature,requestedYear){
- const properties=feature?.properties||{},name=String(properties.Name||properties.name||'Historical polity');
+async function loadCliopatriaSelection(feature,requestedYear){
+ const properties=feature?.properties||{},sourceName=String(properties.Name||properties.name||'Historical polity');
  const snapshot=Number(properties.snapshot_year??properties.Year),requested=Number(requestedYear);
  const offset=Number(properties.snapshot_offset_years??(snapshot-requested));
- empireSelectedFeature=feature;empireSelectedOsmId=null;empireSelectedName=name;empireSelectionSequence++;
+ const qid=String(properties.Wikidata||properties.wikidata||'').match(/^Q[1-9][0-9]*$/)?.[0]||null;
+ const requestSequence=++empireSelectionSequence;
+ empireSelectedFeature=feature;empireSelectedOsmId=null;empireSelectedName=sourceName;
  if(empireMap?.getLayer('empire-cliopatria-selected'))empireMap.setFilter('empire-cliopatria-selected',['==',['get','OBJECTID'],Number(properties.OBJECTID)]);
- if(empireMap?.getLayer('empire-boundary-selected'))empireMap.setFilter('empire-boundary-selected',['==',['get','osm_id'],-1]);
- empireSetText('empire-selected-name',name);
- empireSetText('empire-territory',name+' · '+empireYearLabel(snapshot)+' snapshot · selected '+empireYearLabel(requested));
- ['empire-seat','empire-ruler','empire-government','empire-aliases','empire-vassals'].forEach(id=>empireSetText(id,'Not supplied by the boundary dataset'));
+ if(empireMap?.getLayer('empire-boundary-selected')){empireMap.setFilter('empire-boundary-selected',['==',['get','osm_id'],-1]);empireMap.setPaintProperty('empire-boundary-selected','fill-pattern',null);}
+ if(empireMap?.getLayer('empire-cliopatria-selected'))empireMap.setPaintProperty('empire-cliopatria-selected','fill-pattern',null);
+ empireSetText('empire-selected-name',sourceName);
+ empireSetText('empire-territory',sourceName+' · '+empireYearLabel(snapshot)+' snapshot · selected '+empireYearLabel(requested));
+ ['empire-seat','empire-ruler','empire-government','empire-aliases','empire-vassals'].forEach(id=>empireSetText(id,'Not supplied for this period'));
  const details=$('empire-selected-details');
- if(details)details.textContent=name+' is shown from the nearest published Cliopatria v1.2 snapshot, '+empireYearLabel(snapshot)+', which is '+Math.abs(offset)+' years from the selected date '+empireYearLabel(requested)+'. This is an indicative reconstruction (approximately 7 km at best), not an exact year-by-year border or a legal territorial claim. Rulers, capitals and governments have not been inferred.';
+ if(details)details.textContent=sourceName+' is shown from the nearest published Cliopatria v1.2 snapshot, '+empireYearLabel(snapshot)+', which is '+Math.abs(offset)+' years from the selected date '+empireYearLabel(requested)+'. This is an indicative reconstruction (approximately 7 km at best), not an exact year-by-year border or a legal territorial claim.';
  const source=$('empire-sources');
  if(source)source.textContent='Source: '+(properties.data_source||'Aligned Cliopatria v1.2')+' · Licence: CC BY 4.0 · Attribution: GIS Center, UC Merced Library; Bennett et al. (2025).';
  const links=['https://github.com/ucmerced-giscenter/cliopatria/releases/tag/v1.2-dev','https://creativecommons.org/licenses/by/4.0/'];
- if(properties.Wikidata&&/^Q[1-9][0-9]*$/.test(String(properties.Wikidata)))links.push('https://www.wikidata.org/wiki/'+properties.Wikidata);
- empireAddLinks(links);
- const emblem=$('empire-emblem');if(emblem){emblem.hidden=true;emblem.removeAttribute('src');}
- if($('empire-map-status'))$('empire-map-status').textContent='Selected supplemental polity: '+name+' · '+empireYearLabel(snapshot)+' snapshot for '+empireYearLabel(requested)+'.';
+ const emblem=$('empire-emblem');if(emblem){emblem.hidden=true;emblem.removeAttribute('src');emblem.alt='Verified historical heraldry or emblem';}
+ if(!qid){
+  if(details)details.textContent+=' No Wikidata identifier was supplied for this polity, so additional English historical metadata and heraldry cannot be verified.';
+  empireAddLinks(links);
+  if($('empire-map-status'))$('empire-map-status').textContent='Selected supplemental polity: '+sourceName+' · '+empireYearLabel(snapshot)+' snapshot for '+empireYearLabel(requested)+'.';
+  return;
+ }
+ if(details)details.textContent+=' Retrieving English-language historical metadata and date-qualified heraldry from Wikidata…';
+ if($('empire-map-status'))$('empire-map-status').textContent='Loading English Wikidata details for '+sourceName+'…';
+ try{
+  const data=await getJSON('/api/empire/wikidata-details?qid='+encodeURIComponent(qid)+'&year='+encodeURIComponent(requested));
+  if(requestSequence!==empireSelectionSequence)return;
+  const displayName=data.name_language==='en'&&data.name?data.name:sourceName;
+  empireSelectedName=displayName;
+  empireSetText('empire-selected-name',displayName);
+  empireSetText('empire-seat',data.administrative_seat||'Not supplied for this period');
+  empireSetText('empire-ruler',data.head_of_state||'Not supplied for this period');
+  empireSetText('empire-government',data.government||'Not supplied for this period');
+  empireSetText('empire-aliases',data.aliases||[]);
+  empireSetText('empire-vassals',data.subordinate_territories||[]);
+  if(details){
+   const paragraphs=[data.summary,data.summary_note,data.historical_claims_note,'Boundary snapshot: '+empireYearLabel(snapshot)+'; selected period: '+empireYearLabel(requested)+'.'];
+   details.textContent=paragraphs.filter(Boolean).join(' ');
+  }
+  if(source)source.textContent='Source: Aligned Cliopatria v1.2 (CC BY 4.0) · Wikidata (CC0)'+(data.summary_source_license?' · English Wikipedia '+data.summary_source_license:'')+(data.emblem_license?' · Heraldry licence: '+data.emblem_license:'')+(data.emblem_attribution?' · Heraldry attribution: '+data.emblem_attribution:'');
+  if(data.wikidata_url)links.push(data.wikidata_url);
+  if(data.wikipedia_url)links.push(data.wikipedia_url);
+  if(data.emblem_commons_url)links.push(data.emblem_commons_url);
+  if(data.emblem_license_url)links.push(data.emblem_license_url);
+  empireAddLinks(links);
+  if(emblem&&data.emblem_url&&data.emblem_license_eligible){
+   emblem.hidden=false;emblem.src=data.emblem_url;
+   emblem.alt='Verified '+(data.emblem_type||'historical emblem')+' for '+displayName;
+   emblem.title=(data.emblem_license||'Licence verified')+(data.emblem_attribution?' · '+data.emblem_attribution:'');
+  }else if(emblem){emblem.hidden=true;emblem.removeAttribute('src');}
+  if($('empire-map-status'))$('empire-map-status').textContent='Selected supplemental polity: '+displayName+' · '+empireYearLabel(snapshot)+' snapshot for '+empireYearLabel(requested)+'. '+(data.emblem_license_eligible?'Heraldry licence verified.':'No reusable heraldry image verified.');
+ }catch(error){
+  if(requestSequence!==empireSelectionSequence)return;
+  if(details)details.textContent=sourceName+' is shown from the nearest published Cliopatria v1.2 snapshot, '+empireYearLabel(snapshot)+'. English Wikidata metadata could not be retrieved: '+String(error?.message||error)+'. The original source name is retained; no historical details or heraldry have been inferred.';
+  empireAddLinks(links.concat('https://www.wikidata.org/wiki/'+qid));
+  if($('empire-map-status'))$('empire-map-status').textContent='Selected supplemental polity: '+sourceName+' · Wikidata details unavailable.';
+ }
 }
 function empireSetText(id,value){const el=$(id);if(el)el.textContent=value===null||value===undefined||value===''?'—':Array.isArray(value)?(value.length?value.join(', '):'—'):String(value);}
 function empireAddLinks(links){
