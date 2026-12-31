@@ -21,7 +21,7 @@ permissions:
 
 concurrency:
   group: context-1232-windows-desktop
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   windows-desktop:
