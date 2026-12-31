@@ -292,7 +292,7 @@ jobs:
               bad=z.testzip()
               assert bad is None, f"Corrupt ZIP member: {bad}"
               names=set(z.namelist())
-              required={"app.js","index.html","server.py","global_data.py","bulk_acquisition.py","geocoding.py","requirements-bulk.txt","empire_data.py","spaceport_data.py","VERSION.txt","assets/context-map-icons.png","START.bat"}
+              required={"app.js","index.html","server.py","global_data.py","bulk_acquisition.py","geocoding.py","requirements-bulk.txt","empire_data.py","spaceport_data.py","VERSION.txt","assets/context-map-icons.png","assets/cliopatria-manifest.json","assets/CLIOPATRIA_ATTRIBUTION.txt","START.bat"}
               missing=required-names
               assert not missing, f"Missing package files: {sorted(missing)}"
               assert all(not n.startswith("/") and ".." not in Path(n).parts for n in names), "Unsafe archive path"

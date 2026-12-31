@@ -1,6 +1,7 @@
 import os
 import tempfile
 import time
+import urllib.parse
 import unittest
 from pathlib import Path
 
@@ -35,7 +36,7 @@ class CliopatriaFallbackTests(unittest.TestCase):
             self.assertEqual(result["snapshot_offset_years"], -9)
             self.assertEqual(result["count"], 1)
             self.assertEqual(result["geojson"]["features"][0]["properties"]["Name"], "Achaemenid Empire")
-            self.assertIn("Year = -675 AND Type = 'POLITY'", calls[0])
+            self.assertEqual(urllib.parse.parse_qs(urllib.parse.urlparse(calls[0]).query)["where"][0], "Year = -675 AND Type = 'POLITY'")
             cached = empire_data.load_cliopatria_polities(-666, (-10, 10, 120, 50), data_dir=Path(folder), requester=lambda _url: self.fail("cache should be used"))
             self.assertEqual(cached["status"], "cached")
             self.assertEqual(len(calls), 1)
