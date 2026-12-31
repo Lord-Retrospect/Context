@@ -43,5 +43,17 @@ class Context1231GlobalCoverageTests(unittest.TestCase):
         self.assertNotIn("if attempts >= 2:", source)
         self.assertIn("candidates = [p for p in OVERPASS_PROVIDERS if not p.get(\"africa_only\")", source)
 
+    def test_desktop_shutdown_uses_thread_safe_exit_after_owned_server_cleanup(self):
+        source = (APP / "desktop" / "src-tauri" / "src" / "main.rs").read_text(encoding="utf-8")
+        close_start = source.index("Desktop shutdown cleanup complete; requesting Tauri event-loop exit.")
+        close_end = source.index("});", close_start)
+        close_block = source[close_start:close_end]
+        self.assertIn("app_handle.exit(0)", close_block)
+        self.assertIn("std::process::exit(0)", close_block)
+        self.assertIn("Duration::from_millis(500)", close_block)
+        self.assertNotIn("run_on_main_thread", close_block)
+        self.assertNotIn("window_to_destroy.destroy()", close_block)
+
+
 if __name__ == "__main__":
     unittest.main()

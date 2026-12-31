@@ -348,7 +348,6 @@ fn main() {
             let close_shutdown = shutting_down.clone();
             let close_token = token.clone();
             let close_app = app.handle().clone();
-            let close_window = window.clone();
             let close_data_dir = data_dir.clone();
             window.on_window_event(move |event| {
                 if let WindowEvent::CloseRequested { api, .. } = event {
@@ -362,7 +361,6 @@ fn main() {
                     let child_slot = close_child.clone();
                     let shutdown_token = close_token.clone();
                     let app_handle = close_app.clone();
-                    let window_to_destroy = close_window.clone();
                     let log_dir = close_data_dir.clone();
                     thread::spawn(move || {
                         write_log(&log_dir, "Desktop close requested; stopping only the server process owned by this window.");
@@ -377,22 +375,17 @@ fn main() {
                         } else {
                             write_log(&log_dir, "No owned server process to stop; existing server remains untouched.");
                         }
-                        write_log(&log_dir, "Desktop shutdown cleanup complete; destroying the window and exiting Context.");
-                        // Window destruction is dispatched on Tauri's main thread.
-                        // Calling the synchronous WebView destroy API from this
-                        // worker can block while the main thread is waiting for the
-                        // close callback to return.
-                        let shutdown_app = app_handle.clone();
-                        if let Err(error) = app_handle.run_on_main_thread(move || {
-                            let _ = window_to_destroy.destroy();
-                            shutdown_app.exit(0);
-                            // The owned server has already stopped (or its process
-                            // group has been terminated), so no application work is
-                            // left to preserve if the native event loop lingers.
-                            std::process::exit(0);
-                        }) {
-                            write_log(&log_dir, &format!("Could not dispatch desktop shutdown to the main thread: {}.", error));
-                        }
+                        write_log(&log_dir, "Desktop shutdown cleanup complete; requesting Tauri event-loop exit.");
+                        // AppHandle::exit is thread-safe and avoids dispatching a
+                        // synchronous WebView destroy call back onto the UI thread
+                        // while that thread is processing CloseRequested.
+                        app_handle.exit(0);
+                        // The owned server has already stopped (or its process
+                        // group has been terminated). If the native event loop does
+                        // not finish promptly, force process exit after cleanup.
+                        thread::sleep(Duration::from_millis(500));
+                        write_log(&log_dir, "Desktop event loop did not exit promptly; forcing process exit after owned-server cleanup.");
+                        std::process::exit(0);
                     });
                 }
             });
