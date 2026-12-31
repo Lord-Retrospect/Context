@@ -11,9 +11,13 @@ function row(d){
   const percent=d.status==='complete'?100:d.size_bytes?Math.min(100,100*d.downloaded_bytes/d.size_bytes):0;
   el.className='gd-row gd-'+d.status;
   name.textContent=d.name;
-  info.textContent=d.status.toUpperCase()+' · '+(d.size_bytes?size(d.downloaded_bytes)+' of '+size(d.size_bytes)+' · ':'')+Math.floor(percent)+'%';
+  info.textContent=d.status.toUpperCase()+' · '+(d.size_bytes!==null&&d.size_bytes!==undefined?size(d.downloaded_bytes)+' of '+size(d.size_bytes):'size not published by source');
   bar.value=percent;
-  note.textContent=d.error||(d.records?d.records.toLocaleString()+' records':'');
+  const noteParts=[];
+  if(d.error)noteParts.push(d.error);
+  if(d.records)noteParts.push(d.records.toLocaleString()+' records');
+  noteParts.push(percent.toFixed(1)+'% complete');
+  note.textContent=noteParts.join(' · ');
 }
 
 function render(state){
