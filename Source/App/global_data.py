@@ -220,7 +220,31 @@ def query_global_features(layer: str, bbox: tuple[float, float, float, float], l
             matching_total = int(db.execute("SELECT COUNT(*) FROM global_features WHERE " + where, params).fetchone()[0])
             rows = db.execute("SELECT geometry_json,properties_json FROM global_features WHERE " + where + " ORDER BY (rowid * 2654435761) % 4294967296 LIMIT ?", (*params, safe_limit)).fetchall()
     features = [{"type": "Feature", "geometry": json.loads(row["geometry_json"]), "properties": json.loads(row["properties_json"])} for row in rows]
-    return {"type": "FeatureCollection", "features": features, "source": "local-global-cache", "records": len(features), "viewport_record_count": matching_total, "layer_record_count": layer_total, "truncated": matching_total > len(features), "cache_status": "populated" if layer_total else "empty"}
+    deduplicated: list[dict[str, Any]] = []
+    qid_positions: dict[str, int] = {}
+    geometry_priority = {"Point": 1, "MultiPoint": 1, "LineString": 2, "MultiLineString": 2, "Polygon": 3, "MultiPolygon": 3}
+    for feature in features:
+        properties = feature.get("properties") or {}
+        tags = properties.get("tags") if isinstance(properties.get("tags"), dict) else {}
+        qid = str(properties.get("wikidata") or tags.get("wikidata") or "").strip()
+        if not qid or qid not in qid_positions:
+            if qid:
+                qid_positions[qid] = len(deduplicated)
+            deduplicated.append(feature)
+            continue
+        existing = deduplicated[qid_positions[qid]]
+        existing_properties = existing.setdefault("properties", {})
+        for key in ("name:en", "official_name:en", "operator:en", "owner:en", "country", "wikidata_url", "source_url", "license", "dataset", "capacity", "inception", "service_entry", "service_retirement", "image"):
+            if not existing_properties.get(key) and properties.get(key):
+                existing_properties[key] = properties[key]
+        existing_properties.setdefault("wikidata", qid)
+        existing_properties["supplemental_source"] = properties.get("source") or existing_properties.get("supplemental_source")
+        current_type = (existing.get("geometry") or {}).get("type")
+        candidate_type = (feature.get("geometry") or {}).get("type")
+        if geometry_priority.get(candidate_type, 0) > geometry_priority.get(current_type, 0):
+            existing["geometry"] = feature.get("geometry")
+    features = deduplicated
+    return {"type": "FeatureCollection", "features": features, "source": "local-global-cache", "records": len(features), "viewport_record_count": matching_total, "layer_record_count": layer_total, "truncated": matching_total > len(rows), "cache_status": "populated" if layer_total else "empty"}
 
 def global_cache_status(data_dir: Path | None = None) -> dict[str, Any]:
     path = _db_path(data_dir)
