@@ -6,6 +6,7 @@ on:
       - context-1.2.3.1-dev
     paths:
       - "Source/App/**"
+      - ".github/workflows/desktop-1231.yml"
   workflow_dispatch:
 
 permissions:
@@ -333,13 +334,16 @@ jobs:
           $deadline = (Get-Date).AddSeconds(30)
           while ((Get-Date) -lt $deadline) { try { $health = Invoke-RestMethod "http://127.0.0.1:$port/api/health" -TimeoutSec 2; break } catch { Start-Sleep -Milliseconds 500 } }
           if (!$health -or $health.version -ne "1.2.3.1") { throw "Clean-installed Context did not report 1.2.3.1 health." }
-          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ContextCleanInstallWin32 { [DllImport("user32.dll", SetLastError=true)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result); }'
+          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ContextCleanInstallWin32 { [DllImport("user32.dll", SetLastError=true)] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam); [DllImport("user32.dll", SetLastError=true)] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId); }'
           $deadline = (Get-Date).AddSeconds(15)
           do { $process.Refresh(); if ($process.MainWindowHandle -ne [IntPtr]::Zero) { break }; Start-Sleep -Milliseconds 250 } while ((Get-Date) -lt $deadline)
           if ($process.MainWindowHandle -eq [IntPtr]::Zero) { throw "Clean-installed Context did not create a window." }
-          $messageResult = [IntPtr]::Zero
-          [ContextCleanInstallWin32]::SendMessageTimeout($process.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero, 0x0002, 15000, [ref]$messageResult) | Out-Null
-          $process.WaitForExit(20000) | Out-Null
+          $windowPid = [uint32]0
+          [ContextCleanInstallWin32]::GetWindowThreadProcessId($process.MainWindowHandle, [ref]$windowPid) | Out-Null
+          if ($windowPid -ne [uint32]$process.Id) { throw "Clean-install window handle belongs to PID $windowPid, not Context PID $($process.Id)." }
+          Start-Sleep -Seconds 2
+          if (![ContextCleanInstallWin32]::PostMessage($process.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)) { throw "Could not post WM_CLOSE to the clean-installed Context window." }
+          $process.WaitForExit(25000) | Out-Null
           if (!$process.HasExited) {
             Write-Output "Clean-installed Context process did not exit after WM_CLOSE. PID=$($process.Id) HWND=$($process.MainWindowHandle) port=$port"
             $contextProcesses = Get-CimInstance Win32_Process | Where-Object { $_.Name -match "Context|context-server" }
