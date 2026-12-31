@@ -1,9 +1,37 @@
 from pathlib import Path
 import base64
-import json, os, subprocess, time, urllib.request, urllib.error, socket, shutil, sys, hashlib
+import json, os, subprocess, time, urllib.request, urllib.error, socket, shutil, sys, hashlib, tempfile
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+TEST_DATA = tempfile.TemporaryDirectory(prefix="context-browser-acceptance-")
+os.environ["CONTEXT_DATA_DIR"] = TEST_DATA.name
+sys.path.insert(0, str(ROOT))
+import global_data
+
+# Seed deterministic local-cache fixtures so browser acceptance exercises the
+# production viewport query, marker registration, clusters and category rings.
+fixture_layers = {
+    "ports-spaceports": (-80.604, 28.600),
+    "comms-data-centres": (-80.604, 28.600),
+    "energy-nuclear": (-80.604, 28.600),
+}
+for layer_index, (layer, (longitude, latitude)) in enumerate(fixture_layers.items()):
+    features = []
+    for index in range(3):
+        features.append({
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [longitude + index * 0.0001, latitude + index * 0.0001]},
+            "properties": {
+                "osm_type": "node",
+                "osm_id": 910000 + layer_index * 10 + index,
+                "name": f"Browser fixture {layer} {index + 1}",
+            },
+        })
+    global_data.upsert_global_features(
+        layer, {"type": "FeatureCollection", "features": features}, data_dir=Path(TEST_DATA.name)
+    )
+
 PORT = 18789
 BASE = f"http://127.0.0.1:{PORT}"
 env = os.environ.copy()
@@ -47,6 +75,13 @@ try:
             stack: event.reason?.stack || null
           }));
         })();""")
+        page.add_init_script("""() => {
+          const key='context.layerEnabled';
+          let saved={};
+          try { saved=JSON.parse(localStorage.getItem(key)||'{}'); } catch {}
+          Object.assign(saved, {'ports-spaceports':true,'comms-data-centres':true,'energy-nuclear':true});
+          localStorage.setItem(key,JSON.stringify(saved));
+        }""")
         errors = []
         console_messages = []
         failed_requests = []
@@ -90,6 +125,38 @@ try:
         page.goto(BASE, wait_until="domcontentloaded", timeout=60000)
         try:
             page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded()", timeout=30000)
+            page.evaluate("window.__contextMap.jumpTo({center:[-80.604,28.600],zoom:5})")
+            page.wait_for_function("""() => {
+              const map=window.__contextMap;
+              return ['ports-spaceports','comms-data-centres','energy-nuclear'].every(key => {
+                const layer='infra-'+key+'-cluster-count';
+                return map?.getLayer(layer) && map.queryRenderedFeatures({layers:[layer]}).length>0;
+              });
+            }""", timeout=25000)
+            infrastructure_render=page.evaluate("""() => {
+              const map=window.__contextMap,keys=['ports-spaceports','comms-data-centres','energy-nuclear'];
+              const output={};
+              for(const key of keys){
+                const source='infra-'+key;
+                output[key]={
+                  clusterCount:map.queryRenderedFeatures({layers:[source+'-cluster-count']}).length,
+                  clusterIcon:!!map.getLayer(source+'-cluster-icon'),
+                  ring:map.getPaintProperty(source+'-clusters','circle-stroke-color')
+                };
+              }
+              output.spaceportRocket=map.hasImage('ctx-spaceport-rocket');
+              return output;
+            }""")
+            assert infrastructure_render["spaceportRocket"], infrastructure_render
+            assert infrastructure_render["ports-spaceports"]["clusterCount"] > 0, infrastructure_render
+            assert infrastructure_render["ports-spaceports"]["ring"] == "#009B68", infrastructure_render
+            assert infrastructure_render["comms-data-centres"]["ring"] == "#1f9a9a", infrastructure_render
+            assert infrastructure_render["energy-nuclear"]["ring"] == "#f0a808", infrastructure_render
+            page.evaluate("window.__contextMap.jumpTo({zoom:9})")
+            page.wait_for_function("""() => {
+              const map=window.__contextMap;
+              return map && map.queryRenderedFeatures({layers:['infra-ports-spaceports-symbol']}).length>0;
+            }""", timeout=15000)
             assert not bulk_acquisition_requests, f"Startup/map rendering must not start bulk or viewport-based OSM acquisition: {bulk_acquisition_requests}"
             page.wait_for_function("document.querySelector('#map-controls-collapse') && document.querySelector('#dashboard-workspace')", timeout=10000)
             assert page.locator(".map-page-heading").count() == 0
@@ -517,6 +584,7 @@ finally:
     except subprocess.TimeoutExpired:
         server.kill()
         server.wait(timeout=5)
+    TEST_DATA.cleanup()
     if server.stderr:
         server_errors = server.stderr.read()
         if server_errors:
