@@ -3114,12 +3114,20 @@ function empireDateFilter(year){
  return ['all',['in',['geometry-type'],['literal',['Polygon','MultiPolygon']]],empireOrSubordinate,activeStart,activeEnd];
 }
 let empireFilterSequence=0;
+let empireCliopatriaRequestSequence=0;
 function updateEmpireMapYear(year){
  if(!empireMap||!empireMap.getLayer('empire-boundary-fill'))return;
  const filter=empireDateFilter(year),sequence=++empireFilterSequence;
  empireMap.setFilter('empire-boundary-fill',filter);
  empireMap.setFilter('empire-boundary-outline',filter);
  if(empireSelectedOsmId!==null)empireMap.setFilter('empire-boundary-selected',['all',filter,['==',['abs',['to-number',['get','osm_id'],0]],Number(empireSelectedOsmId)]]);
+ const fallbackSource=empireMap.getSource('empire-cliopatria-boundaries');
+ if(fallbackSource)fallbackSource.setData({type:'FeatureCollection',features:[]});
+ if(empireSelectedFeature?.properties?.data_source==='Aligned Cliopatria v1.2'){
+  empireSelectedFeature=null;empireSelectedOsmId=null;empireSelectedName=null;empireMap.setFilter('empire-cliopatria-selected',['==',['get','OBJECTID'],-1]);
+  ['empire-selected-name','empire-territory','empire-seat','empire-ruler','empire-government','empire-aliases','empire-vassals'].forEach(id=>empireSetText(id,'—'));
+  const details=$('empire-selected-details');if(details)details.textContent='Select a historical boundary to inspect its source and date.';
+ }
  const status=$('empire-map-status'),label=empireYearLabel(Number(year));
  if(status)status.textContent='Applying historical boundary filter for '+label+'…';
  empireMap.once('idle',()=>{
@@ -3127,9 +3135,61 @@ function updateEmpireMapYear(year){
   try{
    const visible=empireMap.queryRenderedFeatures({layers:['empire-boundary-fill']});
    const ids=new Set(visible.map(feature=>feature.properties?.osm_id??feature.id??JSON.stringify(feature.geometry)));
-   if(status)status.textContent=ids.size?ids.size+' dated boundary polygons visible · '+label:'No matching dated boundary polygons in the current view for '+label+'. OHM coverage varies by place and period.';
+   if(ids.size){
+    if(status)status.textContent=ids.size+' dated OpenHistoricalMap boundary polygons visible · '+label;
+    return;
+   }
+   loadEmpireCliopatriaFallback(Number(year),sequence);
   }catch(error){if(status)status.textContent='Historical filter applied for '+label+'; visible feature count unavailable.';console.debug('Empire visible-feature diagnostic unavailable',error);}
  });
+}
+async function loadEmpireCliopatriaFallback(year,sequence){
+ const map=empireMap,source=map?.getSource('empire-cliopatria-boundaries');
+ if(!map||!source)return;
+ const bounds=map.getBounds(),bbox=[bounds.getWest(),bounds.getSouth(),bounds.getEast(),bounds.getNorth()];
+ const params=new URLSearchParams({year:String(year),bbox:bbox.join(',')});
+ const status=$('empire-map-status');
+ if(status)status.textContent='No OpenHistoricalMap boundaries in this view for '+empireYearLabel(year)+'; checking the supplemental historical polity atlas…';
+ const request=++empireCliopatriaRequestSequence;
+ try{
+  const result=await getJSON('/api/empire/cliopatria?'+params.toString());
+  if(request!==empireCliopatriaRequestSequence||sequence!==empireFilterSequence||map!==empireMap||Number($('empire-year')?.value||year)!==year)return;
+  source.setData(result.geojson||{type:'FeatureCollection',features:[]});
+  map.once('idle',()=>{
+   if(request!==empireCliopatriaRequestSequence||sequence!==empireFilterSequence)return;
+   const visible=map.queryRenderedFeatures({layers:['empire-cliopatria-fill']});
+   const ids=new Set(visible.map(feature=>feature.properties?.OBJECTID??feature.id??JSON.stringify(feature.geometry)));
+   const snapshot=Number(result.snapshot_year),offset=Math.abs(Number(result.snapshot_offset_years)||0);
+   window.__contextCliopatriaFallback={status:result.status,count:ids.size,snapshot_year:snapshot,requested_year:year,offset_years:offset,source:result.source,license:result.license};
+   if(status)status.textContent=ids.size
+    ?'No OpenHistoricalMap boundaries in this view · showing '+ids.size+' supplemental polity boundaries from '+empireYearLabel(snapshot)+' (nearest published snapshot; '+offset+' year difference) · '+(result.status==='stale'?'cached copy':'Cliopatria v1.2')+'. Indicative boundaries; select a polygon for source details.'
+    :'No matching OpenHistoricalMap or supplemental polity polygons in the current view for '+empireYearLabel(year)+'. '+(result.status==='stale'?'Cached data was used.':'The nearest Cliopatria snapshot was '+empireYearLabel(snapshot)+'.');
+  });
+ }catch(error){
+  if(request!==empireCliopatriaRequestSequence||sequence!==empireFilterSequence)return;
+  window.__contextCliopatriaFallback={status:'unavailable',count:0,requested_year:year,error:String(error?.message||error)};
+  if(status)status.textContent='No OpenHistoricalMap boundaries in this view for '+empireYearLabel(year)+'. Supplemental Cliopatria data is unavailable: '+String(error?.message||error);
+ }
+}
+function loadCliopatriaSelection(feature,requestedYear){
+ const properties=feature?.properties||{},name=String(properties.Name||properties.name||'Historical polity');
+ const snapshot=Number(properties.snapshot_year??properties.Year),requested=Number(requestedYear);
+ const offset=Number(properties.snapshot_offset_years??(snapshot-requested));
+ empireSelectedFeature=feature;empireSelectedOsmId=null;empireSelectedName=name;empireSelectionSequence++;
+ if(empireMap?.getLayer('empire-cliopatria-selected'))empireMap.setFilter('empire-cliopatria-selected',['==',['get','OBJECTID'],Number(properties.OBJECTID)]);
+ if(empireMap?.getLayer('empire-boundary-selected'))empireMap.setFilter('empire-boundary-selected',['==',['get','osm_id'],-1]);
+ empireSetText('empire-selected-name',name);
+ empireSetText('empire-territory',name+' · '+empireYearLabel(snapshot)+' snapshot · selected '+empireYearLabel(requested));
+ ['empire-seat','empire-ruler','empire-government','empire-aliases','empire-vassals'].forEach(id=>empireSetText(id,'Not supplied by the boundary dataset'));
+ const details=$('empire-selected-details');
+ if(details)details.textContent=name+' is shown from the nearest published Cliopatria v1.2 snapshot, '+empireYearLabel(snapshot)+', which is '+Math.abs(offset)+' years from the selected date '+empireYearLabel(requested)+'. This is an indicative reconstruction (approximately 7 km at best), not an exact year-by-year border or a legal territorial claim. Rulers, capitals and governments have not been inferred.';
+ const source=$('empire-sources');
+ if(source)source.textContent='Source: '+(properties.data_source||'Aligned Cliopatria v1.2')+' · Licence: CC BY 4.0 · Attribution: GIS Center, UC Merced Library; Bennett et al. (2025).';
+ const links=['https://github.com/ucmerced-giscenter/cliopatria/releases/tag/v1.2-dev','https://creativecommons.org/licenses/by/4.0/'];
+ if(properties.Wikidata&&/^Q[1-9][0-9]*$/.test(String(properties.Wikidata)))links.push('https://www.wikidata.org/wiki/'+properties.Wikidata);
+ empireAddLinks(links);
+ const emblem=$('empire-emblem');if(emblem){emblem.hidden=true;emblem.removeAttribute('src');}
+ if($('empire-map-status'))$('empire-map-status').textContent='Selected supplemental polity: '+name+' · '+empireYearLabel(snapshot)+' snapshot for '+empireYearLabel(requested)+'.';
 }
 function empireSetText(id,value){const el=$(id);if(el)el.textContent=value===null||value===undefined||value===''?'—':Array.isArray(value)?(value.length?value.join(', '):'—'):String(value);}
 function empireAddLinks(links){
@@ -3199,9 +3259,16 @@ function initEmpireMap(){
    empireMap.addLayer({id:'empire-boundary-fill',type:'fill',source:'empire-boundaries','source-layer':'boundaries',filter,paint:{'fill-color':'#9da984','fill-opacity':0.22,'fill-outline-color':'#d9b85e'}});
    empireMap.addLayer({id:'empire-boundary-selected',type:'fill',source:'empire-boundaries','source-layer':'boundaries',filter:['==',['get','osm_id'],-1],paint:{'fill-color':'#d9b85e','fill-opacity':0.48}});
    empireMap.addLayer({id:'empire-boundary-outline',type:'line',source:'empire-boundaries','source-layer':'boundaries',filter,paint:{'line-color':'#e0c16d','line-width':['interpolate',['linear'],['zoom'],1,0.8,5,1.7],'line-opacity':0.96}});
+   empireMap.addSource('empire-cliopatria-boundaries',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+   empireMap.addLayer({id:'empire-cliopatria-fill',type:'fill',source:'empire-cliopatria-boundaries',paint:{'fill-color':['coalesce',['get','Color'],'#9da984'],'fill-opacity':0.14,'fill-outline-color':'#d9b85e'}});
+   empireMap.addLayer({id:'empire-cliopatria-outline',type:'line',source:'empire-cliopatria-boundaries',paint:{'line-color':'#e0c16d','line-width':['interpolate',['linear'],['zoom'],1,0.8,5,1.7],'line-opacity':0.92,'line-dasharray':[2,2]}});
+   empireMap.addLayer({id:'empire-cliopatria-selected',type:'line',source:'empire-cliopatria-boundaries',filter:['==',['get','OBJECTID'],-1],paint:{'line-color':'#fff0a0','line-width':3,'line-opacity':1}});
    empireMap.on('click','empire-boundary-fill',event=>{const feature=event.features?.[0];if(feature)loadEmpireSelection(feature,Number($('empire-year')?.value||1991));});
+   empireMap.on('click','empire-cliopatria-fill',event=>{const feature=event.features?.[0];if(feature)loadCliopatriaSelection(feature,Number($('empire-year')?.value||1991));});
    empireMap.on('mouseenter','empire-boundary-fill',()=>{empireMap.getCanvas().style.cursor='pointer';});
    empireMap.on('mouseleave','empire-boundary-fill',()=>{empireMap.getCanvas().style.cursor='';});
+   empireMap.on('mouseenter','empire-cliopatria-fill',()=>{empireMap.getCanvas().style.cursor='pointer';});
+   empireMap.on('mouseleave','empire-cliopatria-fill',()=>{empireMap.getCanvas().style.cursor='';});
    const status=$('empire-map-status');if(status)status.textContent=register.status==='loaded'?'Empire register loaded · '+register.count+' candidate boundaries · select a territory':'Empire register unavailable; using OHM tile classification · select a territory';
    updateEmpireMapYear(Number($('empire-year')?.value||1991));
   });

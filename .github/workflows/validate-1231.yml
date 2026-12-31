@@ -169,6 +169,12 @@ jobs:
         working-directory: Source/App
         run: python Tests/empire_live_smoke.py
 
+      - name: Live Cliopatria supplemental historical polity snapshot smoke test
+        id: cliopatria_live
+        continue-on-error: true
+        working-directory: Source/App
+        run: python Tests/cliopatria_live_smoke.py
+
       - name: Live Wikidata and Commons spaceport logo smoke test
         id: spaceport_live
         continue-on-error: true
@@ -191,6 +197,7 @@ jobs:
           ADSB_OUTCOME: ${{ steps.adsb_live.outcome }}
           BULK_CATALOGUE_OUTCOME: ${{ steps.bulk_catalogue.outcome }}
           EMPIRE_BROWSER_OUTCOME: ${{ steps.empire_browser.outcome }}
+          CLIOPATRIA_OUTCOME: ${{ steps.cliopatria_live.outcome }}
         run: |
           set -euo pipefail
           mkdir -p dist
@@ -205,6 +212,10 @@ jobs:
           test -s Source/App/Tests/bulk_acquisition_live_smoke.py
           test -s Source/App/Tests/empire_overlay_browser_smoke.py
           test -s Source/App/empire_data.py
+          test -s Source/App/assets/cliopatria-manifest.json
+          test -s Source/App/assets/CLIOPATRIA_ATTRIBUTION.txt
+          test -s Source/App/Tests/test_cliopatria.py
+          test -s Source/App/Tests/cliopatria_live_smoke.py
           test -s Source/App/spaceport_data.py
           test -s Source/App/Tests/spaceport_live_smoke.py
           test -s Source/App/Tests/eonet_live_smoke.py
@@ -232,6 +243,7 @@ jobs:
               except Exception as exc:
                   return {"status": "unreadable", "error": str(exc)}
           empire = read("empire-live-smoke.json")
+          cliopatria = read("cliopatria-live-smoke.json")
           osm = read("infrastructure-live-smoke.json")
           sample = read("global-sample-live-smoke.json")
           bulk_catalogue = read("bulk-acquisition-live-smoke.json")
@@ -245,6 +257,7 @@ jobs:
               {"name": "OpenStreetMap infrastructure / OurAirports", "status": resolved(osm, os.environ.get("OSM_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("OSM_OUTCOME", "unknown"), "evidence": osm},
               {"name": "Bounded global sample preflight", "status": resolved(sample, os.environ.get("SAMPLE_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("SAMPLE_OUTCOME", "unknown"), "evidence": sample},
               {"name": "OpenHistoricalMap", "status": (empire or {}).get("status", os.environ.get("EMPIRE_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("EMPIRE_OUTCOME", "unknown"), "evidence": empire},
+              {"name": "Cliopatria supplemental historical polity snapshots", "status": (cliopatria or {}).get("status", os.environ.get("CLIOPATRIA_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("CLIOPATRIA_OUTCOME", "unknown"), "evidence": cliopatria},
               {"name": "Wikidata / Commons spaceport logos", "status": resolved(spaceport, os.environ.get("SPACEPORT_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("SPACEPORT_OUTCOME", "unknown"), "evidence": spaceport},
               {"name": "ADS-B.lol aircraft", "status": resolved(aircraft, os.environ.get("ADSB_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("ADSB_OUTCOME", "unknown"), "evidence": aircraft},
               {"name": "Geofabrik catalogue / extract sizes", "status": resolved(bulk_catalogue, os.environ.get("BULK_CATALOGUE_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("BULK_CATALOGUE_OUTCOME", "unknown"), "evidence": bulk_catalogue},
@@ -261,10 +274,11 @@ jobs:
               f"- OSM infrastructure / OurAirports: {checks[0]['status']}.",
               f"- Bounded global sample preflight: {checks[1]['status']}; successful regions: {(sample or {}).get('successful_regions', 'not measured')}; sample features: {(sample or {}).get('sample_feature_count', 'not measured')}.",
               f"- OpenHistoricalMap: {checks[2]['status']}; vector-tile, Overpass and terrain details are in empire-live-smoke.json.",
-              f"- Wikidata / Commons spaceport logos: {checks[3]['status']}.",
-              f"- ADS-B.lol aircraft: {checks[4]['status']}.",
-              f"- Geofabrik catalogue: {checks[5]['status']}; measured payload: {(bulk_catalogue or {}).get('total_download_bytes', 'not measured')}.",
-              f"- Empire overlay browser rendering: {checks[6]['status']}; initial visible features: {(empire_browser or {}).get('initial_render', {}).get('count', 'not measured')}; after timeline scrub: {(empire_browser or {}).get('after_timeline_scrub', {}).get('count', 'not measured')}.",
+              f"- Cliopatria supplemental historical polity snapshots: {checks[3]['status']}; CC BY 4.0, no-key public query.",
+              f"- Wikidata / Commons spaceport logos: {checks[4]['status']}.",
+              f"- ADS-B.lol aircraft: {checks[5]['status']}.",
+              f"- Geofabrik catalogue: {checks[6]['status']}; measured payload: {(bulk_catalogue or {}).get('total_download_bytes', 'not measured')}.",
+              f"- Empire overlay browser rendering: {checks[7]['status']}; initial visible features: {(empire_browser or {}).get('initial_render', {}).get('count', 'not measured')}; after timeline scrub: {(empire_browser or {}).get('after_timeline_scrub', {}).get('count', 'not measured')}.",
               "- No full-world dataset download was started or included.",
           ]
           (root / "live-provider-summary.md").write_text("\n".join(summary) + "\n", encoding="utf-8")

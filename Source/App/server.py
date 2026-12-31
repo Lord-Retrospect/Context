@@ -2374,6 +2374,18 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"status": "error", "error": str(exc)}, 400); return
                 except Exception as exc:
                     self.send_json({"status": "unavailable", "error": f"Historical metadata lookup failed: {type(exc).__name__}: {str(exc)[:240]}", "osm_id": (qs.get("osm_id") or [None])[0], "year": (qs.get("year") or ["1991"])[0]}, 502); return
+            if path == "/api/empire/cliopatria":
+                try:
+                    year = int((qs.get("year") or ["1991"])[0])
+                    raw_bbox = (qs.get("bbox") or [""])[0].split(",")
+                    if len(raw_bbox) != 4:
+                        raise ValueError("A west,south,east,north viewport is required.")
+                    bbox = tuple(float(value) for value in raw_bbox)
+                    self.send_json(empire_data.load_cliopatria_polities(year, bbox)); return
+                except ValueError as exc:
+                    self.send_json({"status": "error", "error": str(exc)}, 400); return
+                except Exception as exc:
+                    self.send_json({"status": "unavailable", "error": f"Cliopatria fallback unavailable: {type(exc).__name__}: {str(exc)[:240]}"}, 502); return
             if path == "/api/offline-manager/refresh":
                 dataset = (query.get("dataset") or [""])[0]
                 if dataset == "ourairports":

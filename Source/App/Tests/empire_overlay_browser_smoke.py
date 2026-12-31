@@ -129,6 +129,20 @@ def main() -> None:
                                 return {count:ids.size,raw_rendered_feature_count:features.length,year:document.querySelector('#empire-year')?.value,
                                   status:document.querySelector('#empire-map-status')?.textContent||''};
                             }""")
+                        page.locator("#empire-year").evaluate("(el) => { el.value='-666'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
+                        page.wait_for_function("""() => {
+                            const map=window.__contextEmpireMap;
+                            return map && map.queryRenderedFeatures({layers:['empire-cliopatria-fill']}).length > 0
+                                && window.__contextCliopatriaFallback?.status && window.__contextCliopatriaFallback.status !== 'unavailable';
+                        }""", timeout=25000)
+                        cliopatria_fallback = page.evaluate("""() => {
+                            const map=window.__contextEmpireMap;
+                            const features=map.queryRenderedFeatures({layers:['empire-cliopatria-fill']});
+                            const names=[...new Set(features.map(feature=>feature.properties?.Name).filter(Boolean))];
+                            return {...(window.__contextCliopatriaFallback||{}),rendered_feature_count:features.length,names:names.slice(0,12)};
+                        }""")
+                        if cliopatria_fallback.get("rendered_feature_count",0) <= 0 or cliopatria_fallback.get("snapshot_year") != -650:
+                            raise AssertionError(f"666 BCE should use the nearest published -650 BCE Cliopatria snapshot when OHM has no boundary polygons: {cliopatria_fallback}")
                         first = live_year_counts["1500"]
                         final = live_year_counts["1510"]
 
@@ -194,7 +208,7 @@ def main() -> None:
                         final = live_year_counts["1510"]
                         live_coverage_gaps = {
                             year: live_year_counts[year]
-                            for year in ["-666", "-91", "1066", "1500", "1510", "1800", "1914", "1980", "1991"]
+                            for year in ["-91", "1066", "1500", "1510", "1800", "1914", "1980", "1991"]
                             if live_year_counts[year]["count"] <= 0
                         }
                         register_state = page.evaluate("window.__contextEmpireRegister || null")
@@ -222,7 +236,7 @@ def main() -> None:
                         if page_errors:
                             raise AssertionError(f"Browser page errors: {page_errors[:5]}")
                         result.update({"status": "passed", "year_counts": year_counts, "fixture_year_counts": year_counts,
-                                       "live_year_counts": live_year_counts, "live_coverage_gaps": live_coverage_gaps,
+                                       "live_year_counts": live_year_counts, "live_coverage_gaps": live_coverage_gaps, "cliopatria_fallback": cliopatria_fallback,
                                        "initial_render": first, "after_timeline_scrub": final,
                                        "bce_details_api": bce_details, "tile_request_count": len(tile_requests), "page_errors": page_errors,
                                        "maplibre_null_filter_warnings": style_warnings, "direct_nominatim_requests": direct_nominatim_requests,

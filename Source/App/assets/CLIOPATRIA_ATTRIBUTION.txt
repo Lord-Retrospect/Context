@@ -1,0 +1,7 @@
+Aligned Cliopatria v1.2 historical polity boundaries
+
+Source: GIS Center, UC Merced Library.
+Source dataset: Bennett, J. S., Mutch, E., Tollefson, A., et al. (2025), Cliopatria – A geospatial database of world-wide political entities from 3400 BCE to 2024 CE, Scientific Data 12, 247. https://doi.org/10.1038/s41597-025-04516-9
+Release: https://github.com/ucmerced-giscenter/cliopatria/releases/tag/v1.2-dev
+Data licence: Creative Commons Attribution 4.0 International (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+The selected map year uses the nearest published snapshot; no geometry is interpolated. Boundaries are indicative (approximately 7 km at best), not legal or cadastral boundaries.

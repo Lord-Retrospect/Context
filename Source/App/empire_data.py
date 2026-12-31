@@ -7,6 +7,8 @@ entity; it does not download a global historical dataset.
 from __future__ import annotations
 
 import html
+import math
+import hashlib
 import json
 import os
 import re
@@ -373,3 +375,131 @@ def load_empire_details(
     stored["_cached_at"] = time.time()
     _atomic_json(cache_path, stored)
     return result
+
+
+CLIOPATRIA_MANIFEST_PATH = Path(__file__).resolve().parent / "assets" / "cliopatria-manifest.json"
+CLIOPATRIA_SERVICE_URL = "https://services2.arcgis.com/wx8u046p68e0iGuj/arcgis/rest/services/Aligned_Cliopatria_v1_2_WGS84/FeatureServer/0"
+CLIOPATRIA_SOURCE_RELEASE = "https://github.com/ucmerced-giscenter/cliopatria/releases/tag/v1.2-dev"
+CLIOPATRIA_LICENSE = "CC BY 4.0"
+CLIOPATRIA_ATTRIBUTION = "Aligned Cliopatria v1.2, GIS Center, UC Merced Library; source dataset Bennett et al. (2025)."
+CLIOPATRIA_ACCURACY_NOTE = "Indicative historical polity boundaries, approximately 7 km at best; not suitable for cadastral, legal or territorial claims."
+
+
+def cliopatria_available_years(manifest_path: Path | None = None) -> list[int]:
+    """Return exact published snapshot years; snapshots are not interpolated."""
+    path = Path(manifest_path or CLIOPATRIA_MANIFEST_PATH)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    years = sorted({
+        int(item["year"]) for item in payload.get("years", [])
+        if isinstance(item, dict) and isinstance(item.get("year"), int) and int(item["year"]) != 0
+    })
+    if not years:
+        raise RuntimeError("Cliopatria manifest contains no usable historical snapshots.")
+    return years
+
+
+def nearest_cliopatria_year(year: int, manifest_path: Path | None = None) -> int:
+    """Choose the nearest published snapshot without implying year-by-year geometry."""
+    requested = int(year)
+    if requested == 0 or not -3400 <= requested <= 2024:
+        raise ValueError("Cliopatria supports recorded snapshots from 3400 BCE to 2024 CE; year zero is not defined.")
+    years = cliopatria_available_years(manifest_path)
+    return min(years, key=lambda candidate: (abs(candidate - requested), abs(candidate), candidate))
+
+
+def load_cliopatria_polities(
+    year: int,
+    bbox: tuple[float, float, float, float],
+    data_dir: Path | None = None,
+    requester: Callable[[str], dict[str, Any]] = _request_json,
+    manifest_path: Path | None = None,
+) -> dict[str, Any]:
+    """Load a viewport from the nearest published CC BY 4.0 polity snapshot.
+
+    A version-pinned local cache makes previously acquired viewport snapshots
+    available offline. No geometry is interpolated between published snapshots.
+    """
+    requested_year = int(year)
+    snapshot_year = nearest_cliopatria_year(requested_year, manifest_path)
+    if not isinstance(bbox, (tuple, list)) or len(bbox) != 4:
+        raise ValueError("A west, south, east, north viewport is required.")
+    west, south, east, north = (float(value) for value in bbox)
+    if not all(math.isfinite(value) for value in (west, south, east, north)):
+        raise ValueError("Viewport coordinates must be finite numbers.")
+    west, east = max(-180.0, west), min(180.0, east)
+    south, north = max(-90.0, south), min(90.0, north)
+    if east <= west or north <= south:
+        raise ValueError("Viewport bounds are empty or reversed.")
+    rounded_bbox = tuple(round(value, 3) for value in (west, south, east, north))
+    cache_key = hashlib.sha256((str(snapshot_year) + "|" + ",".join(map(str, rounded_bbox))).encode()).hexdigest()[:24]
+    directory = Path(data_dir or DATA_DIR).resolve() / "empire" / "cliopatria"
+    cache_path = directory / f"{snapshot_year}-{cache_key}.json"
+    cached = None
+    try:
+        cached = json.loads(cache_path.read_text(encoding="utf-8"))
+        if cached.get("source_version") == "1.2" and isinstance(cached.get("geojson", {}).get("features"), list):
+            if time.time() - cache_path.stat().st_mtime < 30 * 86400:
+                cached["status"] = "cached"
+                return cached
+    except (OSError, ValueError, TypeError):
+        cached = None
+
+    params = urllib.parse.urlencode({
+        "where": f"Year = {snapshot_year} AND Type = 'POLITY'",
+        "geometry": ",".join(f"{value:.3f}" for value in rounded_bbox),
+        "geometryType": "esriGeometryEnvelope",
+        "inSR": "4326",
+        "spatialRel": "esriSpatialRelIntersects",
+        "outFields": "OBJECTID,Year,Name,AreaSqKM,Color,Type,Wikipedia,Wikidata,SeshatID",
+        "returnGeometry": "true",
+        "outSR": "4326",
+        "resultRecordCount": "1000",
+        "f": "geojson",
+    })
+    url = CLIOPATRIA_SERVICE_URL + "/query?" + params
+    try:
+        payload = requester(url)
+        features = payload.get("features") if isinstance(payload, dict) else None
+        if not isinstance(features, list):
+            raise RuntimeError(str((payload or {}).get("error") or "Cliopatria returned no GeoJSON feature list.")[:300])
+        normalized = []
+        for feature in features:
+            if not isinstance(feature, dict) or not isinstance(feature.get("geometry"), dict):
+                continue
+            properties = dict(feature.get("properties") or {})
+            if str(properties.get("Type") or "").upper() != "POLITY":
+                continue
+            properties.update({
+                "snapshot_year": snapshot_year,
+                "requested_year": requested_year,
+                "snapshot_offset_years": snapshot_year - requested_year,
+                "data_source": "Aligned Cliopatria v1.2",
+                "data_license": CLIOPATRIA_LICENSE,
+                "data_release": CLIOPATRIA_SOURCE_RELEASE,
+                "data_accuracy_note": CLIOPATRIA_ACCURACY_NOTE,
+            })
+            normalized.append({**feature, "properties": properties})
+        result = {
+            "status": "live",
+            "source": "Aligned Cliopatria v1.2",
+            "source_version": "1.2",
+            "source_release": CLIOPATRIA_SOURCE_RELEASE,
+            "license": CLIOPATRIA_LICENSE,
+            "attribution": CLIOPATRIA_ATTRIBUTION,
+            "accuracy_note": CLIOPATRIA_ACCURACY_NOTE,
+            "requested_year": requested_year,
+            "snapshot_year": snapshot_year,
+            "snapshot_offset_years": snapshot_year - requested_year,
+            "bbox": list(rounded_bbox),
+            "count": len(normalized),
+            "geojson": {"type": "FeatureCollection", "features": normalized},
+        }
+        directory.mkdir(parents=True, exist_ok=True)
+        _atomic_json(cache_path, result)
+        return result
+    except Exception:
+        if isinstance(cached, dict):
+            cached["status"] = "stale"
+            cached["warning"] = "The live Cliopatria query was unavailable; a previously cached snapshot is being used."
+            return cached
+        raise
