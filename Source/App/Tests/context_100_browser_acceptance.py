@@ -190,23 +190,17 @@ try:
         }""")
         assert icon_meta["hasHot"] and icon_meta["hasCold"], icon_meta
 
-        # Context 1.2.3.2 must expose preflight and the 1991-default Empire timeline without starting a bulk download.
+        # Context 1.2.3.2 exposes one whole-globe master acquisition action. The retired
+        # regional selector remains in the DOM for compatibility but must not be visible.
         assert page.locator("#global-data-preflight-run").count() == 1
         assert page.locator("#empire-year").get_attribute("value") == "1991"
         assert page.locator("#empire-year").get_attribute("min") == "-3000"
-        assert not bulk_acquisition_requests, f"Context 1.2.3.2 must remain download-free during browser acceptance: {bulk_acquisition_requests}"
-
-        # Bulk acquisition is discoverable but requires selection and a separate explicit confirmation.
         page.locator('[data-view="sources"]').click()
-        page.locator("#global-data-catalog-refresh").click()
-        page.locator("[data-global-extract]").first.wait_for(state="attached", timeout=10000)
-        page.locator("#global-data-select-all").click()
-        assert page.locator("[data-global-extract]:checked").count() == 2
-        start_button = page.locator("#global-data-acquisition-start")
-        assert start_button.is_disabled(), "Bulk acquisition must remain disabled until explicit user confirmation."
-        page.locator("#global-data-acquisition-confirm").check()
-        assert not start_button.is_disabled(), "Explicit confirmation should enable the selected regional acquisition action."
-        assert not bulk_acquisition_requests, f"Opening and confirming the UI must not start acquisition: {bulk_acquisition_requests}"
+        assert page.locator("#gd-start").is_visible()
+        assert page.locator("#gd-start").inner_text() == "DOWNLOAD ALL GLOBAL DATA"
+        assert page.locator("#global-data-preflight-panel").is_hidden()
+        assert page.locator("#open-bulk-acquisition").is_hidden()
+        assert not bulk_acquisition_requests, f"Context 1.2.3.2 must remain download-free during browser acceptance: {bulk_acquisition_requests}"
 
         # Natural events and orbital assets use separate composite cluster sources.
         page.evaluate("""() => {
