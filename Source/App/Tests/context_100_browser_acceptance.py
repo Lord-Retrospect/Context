@@ -128,7 +128,7 @@ try:
             page.evaluate("window.__contextMap.jumpTo({center:[-80.604,28.600],zoom:5})")
             page.wait_for_function("""() => {
               const map=window.__contextMap;
-              return ['ports-spaceports','comms-data-centres','energy-nuclear'].every(key => {
+              return map?.hasImage('ctx-spaceport-rocket') && ['ports-spaceports','comms-data-centres','energy-nuclear'].every(key => {
                 const layer='infra-'+key+'-cluster-count';
                 return map?.getLayer(layer) && map.queryRenderedFeatures({layers:[layer]}).length>0;
               });
