@@ -395,6 +395,122 @@ def load_empire_details(
     return result
 
 
+def load_wikidata_polity_details(
+    qid: str,
+    year: int,
+    data_dir: Path | None = None,
+    entity_fetcher: Callable[[str], dict[str, Any]] = fetch_wikidata_entity,
+    labels_fetcher: Callable[[list[str]], dict[str, Any]] = fetch_wikidata_labels,
+    commons_verifier: Callable[[str], dict[str, Any]] | None = verify_commons_emblem,
+    wikipedia_fetcher: Callable[[str], dict[str, Any]] | None = fetch_wikipedia_summary,
+) -> dict[str, Any]:
+    """Resolve English, date-qualified details and licensed heraldry for a Cliopatria Wikidata-linked polity."""
+    normalized_qid = _qid(qid)
+    if not normalized_qid:
+        raise ValueError("A valid Wikidata QID is required")
+    year = int(year)
+    if not -3000 <= year <= 2026:
+        raise ValueError("Historical year must be between 3000 BCE and 2026 CE")
+    directory = Path(data_dir or DATA_DIR).resolve()
+    cache_path = directory / "empire" / f"wikidata-{normalized_qid}-{year}.json"
+    try:
+        cached = json.loads(cache_path.read_text(encoding="utf-8"))
+        if cached.get("cache_schema_version") == 1 and time.time() - float(cached.get("_cached_at", 0)) < 86400:
+            return {key: value for key, value in cached.items() if key != "_cached_at"}
+    except (OSError, ValueError, TypeError):
+        pass
+
+    entity_payload = entity_fetcher(normalized_qid)
+    entity = _entity_item(entity_payload, normalized_qid)
+    if not entity:
+        raise LookupError(f"Wikidata entity {normalized_qid} was not found")
+    claims = entity.get("claims") or {}
+    capitals = _qid_values(claims, "P36", year, 4, require_date=True)
+    rulers = _qid_values(claims, "P35", year, 4, require_date=True)
+    governments = _qid_values(claims, "P122", year, 4, require_date=True)
+    subordinate_ids = _qid_values(claims, "P150", year, 20, require_date=True)
+    related_ids = list(dict.fromkeys(capitals + rulers + governments + subordinate_ids))
+    labels_payload = labels_fetcher(related_ids) if related_ids else {}
+    label_for = lambda value: _label(labels_payload.get(value, {}))
+    wiki_title = (entity.get("sitelinks") or {}).get("enwiki", {}).get("title")
+    wiki_summary = None
+    if wiki_title and wikipedia_fetcher:
+        try:
+            wiki_summary = wikipedia_fetcher(wiki_title)
+        except Exception:
+            wiki_summary = None
+
+    emblem_filename = None
+    emblem_type = None
+    emblem_date_qualified = False
+    for prop, kind in (("P94", "coat of arms"), ("P41", "flag")):
+        values = _text_values(claims, prop, year, require_date=True)
+        if values:
+            emblem_filename, emblem_type, emblem_date_qualified = values[0], kind, True
+            break
+    if not emblem_filename:
+        for prop, kind in (("P94", "coat of arms"), ("P41", "flag")):
+            values = [
+                value for statement in claims.get(prop, []) or []
+                if statement.get("rank") != "deprecated"
+                and not {"P580", "P582"} & set(statement.get("qualifiers") or {})
+                for value in [(statement.get("mainsnak") or {}).get("datavalue", {}).get("value")]
+                if isinstance(value, str)
+            ]
+            if values:
+                emblem_filename, emblem_type = values[0], kind
+                break
+    emblem_check = {"status": "not_date_qualified", "license_eligible": False}
+    if emblem_filename and commons_verifier:
+        try:
+            emblem_check = commons_verifier(emblem_filename)
+        except Exception as exc:
+            emblem_check = {"status": "verification_failed", "license_eligible": False, "reason": f"Commons verification failed: {type(exc).__name__}"}
+
+    english_name = _label(entity)
+    aliases = [entry.get("value") for entry in (entity.get("aliases") or {}).get("en", []) if entry.get("value")]
+    summary = (wiki_summary or {}).get("extract") or _description(entity) or "No verified English description is available for this polity."
+    result = {
+        "status": "ok" if english_name else "partial",
+        "qid": normalized_qid,
+        "year": year,
+        "name": english_name or normalized_qid,
+        "name_language": "en" if english_name else "unavailable",
+        "description": _description(entity),
+        "aliases": list(dict.fromkeys(aliases))[:30],
+        "administrative_seat": label_for(capitals[0]) if capitals else None,
+        "head_of_state": label_for(rulers[0]) if rulers else None,
+        "government": label_for(governments[0]) if governments else None,
+        "subordinate_territories": [label for value in subordinate_ids if (label := label_for(value))] or None,
+        "summary": summary,
+        "summary_note": "English Wikipedia lead extract (CC BY-SA 4.0) or Wikidata English description; not a complete year-specific history.",
+        "summary_source_url": (wiki_summary or {}).get("url"),
+        "summary_source_license": (wiki_summary or {}).get("license"),
+        "summary_attribution": (wiki_summary or {}).get("attribution") or ("Wikipedia contributors" if (wiki_summary or {}).get("extract") else None),
+        "emblem_url": emblem_check.get("emblem_url") if emblem_check.get("status") == "verified" else None,
+        "emblem_license_eligible": bool(emblem_check.get("license_eligible")),
+        "emblem_status": emblem_check.get("status"),
+        "emblem_type": emblem_type,
+        "emblem_date_qualified": emblem_date_qualified,
+        "emblem_license": emblem_check.get("license"),
+        "emblem_license_url": emblem_check.get("license_url"),
+        "emblem_attribution": emblem_check.get("attribution"),
+        "emblem_commons_url": emblem_check.get("commons_url"),
+        "emblem_reason": emblem_check.get("reason"),
+        "historical_claims_note": "Capital, ruler, government and subordinate-territory claims are shown only when Wikidata statements have date qualifiers matching the selected year." + (" The emblem or flag has no date qualifiers and may not represent this historical period." if emblem_filename and not emblem_date_qualified and emblem_check.get("status") == "verified" else ""),
+        "wikidata_url": f"https://www.wikidata.org/wiki/{normalized_qid}",
+        "wikipedia_url": (wiki_summary or {}).get("url") or ("https://en.wikipedia.org/wiki/" + urllib.parse.quote(wiki_title.replace(" ", "_")) if wiki_title else None),
+        "emblem_commons_url": emblem_check.get("commons_url"),
+        "source": "Wikidata (CC0); English Wikipedia (CC BY-SA 4.0); Wikimedia Commons (per-file licence verification)",
+        "cache_schema_version": 1,
+    }
+    result["references"] = [url for url in (result.get("wikidata_url"), result.get("wikipedia_url"), result.get("emblem_commons_url"), result.get("emblem_license_url"), result.get("summary_source_url")) if isinstance(url, str) and url.startswith("https://")]
+    stored = dict(result)
+    stored["_cached_at"] = time.time()
+    _atomic_json(cache_path, stored)
+    return result
+
+
 CLIOPATRIA_MANIFEST_PATH = netutil.APP_DIR / "assets" / "cliopatria-manifest.json"
 CLIOPATRIA_SERVICE_URL = "https://services2.arcgis.com/wx8u046p68e0iGuj/arcgis/rest/services/Aligned_Cliopatria_v1_2_WGS84/FeatureServer/0"
 CLIOPATRIA_SOURCE_RELEASE = "https://github.com/ucmerced-giscenter/cliopatria/releases/tag/v1.2-dev"
