@@ -83,6 +83,7 @@ jobs:
         working-directory: Source/App
         run: |
           node --check app.js
+          node --check global-download.js
           cp app.js /tmp/context-app-module.mjs
           node --check /tmp/context-app-module.mjs
           node --check vendor/maplibre-gl.mjs
