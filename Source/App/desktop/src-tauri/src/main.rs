@@ -5,6 +5,7 @@ use std::{
     io::{Read, Write},
     net::{TcpListener, TcpStream},
     path::PathBuf,
+    process::Command as ProcessCommand,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex,
@@ -153,6 +154,49 @@ fn wait_for_port_close(port: u16, timeout: Duration) -> bool {
         thread::sleep(Duration::from_millis(150));
     }
     false
+}
+
+fn terminate_owned_sidecar(child: CommandChild, port: u16, data_dir: &PathBuf) {
+    let pid = child.pid();
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let result = ProcessCommand::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .creation_flags(0x08000000)
+            .output();
+        match result {
+            Ok(output) => write_log(
+                data_dir,
+                &format!(
+                    "Windows taskkill process-tree cleanup for owned sidecar PID {}: exit={:?}; stdout={}; stderr={}",
+                    pid,
+                    output.status.code(),
+                    String::from_utf8_lossy(&output.stdout).trim(),
+                    String::from_utf8_lossy(&output.stderr).trim()
+                ),
+            ),
+            Err(error) => write_log(
+                data_dir,
+                &format!("Windows taskkill process-tree cleanup failed for owned sidecar PID {}: {}", pid, error),
+            ),
+        }
+        // The Tauri child handle remains the authoritative fallback if taskkill
+        // could not reach the process or it exited during the tree cleanup.
+        let _ = child.kill();
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = child.kill();
+    }
+    let released = wait_for_port_close(port, Duration::from_secs(10));
+    write_log(
+        data_dir,
+        &format!(
+            "Owned sidecar process-tree cleanup finished for PID {}; local port {} released: {}.",
+            pid, port, released
+        ),
+    );
 }
 
 fn show_startup_error(message: &str) {
@@ -369,8 +413,10 @@ fn main() {
                             write_log(&log_dir, &format!("Owned server graceful-shutdown acknowledgement: {}.", acknowledged));
                             let stopped = wait_for_port_close(port, Duration::from_secs(3));
                             if !stopped {
-                                write_log(&log_dir, "Owned server did not stop after graceful request; terminating its sidecar process group.");
-                                let _ = child.kill();
+                                write_log(&log_dir, "Owned server did not stop after graceful request; terminating its complete sidecar process tree.");
+                                terminate_owned_sidecar(child, port, &log_dir);
+                            } else {
+                                drop(child);
                             }
                         } else {
                             write_log(&log_dir, "No owned server process to stop; existing server remains untouched.");
