@@ -12,9 +12,9 @@ import global_data
 # Seed deterministic local-cache fixtures so browser acceptance exercises the
 # production viewport query, marker registration, clusters and category rings.
 fixture_layers = {
-    "ports-spaceports": (-80.604, 28.600),
-    "comms-data-centres": (-80.604, 28.600),
-    "energy-nuclear": (-80.604, 28.600),
+    "ports-spaceports": (-80.650, 28.600),
+    "comms-data-centres": (-80.600, 28.600),
+    "energy-nuclear": (-80.550, 28.600),
 }
 for layer_index, (layer, (longitude, latitude)) in enumerate(fixture_layers.items()):
     features = []
@@ -25,7 +25,8 @@ for layer_index, (layer, (longitude, latitude)) in enumerate(fixture_layers.item
             "properties": {
                 "osm_type": "node",
                 "osm_id": 910000 + layer_index * 10 + index,
-                "name": f"Browser fixture {layer} {index + 1}",
+                "name": "Ленинградская АЭС" if layer == "energy-nuclear" else f"Browser fixture {layer} {index + 1}",
+                **({"name:en": "English Test Nuclear Station", "operator": "Федеральная компания", "operator:en": "Florida Power & Light"} if layer == "energy-nuclear" else {}),
             },
         })
     global_data.upsert_global_features(
@@ -155,8 +156,19 @@ try:
             page.evaluate("window.__contextMap.jumpTo({zoom:9})")
             page.wait_for_function("""() => {
               const map=window.__contextMap;
-              return map && map.queryRenderedFeatures({layers:['infra-ports-spaceports-symbol']}).length>0;
+              return map && map.queryRenderedFeatures({layers:['infra-ports-spaceports-symbol']}).length>0 &&
+                map.queryRenderedFeatures({layers:['infra-energy-nuclear-symbol']}).length>0;
             }""", timeout=15000)
+            popup_point=page.evaluate("""() => {
+              const map=window.__contextMap,rect=map.getContainer().getBoundingClientRect(),point=map.project([-80.550,28.600]);
+              return {x:rect.left+point.x,y:rect.top+point.y};
+            }""")
+            page.mouse.click(popup_point["x"],popup_point["y"])
+            page.wait_for_selector(".infra-popup",timeout=8000)
+            popup_text=page.locator(".infra-popup").inner_text()
+            assert page.locator(".infra-popup > b").inner_text()=="English Test Nuclear Station", popup_text
+            assert "Original source name: Ленинградская АЭС" in popup_text, popup_text
+            assert "Florida Power & Light" in popup_text, popup_text
             assert not bulk_acquisition_requests, f"Startup/map rendering must not start bulk or viewport-based OSM acquisition: {bulk_acquisition_requests}"
             page.wait_for_function("document.querySelector('#map-controls-collapse') && document.querySelector('#dashboard-workspace')", timeout=10000)
             assert page.locator(".map-page-heading").count() == 0
