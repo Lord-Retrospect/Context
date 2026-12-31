@@ -25,7 +25,7 @@ WIKIDATA_ENTITY = "https://www.wikidata.org/wiki/Special:EntityData/"
 WIKIDATA_API = "https://www.wikidata.org/w/api.php"
 COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 WIKIPEDIA_SUMMARY_API = "https://en.wikipedia.org/api/rest_v1/page/summary/"
-CACHE_SCHEMA_VERSION = 3
+CACHE_SCHEMA_VERSION = 4
 USER_AGENT = "Context/1.2 (local historical map; contact via project repository)"
 DATA_DIR = Path(os.environ.get("CONTEXT_DATA_DIR", Path(__file__).resolve().parent / "data")).resolve()
 
@@ -270,14 +270,16 @@ def load_empire_details(
         "osm_id": int(osm_id),
         "osm_type": relation.get("osm_type") or "relation",
         "name": str(tags.get("name:en") or name or tags.get("name") or f"Historical territory {osm_id}")[:240],
+        "name_language": "en" if tags.get("name:en") else "source",
+        "source_name": str(tags.get("name") or name or f"Historical territory {osm_id}")[:240],
         "year": year,
         "start_date": tags.get("start_date"),
         "end_date": tags.get("end_date"),
         "admin_level": tags.get("admin_level"),
         "boundary_type": tags.get("type") or tags.get("boundary"),
         "territory_note": "Boundary geometry and its effective date come from OpenHistoricalMap vector tiles.",
-        "historical_name": tags.get("official_name:en") or tags.get("name:en") or tags.get("official_name") or tags.get("name"),
-        "aliases": [value for value in (tags.get("name") if tags.get("name:en") else None, tags.get("alt_name"), tags.get("old_name"), tags.get("short_name")) if value],
+        "historical_name": tags.get("official_name:en") or tags.get("name:en"),
+        "aliases": [value for value in (tags.get("alt_name:en"), tags.get("old_name:en"), tags.get("short_name:en")) if value],
         "administrative_seat": None,
         "head_of_state": None,
         "government": None,
@@ -343,7 +345,7 @@ def load_empire_details(
                     break
         related_ids.extend(subordinate_ids)
         labels_payload = labels_fetcher(list(dict.fromkeys(related_ids)))
-        label_for = lambda value: _label(labels_payload.get(value, {})) or value
+        label_for = lambda value: _label(labels_payload.get(value, {}))
         capitals = _qid_values(claims, "P36", year, 4, require_date=True)
         rulers = _qid_values(claims, "P35", year, 4, require_date=True)
         governments = _qid_values(claims, "P122", year, 4, require_date=True)
@@ -357,12 +359,13 @@ def load_empire_details(
         result.update({
             "status": "ok",
             "name": _label(entity) or result["name"],
-            "historical_name": result["historical_name"] or _label(entity),
+            "name_language": "en" if _label(entity) or result["name_language"] == "en" else "source",
+            "historical_name": _label(entity) or result["historical_name"],
             "aliases": list(dict.fromkeys(result["aliases"] + [entry.get("value") for entry in (entity.get("aliases") or {}).get("en", []) if entry.get("value")]))[:30],
             "administrative_seat": label_for(capitals[0]) if capitals else result["administrative_seat"],
             "head_of_state": label_for(rulers[0]) if rulers else result["head_of_state"],
             "government": label_for(governments[0]) if governments else result["government"],
-            "subordinate_territories": [label_for(value) for value in subordinate_ids] if subordinate_ids else result["subordinate_territories"],
+            "subordinate_territories": [label for value in subordinate_ids if (label := label_for(value))] or result["subordinate_territories"],
             "summary": (wiki_summary or {}).get("extract") or _description(entity) or result["summary"],
             "summary_note": "Wikipedia lead extract (CC BY-SA 4.0); it is a short overview, not a complete year-specific history." if (wiki_summary or {}).get("extract") else result["summary_note"],
             "summary_source_url": (wiki_summary or {}).get("url"),
