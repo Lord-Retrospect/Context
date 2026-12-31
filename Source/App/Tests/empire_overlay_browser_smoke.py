@@ -138,7 +138,7 @@ def main() -> None:
                         fixture_features = []
                         fixture_ranges = {
                             "-666": (-900, -600), "-91": (-300, 100), "1066": (1000, 1100),
-                            "1500": (1450, 1600), "1510": (1450, 1600), "1800": (1750, 1850),
+                            "1500": (1450, 1505), "1510": (1506, 1600), "1800": (1750, 1850),
                             "1914": (1900, 1950), "1980": (1950, 1990), "1991": (1990, 2026)
                         }
                         for index, (year, (start_year, end_year)) in enumerate(fixture_ranges.items()):
@@ -168,10 +168,11 @@ def main() -> None:
                         for year in fixture_ranges:
                             page.locator("#empire-year").evaluate("(el, value) => { el.value=value; el.dispatchEvent(new Event('input',{bubbles:true})); }", year)
                             page.wait_for_timeout(650)
-                            year_result = page.evaluate("""() => {
+                            year_result = page.evaluate("""async () => {
                                 const map=window.__contextEmpireMap;
                                 const filter=map.getFilter('empire-boundary-fill');
                                 map.setFilter('empire-date-regression-fixture-fill',filter);
+                                await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
                                 const features=map.queryRenderedFeatures({layers:['empire-date-regression-fixture-fill']});
                                 const ids=new Set(features.map(feature=>feature.properties?.osm_id??feature.id??JSON.stringify(feature.geometry)));
                                 return {count:ids.size,raw_rendered_feature_count:features.length,year:document.querySelector('#empire-year')?.value,
