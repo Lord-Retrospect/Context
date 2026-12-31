@@ -9,7 +9,7 @@ SERVICE = "https://services2.arcgis.com/wx8u046p68e0iGuj/arcgis/rest/services/Al
 
 def main():
     params = urllib.parse.urlencode({
-        "where": "Year = -650 AND Type = 'POLITY'",
+        "where": "Year = -675 AND Type = 'POLITY'",
         "geometry": "-10,10,120,50",
         "geometryType": "esriGeometryEnvelope",
         "inSR": "4326",
@@ -31,7 +31,7 @@ def main():
         raise RuntimeError(f"Cliopatria query returned no feature list: {str(payload)[:300]}")
     polities = [feature for feature in features if str((feature.get("properties") or {}).get("Type") or "").upper() == "POLITY"]
     if not polities:
-        raise RuntimeError("Cliopatria returned no polity features for the published 650 BCE panel.")
+        raise RuntimeError("Cliopatria returned no polity features for the published 675 BCE panel.")
     names = sorted({str((feature.get("properties") or {}).get("Name") or "") for feature in polities if (feature.get("properties") or {}).get("Name")})
     result = {
         "status": "passed",
@@ -39,8 +39,8 @@ def main():
         "source_release": "https://github.com/ucmerced-giscenter/cliopatria/releases/tag/v1.2-dev",
         "license": "CC BY 4.0",
         "requested_year": -666,
-        "snapshot_year": -650,
-        "snapshot_offset_years": 16,
+        "snapshot_year": -675,
+        "snapshot_offset_years": -9,
         "feature_count": len(polities),
         "named_polities": names[:25],
         "geometry_types": sorted({str((feature.get("geometry") or {}).get("type")) for feature in polities}),

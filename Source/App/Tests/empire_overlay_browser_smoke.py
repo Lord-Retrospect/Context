@@ -141,8 +141,8 @@ def main() -> None:
                             const names=[...new Set(features.map(feature=>feature.properties?.Name).filter(Boolean))];
                             return {...(window.__contextCliopatriaFallback||{}),rendered_feature_count:features.length,names:names.slice(0,12)};
                         }""")
-                        if cliopatria_fallback.get("rendered_feature_count",0) <= 0 or cliopatria_fallback.get("snapshot_year") != -650:
-                            raise AssertionError(f"666 BCE should use the nearest published -650 BCE Cliopatria snapshot when OHM has no boundary polygons: {cliopatria_fallback}")
+                        if cliopatria_fallback.get("rendered_feature_count",0) <= 0 or cliopatria_fallback.get("snapshot_year") != -675:
+                            raise AssertionError(f"666 BCE should use the nearest published -675 BCE Cliopatria snapshot when OHM has no boundary polygons: {cliopatria_fallback}")
                         first = live_year_counts["1500"]
                         final = live_year_counts["1510"]
 

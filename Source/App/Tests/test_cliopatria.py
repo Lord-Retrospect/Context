@@ -9,7 +9,7 @@ import empire_data
 
 class CliopatriaFallbackTests(unittest.TestCase):
     def test_666_bce_uses_nearest_published_snapshot_without_interpolation(self):
-        self.assertEqual(empire_data.nearest_cliopatria_year(-666), -650)
+        self.assertEqual(empire_data.nearest_cliopatria_year(-666), -675)
 
     def test_nearest_snapshot_uses_exact_year_when_available(self):
         self.assertEqual(empire_data.nearest_cliopatria_year(-630), -630)
@@ -21,7 +21,7 @@ class CliopatriaFallbackTests(unittest.TestCase):
     def test_viewport_query_filters_to_polity_features_and_caches_result(self):
         payload = {"type": "FeatureCollection", "features": [
             {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": []},
-             "properties": {"OBJECTID": 7, "Year": -650, "Name": "Achaemenid Empire", "Type": "POLITY"}},
+             "properties": {"OBJECTID": 7, "Year": -675, "Name": "Achaemenid Empire", "Type": "POLITY"}},
             {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": []},
              "properties": {"OBJECTID": 8, "Year": -650, "Name": "A historical leader", "Type": "LEADER"}},
         ]}
@@ -31,11 +31,11 @@ class CliopatriaFallbackTests(unittest.TestCase):
             return payload
         with tempfile.TemporaryDirectory() as folder:
             result = empire_data.load_cliopatria_polities(-666, (-10, 10, 120, 50), data_dir=Path(folder), requester=requester)
-            self.assertEqual(result["snapshot_year"], -650)
-            self.assertEqual(result["snapshot_offset_years"], 16)
+            self.assertEqual(result["snapshot_year"], -675)
+            self.assertEqual(result["snapshot_offset_years"], -9)
             self.assertEqual(result["count"], 1)
             self.assertEqual(result["geojson"]["features"][0]["properties"]["Name"], "Achaemenid Empire")
-            self.assertIn("Year = -650 AND Type = 'POLITY'", calls[0])
+            self.assertIn("Year = -675 AND Type = 'POLITY'", calls[0])
             cached = empire_data.load_cliopatria_polities(-666, (-10, 10, 120, 50), data_dir=Path(folder), requester=lambda _url: self.fail("cache should be used"))
             self.assertEqual(cached["status"], "cached")
             self.assertEqual(len(calls), 1)
