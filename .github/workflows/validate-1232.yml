@@ -365,3 +365,10 @@ jobs:
             artifacts/screenshots/
           if-no-files-found: error
           retention-days: 30
+
+  windows-desktop:
+    name: Windows desktop build and lifecycle validation
+    needs: validate
+    uses: ./.github/workflows/desktop-1232.yml
+    with:
+      validation_run_id: ${{ github.run_id }}
