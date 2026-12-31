@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from empire_data import load_empire_details, verify_commons_emblem
+from empire_data import load_empire_details, load_wikidata_polity_details, verify_commons_emblem
 
 
 def claim(qid, start=None, end=None):
@@ -86,6 +86,72 @@ class EmpireDataTests(unittest.TestCase):
             self.assertEqual(result["name_language"], "en")
             self.assertEqual(result["source_name"], "Империя Цин")
             self.assertEqual(result["aliases"], ["Great Qing"])
+
+    def test_cliopatria_wikidata_details_are_english_date_qualified_and_licensed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            calls = {"entity": 0, "labels": 0, "commons": 0, "wikipedia": 0}
+            def entity(qid):
+                calls["entity"] += 1
+                return {"entities": {"Q500": {
+                    "labels": {"en": {"value": "Example Kingdom"}},
+                    "descriptions": {"en": {"value": "A historical kingdom"}},
+                    "aliases": {"en": [{"value": "The Example Realm"}]},
+                    "claims": {
+                        "P36": [claim("Q10", 1800, 1900)],
+                        "P35": [claim("Q20", 1800, 1850), claim("Q21", 1851, 1900)],
+                        "P122": [claim("Q30", 1800, 1900)],
+                        "P150": [claim("Q40", 1800, 1900)],
+                        "P94": [{
+                            "rank": "normal",
+                            "mainsnak": {"datavalue": {"value": "Example arms.svg"}},
+                            "qualifiers": {
+                                "P580": [{"datavalue": {"value": {"time": "+1800-01-01T00:00:00Z"}}}],
+                                "P582": [{"datavalue": {"value": {"time": "+1900-01-01T00:00:00Z"}}}],
+                            },
+                        }],
+                    },
+                    "sitelinks": {"enwiki": {"title": "Example Kingdom"}},
+                }}}
+            def labels(ids):
+                calls["labels"] += 1
+                return {qid: {"labels": {"en": {"value": "English " + qid}}} for qid in ids}
+            def commons(filename):
+                calls["commons"] += 1
+                return {
+                    "status": "verified", "license_eligible": True,
+                    "emblem_url": "https://upload.wikimedia.org/example/Example_arms.svg",
+                    "license": "CC BY-SA 4.0", "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+                    "attribution": "Example artist", "commons_url": "https://commons.wikimedia.org/wiki/File:Example_arms.svg",
+                }
+            def wikipedia(title):
+                calls["wikipedia"] += 1
+                return {"status": "available", "extract": "An English historical overview.", "url": "https://en.wikipedia.org/wiki/Example_Kingdom", "license": "CC BY-SA 4.0"}
+            result = load_wikidata_polity_details(
+                "Q500", 1840, data_dir=Path(folder), entity_fetcher=entity,
+                labels_fetcher=labels, commons_verifier=commons, wikipedia_fetcher=wikipedia,
+            )
+            self.assertEqual(result["status"], "ok")
+            self.assertEqual(result["name"], "Example Kingdom")
+            self.assertEqual(result["name_language"], "en")
+            self.assertEqual(result["administrative_seat"], "English Q10")
+            self.assertEqual(result["head_of_state"], "English Q20")
+            self.assertEqual(result["government"], "English Q30")
+            self.assertEqual(result["subordinate_territories"], ["English Q40"])
+            self.assertEqual(result["summary"], "An English historical overview.")
+            self.assertEqual(result["emblem_type"], "coat of arms")
+            self.assertTrue(result["emblem_date_qualified"])
+            self.assertTrue(result["emblem_license_eligible"])
+            self.assertEqual(result["emblem_attribution"], "Example artist")
+            cached = load_wikidata_polity_details(
+                "Q500", 1840, data_dir=Path(folder),
+                entity_fetcher=lambda _qid: (_ for _ in ()).throw(AssertionError("cache should be reused")),
+            )
+            self.assertEqual(cached["name"], result["name"])
+            self.assertEqual(calls, {"entity": 1, "labels": 1, "commons": 1, "wikipedia": 1})
+
+    def test_cliopatria_wikidata_details_reject_invalid_qid(self):
+        with self.assertRaises(ValueError):
+            load_wikidata_polity_details("not-a-qid", 1066)
 
     def test_relation_without_wikidata_returns_source_tags_without_inventing_ruler(self):
         with tempfile.TemporaryDirectory() as folder:
