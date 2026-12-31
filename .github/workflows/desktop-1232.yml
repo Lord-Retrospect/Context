@@ -296,7 +296,7 @@ jobs:
           }
           if (!$health -or $health.version -ne "1.2.3.2") { throw "Packaged server health check did not report Context 1.2.3.2." }
           if ($process.HasExited) { throw "Context desktop process exited during startup." }
-          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ContextWin32 { [DllImport("user32.dll", SetLastError=true)] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam); [DllImport("user32.dll", SetLastError=true)] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId); }'
+          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ContextWin32 { [DllImport("user32.dll", SetLastError=true)] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam); [DllImport("user32.dll", SetLastError=true)] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId); [DllImport("user32.dll", SetLastError=true)] public static extern IntPtr GetAncestor(IntPtr hWnd, uint gaFlags); }'
           $windowDeadline = (Get-Date).AddSeconds(15)
           do {
             $process.Refresh()
@@ -304,11 +304,14 @@ jobs:
             Start-Sleep -Milliseconds 250
           } while ((Get-Date) -lt $windowDeadline)
           if ($process.MainWindowHandle -eq [IntPtr]::Zero) { throw "Context desktop window handle was not created." }
+          $windowHandle = [ContextWin32]::GetAncestor($process.MainWindowHandle, 2)
+          if ($windowHandle -eq [IntPtr]::Zero) { $windowHandle = $process.MainWindowHandle }
           $windowPid = [uint32]0
-          [ContextWin32]::GetWindowThreadProcessId($process.MainWindowHandle, [ref]$windowPid) | Out-Null
-          if ($windowPid -ne [uint32]$process.Id) { throw "Upgrade-test window handle belongs to PID $windowPid, not Context PID $($process.Id)." }
+          [ContextWin32]::GetWindowThreadProcessId($windowHandle, [ref]$windowPid) | Out-Null
+          if ($windowPid -ne [uint32]$process.Id) { throw "Upgrade-test root window handle belongs to PID $windowPid, not Context PID $($process.Id)." }
+          Write-Output "Closing Context top-level window HWND=$windowHandle PID=$windowPid."
           Start-Sleep -Seconds 2
-          if (![ContextWin32]::PostMessage($process.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)) { throw "Could not post WM_CLOSE to the upgraded Context window." }
+          if (![ContextWin32]::PostMessage($windowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)) { throw "Could not post WM_CLOSE to the upgraded Context top-level window." }
           $process.WaitForExit(25000) | Out-Null
           if (!$process.HasExited) {
             if (Test-Path $logPath) { Get-Content $logPath -Tail 120 | Write-Output }
