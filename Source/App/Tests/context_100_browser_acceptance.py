@@ -219,7 +219,18 @@ try:
                 icon:approved(category.iconKind),iconKind:category.iconKind,clusterCategory:category.id,heading:0},
                 geometry:{type:'Point',coordinates:[lon+Math.cos(angle)*r,lat+Math.sin(angle)*r]}});
             }
-            map.getSource(sourceId).setData({type:'FeatureCollection',features});
+            const source=map.getSource(sourceId),fixtureData={type:'FeatureCollection',features};
+            const nativeSetData=source.setData.bind(source);
+            // Keep deterministic fixture points present while normal application refreshes run.
+            // This tests the production cluster source/layers without allowing a live-data refresh
+            // to erase the fixture between the readiness check and cluster-leaf assertions.
+            source.setData=(incoming)=>{
+              const live=Array.isArray(incoming?.features)?incoming.features:[];
+              const fixtureKeys=new Set(features.map(feature=>feature.properties.key));
+              const merged=live.filter(feature=>!fixtureKeys.has(feature?.properties?.key));
+              return nativeSetData({type:'FeatureCollection',features:[...merged,...features]});
+            };
+            source.setData(fixtureData);
           };
           put('context-event-cluster-composite','natural-event',[
             {id:'temperature-hot',iconKind:'event-temperature-hot'},
