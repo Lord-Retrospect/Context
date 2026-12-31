@@ -514,7 +514,7 @@ try:
         assert icon_scales["infrastructureIndividual"] == icon_scales["establishedIndividual"], icon_scales
         assert icon_scales["infrastructureCluster"][4] < icon_scales["establishedCluster"][4], icon_scales  # 1.2.3.2: keep clear of the count
         assert icon_scales["infrastructureRingRadius"] == icon_scales["establishedRingRadius"], icon_scales
-        assert icon_scales["clusterCountOffset"] == [0, 0.95] and icon_scales["clusterFillOpacity"] == 0, icon_scales
+        assert icon_scales["clusterCountOffset"] == [0, 1.12] and icon_scales["clusterFillOpacity"] == 0, icon_scales
         assert icon_scales["airportRing"] == "#189868", icon_scales
         print("Infrastructure cluster icon and ring scales match the established layout; count remains inside the transparent, category-coloured ring.")
 
