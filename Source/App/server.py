@@ -40,6 +40,7 @@ import bulk_acquisition
 import global_master
 import empire_data
 import spaceport_data
+import energy_data
 import geocoding
 
 APP_DIR = Path(os.environ.get("CONTEXT_APP_DIR", Path(__file__).resolve().parent)).resolve()
@@ -2162,6 +2163,66 @@ def _merge_spaceport_sources(osm_result: dict[str, Any], bbox: tuple[float, floa
     return osm_result
 
 
+
+def _merge_nuclear_sources(osm_result: dict[str, Any], bbox: tuple[float, float, float, float]) -> dict[str, Any]:
+    if osm_result.get("status") == "split_required":
+        return osm_result
+    try:
+        supplement = energy_data.nuclear_plant_feature_collection(bbox, data_dir=DATA_DIR)
+    except Exception as exc:
+        osm_result.setdefault("supplemental_errors", []).append(
+            "Wikidata nuclear power plants: " + f"{type(exc).__name__}: {str(exc)[:220]}"
+        )
+        return osm_result
+    geojson = osm_result.get("geojson") if isinstance(osm_result.get("geojson"), dict) else {
+        "type": "FeatureCollection", "features": []
+    }
+    features = list(geojson.get("features") or [])
+    existing_qids = set()
+    existing_names = set()
+    for feature in features:
+        props = feature.get("properties") or {}
+        tags = props.get("tags") if isinstance(props.get("tags"), dict) else {}
+        qid = str(props.get("wikidata") or tags.get("wikidata") or "").strip()
+        name = re.sub(r"[^a-z0-9]+", "", str(props.get("name:en") or tags.get("name:en") or props.get("name") or tags.get("name") or "").lower())
+        if qid:
+            existing_qids.add(qid)
+        if name:
+            existing_names.add(name)
+    added = 0
+    for feature in supplement.get("features", []):
+        props = feature.get("properties") or {}
+        qid = str(props.get("wikidata") or "").strip()
+        name = re.sub(r"[^a-z0-9]+", "", str(props.get("name:en") or props.get("name") or "").lower())
+        if qid and qid in existing_qids:
+            continue
+        if name and name in existing_names:
+            continue
+        features.append(feature)
+        if qid:
+            existing_qids.add(qid)
+        if name:
+            existing_names.add(name)
+        added += 1
+    geojson["features"] = features
+    osm_result["geojson"] = geojson
+    osm_result["feature_count"] = len(features)
+    osm_result["count"] = len(features)
+    osm_result["wikidata_nuclear_supplemental_count"] = added
+    osm_result["wikidata_nuclear_status"] = supplement.get("cache_status")
+    osm_result["wikidata_nuclear_catalogue_count"] = supplement.get("catalogue_records")
+    if added:
+        osm_result["supplemental_source"] = "Wikidata Query Service (CC0)"
+        osm_result["source"] = "OpenStreetMap via Overpass + Wikidata Query Service (CC0)"
+        if osm_result.get("status") in {"unavailable", "empty"}:
+            osm_result["status"] = "live"
+            osm_result["provider_errors"] = osm_result.get("provider_errors") or []
+    osm_result["coverage"] = (
+        "OpenStreetMap nuclear power plant and generator tags supplemented by globally queried, "
+        "English-labelled Wikidata nuclear power plant records. Coverage depends on public-source completeness."
+    )
+    return osm_result
+
 def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> dict[str, Any]:
     key = (str(layer), tuple(round(float(value), 5) for value in bbox))
     with _INFRA_INFLIGHT_LOCK:
@@ -2178,6 +2239,8 @@ def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> 
             result = _merge_airport_sources(result, bbox)
         elif layer == "ports-spaceports":
             result = _merge_spaceport_sources(result, bbox)
+        elif layer == "energy-nuclear":
+            result = _merge_nuclear_sources(result, bbox)
         future.set_result(result)
         return result
     except BaseException as exc:
