@@ -3165,6 +3165,7 @@ async function loadEmpireCliopatriaFallback(year,sequence){
  const status=$('empire-map-status');
  if(status)status.textContent='Loading historical polities for '+empireYearLabel(year)+'…';
  const request=++empireCliopatriaRequestSequence;
+ window.__contextCliopatriaFallback=null;
  try{
   const result=await getJSON('/api/empire/cliopatria?'+params.toString());
   if(request!==empireCliopatriaRequestSequence||sequence!==empireFilterSequence||map!==empireMap||Number($('empire-year')?.value||year)!==year)return;

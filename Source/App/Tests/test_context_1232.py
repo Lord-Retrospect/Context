@@ -23,7 +23,7 @@ def item(i, parent=None):
 class PlanTests(unittest.TestCase):
     def test_descends_only_into_oversized_and_skips_composites(self):
         rows = [item("europe"), item("france", "europe"), item("alps", "europe"), item("us", "na"),
-                item("na"), item("us/texas", "na"), item("asia")]
+                item("na"), item("us/texas", "na"), item("asia"), item("sea", "europe")]
         sizes = {"europe": 30, "france": 4, "na": 20, "us": 11, "us/texas": 1, "asia": 12}
         chosen, unavailable = global_master.select_extracts(rows, sizes.get, ceiling=9)
         self.assertEqual([r["id"] for r in chosen], ["france", "us/texas"])

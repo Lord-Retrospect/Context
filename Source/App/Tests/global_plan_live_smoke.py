@@ -31,6 +31,14 @@ def plan():
 check("PLAN", plan)
 for dataset_id, _name, _layer, _source, loader in server.global_supplements():
     check(dataset_id, lambda: {"records": len(loader())})
+def launch_sites():
+    wanted = ("kennedy", "canaveral", "baikonur", "vostochny", "plesetsk")
+    result = server.spaceport_data.load_wikidata_spaceport_features((-180, -90, 180, 90), data_dir=server.DATA_DIR)
+    return [f["properties"]["name"] for f in result["geojson"]["features"]
+            if any(w in f["properties"]["name"].lower() for w in wanted)]
+
+
+check("LAUNCH_SITES", launch_sites)
 for year in (-666, -91, 1066, 1500, 1800, 1914, 1980, 1991):
     check(f"CLIOPATRIA {year}", lambda: {k: v for k, v in empire_data.load_cliopatria_polities(year, (-180, -60, 180, 75)).items() if k in ("count", "snapshot_year")})
 sys.exit(1 if failures else 0)

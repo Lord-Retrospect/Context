@@ -21,7 +21,7 @@ import global_data
 PLAN_NAME = "global-acquisition-plan.json"
 STATE_NAME = "global-acquisition-state.json"
 # Geofabrik convenience bundles that repeat geography available elsewhere.
-COMPOSITE_EXTRACTS = {"alps", "dach", "britain-and-ireland", "south-africa-and-lesotho-composite",
+COMPOSITE_EXTRACTS = {"alps", "dach", "britain-and-ireland", "sea",
                       "us-midwest", "us-northeast", "us-pacific", "us-south", "us-west"}
 LIVE_ONLY = ["Earthquakes and natural events", "Weather and alerts", "Aircraft", "Satellites", "News and markets",
              "Basemap, terrain and historical boundary tiles (cached only as viewed)"]
