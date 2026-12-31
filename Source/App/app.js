@@ -318,7 +318,7 @@ state.layerEnabled={
  satellite:savedLayerEnabled.satellite??true,
  ...Object.fromEntries([...INFRA_KEYS].map(key=>[key,savedLayerEnabled[key]??false])),
 };
-const ICON_RING_COLORS={'energy-solar':'#1f7ab8','energy-wind':'#1f9a9a','energy-hydro':'#2f5fc8','energy-bioenergy':'#189858','energy-geothermal':'#d84818','energy-oil':'#b4b4ac','energy-gas':'#f04838','energy-coal':'#9c9c94','energy-nuclear':'#f0a808','energy-pipelines':'#f04838','energy-refineries':'#7050d8','energy-substations':'#b85818','energy-lng-terminals':'#0878a8','energy-storage-facilities':'#3458b8','ports-airports':'#189868','ports-seaports':'#3858c8','ports-border-crossings':'#0878a8','ports-spaceports':'#009B68'};
+const ICON_RING_COLORS={'energy-solar':'#1f7ab8','energy-wind':'#1f9a9a','energy-hydro':'#2f5fc8','energy-bioenergy':'#189858','energy-geothermal':'#d84818','energy-oil':'#b4b4ac','energy-gas':'#f04838','energy-coal':'#9c9c94','energy-nuclear':'#f0a808','energy-pipelines':'#f04838','energy-refineries':'#7050d8','energy-substations':'#b85818','energy-lng-terminals':'#0878a8','energy-storage-facilities':'#3458b8','comms-data-centres':'#1f9a9a','ports-airports':'#189868','ports-seaports':'#3858c8','ports-border-crossings':'#0878a8','ports-spaceports':'#009B68'};
 Object.assign(defaultLayerColors,ICON_RING_COLORS);
 if(LOCAL.getItem('context.iconRingColours')!=='1232'){Object.assign(state.layerColors,ICON_RING_COLORS);LOCAL.setItem('context.layerColors',JSON.stringify(state.layerColors));LOCAL.setItem('context.iconRingColours','1232');}
 if(LOCAL.getItem('context.layerColorsLockedVersion')!=='080'){state.layerColors={...defaultLayerColors};LOCAL.setItem('context.layerColors',JSON.stringify(state.layerColors));LOCAL.setItem('context.layerColorsLockedVersion','080');}
@@ -940,7 +940,7 @@ function setMapOverlay(overlay){
 }
 const INFRA_GLYPHS={airports:'✈',seaports:'⚓','power-plants':'⚡',substations:'▦',renewables:'☼',pipelines:'◆','oil-facilities':'▤','fuel-stations':'⛽','submarine-cables':'≋','cable-landings':'⚓','fibre-networks':'⌁','internet-exchanges':'⇄','data-centres':'▣','telecom-sites':'⌖','ports-airports':'✈','ports-seaports':'⚓','ports-border-crossings':'⇄','ports-spaceports':'🚀','energy-wind':'✦','energy-solar':'☼','energy-hydro':'≈','energy-bioenergy':'♻','energy-geothermal':'♨','energy-marine':'≋','energy-oil':'▤','energy-gas':'◉','energy-coal':'◆','energy-nuclear':'☢','energy-refineries':'⚗','energy-substations':'▦','energy-lng-terminals':'◈','energy-storage-facilities':'▣','comms-data-centres':'▣'};
 function mapIconSizeExpression(){return ['interpolate',['linear'],['zoom'],1,.72,3,.88,6,1.08,10,1.32,15,1.55];}
-function mapClusterIconSizeExpression(){return ['interpolate',['linear'],['zoom'],1,.48,8,.52,16,.56];}
+function mapClusterIconSizeExpression(){return ['interpolate',['linear'],['zoom'],1,.36,8,.40,16,.44];}
 let spaceportRocketIconPromise=null;
 function registerSpaceportRocketIcon(){
  const m=state.map.instance;if(!m)return Promise.resolve(false);
@@ -965,7 +965,7 @@ function ensureInfraGlyph(key,color){
    const pointFilter=['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['!', ['has','entity_logo_id']]];
    const iconLayout=iconReady?{'icon-image':'ctx-spaceport-rocket','icon-size':mapIconSizeExpression(),'icon-allow-overlap':true,'icon-ignore-placement':true}:{'text-field':'🚀','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,17,6,20,12,24,16,28],'text-allow-overlap':true,'text-ignore-placement':true};
    if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:pointFilter,layout:iconLayout,paint:iconReady?{}:{'text-color':'#009B68','text-halo-color':'#080b08','text-halo-width':1.2}});
-   const clusterLayout=iconReady?{'icon-image':'ctx-spaceport-rocket','icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-18],'icon-allow-overlap':true,'icon-ignore-placement':true}:{'text-field':'🚀','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,12,8,14,16,16],'text-offset':[0,-.3],'text-allow-overlap':true,'text-ignore-placement':true};
+   const clusterLayout=iconReady?{'icon-image':'ctx-spaceport-rocket','icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-23],'icon-allow-overlap':true,'icon-ignore-placement':true}:{'text-field':'🚀','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,12,8,14,16,16],'text-offset':[0,-.5],'text-allow-overlap':true,'text-ignore-placement':true};
    if(!m.getLayer(clusterIcon))m.addLayer({id:clusterIcon,type:'symbol',source,filter:['has','point_count'],layout:clusterLayout,paint:iconReady?{}:{'text-color':'#009B68','text-halo-color':'#080b08','text-halo-width':1.1}});
    if(!m.getLayer(logoLayer))m.addLayer({id:logoLayer,type:'symbol',source,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['has','entity_logo_id']],layout:{'icon-image':['get','entity_logo_id'],'icon-size':['interpolate',['linear'],['zoom'],3,.12,7,.16,11,.2,16,.24],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':1}});
    if(m.getLayer(source+'-cluster-count'))m.moveLayer(source+'-cluster-count');
@@ -1034,7 +1034,7 @@ function ensureInfrastructureInteractionHandlers(map){
 }
 function addInfrastructureLayers(key,fc,replace=true){
  const m=state.map.instance;if(!mapStyleReady(m))return;state.infrastructure[key]=fc;
- const sourceId=`infra-${key}`,color=state.layerColors[key]||defaultLayerColors[key]||'#c8a64b',opacity=Number(state.layerOpacity[key]??.85);
+ const sourceId=`infra-${key}`,color=state.layerColors[key]||defaultLayerColors[key]||'#c8a64b',ringColor=ICON_RING_COLORS[key]||defaultLayerColors[key]||color,opacity=Number(state.layerOpacity[key]??.85);
  if(m.getSource(sourceId)){if(replace)m.getSource(sourceId).setData(infrastructurePointData(fc));}
  else m.addSource(sourceId,{type:'geojson',data:infrastructurePointData(fc),cluster:true,clusterRadius:54,clusterMaxZoom:8});
  const shapeId=`${sourceId}-shapes`;
@@ -1046,8 +1046,8 @@ function addInfrastructureLayers(key,fc,replace=true){
  if(!m.getLayer(fillId))m.addLayer({id:fillId,type:'fill',source:shapeId,filter:['in',['geometry-type'],['literal',['Polygon','MultiPolygon']]],paint:{'fill-color':color,'fill-opacity':opacity*.28,'fill-outline-color':color}});
  else{m.setPaintProperty(fillId,'fill-color',color);m.setPaintProperty(fillId,'fill-opacity',opacity*.28);}
  if(!m.getLayer(pointId))m.addLayer({id:pointId,type:'circle',source:sourceId,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']]],paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,4,12,8,16,11],'circle-color':color,'circle-stroke-color':'#10150f','circle-stroke-width':1.8,'circle-opacity':opacity}});
- if(!m.getLayer(clusterId))m.addLayer({id:clusterId,type:'circle',source:sourceId,filter:['has','point_count'],paint:{'circle-color':'#080b08','circle-opacity':0,'circle-stroke-color':color,'circle-stroke-opacity':1,'circle-stroke-width':2.4,'circle-radius':['step',['get','point_count'],32,10,36,50,40,200,44]}});
- if(!m.getLayer(clusterCountId))m.addLayer({id:clusterCountId,type:'symbol',source:sourceId,filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':['interpolate',['linear'],['zoom'],2,10,10,12,16,14],'text-offset':[0,.95],'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#f5f5f0','text-halo-color':'#080b08','text-halo-width':1.2}});
+ if(!m.getLayer(clusterId))m.addLayer({id:clusterId,type:'circle',source:sourceId,filter:['has','point_count'],paint:{'circle-color':'#080b08','circle-opacity':0,'circle-stroke-color':ringColor,'circle-stroke-opacity':1,'circle-stroke-width':2.4,'circle-radius':['step',['get','point_count'],30,10,34,50,38,200,42]}});else m.setPaintProperty(clusterId,'circle-stroke-color',ringColor);
+ if(!m.getLayer(clusterCountId))m.addLayer({id:clusterCountId,type:'symbol',source:sourceId,filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':['interpolate',['linear'],['zoom'],2,10,10,12,16,14],'text-offset':[0,1.12],'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#f5f5f0','text-halo-color':'#080b08','text-halo-width':1.2}});
  const visibility=state.layerEnabled[key]?'visible':'none';for(const id of[lineId,pointId,fillId,clusterId,clusterCountId,`${sourceId}-cluster-icon`])if(m.getLayer(id))m.setLayoutProperty(id,'visibility',visibility);
  ensureInfraGlyph(key,color);
  const symbolId=`${sourceId}-symbol`;if(m.getLayer(symbolId))m.setLayoutProperty(symbolId,'visibility',visibility);
