@@ -987,7 +987,7 @@ function ensureInfraGlyph(key,color){
    if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:standardFilter,layout:{'icon-image':id,'icon-size':mapIconSizeExpression(),'icon-allow-overlap':true,'icon-ignore-placement':true}});
    else m.setFilter(layer,standardFilter);
    const clusterIconLayer=source+'-cluster-icon';
-   if(!m.getLayer(clusterIconLayer))m.addLayer({id:clusterIconLayer,type:'symbol',source,filter:['has','point_count'],layout:{'icon-image':id,'icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-18],'icon-allow-overlap':true,'icon-ignore-placement':true}});
+   if(!m.getLayer(clusterIconLayer))m.addLayer({id:clusterIconLayer,type:'symbol',source,filter:['has','point_count'],layout:{'icon-image':id,'icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-23],'icon-allow-overlap':true,'icon-ignore-placement':true}});
    if(m.getLayer(source+'-cluster-count'))m.moveLayer(source+'-cluster-count');
    m.setLayoutProperty(clusterIconLayer,'visibility',state.layerEnabled[key]?'visible':'none');
    m.setLayoutProperty(layer,'visibility',state.layerEnabled[key]?'visible':'none');
