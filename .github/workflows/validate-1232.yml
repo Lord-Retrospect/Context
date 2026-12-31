@@ -372,3 +372,4 @@ jobs:
     uses: ./.github/workflows/desktop-1232.yml
     with:
       validation_run_id: ${{ github.run_id }}
+    secrets: inherit
