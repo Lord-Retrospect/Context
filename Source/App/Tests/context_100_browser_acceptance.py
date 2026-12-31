@@ -26,7 +26,7 @@ for layer_index, (layer, (longitude, latitude)) in enumerate(fixture_layers.item
                 "osm_type": "node",
                 "osm_id": 910000 + layer_index * 10 + index,
                 "name": "Ленинградская АЭС" if layer == "energy-nuclear" else f"Browser fixture {layer} {index + 1}",
-                **({"name:en": "English Test Nuclear Station", "operator": "Федеральная компания", "operator:en": "Florida Power & Light"} if layer == "energy-nuclear" else {}),
+                **({"tags": {"name": "Ленинградская АЭС", "name:en": "English Test Nuclear Station", "operator": "Федеральная компания", "operator:en": "Florida Power & Light"}} if layer == "energy-nuclear" else {}),
             },
         })
     global_data.upsert_global_features(
