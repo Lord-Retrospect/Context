@@ -7,7 +7,13 @@ on:
     paths:
       - "Source/App/**"
       - ".github/workflows/desktop-1231.yml"
+      - ".github/workflows/validate-1231.yml"
   workflow_dispatch:
+    inputs:
+      validation_run_id:
+        description: "Successful Context 1.2.3.1 validation run ID to use for the Empire register."
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -23,8 +29,10 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
-      - name: Check out development branch
+      - name: Check out the exact validated source commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -35,19 +43,48 @@ jobs:
       - name: Install packaging dependencies
         run: python -m pip install --upgrade pip pillow pyinstaller -r Source/App/requirements-bulk.txt
 
-      - name: Build sourced Empire relation register
-        id: build_empire_register
-        continue-on-error: true
-        run: |
-          New-Item -ItemType Directory -Force -Path Source/App/assets | Out-Null
-          python Source/App/tools/build_empire_register.py Source/App/assets/empire-register.json
-      - name: Restore last verified Empire register if the live provider is unavailable
-        if: steps.build_empire_register.outcome != 'success'
+      - name: Locate successful Linux validation run for this source commit
+        id: validation_run
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const manualRunId = context.payload.inputs?.validation_run_id;
+            if (manualRunId) {
+              const { data: run } = await github.rest.actions.getWorkflowRun({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: Number(manualRunId)
+              });
+              if (run.head_sha !== context.sha || run.conclusion !== "success") {
+                throw new Error("The supplied validation run must be successful and match this source commit.");
+              }
+              core.setOutput("run_id", String(run.id));
+              return;
+            }
+            const deadline = Date.now() + 45 * 60 * 1000;
+            while (Date.now() < deadline) {
+              const { data } = await github.rest.actions.listWorkflowRuns({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                workflow_id: "validate-1231.yml",
+                branch: "context-1.2.3.1-dev",
+                head_sha: context.sha,
+                per_page: 20
+              });
+              const run = data.workflow_runs.find(item => item.head_sha === context.sha);
+              if (run?.status === "completed") {
+                if (run.conclusion !== "success") throw new Error("Matching Linux validation did not pass: " + run.conclusion);
+                core.setOutput("run_id", String(run.id));
+                core.info("Using successful validation run " + run.id);
+                return;
+              }
+              await new Promise(resolve => setTimeout(resolve, 15000));
+            }
+            throw new Error("Timed out waiting for the matching Linux validation run.");
+      - name: Download Empire register from the matching validation run
         uses: actions/download-artifact@v4
         with:
           name: empire-register
           repository: ${{ github.repository }}
-          run-id: 52687102611
+          run-id: ${{ steps.validation_run.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: Source/App/assets
       - name: Verify Empire register asset
@@ -154,9 +191,11 @@ jobs:
           $deadline = (Get-Date).AddSeconds(10)
           while (!(Test-Path $portableDb) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
           if (!(Test-Path $portableDb)) { taskkill /PID $runner.Id /T /F | Out-Null; throw "Portable server did not create its SQLite database in the portable data directory." }
-          taskkill /PID $runner.Id /T /F | Out-Null
+          $kill = Start-Process -FilePath "$env:WINDIR\System32\taskkill.exe" -ArgumentList @("/PID", [string]$runner.Id, "/T", "/F") -NoNewWindow -Wait -PassThru
+          if ($kill.ExitCode -ne 0) { Write-Warning "taskkill returned $($kill.ExitCode); checking the owned server health endpoint before judging shutdown." }
           Start-Sleep -Seconds 2
           try { Invoke-RestMethod "http://127.0.0.1:8787/api/health" -TimeoutSec 2 | Out-Null; throw "Portable server remained active after closing its console process tree." } catch { if ($_.Exception.Message -like "*remained active*") { throw } }
+          $global:LASTEXITCODE = 0
           Write-Output "Portable extraction, bundled server launch, 1.2 health, portable data path and process shutdown passed."
 
       - name: Download the existing Context 1.2.1 Windows installer
