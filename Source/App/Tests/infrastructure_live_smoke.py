@@ -77,7 +77,7 @@ def run_regional_coverage_samples() -> dict:
     samples = [
         ("Florida / Miami airports", "ports-airports", (-80.45, 25.65, -80.05, 26.0), True),
         ("Florida / PortMiami seaports", "ports-seaports", (-80.35, 25.72, -80.08, 25.86), True),
-        ("Russia / Moscow airports", "ports-airports", (37.1, 55.5, 37.9, 56.1), True),
+        ("Russia / Moscow airports", "ports-airports", (37.30, 55.85, 37.55, 56.05), True),
         ("Russia / St Petersburg airports", "ports-airports", (29.5, 59.6, 30.6, 60.2), True),
         ("Russia / St Petersburg seaports", "ports-seaports", (29.7, 59.7, 30.7, 60.1), True),
         ("Russia / Moscow energy pipelines", "energy-pipelines", (37.1, 55.5, 37.9, 56.1), True),
