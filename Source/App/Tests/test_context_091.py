@@ -88,7 +88,7 @@ class Context110Acceptance(unittest.TestCase):
   self.assertIn("source_ids:sources",self.js)
   self.assertIn("provenance:uniqueProvenance",self.js)
  def test_1111_infrastructure_markers_and_selection(self):
-  self.assertIn("'circle-opacity':0,'circle-stroke-color':color",self.js)
+  self.assertIn("'circle-opacity':0,'circle-stroke-color':ringColor",self.js)
   self.assertIn("cluster-icon",self.js)
   self.assertIn("'cluster-count','cluster-icon'",self.js)
   self.assertIn("infrastructure records",self.js)
