@@ -85,6 +85,53 @@ class Context1234Tests(unittest.TestCase):
             self.assertEqual(result["status"], "stale")
             self.assertEqual(result["name"], "Cached Polity")
 
+    def test_global_extract_planner_covers_six_regions_without_parent_child_overlap(self):
+        regions = ["africa", "asia", "europe", "north-america", "south-america", "oceania"]
+        catalogue, sizes = [], {}
+        for region in regions:
+            parent_url = "https://example.org/" + region + ".pbf"
+            catalogue.append({"id": region, "name": region, "url": parent_url, "parent_id": None})
+            sizes[parent_url] = 12_000_000_000
+            for part in ("west", "east"):
+                extract_id = region + "/" + part
+                url = "https://example.org/" + extract_id + ".pbf"
+                catalogue.append({"id": extract_id, "name": part, "url": url, "parent_id": region})
+                sizes[url] = 4_000_000_000
+        chosen, unavailable = global_master.select_extracts(
+            catalogue, lambda url: sizes[url], ceiling=9_000_000_000)
+        chosen_ids = {row["id"] for row in chosen}
+        self.assertEqual(len(chosen), 12)
+        self.assertFalse(unavailable)
+        for region in regions:
+            self.assertTrue(any(value.startswith(region + "/") for value in chosen_ids))
+            self.assertNotIn(region, chosen_ids)
+        self.assertTrue(all(row["size_bytes"] <= 9_000_000_000 for row in chosen))
+        self.assertFalse(any(parent != child and child.startswith(parent + "/")
+                             for parent in chosen_ids for child in chosen_ids))
+
+    def test_osm_tag_register_maps_required_global_infrastructure_layers(self):
+        cases = [
+            ({"plant:source": "solar"}, "energy-solar"),
+            ({"generator:source": "wind"}, "energy-wind"),
+            ({"plant:source": "hydro"}, "energy-hydro"),
+            ({"plant:source": "gas"}, "energy-gas"),
+            ({"plant:source": "nuclear"}, "energy-nuclear"),
+            ({"man_made": "pipeline", "substance": "natural_gas"}, "energy-pipelines"),
+            ({"industrial": "refinery"}, "energy-refineries"),
+            ({"power": "substation"}, "energy-substations"),
+            ({"industrial": "lng_terminal"}, "energy-lng-terminals"),
+            ({"man_made": "storage_tank", "content": "oil"}, "energy-storage-facilities"),
+            ({"aeroway": "airfield"}, "ports-airports"),
+            ({"industrial": "harbour"}, "ports-seaports"),
+            ({"border_control": "yes"}, "ports-border-crossings"),
+            ({"man_made": "launch_site"}, "ports-spaceports"),
+        ]
+        for tags, expected in cases:
+            with self.subTest(tags=tags):
+                self.assertIn(expected, bulk_acquisition._layer_for_tags(tags))
+        self.assertNotIn("energy-pipelines",
+                         bulk_acquisition._layer_for_tags({"man_made": "pipeline", "substance": "water"}))
+
     def test_global_plan_counts_reused_packets_once_and_excludes_them_from_download(self):
         chosen = [
             {"id": "europe", "name": "Europe", "url": "https://example.org/europe.pbf", "size_bytes": 50},
