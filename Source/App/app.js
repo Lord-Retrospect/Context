@@ -1656,6 +1656,9 @@ function installMapDataIndicator(map,elementId,label){
  };
  const refresh=()=>{const externalCount=window.__contextMapDataTasks[mapKey]?.size||0;let loaded=false;try{loaded=typeof map.loaded==='function'&&map.loaded();}catch{}render(!active.size&&!externalCount&&loaded);};
  window.__contextRefreshMapDataIndicator[mapKey]=refresh;
+ // A style replacement changes the source inventory. Discard the previous
+ // style's source IDs and failures so progress is measured against the new map.
+ map.on('style.load',()=>{known.clear();active.clear();failed.clear();for(const id of Object.keys(map.getStyle()?.sources||{}))known.add(id);render(false);});
  map.on('sourcedataloading',event=>{
   if(!event?.sourceId)return;
   known.add(event.sourceId);active.add(event.sourceId);failed.delete(event.sourceId);render(false);
@@ -3407,7 +3410,7 @@ function flagColourFromImage(url){
 }
 function addEmpireCapitalMarker(map,polity,name,source='cliopatria'){
  const button=document.createElement('button');button.type='button';button.className='empire-capital-marker';
- const emblem=polity.emblem,coordinateBasis=polity.capital.coordinate_basis||'Wikidata city coordinate; historical position not independently dated';
+ const emblem=polity.emblem;
  button.title=polity.capital.name;
  button.setAttribute('aria-label',polity.capital.name);
  if(emblem?.emblem_url){const image=document.createElement('img');image.src=emblem.emblem_url;image.alt='';image.referrerPolicy='no-referrer';image.onerror=()=>{image.remove();button.textContent='★';};button.append(image);}else button.textContent='★';
