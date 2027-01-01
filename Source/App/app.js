@@ -1617,7 +1617,7 @@ function setMapDataTask(mapKey,taskId,active,failed=false){
  window.__contextMapDataFailures||={situation:new Set(),empire:new Set()};
  window.__contextMapDataTasks[mapKey]||=new Set();
  window.__contextMapDataFailures[mapKey]||=new Set();
- const taskGroup=String(taskId).replace(/-\\d+$/,'');
+ const taskGroup=String(taskId).replace(/-\d+$/,'');
  if(active){window.__contextMapDataTasks[mapKey].add(taskId);window.__contextMapDataFailures[mapKey].delete(taskGroup);}
  else{window.__contextMapDataTasks[mapKey].delete(taskId);if(failed)window.__contextMapDataFailures[mapKey].add(taskGroup);}
  window.__contextRefreshMapDataIndicator?.[mapKey]?.();
