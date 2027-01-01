@@ -1648,7 +1648,7 @@ function installMapDataIndicator(map,elementId,label){
   const pendingText=externalCount?' · '+externalCount+' historical request(s) pending':'';
   const failedCount=failed.size+externalFailures;
   const failedText=failedCount?' · '+failedCount+' task(s) unavailable':'';
-  if(caption)caption.textContent=state==='complete'?label+' loaded':state==='partial'?label+' partially loaded · '+failedCount+' task(s) unavailable':label+' loading'+(indeterminate?pendingText:total?' · '+percent+'%':'')+failedText;
+  if(caption)caption.textContent=state==='complete'?label+' loaded':state==='partial'?label+' partially loaded · '+failedCount+' task(s) unavailable':label+' loading'+(indeterminate?pendingText:total?' · '+loaded+'/'+total+' map sources loaded ('+percent+'%)':'')+failedText;
   host.setAttribute('aria-label',state==='complete'?label+' loaded':state==='partial'?label+' partially loaded; '+failedCount+' tasks unavailable':label+' loading');
   if(indeterminate)host.removeAttribute('aria-valuenow');else host.setAttribute('aria-valuenow',String(percent));
   host.setAttribute('aria-valuemin','0');host.setAttribute('aria-valuemax','100');host.setAttribute('aria-valuetext',caption?.textContent||label+' loading');
