@@ -3388,6 +3388,7 @@ async function applyEmpirePolityStyles(map,source,collection,year,request){
  const taskId='cliopatria-polity-styles-'+request;setMapDataTask('empire',taskId,true);
  try{
   const data=await getJSON('/api/empire/polity-styles?year='+encodeURIComponent(year)+'&qids='+qids.join(','));
+  if(data.status==='partial'||data.status==='stale')setMapDataTask('empire',taskId,false,true);
   const colours=new Map();
   await Promise.all(Object.entries(data.polities||{}).map(async([qid,polity])=>{if(polity.flag?.emblem_url){const colour=await flagColourFromImage(polity.flag.emblem_url);if(colour)colours.set(qid,colour);}}));
   if(request!==empireCliopatriaRequestSequence||map!==empireMap)return;
@@ -3396,7 +3397,7 @@ async function applyEmpirePolityStyles(map,source,collection,year,request){
   clearEmpireCapitalMarkers('cliopatria');
   for(const [qid,polity] of Object.entries(data.polities||{}))if(polity.capital)addEmpireCapitalMarker(map,polity,polity.name||features.find(feature=>feature.properties?.Wikidata===qid)?.properties?.Name||qid,'cliopatria');
   const note=$('empire-style-status');if(note)note.textContent=colours.size+' of '+qids.length+' linked polities coloured from a dated flag; others use the dataset colour. '+empireCapitalMarkers.cliopatria.length+' dated capitals shown.'+(data.status==='partial'?' · Some provider data came from retained cache or remains unavailable.':'');
- }catch(error){if(request!==empireCliopatriaRequestSequence)return;const note=$('empire-style-status');if(note)note.textContent='Flag and capital lookup unavailable; dataset colours shown.';console.warn('Historical polity styles unavailable:',error);}
+ }catch(error){setMapDataTask('empire',taskId,false,true);if(request!==empireCliopatriaRequestSequence)return;const note=$('empire-style-status');if(note)note.textContent='Flag and capital lookup unavailable; dataset colours shown.';console.warn('Historical polity styles unavailable:',error);}
  finally{setMapDataTask('empire',taskId,false);}
 }
 async function applyEmpireVectorPolityStyles(year,filterSequence){
@@ -3417,6 +3418,7 @@ async function applyEmpireVectorPolityStyles(year,filterSequence){
   const qids=[...byQid.keys()].slice(0,40);
   if(!qids.length)return;
   const data=await getJSON('/api/empire/polity-styles?year='+encodeURIComponent(year)+'&qids='+qids.join(','));
+  if(data.status==='partial'||data.status==='stale')setMapDataTask('empire',taskId,false,true);
   const colours=new Map();
   await Promise.all(Object.entries(data.polities||{}).map(async([qid,polity])=>{
    if(polity.flag?.emblem_url){const colour=await flagColourFromImage(polity.flag.emblem_url);if(colour)colours.set(qid,colour);}
@@ -3431,8 +3433,9 @@ async function applyEmpireVectorPolityStyles(year,filterSequence){
   clearEmpireCapitalMarkers('ohm');
   for(const [qid,polity] of Object.entries(data.polities||{}))if(polity.capital)addEmpireCapitalMarker(map,polity,polity.name||qid,'ohm');
   const note=$('empire-style-status');
-  if(note)note.textContent=coloured+' visible OpenHistoricalMap boundary features coloured from date-qualified flags; unsupported or unlinked features retain the source palette. '+empireCapitalMarkers.ohm.length+' dated capital identities shown; coordinate dating is stated on each marker.';
+  if(note)note.textContent=coloured+' visible OpenHistoricalMap boundary features coloured from date-qualified flags; unsupported or unlinked features retain the source palette. '+empireCapitalMarkers.ohm.length+' dated capital identities shown; coordinate dating is stated on each marker.'+(data.status==='partial'||data.status==='stale'?' · Some provider information is unavailable; retained cache may be in use.':'');
  }catch(error){
+  setMapDataTask('empire',taskId,false,true);
   if(request!==empireVectorStyleSequence)return;
   console.warn('OpenHistoricalMap polity styling unavailable:',error);
   const note=$('empire-style-status');if(note)note.textContent='Date-qualified flag styling unavailable for this view; the source palette remains in use.';
@@ -3445,6 +3448,7 @@ async function loadEmpireTimelineBar(){
  host.dataset.loading='1';setMapDataTask('empire','cliopatria-timeline',true);
  try{
   const data=await getJSON('/api/empire/cliopatria-timeline');
+  if(data.status==='partial'||data.status==='stale')setMapDataTask('empire','cliopatria-timeline',false,true);
   host.replaceChildren(...timelineBlocks(data.segments||[],Number(slider.min),Number(slider.max)).map(block=>{
    const cell=document.createElement('span'),segment=block.segment,range=empireYearLabel(block.start)+' – '+empireYearLabel(block.end);
    cell.style.flexGrow=String(block.width);
@@ -3453,7 +3457,7 @@ async function loadEmpireTimelineBar(){
    return cell;
   }));
   host.dataset.loaded='1';delete host.dataset.retryAfter;host.title=data.status==='stale'?'Dominant-polity timeline from cached source data':'Dominant-polity timeline';
- }catch(error){host.dataset.retryAfter=String(Date.now()+60000);host.title='Dominant-polity timeline unavailable; retry is delayed to avoid repeated provider requests';host.setAttribute('aria-label',host.title);console.warn('Dominant-polity timeline unavailable:',error);}
+ }catch(error){setMapDataTask('empire','cliopatria-timeline',false,true);host.dataset.retryAfter=String(Date.now()+60000);host.title='Dominant-polity timeline unavailable; retry is delayed to avoid repeated provider requests';host.setAttribute('aria-label',host.title);console.warn('Dominant-polity timeline unavailable:',error);}
  finally{delete host.dataset.loading;setMapDataTask('empire','cliopatria-timeline',false);}
 }
 async function loadEmpireCliopatriaFallback(year,sequence){
@@ -3470,6 +3474,7 @@ async function loadEmpireCliopatriaFallback(year,sequence){
  window.__contextCliopatriaFallback=null;
  try{
   const result=await getJSON('/api/empire/cliopatria?'+params.toString());
+  if(result.status==='partial'||result.status==='stale')setMapDataTask('empire',taskId,false,true);
   if(request!==empireCliopatriaRequestSequence||sequence!==empireFilterSequence||map!==empireMap||Number($('empire-year')?.value||year)!==year)return;
   const collection=result.geojson||{type:'FeatureCollection',features:[]};
   for(const feature of collection.features||[])feature.properties.display_color=normaliseColour(feature.properties?.Color);
@@ -3486,6 +3491,7 @@ async function loadEmpireCliopatriaFallback(year,sequence){
     :'No supplemental polity polygons in the current view for '+empireYearLabel(year)+'. '+(result.status==='stale'?'Cached data was used.':'The nearest Cliopatria snapshot was '+empireYearLabel(snapshot)+'.');
   });
  }catch(error){
+  setMapDataTask('empire',taskId,false,true);
   if(request!==empireCliopatriaRequestSequence||sequence!==empireFilterSequence)return;
   window.__contextCliopatriaFallback={status:'unavailable',count:0,requested_year:year,error:String(error?.message||error)};
   if(status)status.textContent=empireYearLabel(year)+': Supplemental Cliopatria data is unavailable: '+String(error?.message||error);
@@ -3521,6 +3527,7 @@ async function loadCliopatriaSelection(feature,requestedYear){
  const taskId='cliopatria-selection-'+requestSequence;setMapDataTask('empire',taskId,true);
  try{
   const data=await getJSON('/api/empire/wikidata-details?qid='+encodeURIComponent(qid)+'&year='+encodeURIComponent(requested));
+  if(data.status==='partial'||data.status==='stale')setMapDataTask('empire',taskId,false,true);
   if(requestSequence!==empireSelectionSequence)return;
   const displayName=data.name_language==='en'&&data.name?data.name:sourceName;
   empireSelectedName=displayName;
@@ -3547,6 +3554,7 @@ async function loadCliopatriaSelection(feature,requestedYear){
   }else if(emblem){emblem.hidden=true;emblem.removeAttribute('src');}
   if($('empire-map-status'))$('empire-map-status').textContent='Selected supplemental polity: '+displayName+' · '+empireYearLabel(snapshot)+' snapshot for '+empireYearLabel(requested)+'. '+(data.emblem_license_eligible?'Heraldry licence verified.':'No reusable heraldry image verified.');
  }catch(error){
+  setMapDataTask('empire',taskId,false,true);
   if(requestSequence!==empireSelectionSequence)return;
   if(details)details.textContent=sourceName+' is shown from the nearest published Cliopatria v1.2 snapshot, '+empireYearLabel(snapshot)+'. English Wikidata metadata could not be retrieved: '+String(error?.message||error)+'. The original source name is retained; no historical details or heraldry have been inferred.';
   empireAddLinks(links.concat('https://www.wikidata.org/wiki/'+qid));
@@ -3573,6 +3581,7 @@ async function loadEmpireSelection(feature,year){
  try{
   const query='/api/empire/details?osm_id='+encodeURIComponent(osmId)+'&year='+encodeURIComponent(selectedYear)+'&name='+encodeURIComponent(empireSelectedName);
   const data=await getJSON(query);
+  if(data.status==='partial'||data.status==='stale')setMapDataTask('empire',taskId,false,true);
   if(requestSequence!==empireSelectionSequence||empireSelectedOsmId!==osmId||Number($('empire-year')?.value||selectedYear)!==selectedYear)return;
   const displayName=data.name_language==='en'&&data.name?String(data.name):'English name unavailable';
   empireSetText('empire-selected-name',displayName);
@@ -3590,6 +3599,7 @@ async function loadEmpireSelection(feature,year){
   if(data.license_eligible===false&&empireMap&&empireMap.getLayer('empire-boundary-selected')){empireMap.setFilter('empire-boundary-selected',['==',['abs',['to-number',['get','osm_id'],0]],0]);}
   if(status)status.textContent=data.status==='excluded'?'Selected boundary excluded by feature licence.':('Selected: '+displayName+' · '+empireYearLabel(selectedYear)+' · '+(data.status==='ok'?'Wikidata linked':'OHM tags only'));
  }catch(error){
+  setMapDataTask('empire',taskId,false,true);
   if(requestSequence!==empireSelectionSequence)return;
   if(detailsBox)detailsBox.textContent='Historical metadata could not be retrieved for '+empireYearLabel(selectedYear)+': '+String(error?.message||error)+'. The boundary remains visible, but no ruler, capital, government or heraldry has been inferred.';
   const source=$('empire-sources');if(source)source.textContent='Source lookup unavailable; try selecting the territory again later.';
