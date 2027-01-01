@@ -56,13 +56,18 @@ jobs:
         id: live
         continue-on-error: true
         working-directory: Source/App
-        run: python Tests/context_130_live_smoke.py
-          python Tests/global_sample_live_smoke.py
+        run: |
+          first=0
+          python Tests/context_130_live_smoke.py || first=$?
+          second=0
+          python Tests/global_sample_live_smoke.py || second=$?
+          if [ "$first" -ne 0 ] || [ "$second" -ne 0 ]; then exit 1; fi
       - name: Summary
         if: always()
         run: |
           echo "Commit ${GITHUB_SHA}; live checks: ${{ steps.live.outcome }}" >> "$GITHUB_STEP_SUMMARY"
           cat Source/App/Validation/context-130-live-smoke.json >> "$GITHUB_STEP_SUMMARY" || true
+          cat Source/App/Validation/global-sample-live-smoke.json >> "$GITHUB_STEP_SUMMARY" || true
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -70,6 +75,7 @@ jobs:
           name: context-13-evidence-${{ github.run_number }}
           path: |
             Source/App/Validation/context-130-live-smoke.json
+            Source/App/Validation/global-sample-live-smoke.json
             artifacts/screenshots/
           retention-days: 30
 

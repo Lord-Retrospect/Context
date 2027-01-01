@@ -95,7 +95,8 @@ BUILTIN_VESSELS = [
      "country_code": "US", "operator": "United States Navy", "category_key": "aircraft-carriers",
      "vessel_type": "Aircraft Carrier", "icon_key": "aircraft-carrier", "vessel_class": None,
      "service_status": "Current service status not established by this historical record.",
-     "commissioning_date": None, "home_port": None, "naval_base": None, "fleet_assignment": None,
+     "commissioning_date": None, "home_port": None, "naval_base": None, "fleet_assignment": None, "operational_command": None,
+     "last_verified_at": "2027-01-02", "confidence": "Official U.S. Navy public-affairs record; current status and position are not verified.", "conflicting_sources": [],
      "formation_memberships": ["usn-csg-9-2015"], "position": None,
      "sources": [{"name": "DVIDS / USS George Washington Public Affairs", "url": "https://www.dvidshub.net/news/printable/181972",
                   "verified_on": "2027-01-02", "supports": ["name", "hull_number", "aircraft-carrier type", "historical CSG 9 association"]}]},
@@ -122,6 +123,7 @@ BUILTIN_FORMATIONS = [
     {"id": "usn-csg-9-2015", "name": "Carrier Strike Group Nine (CSG 9)",
      "formation_type": "Carrier Strike Group", "country_code": "US", "flagship_id": None,
      "flagship_status": "Not explicitly identified by the cited source; no flagship is inferred.",
+     "member_roles": {"usn-cvn-73": "Aircraft carrier; flagship status not explicitly confirmed", "usn-ddg-90": "Destroyer Squadron 23 member", "usn-ddg-74": "Destroyer Squadron 23 member"},
      "members": ["usn-cvn-73", "usn-ddg-90", "usn-ddg-74"],
      "observed_on": "2015-11-14", "valid_to": None, "temporal_status": "Historical membership documented on the observation date; end date not established.",
      "sources": [{"name": "DVIDS / USS George Washington Public Affairs",
@@ -214,6 +216,9 @@ def _validate_formation(formation: dict[str, Any], vessel_ids: set[str]) -> None
     flagship = formation.get("flagship_id")
     if flagship and flagship not in members:
         raise ValueError("Formation flagship must be one of its documented members.")
+    roles = formation.get("member_roles") or {}
+    if not isinstance(roles, dict) or any(member not in members for member in roles):
+        raise ValueError("Formation member roles must reference documented members only.")
     sources = formation.get("sources")
     if not isinstance(sources, list) or not sources or not all(isinstance(item, dict) and _source_valid(item) for item in sources):
         raise ValueError("Every formation requires HTTPS provenance.")
@@ -262,6 +267,11 @@ def import_bundle(data_dir: Path, payload: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError("Vessel references an unknown formation: " + str(formation_id))
             if item["id"] not in formation.get("members", []):
                 raise ValueError("Vessel formation membership conflicts with the formation member list: " + str(formation_id))
+    for formation in all_formations.values():
+        for member_id in formation.get("members", []):
+            member = all_vessels.get(member_id)
+            if member is None or formation["id"] not in (member.get("formation_memberships") or []):
+                raise ValueError("Formation member list conflicts with the vessel membership record: " + str(formation["id"]))
     _write(_root(data_dir) / "assets.json.gz", vessel_map)
     _write(_root(data_dir) / "formations.json.gz", formation_map)
     return status(data_dir)
@@ -349,13 +359,19 @@ def geojson(data_dir: Path, bbox: tuple[float, float, float, float] | None = Non
         props = {
             "vessel_id": item["id"], "name": item["name"], "hull_number": item["hull_number"],
             "country_code": item["country_code"], "category_key": category,
-            "icon_key": item["icon_key"], "vessel_class": item.get("vessel_class"),
+            "icon_key": item["icon_key"], "vessel_type": item.get("vessel_type"), "vessel_class": item.get("vessel_class"),
             "operator": item.get("operator"), "service_status": item.get("service_status"),
             "home_port": item.get("home_port"), "naval_base": item.get("naval_base"),
-            "fleet_assignment": item.get("fleet_assignment"),
+            "fleet_assignment": item.get("fleet_assignment"), "operational_command": item.get("operational_command"),
+            "commissioning_date": item.get("commissioning_date"),
+            "last_verified_at": item.get("last_verified_at") or max((source.get("verified_on", "") for source in item.get("sources", [])), default=None),
+            "confidence": item.get("confidence") or "Not assessed",
+            "conflicting_sources": item.get("conflicting_sources") or [],
+            "identification_source": (item.get("sources") or [{}])[0].get("name"),
             "formation_id": formation.get("id") if formation else None,
             "formation_name": formation.get("name") if formation else None,
             "formation_type": formation.get("formation_type") if formation else None,
+            "formation_role": (formation.get("member_roles") or {}).get(item["id"]) if formation else None,
             "observed_at": observed.isoformat() if observed else None,
             "position_kind": position.get("position_kind"),
             "position_source": position.get("source_name"),

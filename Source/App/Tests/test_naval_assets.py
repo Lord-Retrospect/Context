@@ -28,6 +28,8 @@ class NavalAssetTests(unittest.TestCase):
             self.assertEqual(formation["formation_type"], "Carrier Strike Group")
             self.assertIn("usn-cvn-73", formation["members"])
             self.assertIsNone(formation["flagship_id"])
+            self.assertIn("usn-cvn-73", formation["member_roles"])
+            self.assertIn("flagship status not explicitly confirmed", formation["member_roles"]["usn-cvn-73"])
             self.assertFalse(result["status"]["global_coverage"])
             self.assertEqual(result["status"]["position_count"], 0)
 
@@ -97,6 +99,20 @@ class NavalAssetTests(unittest.TestCase):
             naval_assets.import_bundle(data, bundle("2024-01-01T12:00:00+00:00"))
             later = naval_assets.geojson(data)["features"][0]
             self.assertIsNone(later["properties"]["formation_id"])
+
+    def test_import_rejects_inconsistent_formation_membership(self):
+        with tempfile.TemporaryDirectory() as folder:
+            vessel = {"id": "test-ship", "name": "Test Ship", "hull_number": "T-1",
+                      "country_code": "GB", "category_key": "surface-combatants",
+                      "icon_key": "destroyer", "formation_memberships": ["test-formation"],
+                      "sources": [{"name": "Navy", "url": "https://www.navy.example/test"}]}
+            formation = {"id": "test-formation", "name": "Test Formation",
+                         "formation_type": "Carrier Strike Group", "country_code": "GB",
+                         "flagship_id": None, "members": ["usn-cvn-73"],
+                         "observed_on": "2015-11-14",
+                         "sources": [{"name": "Navy", "url": "https://www.navy.example/test"}]}
+            with self.assertRaisesRegex(ValueError, "conflicts with the formation member list"):
+                naval_assets.import_bundle(Path(folder), {"vessels": [vessel], "formations": [formation]})
 
     def test_excluded_commercial_sources_are_not_in_the_approved_register(self):
         names = " ".join(item["name"] for item in naval_assets.SOURCE_REGISTER)

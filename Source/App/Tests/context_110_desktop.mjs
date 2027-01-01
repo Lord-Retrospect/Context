@@ -9,7 +9,7 @@ const capability=JSON.parse(read("desktop/src-tauri/capabilities/default.json"))
 const prepare=read("desktop/scripts/prepare_desktop.py");
 const startBatch=read("START.bat");
 const hooks=read("desktop/src-tauri/windows/hooks.nsh");
-const desktopWorkflow=read("../../.github/workflows/desktop-1234.yml");
+const desktopWorkflow=read("../../.github/workflows/desktop-13.yml");
 assert.equal(config.productName,"Context");
 assert.equal(config.mainBinaryName,"Context");
 assert.equal(config.version,"1.3.0");
@@ -33,10 +33,13 @@ assert.ok(rust.includes("desktop.log")&&rust.includes("context-server.log"),"Dia
 assert.ok(server.includes('os.environ.get("CONTEXT_APP_DIR"')&&server.includes('os.environ.get("CONTEXT_DATA_DIR"'),"Packaged server must separate read-only app resources from writable user data.");
 assert.ok(server.includes('os.environ.get("CONTEXT_PORT"')&&server.includes("CONTEXT_SHUTDOWN_TOKEN"),"Server must support a selected stable port and authenticated shutdown.");
 assert.ok(server.includes('path == "/api/shutdown"')&&server.includes("secrets.compare_digest"),"Server shutdown endpoint must require a local secret token.");
-assert.ok(server.includes('"version": "1.2.3.4"'),"Server health must report exact application version 1.2.3.4.");
+assert.ok(server.includes('"version": "1.3"'),"Server health must report exact application version 1.3.");
 assert.ok(app.includes("async function exportContextProfile()")&&app.includes("async function importContextProfile(file)"),"Browser-to-desktop profile migration must be available.");
 assert.ok(html.includes('id="export-context-profile"')&&html.includes('id="import-context-profile-file"'),"Profile migration controls must be visible.");
 assert.ok(prepare.includes("context-logo-outline.png"),"Desktop icons must be derived from the approved outline logo.");
+assert.ok(prepare.includes('RESOURCE_APP / "naval_assets.py"')&&prepare.includes('assets" / "icons" / "naval" / "manifest.json"')&&prepare.includes("missing_naval_icons"),"Desktop resource staging must include the naval backend and every supplied naval icon.");
+assert.ok(desktopWorkflow.includes("empire_package.py")&&desktopWorkflow.includes("naval_assets.py")&&desktopWorkflow.includes("assets/icons/naval/manifest.json"),"Portable package verification must include the Empire and Naval modules and icon assets.");
+assert.ok(desktopWorkflow.includes("Context 1\\\\.3 desktop window opened successfully")&&desktopWorkflow.includes("Starting Context 1\\\\.3 server"),"Windows lifecycle log checks must target the 1.3 application version.");
 assert.ok(prepare.includes('"global_data.py"')&&prepare.includes('"bulk_acquisition.py"')&&prepare.includes('"empire_data.py"')&&prepare.includes('"spaceport_data.py"'),"Desktop resources must include the global cache, bulk acquisition and Empire modules.");
 assert.ok(read("requirements-bulk.txt").includes("osmium>=4.3"),"Bulk parser dependency must be declared and version-bounded.");
 assert.ok(startBatch.includes('if exist "%~dp0context-server.exe"')&&startBatch.includes('set "CONTEXT_APP_DIR=%~dp0app"')&&startBatch.includes('set "CONTEXT_DATA_DIR=%~dp0data"'),"Portable START.bat must run the bundled server and use a portable data directory.");
@@ -47,10 +50,10 @@ assert.ok(hooks.includes('CreateShortCut "$DESKTOP\\Context.lnk"')&&hooks.includ
 assert.ok(hooks.includes('Delete "$DESKTOP\\Context 1.1.1.lnk"'),"Upgrade must remove the stale 1.1.1 desktop shortcut.");
 assert.ok(hooks.includes('Uninstall\\Context 1.1'),"Installer must preserve the original Context 1.1 installation directory during upgrade.");
 assert.ok(desktopWorkflow.includes("stable-port conflict")&&desktopWorkflow.includes("unrelated service"),"Windows lifecycle validation must preserve unrelated processes.");
-assert.ok(desktopWorkflow.includes("--console")&&desktopWorkflow.includes("Context-1.2.3.4-Portable.zip")&&desktopWorkflow.includes("Launch and validate portable browser package"),"Windows workflow must build and launch-test the self-contained portable ZIP.");
+assert.ok(desktopWorkflow.includes("--console")&&desktopWorkflow.includes("Context-1.3-Portable.zip")&&desktopWorkflow.includes("Launch and validate portable browser package"),"Windows workflow must build and launch-test the self-contained portable ZIP.");
 assert.ok(desktopWorkflow.includes("52628978362")&&desktopWorkflow.includes("18188884469"),"Upgrade test must use the recorded 1.2.1 baseline installer artifact.");
 assert.ok(desktopWorkflow.includes("context-upgrade-exe.txt")&&desktopWorkflow.includes("expectedExePath")&&desktopWorkflow.includes("version-independent Context shortcut"),"Windows upgrade test must verify the current version-independent executable path and shortcut target.");
-assert.match(rust,/version.*1\.2\.3\.4/,"Desktop server health check must require exact Context 1.2.3.4.");
+assert.match(rust,/version.*1\.2\.3\.4/,"Desktop server health check must require exact Context 1.3.");
 assert.ok(rust.includes('.title("Context")')&&!rust.includes('.title("Context 1.2.3")'),"The installed application window title must be Context without a version suffix.");
 assert.ok(rust.includes("std::process::exit(0)")&&rust.includes("api.prevent_close()")&&rust.includes("thread::spawn(move ||"),"Closing the main window must exit after owned-server shutdown without blocking the native close handler.");
 assert.ok(rust.includes("Desktop shutdown cleanup complete; exiting Context."),"Desktop shutdown must record cleanup completion before process exit.");

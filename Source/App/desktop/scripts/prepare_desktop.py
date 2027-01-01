@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 
@@ -49,12 +50,21 @@ def copy_application_resources() -> None:
         RESOURCE_APP / "spaceport_data.py",
         RESOURCE_APP / "size_estimates.py",
         RESOURCE_APP / "empire_package.py",
+        RESOURCE_APP / "naval_assets.py",
+        RESOURCE_APP / "assets" / "icons" / "naval" / "manifest.json",
         RESOURCE_APP / "VERSION.txt",
         RESOURCE_APP / "assets" / "context-map-icons.png",
     ]
     missing = [str(path.relative_to(RESOURCE_APP)) for path in required if not path.is_file()]
     if missing:
         raise RuntimeError(f"Desktop resource staging is incomplete: {missing}")
+    naval_manifest = json.loads((RESOURCE_APP / "assets" / "icons" / "naval" / "manifest.json").read_text(encoding="utf-8"))
+    missing_naval_icons = [
+        entry.get("file") for entry in naval_manifest.values()
+        if not entry.get("file") or not (RESOURCE_APP / "assets" / "icons" / "naval" / entry["file"]).is_file()
+    ]
+    if missing_naval_icons:
+        raise RuntimeError(f"Desktop resource staging is missing supplied naval icons: {missing_naval_icons}")
     version = (RESOURCE_APP / "VERSION.txt").read_text(encoding="utf-8").strip()
     if version != "1.3":
         raise RuntimeError(f"Expected Context 1.3 resources, found {version!r}")
