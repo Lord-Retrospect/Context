@@ -3137,7 +3137,7 @@ function syncOfflineManagerSelectionControls(){
   }
  }
  const host=$('offline-manager-list');
- if(host)for(const input of host.querySelectorAll('[data-offline-dataset]'))input.checked=offlineManagerSelection.has(input.dataset.offlineDataset);
+ if(host)for(const input of host.querySelectorAll('[data-offline-dataset]')){input.checked=offlineManagerSelection.has(input.dataset.offlineDataset);input.disabled=Boolean(window.__contextGlobalAcquisitionRunning||window.__contextSnapshotQueueRunning);}
  const selected=(inventory.datasets||[]).filter(item=>offlineManagerSelection.has(item.key));
  const osmSelected=selected.filter(item=>item.offline==='bundle'&&String(item.key||'').startsWith('osm-'));
  const masterKeys=new Set(['spaceports-wikidata','airports-ourairports','energy-nuclear-wikidata']);
