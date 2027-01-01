@@ -36,6 +36,8 @@ assert.match(download,/selected_datasets:ids/,'Download Data sends the selected 
 assert.match(app,/snapshot_actions:snapshotActions/,'Download Data includes selected snapshot actions');
 assert.match(app,/window\.__contextQueueSelectedSnapshots/,'snapshot refreshes share the existing acquisition queue');
 assert.match(download,/window\.__contextQueueSelectedSnapshots\(snapshotActions\)/,'Download Data runs selected snapshot refreshes');
+assert.match(download,/window\.__contextResetSnapshotQueueCancel/,'new Download Data operations reset prior cancellation state');
+assert.match(app,/window\.__contextSnapshotQueueCancelRequested/,'snapshot queue exposes cancellation state to global acquisition');
 assert.match(download,/if\(ids\.length\)/,'global acquisition starts only when global datasets are selected');
 assert.match(server,/cancel-pending/,'backend exposes safe cancellation of pending global datasets');
 assert.match(server,/if not selected:/,'server rejects empty acquisition selections');
