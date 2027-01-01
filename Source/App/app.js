@@ -3277,6 +3277,8 @@ async function refreshOfflineManagerSelected(taskOverride=null){
  return{completed,failures,cancelled,cancelRequested};
 }
 window.__contextQueueSelectedSnapshots=async tasks=>refreshOfflineManagerSelected(tasks);
+window.__contextSnapshotQueueCancelRequested=()=>snapshotQueueCancelRequested;
+window.__contextResetSnapshotQueueCancel=()=>{snapshotQueueCancelRequested=false;};
 function initOfflineDataManager(){
  $('offline-manager-refresh')?.addEventListener('click',refreshOfflineManagerInventory);
  $('offline-manager-refresh-selected')?.addEventListener('click',refreshOfflineManagerSelected);
