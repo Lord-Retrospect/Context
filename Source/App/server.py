@@ -2986,7 +2986,21 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/global-data/master/plan":
                 self.send_json(global_master.build_plan(DATA_DIR)); return
             if path == "/api/global-data/master/start":
-                result = global_master.start(DATA_DIR, payload.get("confirm") is True, global_supplements())
+                selected = payload.get("selected_datasets")
+                if selected is not None and (not isinstance(selected, list) or any(not isinstance(value, str) for value in selected)):
+                    self.send_json({"status": "error", "error": "selected_datasets must be a list of dataset identifiers."}, 400); return
+                osm_keys = {key for key, (_pages, _description, mode) in DATASET_INFO.items()
+                            if mode == "bundle" and key.startswith("osm-") and key != "osm-infrastructure"}
+                allowed = set(SUPPLEMENT_KEYS) | osm_keys
+                if selected is not None:
+                    unknown = sorted(set(selected) - allowed)
+                    if unknown:
+                        self.send_json({"status": "error", "error": "Unsupported offline dataset selection: " + ", ".join(unknown)}, 400); return
+                    include_osm = bool(payload.get("include_osm")) or bool(set(selected) & osm_keys)
+                else:
+                    include_osm = True
+                result = global_master.start(DATA_DIR, payload.get("confirm") is True, global_supplements(),
+                                             selected_datasets=selected, include_osm=include_osm)
                 self.send_json(result, 202 if result["status"] == "started" else 409); return
             if path == "/api/global-data/pause":
                 self.send_json(bulk_acquisition.pause_acquisition()); return
