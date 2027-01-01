@@ -3163,6 +3163,7 @@ function syncOfflineManagerSelectionControls(){
     ' · '+masterSelected.length+' selected for Download Data; '+(selected.length-masterSelected.length)+' selected for snapshot refresh only.'
    :'No downloadable datasets selected.';
  }
+ for(const id of ['offline-manager-select-all','offline-manager-select-all-not-local','offline-manager-clear-selection','offline-manager-refresh-selected']){const control=$(id);if(control)control.disabled=Boolean(window.__contextGlobalAcquisitionRunning)||control.id==='offline-manager-refresh-selected'&&!selected.some(item=>(item.actions||(item.action?[item.action]:[])).filter(Boolean).length);}
  const refreshButton=$('offline-manager-refresh-selected');
  if(refreshButton)refreshButton.disabled=!selected.some(item=>(item.actions||(item.action?[item.action]:[])).filter(Boolean).length);
 }
@@ -3176,7 +3177,7 @@ function renderOfflineManager(inventory){
   const actions=(item.actions||(item.action?[item.action]:[])).filter(Boolean);
   if(offlineManagerSelectable(item)){
    const label=document.createElement('label'),checkbox=document.createElement('input');
-   checkbox.type='checkbox';checkbox.dataset.offlineDataset=item.key;checkbox.checked=offlineManagerSelection.has(item.key);
+   checkbox.type='checkbox';checkbox.dataset.offlineDataset=item.key;checkbox.checked=offlineManagerSelection.has(item.key);checkbox.disabled=Boolean(window.__contextGlobalAcquisitionRunning);
    checkbox.setAttribute('aria-label','Select '+item.label+' for acquisition or refresh');
    const text=document.createElement('span');
    const shared=item.offline==='bundle'&&String(item.key||'').startsWith('osm-');
