@@ -180,6 +180,13 @@ class Context1234Tests(unittest.TestCase):
         self.assertEqual(plan["download_bytes"], 100)
         self.assertEqual(plan["reused_bytes"], 50)
 
+    def test_global_master_blocks_empty_selection(self):
+        with tempfile.TemporaryDirectory() as folder:
+            result = global_master.start(Path(folder), True, [],
+                                         selected_datasets=[], include_osm=True)
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["code"], "no_selection")
+
     def test_supplement_only_selection_does_not_require_or_download_osm_plan(self):
         class FakeThread:
             def __init__(self, **kwargs): self.kwargs = kwargs; self.started = False
@@ -196,7 +203,7 @@ class Context1234Tests(unittest.TestCase):
             try:
                 result = global_master.start(Path(folder), True,
                     [("spaceports-wikidata", "Spaceports", "ports-spaceports", "Wikidata", lambda: [])],
-                    selected_datasets=["spaceports-wikidata"], include_osm=False)
+                    selected_datasets=["spaceports-wikidata"], include_osm=True)
             finally:
                 global_master._worker = previous
                 bulk_acquisition._worker = None
