@@ -12,6 +12,8 @@ const master=fs.readFileSync(new URL('../global_master.py',import.meta.url),'utf
 const datasets=fs.readFileSync(new URL('../page-datasets.mjs',import.meta.url),'utf8');
 const download=fs.readFileSync(new URL('../global-download.js',import.meta.url),'utf8');
 
+assert.match(fs.readFileSync(new URL('../desktop/src-tauri/Cargo.toml',import.meta.url),'utf8'),/^version = "1\.2\.3\.4"$/m,'Tauri Rust package version matches 1.2.3.4');
+assert.equal(JSON.parse(fs.readFileSync(new URL('../desktop/src-tauri/tauri.conf.json',import.meta.url),'utf8')).version,'1.2.3.4','Tauri installer metadata version matches 1.2.3.4');
 assert.match(html,/id="empire-year"[^>]*max="2026"/,'historical timeline control reaches 2026');
 assert.match(fs.readFileSync(new URL('../VERSION.txt',import.meta.url),'utf8'),/^1\.2\.3\.4\s*$/,'application version identity is 1.2.3.4');
 assert.match(html,/id="empire-year"[^>]*value="1991"/,'established historical default year is preserved');
