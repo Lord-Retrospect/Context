@@ -126,6 +126,12 @@ def load_wikidata_spaceports(data_dir: Path | None = None, requester=None,
                 item["owner_qid"] = owner_qid
                 item["owner"] = _clean((row.get("ownerLabel") or {}).get("value"))
         items = list(merged.values())
+        if not items and cached and isinstance(cached.get("items"), list) and cached["items"]:
+            return {
+                "status": "stale", "source": "Wikidata Query Service (CC0)",
+                "retrieved_at": cached.get("retrieved_at"), "items": cached["items"],
+                "stale": True, "error": "The provider returned an empty result; previously cached spaceports were preserved.",
+            }
         result = {
             "status": "live", "source": "Wikidata Query Service (CC0)",
             "retrieved_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
