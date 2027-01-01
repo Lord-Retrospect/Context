@@ -26,6 +26,7 @@ COMPOSITE_EXTRACTS = {"alps", "dach", "britain-and-ireland", "sea",
 LIVE_ONLY = ["Earthquakes and natural events", "Weather and alerts", "Aircraft", "Satellites", "News and markets",
              "Basemap, terrain and historical boundary tiles (cached only as viewed)"]
 _worker: threading.Thread | None = None
+_cancel_pending = threading.Event()
 
 Supplement = tuple[str, str, str, str, Callable[[], list[dict[str, Any]]]]  # id, name, layer, source, loader
 
@@ -110,6 +111,24 @@ def status(data_dir: Path) -> dict[str, Any]:
         state["error"] = "Context closed during acquisition. Press the button to resume."
     state["plan"] = _load(directory / PLAN_NAME) if state.get("include_osm", True) else None
     return state
+def cancel_pending(data_dir: Path) -> dict[str, Any]:
+    """Finish the active dataset, then cancel all datasets that have not started."""
+    _cancel_pending.set()
+    directory = Path(data_dir).resolve()
+    state = _load(directory / STATE_NAME) or {"status": "not_started", "datasets": []}
+    if _worker and _worker.is_alive():
+        return {"status": "cancelling_pending", "current": state.get("current")}
+    cancelled = 0
+    for row in state.get("datasets", []):
+        if row.get("status") == "pending":
+            row.update(status="cancelled", error="Cancelled before starting by the user.")
+            cancelled += 1
+    if cancelled:
+        state.update(status="cancelled", current=None,
+                      error="Pending datasets were cancelled by the user.")
+        bulk._write_state_file(directory / STATE_NAME, state)
+    return {"status": "cancelled" if cancelled else "no_pending", "cancelled": cancelled}
+
 
 
 def _completed(directory: Path) -> dict[str, tuple[str | None, int]]:
@@ -130,12 +149,18 @@ def _run(directory: Path, state: dict[str, Any], plan: dict[str, Any], supplemen
         rows = state["datasets"]
         state["downloaded_bytes"] = sum(row["downloaded_bytes"] for row in rows)
         state["counts"] = {name: sum(row["status"] == name for row in rows)
-                           for name in ("pending", "downloading", "processing", "complete", "failed", "unavailable")}
+                           for name in ("pending", "downloading", "processing", "complete", "failed", "unavailable", "cancelled")}
         bulk._write_state_file(directory / STATE_NAME, state)
 
     rows = {row["id"]: row for row in state["datasets"]}
     try:
         for dataset_id, _name, layer, source, loader in supplements:
+            if _cancel_pending.is_set():
+                for pending_row in rows.values():
+                    if pending_row.get("status") == "pending":
+                        pending_row.update(status="cancelled", error="Cancelled before starting by the user.")
+                save()
+                break
             if bulk._cancel.is_set():
                 raise InterruptedError
             row = rows[dataset_id]
@@ -158,6 +183,12 @@ def _run(directory: Path, state: dict[str, Any], plan: dict[str, Any], supplemen
             save()
 
         for extract in plan["extracts"]:
+            if _cancel_pending.is_set():
+                for pending_row in rows.values():
+                    if pending_row.get("status") == "pending":
+                        pending_row.update(status="cancelled", error="Cancelled before starting by the user.")
+                save()
+                break
             row = rows[extract["id"]]
             if row["status"] == "complete":
                 continue
@@ -218,7 +249,10 @@ def _run(directory: Path, state: dict[str, Any], plan: dict[str, Any], supplemen
                 row.update(status="failed", error=f"{type(exc).__name__}: {str(exc)[:300]}")
             save()
         failed = any(row["status"] in ("failed", "unavailable") for row in state["datasets"])
-        state.update(status="completed_with_errors" if failed else "complete", current=None)
+        cancelled = any(row["status"] == "cancelled" for row in state["datasets"])
+        state.update(status="cancelled" if cancelled else "completed_with_errors" if failed else "complete", current=None)
+        if cancelled:
+            state["error"] = "Pending datasets were cancelled after the active dataset finished."
     except InterruptedError:
         state.update(status="paused", current=None)
     except Exception as exc:
@@ -234,6 +268,7 @@ def start(data_dir: Path, confirm: bool, supplements: list[Supplement],
     directory = Path(data_dir).resolve()
     if confirm is not True:
         return {"status": "blocked", "code": "confirmation_required"}
+    _cancel_pending.clear()
     if selected_datasets is None:
         selected_supplements = list(supplements)
         include_osm = True
