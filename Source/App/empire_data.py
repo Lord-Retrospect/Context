@@ -673,6 +673,43 @@ def _normalise_cached_colours(result: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def _packaged_polities(requested_year: int, snapshot_year: int, bbox: tuple[float, ...],
+                       data_dir: Path) -> dict[str, Any] | None:
+    """Serve the viewport from the downloaded Empire package, if it holds this snapshot."""
+    import empire_package  # imported here because empire_package imports this module
+    stored = empire_package.read_year(data_dir, snapshot_year)
+    if stored is None:
+        return None
+
+    def points(node: Any):
+        if node and isinstance(node[0], (int, float)):
+            yield node
+        else:
+            for child in node:
+                yield from points(child)
+
+    features = []
+    for feature in stored:
+        coordinates = list(points((feature.get("geometry") or {}).get("coordinates") or []))
+        if not coordinates:
+            continue
+        xs, ys = [c[0] for c in coordinates], [c[1] for c in coordinates]
+        if max(xs) < bbox[0] or min(xs) > bbox[2] or max(ys) < bbox[1] or min(ys) > bbox[3]:
+            continue
+        properties = dict(feature.get("properties") or {})
+        properties.update({"Color": normalise_colour(properties.get("Color")), "snapshot_year": snapshot_year,
+                           "requested_year": requested_year, "snapshot_offset_years": snapshot_year - requested_year,
+                           "data_source": "Aligned Cliopatria v1.2", "data_license": CLIOPATRIA_LICENSE,
+                           "data_release": CLIOPATRIA_SOURCE_RELEASE, "data_accuracy_note": CLIOPATRIA_ACCURACY_NOTE})
+        features.append({**feature, "properties": properties})
+    return {"status": "cached", "source": "Aligned Cliopatria v1.2", "source_version": "1.2",
+            "source_release": CLIOPATRIA_SOURCE_RELEASE, "license": CLIOPATRIA_LICENSE,
+            "attribution": CLIOPATRIA_ATTRIBUTION, "accuracy_note": CLIOPATRIA_ACCURACY_NOTE,
+            "requested_year": requested_year, "snapshot_year": snapshot_year,
+            "snapshot_offset_years": snapshot_year - requested_year, "bbox": list(bbox),
+            "count": len(features), "geojson": {"type": "FeatureCollection", "features": features}}
+
+
 def load_cliopatria_polities(
     year: int,
     bbox: tuple[float, float, float, float],
@@ -697,6 +734,9 @@ def load_cliopatria_polities(
     if east <= west or north <= south:
         raise ValueError("Viewport bounds are empty or reversed.")
     rounded_bbox = tuple(round(value, 3) for value in (west, south, east, north))
+    offline = _packaged_polities(requested_year, snapshot_year, rounded_bbox, Path(data_dir or DATA_DIR).resolve())
+    if offline:
+        return offline
     cache_key = hashlib.sha256((str(snapshot_year) + "|" + ",".join(map(str, rounded_bbox))).encode()).hexdigest()[:24]
     directory = Path(data_dir or DATA_DIR).resolve() / "empire" / "cliopatria"
     cache_path = directory / f"{snapshot_year}-{cache_key}.json"

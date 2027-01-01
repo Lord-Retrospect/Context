@@ -17,6 +17,13 @@
 - Tests: 153 Python pass, same 2 PyOsmium failures; Node all pass except context_090_browser_acceptance.mjs.
 - Next action: register item 7, single Empire dataset (then item 8, window redesign).
 
+## Update 4 (2027-01-01 about 23:55); supersedes earlier next actions
+- Empire package stage 1: `Source/App/empire_package.py`; GET /api/empire/package; POST .../package/start {"confirm":true}; POST .../package/pause. Data in <data>/empire/package/. No UI yet.
+- The public Git tag v1.2-dev holds v1.1 PMTiles only (to 1497), so acquisition uses the ArcGIS service, 508 snapshots.
+- Not verified: a live download (host blocked here). To check on a connected machine: start the server, then POST start and watch `snapshots_done`.
+- Rights to decide per component: Wikipedia summaries are CC BY-SA; Commons heraldry licences vary by file; OHM boundary tiles are not included in the package.
+- Next action: Empire dataset card and progress on the Empire page and one Offline Data Manager entry (items 7, 8); then briefs, capitals, heraldry.
+
 ## Objective
 Implement CONTEXT_1.3_MANDATE.md. Status per item: CONTEXT_1.3_CORRECTION_REGISTER.md.
 

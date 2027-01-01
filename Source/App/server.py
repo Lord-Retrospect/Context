@@ -40,6 +40,7 @@ import bulk_acquisition
 import global_master
 import empire_data
 import shutil
+import empire_package
 import size_estimates
 import spaceport_data
 import energy_data
@@ -2641,6 +2642,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"status": "error", "error": str(exc)}, 400); return
                 except Exception as exc:
                     self.send_json({"status": "unavailable", "error": f"Wikidata polity lookup failed: {type(exc).__name__}: {str(exc)[:240]}", "qid": (qs.get("qid") or [None])[0], "year": (qs.get("year") or ["1991"])[0]}, 502); return
+            if path == "/api/empire/package":
+                self.send_json(empire_package.status(DATA_DIR)); return
             if path == "/api/empire/cliopatria-timeline":
                 self.send_json(empire_data.load_cliopatria_timeline(DATA_DIR)); return
             if path == "/api/empire/polity-styles":
@@ -3033,6 +3036,12 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 status = 202 if result.get("status") == "started" else 409 if result.get("status") in {"blocked", "busy"} else 400
                 self.send_json(result, status); return
+            if path == "/api/empire/package/start":
+                if payload.get("confirm") is not True:
+                    self.send_json({"status": "error", "error": "Explicit confirmation is required."}, 400); return
+                self.send_json(empire_package.start(DATA_DIR)); return
+            if path == "/api/empire/package/pause":
+                empire_package.pause(); self.send_json({"status": "pausing"}); return
             if path == "/api/global-data/master/plan":
                 self.send_json(global_master.build_plan(DATA_DIR)); return
             if path == "/api/global-data/master/cancel-pending":
