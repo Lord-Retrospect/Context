@@ -37,7 +37,9 @@ class Context110Acceptance(unittest.TestCase):
   self.assertIn('"id":"satellite-unknown"',self.js)
   self.assertIn('"id":"spacecraft"',self.js)
  def test_cluster_icon_scale_and_atlas_validation(self):
-  self.assertIn("1,.74,8,.78,16,.82",self.js)
+  self.assertIn("function mapClusterIconSizeExpression()",self.js)
+  self.assertIn("'icon-size':mapClusterIconSizeExpression()",self.js)
+  self.assertNotIn("'icon-size':['interpolate'",self.js)
   self.assertIn("image.naturalWidth!==640||image.naturalHeight!==1536",self.js)
   self.assertIn("APPROVED_MAP_ICON_NAMES.length!==53",self.js)
   self.assertIn("iconCanvas.width=96;iconCanvas.height=96",self.js)
