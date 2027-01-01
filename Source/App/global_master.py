@@ -124,8 +124,10 @@ def cancel_pending(data_dir: Path) -> dict[str, Any]:
             row.update(status="cancelled", error="Cancelled before starting by the user.")
             cancelled += 1
     if cancelled:
-        state.update(status="cancelled", current=None,
-                      error="Pending datasets were cancelled by the user.")
+        counts = {name: sum(1 for row in state.get("datasets", []) if row.get("status") == name)
+                  for name in ("pending", "downloading", "processing", "complete", "failed", "unavailable", "cancelled")}
+        state.update(status="cancelled", current=None, counts=counts,
+                     error="Pending datasets were cancelled by the user.")
         bulk._write_state_file(directory / STATE_NAME, state)
     return {"status": "cancelled" if cancelled else "no_pending", "cancelled": cancelled}
 
