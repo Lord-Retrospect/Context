@@ -71,11 +71,17 @@ def build_plan(data_dir: Path, catalog_fetcher: Callable[[], dict[str, Any]] | N
     chosen, unavailable = select_extracts(catalogue.get("extracts", []), size_of or bulk._head_size)
     if not chosen:
         raise RuntimeError("No downloadable extracts could be measured. Check the connection and retry.")
-    total = sum(item["size_bytes"] for item in chosen)
+    completed = _completed(directory)
+    reused = [item for item in chosen if item["id"] in completed]
+    pending = [item for item in chosen if item["id"] not in completed]
+    total = sum(item["size_bytes"] for item in pending)
+    reused_bytes = sum(item["size_bytes"] for item in reused)
     plan = {
         "status": "ready", "created_at": bulk._now(), "extracts": chosen, "unavailable": unavailable,
-        "packet_count": len(chosen), "download_bytes": total,
-        "largest_packet_bytes": max(item["size_bytes"] for item in chosen),
+        "packet_count": len(pending), "selected_packet_count": len(chosen),
+        "reused_packet_count": len(reused), "reused_bytes": reused_bytes,
+        "download_bytes": total,
+        "largest_packet_bytes": max((item["size_bytes"] for item in pending), default=0),
         "available_disk_bytes": shutil.disk_usage(directory).free,
         "final_storage_bytes": None, "temporary_bytes": None,
         "storage_note": "Final database and temporary index sizes are not yet measured. Downloaded files are deleted "
