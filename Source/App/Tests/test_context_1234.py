@@ -154,7 +154,7 @@ class Context1234Tests(unittest.TestCase):
             def is_alive(self): return self.started
         saved = {}
         with tempfile.TemporaryDirectory() as folder, \
-             mock.patch.object(global_master, "_completed", return_value={}), \
+             mock.patch.object(global_master, "_completed", return_value={"spaceports-wikidata": ("cached", 5)}), \
              mock.patch.object(bulk_acquisition, "_write_state_file", side_effect=lambda _path, state: saved.update(state)), \
              mock.patch.object(global_master.threading, "Thread", FakeThread), \
              mock.patch.object(bulk_acquisition, "_worker", None):
@@ -170,6 +170,8 @@ class Context1234Tests(unittest.TestCase):
         self.assertEqual(result["status"], "started")
         self.assertFalse(saved["include_osm"])
         self.assertEqual([row["id"] for row in saved["datasets"]], ["spaceports-wikidata"])
+        self.assertEqual(saved["datasets"][0]["status"], "complete")
+        self.assertEqual(saved["datasets"][0]["records"], 5)
         self.assertEqual(saved["total_bytes"], 0)
 
     def test_osm_selection_uses_shared_plan_and_marks_completed_packets_reused(self):
