@@ -3207,11 +3207,11 @@ function flagColourFromImage(url){
 function addEmpireCapitalMarker(map,polity,name,source='cliopatria'){
  const button=document.createElement('button');button.type='button';button.className='empire-capital-marker';
  const emblem=polity.emblem,coordinateBasis=polity.capital.coordinate_basis||'Wikidata city coordinate; historical position not independently dated';
- button.title=polity.capital.name+' · capital of '+name+' · '+coordinateBasis+(emblem?'':' · no verified dated emblem');
- button.setAttribute('aria-label',button.title);
+ button.title=polity.capital.name;
+ button.setAttribute('aria-label',polity.capital.name);
  if(emblem?.emblem_url){const image=document.createElement('img');image.src=emblem.emblem_url;image.alt='';image.referrerPolicy='no-referrer';image.onerror=()=>{image.remove();button.textContent='★';};button.append(image);}else button.textContent='★';
  const body=document.createElement('div');body.className='empire-capital-popup';
- for(const line of [polity.capital.name,'Capital of '+name,'Coordinates: '+coordinateBasis,emblem?'Emblem: Wikimedia Commons · '+(emblem.license||'')+(emblem.attribution?' · '+emblem.attribution:''):'Generic marker: no verified emblem dated to this year.']){const row=document.createElement('div');row.textContent=line;body.append(row);}
+ body.textContent=polity.capital.name;
  button.addEventListener('click',event=>event.stopPropagation());
  empireCapitalMarkers[source].push(new maplibregl.Marker({element:button}).setLngLat([polity.capital.lon,polity.capital.lat]).setPopup(new maplibregl.Popup({offset:18}).setDOMContent(body)).addTo(map));
 }
@@ -3447,6 +3447,23 @@ function initEmpireMap(){
    empireMap.on('mouseleave','empire-boundary-fill',()=>{empireMap.getCanvas().style.cursor='';});
    empireMap.on('mouseenter','empire-cliopatria-fill',()=>{empireMap.getCanvas().style.cursor='pointer';});
    empireMap.on('mouseleave','empire-cliopatria-fill',()=>{empireMap.getCanvas().style.cursor='';});
+   const territoryTooltip=document.createElement('div');
+   territoryTooltip.className='empire-territory-tooltip';
+   territoryTooltip.hidden=true;
+   host.append(territoryTooltip);
+   empireMap.on('mousemove',event=>{
+    if(!empireMap.getLayer('empire-boundary-fill'))return;
+    const layers=['empire-boundary-fill','empire-cliopatria-fill'].filter(id=>empireMap.getLayer(id));
+    const feature=layers.length?empireMap.queryRenderedFeatures(event.point,{layers}).find(item=>item?.properties):null;
+    const properties=feature?.properties||{};
+    const label=String(properties.name_en||properties.name||properties.Name||properties.NAME||properties['name:en']||properties.polity_name||'').trim();
+    if(!label){territoryTooltip.hidden=true;return;}
+    territoryTooltip.textContent=label;
+    territoryTooltip.style.left=Math.max(8,Math.min(host.clientWidth-220,event.point.x+12))+'px';
+    territoryTooltip.style.top=Math.max(8,Math.min(host.clientHeight-42,event.point.y+12))+'px';
+    territoryTooltip.hidden=false;
+   });
+   empireMap.on('mouseout',()=>{territoryTooltip.hidden=true;});
    const status=$('empire-map-status');if(status)status.textContent=register.status==='loaded'?'Empire register loaded · '+register.count+' candidate boundaries · select a territory':'Empire register unavailable; using OHM tile classification · select a territory';
    updateEmpireMapYear(Number($('empire-year')?.value||1991));
   });
