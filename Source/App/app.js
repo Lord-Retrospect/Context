@@ -58,10 +58,10 @@ async function exportContextProfile(){
    if(containsBinaryPayload(row.value)){skippedBinary++;continue;}
    try{rows.push(JSON.parse(JSON.stringify(row)));}catch{skippedBinary++;}
   }
-  const payload={schema:'context-profile-transfer',format_version:1,app_version:'1.2.3.4',exported_at:new Date().toISOString(),localStorage:localStorageEntries,indexedDb:{database:CACHE_DB,store:CACHE_STORE,rows},skipped_binary_records:skippedBinary};
+  const payload={schema:'context-profile-transfer',format_version:1,app_version:'1.3',exported_at:new Date().toISOString(),localStorage:localStorageEntries,indexedDb:{database:CACHE_DB,store:CACHE_STORE,rows},skipped_binary_records:skippedBinary};
   const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
   const url=URL.createObjectURL(blob),anchor=document.createElement('a');
-  anchor.href=url;anchor.download='Context-1.2.3.4-profile-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+  anchor.href=url;anchor.download='Context-1.3-profile-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
   document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   if(status)status.textContent='Exported '+Object.keys(localStorageEntries).length+' settings and '+rows.length+' JSON-compatible cache records. '+skippedBinary+' binary cache records were excluded (map tiles may be re-downloaded). Source profile was not changed.';
  }catch(error){if(status)status.textContent='Profile export failed: '+String(error?.message||error);}
@@ -72,7 +72,7 @@ async function importContextProfile(file){
  try{
   const payload=JSON.parse(await file.text());
   if(payload.schema!=='context-profile-transfer'||payload.format_version!==1)throw new Error('Unsupported profile transfer format.');
-  if(!['1.0','1.1','1.1.1','1.2','1.2.2','1.2.3','1.2.3.1','1.2.3.2','1.2.3.3','1.2.3.4'].includes(String(payload.app_version)))throw new Error('Only supported Context profile exports can be imported.');
+  if(!['1.0','1.1','1.1.1','1.2','1.2.2','1.2.3','1.2.3.1','1.2.3.2','1.2.3.3','1.2.3.4','1.3'].includes(String(payload.app_version)))throw new Error('Only supported Context profile exports can be imported.');
   const entries=Object.entries(payload.localStorage||{}).filter(([key,value])=>key.startsWith('context.')&&typeof value==='string');
   const rows=Array.isArray(payload.indexedDb?.rows)?payload.indexedDb.rows:[];
   const acceptedRows=rows.filter(row=>row&&typeof row.key==='string'&&!containsBinaryPayload(row.value));
@@ -653,11 +653,11 @@ function mapClusterGroupKey(item,iconKind){
 function ensureMapFeatureLayers(){const m=state.map.instance;if(!mapStyleReady(m))return;
  if(!m.getSource('context-event-points'))m.addSource('context-event-points',{type:'geojson',data:{type:'FeatureCollection',features:[]},cluster:false});
  if(!m.getLayer('context-event-dots'))m.addLayer({id:'context-event-dots',type:'circle',source:'context-event-points',filter:['!', ['has','point_count']],paint:{'circle-radius':0,'circle-opacity':0,'circle-stroke-width':0}});
- if(!m.getLayer('context-event-symbol'))m.addLayer({id:'context-event-symbol',type:'symbol',source:'context-event-points',filter:['all',['!', ['has','point_count']],['has','icon']],layout:{'icon-image':['get','icon'],'icon-size':['interpolate',['linear'],['zoom'],1,.72,3,.88,6,1.08,10,1.32,15,1.55],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':2}});
+ if(!m.getLayer('context-event-symbol'))m.addLayer({id:'context-event-symbol',type:'symbol',source:'context-event-points',filter:['all',['!', ['has','point_count']],['has','icon']],layout:{'icon-image':['get','icon'],'icon-size':mapIconSizeExpression(),'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':2}});
  if(!m.getSource('context-asset-points'))m.addSource('context-asset-points',{type:'geojson',data:{type:'FeatureCollection',features:[]},cluster:false});
 if(!m.getLayer('context-asset-dots'))m.addLayer({id:'context-asset-dots',type:'circle',source:'context-asset-points',filter:['!', ['has','point_count']],paint:{'circle-color':['get','color'],'circle-radius':0,'circle-opacity':0,'circle-stroke-width':0}});
- if(!m.getLayer('context-asset-symbol'))m.addLayer({id:'context-asset-symbol',type:'symbol',source:'context-asset-points',filter:['has','icon'],layout:{'icon-image':['get','icon'],'icon-size':['interpolate',['linear'],['zoom'],1,.72,3,.88,6,1.08,10,1.32,15,1.55],'icon-rotate':['get','heading'],'icon-rotation-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':2}});
- if(!m.getLayer('context-asset-country-flag'))m.addLayer({id:'context-asset-country-flag',type:'symbol',source:'context-asset-points',filter:['all',['has','flag_icon'],['!=',['get','flag_icon'],'']],layout:{'icon-image':['get','flag_icon'],'icon-size':1,'icon-offset':[1.15,-1.0],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':0}});
+ if(!m.getLayer('context-asset-symbol'))m.addLayer({id:'context-asset-symbol',type:'symbol',source:'context-asset-points',filter:['has','icon'],layout:{'icon-image':['get','icon'],'icon-size':mapIconSizeExpression(),'icon-rotate':['get','heading'],'icon-rotation-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':2}});
+ if(!m.getLayer('context-asset-country-flag'))m.addLayer({id:'context-asset-country-flag',type:'symbol',source:'context-asset-points',filter:['all',['has','flag_icon'],['!=',['get','flag_icon'],'']],layout:{'icon-image':['get','flag_icon'],'icon-size':['*',mapIconSizeExpression(),.48],'icon-offset':[1.15,-1.0],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':0}});
  const addCompositeClusterSource=(sourceId,groups,strokeColor,maxZoom)=>{
   const clusterProperties=Object.fromEntries(groups.map(group=>[group.id,['+', ['case',['==',['get','clusterCategory'],group.id],1,0]]]));
   if(!m.getSource(sourceId))m.addSource(sourceId,{type:'geojson',data:{type:'FeatureCollection',features:[]},cluster:true,clusterRadius:48,clusterMaxZoom:maxZoom,clusterProperties});
@@ -684,7 +684,7 @@ if(!m.getLayer('context-asset-dots'))m.addLayer({id:'context-asset-dots',type:'c
   const fallbackLayer=sourceId+'-fallback-icon';
   if(m.hasImage(fallbackIcon)&&!m.getLayer(fallbackLayer))m.addLayer({id:fallbackLayer,type:'symbol',source:sourceId,filter:['all',['has','point_count'],['==',activeCount,0]],layout:{'icon-image':fallbackIcon,'icon-size':['interpolate',['linear'],['zoom'],1,.5,8,.6,16,.7],'icon-offset':[0,-.58],'icon-allow-overlap':true,'icon-ignore-placement':true}});
   if(!m.getLayer(sourceId+'-count'))m.addLayer({id:sourceId+'-count',type:'symbol',source:sourceId,filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':['interpolate',['linear'],['zoom'],1,10,10,12,16,14],'text-font':['Noto Sans Bold'],'text-offset':[0,2.25],'text-allow-overlap':true},paint:{'text-color':'#f5f5f0','text-halo-color':'#080b08','text-halo-width':1.3}});
-  if(!m.getLayer(sourceId+'-individual'))m.addLayer({id:sourceId+'-individual',type:'symbol',source:sourceId,filter:['all',['!', ['has','point_count']],['has','icon']],layout:{'icon-image':['get','icon'],'icon-size':['interpolate',['linear'],['zoom'],1,.72,3,.88,6,1.08,10,1.32,15,1.55],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':2}});
+  if(!m.getLayer(sourceId+'-individual'))m.addLayer({id:sourceId+'-individual',type:'symbol',source:sourceId,filter:['all',['!', ['has','point_count']],['has','icon']],layout:{'icon-image':['get','icon'],'icon-size':mapIconSizeExpression(),'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':2}});
  };
  addCompositeClusterSource('context-event-cluster-composite',EVENT_COMPOSITE_GROUPS,'#d8c16b',10);
  addCompositeClusterSource('context-asset-cluster-orbital-composite',ORBITAL_COMPOSITE_GROUPS,'#b9cbd8',8);
@@ -699,7 +699,7 @@ if(!m.getLayer('context-asset-dots'))m.addLayer({id:'context-asset-dots',type:'c
   const eventCountOffset=eventCompositeIndex<0?[0,1.45]:[eventOffset[0],eventOffset[1]+18];
   if(!m.getLayer(group.source+'-icon'))m.addLayer({id:group.source+'-icon',type:'symbol',source:group.source,filter:['has','point_count'],layout:{'icon-image':group.icon,'icon-size':['interpolate',['linear'],['zoom'],1,.74,8,.78,16,.82],'icon-offset':eventOffset,'icon-allow-overlap':true,'icon-ignore-placement':true}});
   if(!m.getLayer(group.source+'-count'))m.addLayer({id:group.source+'-count',type:'symbol',source:group.source,filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':['interpolate',['linear'],['zoom'],1,11,10,13,16,15],'text-font':['Noto Sans Bold'],'text-offset':eventCountOffset,'text-allow-overlap':true},paint:{'text-color':'#f5f5f0','text-halo-color':'#080b08','text-halo-width':1.2}});
-  if(!m.getLayer(group.source+'-individual'))m.addLayer({id:group.source+'-individual',type:'symbol',source:group.source,filter:['all',['!', ['has','point_count']],['has','icon']],layout:{'icon-image':['get','icon'],'icon-size':['interpolate',['linear'],['zoom'],1,.72,3,.88,6,1.08,10,1.32,15,1.55],'icon-rotate':['get','heading'],'icon-rotation-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':2}});
+  if(!m.getLayer(group.source+'-individual'))m.addLayer({id:group.source+'-individual',type:'symbol',source:group.source,filter:['all',['!', ['has','point_count']],['has','icon']],layout:{'icon-image':['get','icon'],'icon-size':mapIconSizeExpression(),'icon-rotate':['get','heading'],'icon-rotation-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':2}});
 
  }
  if(state.map.mapClickHandlersBound)return;state.map.mapClickHandlersBound=true;window.__contextClusterClickDebug={clicks:0,hits:0,leafCount:0,error:null,registered:true};
@@ -969,7 +969,7 @@ function ensureInfraGlyph(key,color){
    if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:pointFilter,layout:iconLayout,paint:iconReady?{}:{'text-color':'#009B68','text-halo-color':'#080b08','text-halo-width':1.2}});
    const clusterLayout=iconReady?{'icon-image':'ctx-spaceport-rocket','icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-23],'icon-allow-overlap':true,'icon-ignore-placement':true}:{'text-field':'🚀','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,12,8,14,16,16],'text-offset':[0,-.5],'text-allow-overlap':true,'text-ignore-placement':true};
    if(!m.getLayer(clusterIcon))m.addLayer({id:clusterIcon,type:'symbol',source,filter:['has','point_count'],layout:clusterLayout,paint:iconReady?{}:{'text-color':'#009B68','text-halo-color':'#080b08','text-halo-width':1.1}});
-   if(!m.getLayer(logoLayer))m.addLayer({id:logoLayer,type:'symbol',source,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['has','entity_logo_id']],layout:{'icon-image':['get','entity_logo_id'],'icon-size':['interpolate',['linear'],['zoom'],3,.12,7,.16,11,.2,16,.24],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':1},paint:{'icon-translate':['interpolate',['linear'],['zoom'],1,['literal',[13,-13]],15,['literal',[27,-27]]]}});
+   if(!m.getLayer(logoLayer))m.addLayer({id:logoLayer,type:'symbol',source,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['has','entity_logo_id']],layout:{'icon-image':['get','entity_logo_id'],'icon-size':['*',mapIconSizeExpression(),.42],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':1},paint:{'icon-translate':['interpolate',['linear'],['zoom'],1,['literal',[13,-13]],15,['literal',[27,-27]]]}});
    if(m.getLayer(source+'-cluster-count'))m.moveLayer(source+'-cluster-count');
    for(const id of [layer,clusterIcon,logoLayer])m.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');
    if(m.getLayer(point))m.setLayoutProperty(point,'visibility','none');

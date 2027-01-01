@@ -70,3 +70,10 @@ jobs:
             Source/App/Validation/context-130-live-smoke.json
             artifacts/screenshots/
           retention-days: 30
+
+  windows-desktop:
+    name: Windows desktop build and lifecycle
+    needs: validate
+    uses: ./.github/workflows/desktop-13.yml
+    with:
+      validation_run_id: ${{ github.run_id }}

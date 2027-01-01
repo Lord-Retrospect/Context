@@ -56,8 +56,8 @@ def copy_application_resources() -> None:
     if missing:
         raise RuntimeError(f"Desktop resource staging is incomplete: {missing}")
     version = (RESOURCE_APP / "VERSION.txt").read_text(encoding="utf-8").strip()
-    if version != "1.2.3.4":
-        raise RuntimeError(f"Expected Context 1.2.3.4 resources, found {version!r}")
+    if version != "1.3":
+        raise RuntimeError(f"Expected Context 1.3 resources, found {version!r}")
 
 
 def build_windows_icons() -> None:

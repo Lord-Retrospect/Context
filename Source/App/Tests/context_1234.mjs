@@ -12,10 +12,10 @@ const master=fs.readFileSync(new URL('../global_master.py',import.meta.url),'utf
 const datasets=fs.readFileSync(new URL('../page-datasets.mjs',import.meta.url),'utf8');
 const download=fs.readFileSync(new URL('../global-download.js',import.meta.url),'utf8');
 
-assert.match(fs.readFileSync(new URL('../desktop/src-tauri/Cargo.toml',import.meta.url),'utf8'),/^version = "1\.2\.3\+4"$/m,'Tauri Rust package uses valid SemVer build metadata for Context 1.2.3.4');
-assert.equal(JSON.parse(fs.readFileSync(new URL('../desktop/src-tauri/tauri.conf.json',import.meta.url),'utf8')).version,'1.2.3+4','Tauri installer metadata uses valid SemVer build metadata for Context 1.2.3.4');
+assert.match(fs.readFileSync(new URL('../desktop/src-tauri/Cargo.toml',import.meta.url),'utf8'),/^version = "1\.3\.0"$/m,'Tauri Rust package uses valid SemVer build metadata for Context 1.3');
+assert.equal(JSON.parse(fs.readFileSync(new URL('../desktop/src-tauri/tauri.conf.json',import.meta.url),'utf8')).version,'1.3.0','Tauri installer metadata uses valid SemVer build metadata for Context 1.3');
 assert.match(html,/id="empire-year"[^>]*max="2026"/,'historical timeline control reaches 2026');
-assert.match(fs.readFileSync(new URL('../VERSION.txt',import.meta.url),'utf8'),/^1\.2\.3\.4\s*$/,'application version identity is 1.2.3.4');
+assert.match(fs.readFileSync(new URL('../VERSION.txt',import.meta.url),'utf8'),/^1\.3\s*$/,'application version identity is 1.3');
 assert.match(html,/id="empire-year"[^>]*value="1991"/,'established historical default year is preserved');
 assert.equal((html.match(/class="map-data-indicator"/g)||[]).length,2,'both maps expose a data-loading indicator');
 assert.match(app,/function installMapDataIndicator/,'map data progress is driven by source events');
@@ -59,7 +59,7 @@ assert.match(empire,/else year \+ 1  # Never extrapolate/,'last dated snapshot i
 const blocks=timelineBlocks([{start:1900,end:1900,name:'Last known snapshot'}],-3000,2026);
 assert.equal(blocks.at(-1).end,2026);
 assert.equal(blocks.at(-1).segment,null,'timeline must expose an evidence gap after the last documented snapshot');
-console.log('Context 1.2.3.4 historical tooltip, timeline and overlay assertions passed.');
+console.log('Context 1.3 historical tooltip, timeline and overlay assertions passed.');
 
 // 1.3: the supplied spaceport art is the base marker; only a documented controller is badged.
 {
