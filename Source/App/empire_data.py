@@ -42,11 +42,15 @@ def _request_json(url: str, data: bytes | None = None, timeout: int = 25) -> dic
         "Content-Type": "application/x-www-form-urlencoded" if data else "application/json",
     })
     host = urllib.parse.urlsplit(url).netloc.lower()
+    # Wikidata and Commons enforce stricter public-client limits than the
+    # other historical providers. Keep one process-wide serial gate per host.
+    minimum_interval = 1.0 if host.endswith("wikidata.org") else 0.5 if host.endswith("wikimedia.org") else 0.2
     with _PROVIDER_GATES_LOCK:
-        gate = _PROVIDER_GATES.setdefault(host, {"lock": threading.Lock(), "next_at": 0.0})
+        gate = _PROVIDER_GATES.setdefault(host, {"lock": threading.Lock(), "next_at": 0.0, "interval": minimum_interval})
+        gate["interval"] = max(float(gate.get("interval", 0.0)), minimum_interval)
     raw = b""
     with gate["lock"]:
-        for attempt in range(3):
+        for attempt in range(4):
             wait = max(0.0, float(gate["next_at"]) - time.monotonic())
             if wait:
                 time.sleep(wait)
@@ -55,7 +59,7 @@ def _request_json(url: str, data: bytes | None = None, timeout: int = 25) -> dic
                     if response.status != 200:
                         raise RuntimeError(f"Source returned HTTP {response.status}")
                     raw = response.read(40_000_000)
-                gate["next_at"] = time.monotonic() + 0.2
+                gate["next_at"] = time.monotonic() + minimum_interval
                 break
             except urllib.error.HTTPError as exc:
                 status = int(exc.code)
@@ -70,9 +74,9 @@ def _request_json(url: str, data: bytes | None = None, timeout: int = 25) -> dic
                                 retry_after = max(0.0, email.utils.parsedate_to_datetime(raw_retry).timestamp() - time.time())
                             except (TypeError, ValueError, OverflowError):
                                 retry_after = 0.0
-                    delay = min(60.0, max(retry_after, 0.75 * (2 ** attempt)))
+                    delay = min(90.0, max(retry_after, minimum_interval * (2 ** (attempt + 1))))
                     gate["next_at"] = time.monotonic() + delay
-                    if attempt < 2:
+                    if attempt < 3:
                         continue
                 raise RuntimeError(f"Historical metadata provider returned HTTP {status}") from exc
     try:
