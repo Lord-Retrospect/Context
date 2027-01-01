@@ -3262,9 +3262,15 @@ function initOfflineDataManager(){
   if(pageSelection){pageSelection.delete('bundle:osm-infrastructure');for(const item of offlineManagerInventory?.datasets||[])for(const url of (item.actions||(item.action?[item.action]:[])).filter(Boolean))pageSelection.delete(url);}
   renderOfflineManager(offlineManagerInventory);
  });
- $('offline-manager-cancel-pending')?.addEventListener('click',()=>{
+ $('offline-manager-cancel-pending')?.addEventListener('click',async()=>{
   acquisitionQueue().cancelPending();
-  const status=$('offline-manager-status');if(status)status.textContent='Pending queued snapshot refreshes were cancelled. An active global acquisition, if any, was not interrupted.';
+  const status=$('offline-manager-status');
+  try{
+   const result=await postJSON('/api/global-data/master/cancel-pending',{});
+   if(status)status.textContent=result.status==='cancelling_pending'
+    ?'The active dataset will finish; all datasets that have not started will then be cancelled.'
+    :result.status==='cancelled'?'Cancelled '+fmt(result.cancelled)+' pending global datasets.':'There were no pending global datasets to cancel.';
+  }catch(error){if(status)status.textContent='Could not cancel pending datasets: '+error.message;}
  });
  refreshOfflineManagerInventory();
 }
