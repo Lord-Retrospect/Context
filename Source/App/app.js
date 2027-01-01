@@ -3148,7 +3148,8 @@ function syncOfflineManagerSelectionControls(){
  let snapshotActions=snapshotSelected.flatMap(item=>(item.actions||(item.action?[item.action]:[])).filter(Boolean).map(url=>({key:item.key,label:item.label,url})));
  if(masterSelected.some(item=>item.key==='airports-ourairports'))snapshotActions=snapshotActions.filter(task=>task.key!=='ourairports');
  const snapshotLabels=[...new Set(snapshotActions.map(task=>task.label))];
- let knownBytes=0,unknown=0;
+ const snapshotActionCategories=new Set(snapshotActions.map(task=>task.key)).size;
+ let knownBytes=0,unknown=snapshotActionCategories;
  if(osmSelected.length){
   const shared=Math.max(0,...osmSelected.map(item=>Number(item.estimate_bytes)||0));
   if(shared)knownBytes+=shared;else unknown++;
@@ -3164,7 +3165,7 @@ function syncOfflineManagerSelectionControls(){
   summary.textContent=selected.length
    ?selected.length+' logical categories selected · '+(osmSelected.length?'one shared OSM global packet set counted once · ':'')+
     'known estimate '+(knownBytes?offlineManagerSize(knownBytes):'not measured')+(unknown?' · '+unknown+' source estimate(s) unknown':'')+
-    ' · '+masterSelected.length+' selected for global acquisition; '+snapshotSelected.length+' selected for snapshot refresh ('+snapshotActions.length+' refresh actions).'
+    ' · '+masterSelected.length+' selected for global acquisition; '+snapshotActionCategories+' selected for snapshot refresh ('+snapshotActions.length+' refresh actions).'
    :'No downloadable datasets selected.';
  }
  const acquisitionBusy=Boolean(window.__contextGlobalAcquisitionRunning||window.__contextSnapshotQueueRunning);
