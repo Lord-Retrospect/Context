@@ -50,6 +50,7 @@ $('gd-start').addEventListener('click',async()=>{
   const ids=selection.ids||[],snapshotActions=selection.snapshot_actions||[];
   if(!ids.length&&!snapshotActions.length){$('gd-summary').textContent='Select at least one downloadable category in Offline Data Manager first.';return;}
   button.disabled=true;
+  window.__contextResetSnapshotQueueCancel?.();
   try{
     const includeOsm=Boolean(selection.include_osm),snapshotLabels=selection.snapshot_labels||[];
     let plan=null;
@@ -77,6 +78,10 @@ $('gd-start').addEventListener('click',async()=>{
         $('gd-summary').textContent='Snapshot refresh queue cancelled: '+snapshotResult.completed+' completed or attempted, '+snapshotResult.failures+' failed, '+snapshotResult.cancelled+' cancelled. Global acquisition was not started.';
         return;
       }
+    }
+    if(window.__contextSnapshotQueueCancelRequested?.()){
+      $('gd-summary').textContent='Pending acquisition was cancelled before the global download began.';
+      return;
     }
     if(ids.length){
       $('gd-summary').textContent='Starting selected global datasets…'+(snapshotResult?' Snapshot refreshes: '+snapshotResult.completed+' processed, '+snapshotResult.failures+' failed.':'');
