@@ -1612,17 +1612,20 @@ function scheduleInfrastructureSync(){
   scheduleInfrastructureSync();
  },24*60*60*1000);
 }
-function setMapDataTask(mapKey,taskId,active){
+function setMapDataTask(mapKey,taskId,active,failed=false){
  window.__contextMapDataTasks||={situation:new Set(),empire:new Set()};
+ window.__contextMapDataFailures||={situation:new Set(),empire:new Set()};
  window.__contextMapDataTasks[mapKey]||=new Set();
- if(active)window.__contextMapDataTasks[mapKey].add(taskId);
- else window.__contextMapDataTasks[mapKey].delete(taskId);
+ window.__contextMapDataFailures[mapKey]||=new Set();
+ if(active){window.__contextMapDataTasks[mapKey].add(taskId);window.__contextMapDataFailures[mapKey].delete(taskId);}
+ else{window.__contextMapDataTasks[mapKey].delete(taskId);if(failed)window.__contextMapDataFailures[mapKey].add(taskId);}
  window.__contextRefreshMapDataIndicator?.[mapKey]?.();
 }
 function installMapDataIndicator(map,elementId,label){
  const host=$(elementId);if(!host||!map)return;
  const mapKey=elementId.includes('empire')?'empire':'situation';
  window.__contextMapDataTasks||={situation:new Set(),empire:new Set()};
+ window.__contextMapDataFailures||={situation:new Set(),empire:new Set()};
  window.__contextRefreshMapDataIndicator||={};
  const ring=host.querySelector('.map-data-ring'),caption=host.querySelector('.map-data-label');
  const known=new Set(),active=new Set(),failed=new Set();
@@ -1631,19 +1634,21 @@ function installMapDataIndicator(map,elementId,label){
   const sources=map.getStyle()?.sources||{};
   for(const id of Object.keys(sources))known.add(id);
   const externalCount=window.__contextMapDataTasks[mapKey]?.size||0;
+  const externalFailures=window.__contextMapDataFailures[mapKey]?.size||0;
   let loaded=0;
   for(const id of known){if(!active.has(id)&&!failed.has(id)){try{if(map.isSourceLoaded(id))loaded++;}catch{}}}
   const total=known.size,indeterminate=externalCount>0||!total;
-  let state=active.size||externalCount?'loading':failed.size?'partial':terminal&&total?'complete':lastState==='complete'?'complete':'loading';
+  let state=active.size||externalCount?'loading':failed.size||externalFailures?'partial':terminal&&total?'complete':lastState==='complete'?'complete':'loading';
   let percent=indeterminate?0:total?Math.round(100*loaded/total):0;
   if(state==='complete')percent=100;
   else if(state==='loading'&&!indeterminate&&percent>=100)percent=99;
   host.hidden=false;host.dataset.state=state;host.dataset.mode=indeterminate?'indeterminate':'determinate';
   if(ring)ring.style.setProperty('--progress',percent+'%');
   const pendingText=externalCount?' · '+externalCount+' historical request(s) pending':'';
-  const failedText=failed.size?' · '+failed.size+' source(s) unavailable':'';
-  if(caption)caption.textContent=state==='complete'?label+' loaded':state==='partial'?label+' partially loaded · '+failed.size+' source(s) unavailable':label+' loading'+(indeterminate?pendingText:total?' · '+percent+'%':'')+failedText;
-  host.setAttribute('aria-label',state==='complete'?label+' loaded':state==='partial'?label+' partially loaded; '+failed.size+' sources unavailable':label+' loading');
+  const failedCount=failed.size+externalFailures;
+  const failedText=failedCount?' · '+failedCount+' task(s) unavailable':'';
+  if(caption)caption.textContent=state==='complete'?label+' loaded':state==='partial'?label+' partially loaded · '+failedCount+' task(s) unavailable':label+' loading'+(indeterminate?pendingText:total?' · '+percent+'%':'')+failedText;
+  host.setAttribute('aria-label',state==='complete'?label+' loaded':state==='partial'?label+' partially loaded; '+failedCount+' tasks unavailable':label+' loading');
   if(indeterminate)host.removeAttribute('aria-valuenow');else host.setAttribute('aria-valuenow',String(percent));
   host.setAttribute('aria-valuemin','0');host.setAttribute('aria-valuemax','100');host.setAttribute('aria-valuetext',caption?.textContent||label+' loading');
   lastState=state;
