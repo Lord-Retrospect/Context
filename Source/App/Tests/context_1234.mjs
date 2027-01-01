@@ -13,7 +13,7 @@ const datasets=fs.readFileSync(new URL('../page-datasets.mjs',import.meta.url),'
 const download=fs.readFileSync(new URL('../global-download.js',import.meta.url),'utf8');
 
 assert.match(html,/id="empire-year"[^>]*max="2026"/,'historical timeline control reaches 2026');
-assert.match(fs.readFileSync(new URL('../VERSION.txt',import.meta.url),'utf8'),/^1\\.2\\.3\\.4\\s*$/,'application version identity is 1.2.3.4');
+assert.match(fs.readFileSync(new URL('../VERSION.txt',import.meta.url),'utf8'),/^1\.2\.3\.4\s*$/,'application version identity is 1.2.3.4');
 assert.match(html,/id="empire-year"[^>]*value="1991"/,'established historical default year is preserved');
 assert.equal((html.match(/class="map-data-indicator"/g)||[]).length,2,'both maps expose a data-loading indicator');
 assert.match(app,/function installMapDataIndicator/,'map data progress is driven by source events');
