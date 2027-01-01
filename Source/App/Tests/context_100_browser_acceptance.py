@@ -293,8 +293,17 @@ try:
         assert page.locator("#empire-year").get_attribute("min") == "-3000"
         page.locator('[data-view="sources"]').click()
         page.wait_for_function("document.querySelector('#view-sources')?.classList.contains('active')", timeout=10000)
-        page.locator("#gd-start").wait_for(state="visible", timeout=10000)
-        assert page.locator("#gd-start").is_visible()
+        page.locator("#gd-start").wait_for(state="attached", timeout=10000)
+        gd_visibility = page.evaluate("""() => {
+          const button=document.querySelector('#gd-start'), chain=[];let node=button;
+          while(node){const style=getComputedStyle(node),rect=node.getBoundingClientRect();chain.push({
+            tag:node.tagName,id:node.id,className:typeof node.className==='string'?node.className:'',
+            hidden:node.hidden,display:style.display,visibility:style.visibility,
+            width:Math.round(rect.width),height:Math.round(rect.height)
+          });node=node.parentElement;}
+          return {viewActive:document.querySelector('#view-sources')?.className,chain};
+        }""")
+        assert page.locator("#gd-start").is_visible(), gd_visibility
         assert page.locator("#gd-start").inner_text() == "DOWNLOAD ALL GLOBAL DATA"
         assert page.locator("#global-data-preflight-panel").is_hidden()
         assert page.locator("#open-bulk-acquisition").is_hidden()
