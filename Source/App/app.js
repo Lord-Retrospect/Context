@@ -1612,29 +1612,44 @@ function scheduleInfrastructureSync(){
   scheduleInfrastructureSync();
  },24*60*60*1000);
 }
+function setMapDataTask(mapKey,taskId,active){
+ window.__contextMapDataTasks||={situation:new Set(),empire:new Set()};
+ window.__contextMapDataTasks[mapKey]||=new Set();
+ if(active)window.__contextMapDataTasks[mapKey].add(taskId);
+ else window.__contextMapDataTasks[mapKey].delete(taskId);
+ window.__contextRefreshMapDataIndicator?.[mapKey]?.();
+}
 function installMapDataIndicator(map,elementId,label){
  const host=$(elementId);if(!host||!map)return;
+ const mapKey=elementId.includes('empire')?'empire':'situation';
+ window.__contextMapDataTasks||={situation:new Set(),empire:new Set()};
+ window.__contextRefreshMapDataIndicator||={};
  const ring=host.querySelector('.map-data-ring'),caption=host.querySelector('.map-data-label');
  const known=new Set(),active=new Set(),failed=new Set();
  let lastState='loading';
  const render=(terminal=false)=>{
   const sources=map.getStyle()?.sources||{};
   for(const id of Object.keys(sources))known.add(id);
+  const externalCount=window.__contextMapDataTasks[mapKey]?.size||0;
   let loaded=0;
   for(const id of known){if(!active.has(id)&&!failed.has(id)){try{if(map.isSourceLoaded(id))loaded++;}catch{}}}
-  const total=known.size;
-  let state=active.size?'loading':failed.size?'partial':terminal&&total?'complete':lastState==='complete'?'complete':'loading';
-  let percent=total?Math.round(100*loaded/total):0;
+  const total=known.size,indeterminate=externalCount>0||!total;
+  let state=active.size||externalCount?'loading':failed.size?'partial':terminal&&total?'complete':lastState==='complete'?'complete':'loading';
+  let percent=indeterminate?0:total?Math.round(100*loaded/total):0;
   if(state==='complete')percent=100;
-  else if(state==='loading'&&percent>=100)percent=99;
-  host.hidden=false;host.dataset.state=state;
+  else if(state==='loading'&&!indeterminate&&percent>=100)percent=99;
+  host.hidden=false;host.dataset.state=state;host.dataset.mode=indeterminate?'indeterminate':'determinate';
   if(ring)ring.style.setProperty('--progress',percent+'%');
-  if(caption)caption.textContent=state==='complete'?label+' loaded':state==='partial'?label+' partially loaded · '+failed.size+' source(s) unavailable':label+' loading'+(total?' · '+percent+'%':'');
+  const pendingText=externalCount?' · '+externalCount+' historical request(s) pending':'';
+  const failedText=failed.size?' · '+failed.size+' source(s) unavailable':'';
+  if(caption)caption.textContent=state==='complete'?label+' loaded':state==='partial'?label+' partially loaded · '+failed.size+' source(s) unavailable':label+' loading'+(indeterminate?pendingText:total?' · '+percent+'%':'')+failedText;
   host.setAttribute('aria-label',state==='complete'?label+' loaded':state==='partial'?label+' partially loaded; '+failed.size+' sources unavailable':label+' loading');
-  host.setAttribute('aria-valuenow',String(percent));
+  if(indeterminate)host.removeAttribute('aria-valuenow');else host.setAttribute('aria-valuenow',String(percent));
   host.setAttribute('aria-valuemin','0');host.setAttribute('aria-valuemax','100');host.setAttribute('aria-valuetext',caption?.textContent||label+' loading');
   lastState=state;
  };
+ const refresh=()=>{const externalCount=window.__contextMapDataTasks[mapKey]?.size||0;let loaded=false;try{loaded=typeof map.loaded==='function'&&map.loaded();}catch{}render(!active.size&&!externalCount&&loaded);};
+ window.__contextRefreshMapDataIndicator[mapKey]=refresh;
  map.on('sourcedataloading',event=>{
   if(!event?.sourceId)return;
   known.add(event.sourceId);active.add(event.sourceId);failed.delete(event.sourceId);render(false);
@@ -1648,9 +1663,9 @@ function installMapDataIndicator(map,elementId,label){
  });
  map.on('idle',()=>{active.clear();render(true);});
  map.on('styledata',()=>render(false));
- map.on('remove',()=>{host.hidden=true;});
+ map.on('remove',()=>{host.hidden=true;delete window.__contextRefreshMapDataIndicator[mapKey];});
  render(false);
- return{refresh:()=>render(false),state:()=>lastState};
+ return{refresh,state:()=>lastState};
 }
 function initMap(){installPersistentMapTileCache();if(!window.WebGLRenderingContext||(typeof maplibregl.supported==='function'&&!maplibregl.supported())){$('map-loading').classList.remove('hidden');$('map-loading').textContent='Map rendering is unavailable: this browser could not create a supported WebGL 2 context. Check Edge graphics acceleration and GPU availability.';return;}const storedStyle=LOCAL.getItem('context.mapStyle')||'liberty';const style=MAP_STYLES[storedStyle]?storedStyle:'dark';state.map.style=style;window.__contextStylePerformance?.visited?.add(style);state.map.language=LOCAL.getItem('context.mapLanguage')||'local';$('map-style').value=style;$('map-language').value=state.map.language;$('map-overlay').value=state.map.terrain?'terrain':state.map.bathymetry?'bathymetry':'none';$('map-orientation').value=state.map.viewMode;const styleDefinition=MAP_STYLES[style]||MAP_STYLES.dark;let map;try{map=new maplibregl.Map({container:'maplibre-map',style:styleDefinition,center:[18,5],zoom:2,pitch:state.map.viewMode==='buildings'?55:0,attributionControl:false,renderWorldCopies:true,maxPitch:70,transformRequest:mapResourceTransform});}catch(error){$('map-loading').classList.remove('hidden');$('map-loading').textContent='Map initialisation failed: '+(error?.message||String(error));console.error('MapLibre initialisation failed',error);return;}state.map.instance=map;installMapDataIndicator(map,'map-data-indicator','Situation Map data');window.__contextMapErrors=[];
  window.__contextMap=map;installMapCoordinateContextMenu(map);window.__contextMapDebug=()=>({loaded:state.map.loaded,styleLoaded:map.isStyleLoaded(),styleDefinitionReady:state.map.styleDefinitionReady,style:state.map.style,viewMode:state.map.viewMode,overlay:state.map.satellite?'satellite':state.map.terrain?'terrain':state.map.bathymetry?'bathymetry':'none',aircraftLastQuery:state.aircraftLastQuery,aircraftLastUpdated:state.aircraftLastUpdated||null,aircraftNextRefreshAt:state.aircraftNextRefreshAt,aircraftPositions:(state.feeds.aircraft||[]).map(item=>({lat:item.lat,lon:item.lon})),layerEnabled:{...state.layerEnabled},infrastructureCounts:Object.fromEntries([...INFRA_KEYS].map(key=>[key,state.infrastructure[key]?.features?.length||0])),infrastructureSources:[...INFRA_KEYS].filter(key=>map.getSource('infra-'+key)),browserCacheRows:cacheRowsSnapshot?.filter(row=>String(row.key||'').startsWith('infra:')).length??null,feedCounts:Object.fromEntries(Object.entries(state.feeds).map(([k,v])=>[k,v.length])),mapRenderSeq:state.mapRenderSeq,circleCount:state.circles.length,renderDebug:window.__contextRenderDebug||null,resourceErrors:(window.__contextMapErrors||[]).slice(-10),mapItems:state.mapItemsByKey.size,eventSource:!!map.getSource('context-event-points'),assetSource:!!map.getSource('context-asset-points'),eventSourceData:map.getSource('context-event-points')?._data?.features?.length??null,assetSourceData:map.getSource('context-asset-points')?._data?.features?.length??null,gibsDate:state.map.gibsDate,gibsProbeUrl:state.map.gibsProbeUrl,satelliteOverlayError:state.map.satelliteOverlayError,render:()=>{try{renderMap();return 'renderMap returned';}catch(error){return error?.stack||String(error);}}});
