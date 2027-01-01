@@ -1,14 +1,15 @@
-import sys, unittest
+import json, sys, tempfile, time, unittest, urllib.error
 from pathlib import Path
+from unittest import mock
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import empire_data
+import empire_data, global_master, bulk_acquisition
+
 
 class Context1234Tests(unittest.TestCase):
     def test_latest_snapshot_is_not_extrapolated_to_2026(self):
-        rows = [
-            {"Year": 1900, "Name": "Documented polity", "AreaSqKM": 10, "Color": "#112233"},
-        ]
+        rows = [{"Year": 1900, "Name": "Documented polity", "AreaSqKM": 10, "Color": "#112233"}]
         segments = empire_data.dominant_segments(rows)
         self.assertEqual(len(segments), 1)
         self.assertEqual((segments[0]["start"], segments[0]["end"]), (1900, 1900))
@@ -27,6 +28,136 @@ class Context1234Tests(unittest.TestCase):
         rows = [{"Year": 2026, "Name": "Current documented polity", "AreaSqKM": 30, "Color": "#334455"}]
         segments = empire_data.dominant_segments(rows)
         self.assertEqual((segments[0]["start"], segments[0]["end"]), (2026, 2026))
+
+    def test_wikidata_429_is_retried_with_bounded_backoff(self):
+        class Response:
+            status = 200
+            def __enter__(self): return self
+            def __exit__(self, *_): return False
+            def read(self, _limit): return b'{"ok": true}'
+        url = "https://www.wikidata.org/w/api.php?action=test"
+        rate_limited = urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+        with mock.patch.object(empire_data.netutil, "urlopen", side_effect=[rate_limited, Response()]) as opened, \
+             mock.patch.object(empire_data.time, "sleep"):
+            self.assertEqual(empire_data._request_json(url), {"ok": True})
+        self.assertEqual(opened.call_count, 2)
+
+    def test_polity_styles_preserve_expired_entity_cache_on_provider_failure(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder) / "empire" / "styles"
+            directory.mkdir(parents=True)
+            cache = directory / "entity-Q1.json"
+            cached = {"labels": {"en": {"value": "Cached Realm"}}, "claims": {}}
+            cache.write_text(json.dumps(cached), encoding="utf-8")
+            old = time.time() - 40 * 86400
+            import os
+            os.utime(cache, (old, old))
+            def unavailable(_ids): raise RuntimeError("HTTP 429")
+            result = empire_data.load_polity_styles(["Q1"], 1066, Path(folder), unavailable,
+                                                    lambda _filename: {"license_eligible": False})
+            self.assertEqual(result["status"], "partial")
+            self.assertEqual(result["polities"]["Q1"]["name"], "Cached Realm")
+            self.assertEqual(json.loads(cache.read_text(encoding="utf-8")), cached)
+            self.assertTrue(result["warnings"])
+
+    def test_wikidata_details_return_stale_cache_after_upstream_failure(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder) / "empire"
+            directory.mkdir(parents=True)
+            cached = {"cache_schema_version": 1, "_cached_at": 1, "qid": "Q1", "year": 1066,
+                      "name": "Cached Realm", "name_language": "en", "status": "ok"}
+            (directory / "wikidata-Q1-1066.json").write_text(json.dumps(cached), encoding="utf-8")
+            def unavailable(_qid): raise RuntimeError("HTTP 502")
+            result = empire_data.load_wikidata_polity_details("Q1", 1066, Path(folder), unavailable)
+            self.assertEqual(result["status"], "stale")
+            self.assertEqual(result["name"], "Cached Realm")
+            self.assertIn("temporarily unavailable", result["provider_warning"])
+
+    def test_empire_details_return_stale_cache_when_ohm_is_unavailable(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder) / "empire"
+            directory.mkdir(parents=True)
+            cached = {"cache_schema_version": empire_data.CACHE_SCHEMA_VERSION, "_cached_at": 1,
+                      "osm_id": 123, "year": 1066, "name": "Cached Polity", "status": "ok"}
+            (directory / "123-1066.json").write_text(json.dumps(cached), encoding="utf-8")
+            def unavailable(_osm_id): raise RuntimeError("HTTP 502")
+            result = empire_data.load_empire_details(123, 1066, data_dir=Path(folder), relation_fetcher=unavailable)
+            self.assertEqual(result["status"], "stale")
+            self.assertEqual(result["name"], "Cached Polity")
+
+    def test_global_plan_counts_reused_packets_once_and_excludes_them_from_download(self):
+        chosen = [
+            {"id": "europe", "name": "Europe", "url": "https://example.org/europe.pbf", "size_bytes": 50},
+            {"id": "asia", "name": "Asia", "url": "https://example.org/asia.pbf", "size_bytes": 100},
+        ]
+        with tempfile.TemporaryDirectory() as folder, \
+             mock.patch.object(global_master, "select_extracts", return_value=(chosen, [])), \
+             mock.patch.object(global_master, "_completed", return_value={"europe": ("checksum", 10)}):
+            plan = global_master.build_plan(Path(folder), catalog_fetcher=lambda: {"extracts": []})
+        self.assertEqual(plan["selected_packet_count"], 2)
+        self.assertEqual(plan["packet_count"], 1)
+        self.assertEqual(plan["reused_packet_count"], 1)
+        self.assertEqual(plan["download_bytes"], 100)
+        self.assertEqual(plan["reused_bytes"], 50)
+
+    def test_supplement_only_selection_does_not_require_or_download_osm_plan(self):
+        class FakeThread:
+            def __init__(self, **kwargs): self.kwargs = kwargs; self.started = False
+            def start(self): self.started = True
+            def is_alive(self): return self.started
+        saved = {}
+        with tempfile.TemporaryDirectory() as folder, \
+             mock.patch.object(global_master, "_completed", return_value={}), \
+             mock.patch.object(bulk_acquisition, "_write_state_file", side_effect=lambda _path, state: saved.update(state)), \
+             mock.patch.object(global_master.threading, "Thread", FakeThread), \
+             mock.patch.object(bulk_acquisition, "_worker", None):
+            previous = global_master._worker
+            global_master._worker = None
+            try:
+                result = global_master.start(Path(folder), True,
+                    [("spaceports-wikidata", "Spaceports", "ports-spaceports", "Wikidata", lambda: [])],
+                    selected_datasets=["spaceports-wikidata"], include_osm=False)
+            finally:
+                global_master._worker = previous
+                bulk_acquisition._worker = None
+        self.assertEqual(result["status"], "started")
+        self.assertFalse(saved["include_osm"])
+        self.assertEqual([row["id"] for row in saved["datasets"]], ["spaceports-wikidata"])
+        self.assertEqual(saved["total_bytes"], 0)
+
+    def test_osm_selection_uses_shared_plan_and_marks_completed_packets_reused(self):
+        class FakeThread:
+            def __init__(self, **kwargs): self.kwargs = kwargs; self.started = False
+            def start(self): self.started = True
+            def is_alive(self): return self.started
+        plan = {"extracts": [
+            {"id": "europe", "name": "Europe", "url": "https://example.org/europe.pbf", "size_bytes": 50},
+            {"id": "asia", "name": "Asia", "url": "https://example.org/asia.pbf", "size_bytes": 100},
+        ], "unavailable": [], "download_bytes": 100}
+        saved = {}
+        with tempfile.TemporaryDirectory() as folder, \
+             mock.patch.object(global_master, "_load", return_value=plan), \
+             mock.patch.object(global_master, "_completed", return_value={"europe": ("checksum", 10)}), \
+             mock.patch.object(bulk_acquisition, "_write_state_file", side_effect=lambda _path, state: saved.update(state)), \
+             mock.patch.object(global_master.threading, "Thread", FakeThread), \
+             mock.patch.object(bulk_acquisition, "_worker", None):
+            previous = global_master._worker
+            global_master._worker = None
+            try:
+                result = global_master.start(Path(folder), True, [],
+                    selected_datasets=["osm-energy-solar"], include_osm=True)
+            finally:
+                global_master._worker = previous
+                bulk_acquisition._worker = None
+        self.assertEqual(result["status"], "started")
+        self.assertTrue(saved["include_osm"])
+        self.assertEqual(saved["total_bytes"], 100)
+        self.assertEqual(saved["reused_bytes"], 50)
+        europe = next(row for row in saved["datasets"] if row["id"] == "europe")
+        self.assertEqual(europe["status"], "complete")
+        self.assertEqual(europe["downloaded_bytes"], 0)
+        self.assertEqual(europe["reused_bytes"], 50)
+
 
 if __name__ == "__main__":
     unittest.main()
