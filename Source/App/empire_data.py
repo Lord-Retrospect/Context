@@ -669,7 +669,7 @@ def normalise_colour(value: Any, fallback: str = FALLBACK_POLITY_COLOUR) -> str:
     return fallback
 
 
-def dominant_segments(rows: list[dict[str, Any]], first: int = -3000, last: int = 1991) -> list[dict[str, Any]]:
+def dominant_segments(rows: list[dict[str, Any]], first: int = -3000, last: int = 2026) -> list[dict[str, Any]]:
     """Largest documented area per published snapshot year (a dataset comparison only)."""
     best: dict[int, dict[str, Any]] = {}
     for row in rows:
@@ -682,7 +682,7 @@ def dominant_segments(rows: list[dict[str, Any]], first: int = -3000, last: int 
     years = sorted(best)
     segments = []
     for index, year in enumerate(years):
-        following = years[index + 1] if index + 1 < len(years) else last + 1
+        following = years[index + 1] if index + 1 < len(years) else year + 1  # Never extrapolate the final snapshot into undocumented years.
         start, end = max(year, first), min(following - 1, last)
         if end < start:
             continue
