@@ -279,14 +279,28 @@ def load_empire_details(
         raise ValueError("Historical year must be between 3000 BCE and 2026 CE")
     directory = Path(data_dir or DATA_DIR).resolve()
     cache_path = directory / "empire" / f"{int(osm_id)}-{year}.json"
+    cached = None
     try:
         cached = json.loads(cache_path.read_text(encoding="utf-8"))
         if cached.get("cache_schema_version") == CACHE_SCHEMA_VERSION and time.time() - float(cached.get("_cached_at", 0)) < 86400:
             return {key: value for key, value in cached.items() if key != "_cached_at"}
     except (OSError, ValueError, TypeError):
-        pass
+        cached = None
 
-    relation = relation_fetcher(int(osm_id))
+    def stale_cache(reason: str) -> dict[str, Any] | None:
+        if isinstance(cached, dict) and cached.get("cache_schema_version") == CACHE_SCHEMA_VERSION:
+            value = {key: item for key, item in cached.items() if key != "_cached_at"}
+            value.update(status="stale", provider_warning=reason)
+            return value
+        return None
+
+    try:
+        relation = relation_fetcher(int(osm_id))
+    except Exception as exc:
+        stale = stale_cache(f"OpenHistoricalMap metadata temporarily unavailable ({type(exc).__name__}); previously cached details were retained.")
+        if stale is not None:
+            return stale
+        raise
     tags = relation.get("tags") or {}
     qid_match = re.search(r"Q[1-9][0-9]*", str(tags.get("wikidata") or ""))
     qid = qid_match.group(0) if qid_match else None
@@ -355,16 +369,33 @@ def load_empire_details(
         stored["_cached_at"] = time.time()
         _atomic_json(cache_path, stored)
         return result
+    provider_warnings: list[str] = []
     if qid:
-        entity_payload = entity_fetcher(qid)
-        entity = _entity_item(entity_payload, qid)
+        try:
+            entity_payload = entity_fetcher(qid)
+            entity = _entity_item(entity_payload, qid)
+        except Exception as exc:
+            stale = stale_cache(f"Wikidata temporarily unavailable ({type(exc).__name__}); previously cached details were retained.")
+            if stale is not None:
+                return stale
+            entity = {}
+            provider_warnings.append(f"Wikidata entity unavailable ({type(exc).__name__}); OpenHistoricalMap fields are shown without inferred metadata.")
+        if not entity:
+            provider_warnings.append("Wikidata did not return an entity for this boundary.")
         claims = entity.get("claims") or {}
         related_ids = []
         for prop in ("P36", "P35", "P122"):
             related_ids.extend(_qid_values(claims, prop, year, 4, require_date=True))
         subordinate_ids = _qid_values(claims, "P150", year, 20, require_date=True)
         emblem_values = _text_values(claims, "P94", year, require_date=True)
-        emblem_check = commons_verifier(emblem_values[0]) if emblem_values and commons_verifier else ({"status": "verification_not_run", "license_eligible": False} if emblem_values else {"status": "not_date_qualified", "license_eligible": False})
+        try:
+            emblem_check = commons_verifier(emblem_values[0]) if emblem_values and commons_verifier else ({"status": "verification_not_run", "license_eligible": False} if emblem_values else {"status": "not_date_qualified", "license_eligible": False})
+        except Exception as exc:
+            stale = stale_cache(f"Wikimedia Commons verification temporarily unavailable ({type(exc).__name__}); previously cached details were retained.")
+            if stale is not None:
+                return stale
+            emblem_check = {"status": "verification_failed", "license_eligible": False}
+            provider_warnings.append("Commons licence verification unavailable; no unverified emblem was displayed.")
         undated = False
         if not emblem_values:
             for prop in ("P94", "P41"):
@@ -375,10 +406,25 @@ def load_empire_details(
                                  if isinstance(value, str)]
                 if emblem_values:
                     undated = True
-                    emblem_check = commons_verifier(emblem_values[0]) if commons_verifier else emblem_check
+                    if commons_verifier:
+                        try:
+                            emblem_check = commons_verifier(emblem_values[0])
+                        except Exception as exc:
+                            stale = stale_cache(f"Wikimedia Commons verification temporarily unavailable ({type(exc).__name__}); previously cached details were retained.")
+                            if stale is not None:
+                                return stale
+                            emblem_check = {"status": "verification_failed", "license_eligible": False}
+                            provider_warnings.append("Commons licence verification unavailable; no unverified emblem was displayed.")
                     break
         related_ids.extend(subordinate_ids)
-        labels_payload = labels_fetcher(list(dict.fromkeys(related_ids)))
+        try:
+            labels_payload = labels_fetcher(list(dict.fromkeys(related_ids)))
+        except Exception as exc:
+            stale = stale_cache(f"Wikidata labels temporarily unavailable ({type(exc).__name__}); previously cached details were retained.")
+            if stale is not None:
+                return stale
+            labels_payload = {}
+            provider_warnings.append("Wikidata labels unavailable; linked entity identifiers were not converted into names.")
         label_for = lambda value: _label(labels_payload.get(value, {}))
         capitals = _qid_values(claims, "P36", year, 4, require_date=True)
         rulers = _qid_values(claims, "P35", year, 4, require_date=True)
@@ -421,6 +467,9 @@ def load_empire_details(
                 if wiki_title else None
             ),
         })
+    if provider_warnings:
+        result["status"] = "partial"
+        result["provider_warnings"] = list(dict.fromkeys(provider_warnings))
     result["references"] = [url for url in (result.get("ohm_url"), result.get("wikidata_url"), result.get("wikipedia_url"), result.get("source_reference_url"), result.get("emblem_commons_url"), result.get("emblem_license_url"), result.get("summary_source_url")) if isinstance(url, str) and url.startswith("https://")]
     result["cache_schema_version"] = CACHE_SCHEMA_VERSION
     stored = dict(result)
