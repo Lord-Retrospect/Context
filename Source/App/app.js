@@ -3317,8 +3317,8 @@ async function initGlobalDataPreflight(){
  const button=$('global-data-preflight-run');if(!button)return;
  try{const initial=await getJSON('/api/global-data/status');const initialReport=initial.preflight||{status:'not_run',tag_count_high_overlap_scenario:null,tag_count_no_overlap_scenario:null,download_size_bytes:null,temporary_processing_bytes:null,final_database_bytes:null};initialReport.local_global_database_bytes=initial.cache?.database_bytes??0;initialReport.local_global_record_count=initial.cache?.record_count??0;initialReport.local_global_spatial_index=initial.cache?.spatial_index||'—';renderGlobalDataPreflight(initialReport);}catch(error){console.warn('Global-data preflight status unavailable:',error);}
  button.addEventListener('click',async()=>{
-  button.disabled=true;button.textContent='SAMPLING 4 REGIONS…';
-  const status=$('global-data-preflight-status');if(status)status.textContent='Querying Taginfo metadata and four small representative geometry samples. No global download will start.';
+  button.disabled=true;button.textContent='SAMPLING 6 CONTINENTS…';
+  const status=$('global-data-preflight-status');if(status)status.textContent='Querying Taginfo metadata and six small representative geometry samples, one per continent. No global download will start.';
   try{const result=await postJSON('/api/global-data/preflight',{include_sample:true});renderGlobalDataPreflight(result);}
   catch(error){const result=error?.details;if(result)renderGlobalDataPreflight(result);else if(status)status.textContent='Preflight failed: '+String(error?.message||error)+'. No global download was started.';}
   finally{button.disabled=false;button.textContent='RUN ACQUISITION PREFLIGHT';scheduleInfrastructureSync();}
