@@ -11,7 +11,7 @@ function row(d){
   const percent=d.status==='complete'?100:d.size_bytes?Math.min(100,100*d.downloaded_bytes/d.size_bytes):0;
   el.className='gd-row gd-'+d.status;
   name.textContent=d.name;
-  info.textContent=d.reused_bytes?'REUSED LOCALLY · '+size(d.reused_bytes):d.status.toUpperCase()+' · '+(d.size_bytes!==null&&d.size_bytes!==undefined?size(d.downloaded_bytes)+' of '+size(d.size_bytes):'size not published by source');
+  info.textContent=d.reused_bytes?'REUSED LOCALLY · '+size(d.reused_bytes):d.reused_records?'REUSED LOCALLY · '+d.reused_records+' records':d.status.toUpperCase()+' · '+(d.size_bytes!==null&&d.size_bytes!==undefined?size(d.downloaded_bytes)+' of '+size(d.size_bytes):'size not published by source');
   bar.value=percent;
   const noteParts=[];
   if(d.error)noteParts.push(d.error);
@@ -22,11 +22,12 @@ function row(d){
 
 function render(state){
   const plan=state.plan,running=state.status==='running',selection=window.__contextOfflineSelection||{ids:[]};
+  window.__contextGlobalAcquisitionRunning=running;
   $('gd-start').disabled=running||!selection.ids?.length;
   $('gd-start').textContent=running?'DOWNLOADING…':'DOWNLOAD DATA';
   $('gd-pause').hidden=!running;
-  if(plan)$('gd-preflight').textContent=plan.packet_count+' non-overlapping Geofabrik packets remain to download for the shared whole-globe OSM package ('+plan.selected_packet_count+' selected; '+(plan.reused_packet_count||0)+' previously completed packets reused). Measured compressed download payload: '+size(plan.download_bytes)+'. Reused local packet payload: '+size(plan.reused_bytes||0)+'. Largest pending packet: '+size(plan.largest_packet_bytes)+'. Available disk: '+size(plan.available_disk_bytes)+'. Final database growth and temporary processing space: '+(plan.final_storage_bytes===null?'not measured':size(plan.final_storage_bytes))+' / '+(plan.temporary_bytes===null?'not measured':size(plan.temporary_bytes))+'. '+plan.storage_note+' '+plan.restrictions+(plan.unavailable.length?' Unavailable: '+plan.unavailable.map(x=>x.name).join(', ')+'.':'')+' Live only, not included: '+plan.live_only.join('; ')+'.';
-  else $('gd-preflight').textContent='No OSM packet bundle is selected. Only the independently selected worldwide datasets will be acquired; their providers do not publish a comparable compressed download-size estimate. No Geofabrik PBF packets will be downloaded.';
+  if(plan&&selection.include_osm)$('gd-preflight').textContent=plan.packet_count+' non-overlapping Geofabrik packets remain to download for the shared whole-globe OSM package ('+plan.selected_packet_count+' selected; '+(plan.reused_packet_count||0)+' previously completed packets reused). Measured compressed download payload: '+size(plan.download_bytes)+'. Reused local packet payload: '+size(plan.reused_bytes||0)+'. Largest pending packet: '+size(plan.largest_packet_bytes)+'. Available disk: '+size(plan.available_disk_bytes)+'. Final database growth and temporary processing space: '+(plan.final_storage_bytes===null?'not measured':size(plan.final_storage_bytes))+' / '+(plan.temporary_bytes===null?'not measured':size(plan.temporary_bytes))+'. '+plan.storage_note+' '+plan.restrictions+(plan.unavailable.length?' Unavailable: '+plan.unavailable.map(x=>x.name).join(', ')+'.':'')+' Live only, not included: '+plan.live_only.join('; ')+'.';
+  else $('gd-preflight').textContent=!selection.ids?.length?'Select downloadable categories in Offline Data Manager to calculate a preflight.': 'No OSM packet bundle is selected. Only the independently selected worldwide datasets will be acquired; their providers do not publish a comparable compressed download-size estimate. No Geofabrik PBF packets will be downloaded.';
   if(!state.datasets?.length)return;
   state.datasets.forEach(row);
   const total=state.total_bytes||0,done=state.downloaded_bytes||0,speed=state.speed_bytes_per_s||0,c=state.counts||{};
