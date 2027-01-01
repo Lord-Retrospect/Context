@@ -47,6 +47,7 @@ def copy_application_resources() -> None:
         RESOURCE_APP / "assets" / "cliopatria-manifest.json",
         RESOURCE_APP / "empire_data.py",
         RESOURCE_APP / "spaceport_data.py",
+        RESOURCE_APP / "size_estimates.py",
         RESOURCE_APP / "VERSION.txt",
         RESOURCE_APP / "assets" / "context-map-icons.png",
     ]

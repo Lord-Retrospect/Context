@@ -9,7 +9,7 @@ Governing text: CONTEXT_1.3_MANDATE.md.
 | 2 | Naval Assets layer (2.1-2.3, 2.7) | Hierarchy below Conflict Records; supplied icons with flag badge | In progress | Icons only: 39 files (37 vessel types, strike group, spaceport) in assets/icons/naval. No layer yet |
 | 3 | Vessel data and panels (2.4, 2.5) | Source register; unknown fields stay unknown | Not started | |
 | 4 | Strike Group Tracker and Finder (2.6) | "Washington" finds CVN-73; documented membership only | Not started | |
-| 5 | Estimate Size and preflight (3) | Sizes or "Unknown", never 0; shared files counted once | Not started | |
+| 5 | Estimate Size and preflight (3) | Sizes or "Unknown", never 0; shared files counted once | Partly implemented | Button, HEAD measurement, saved estimates, deduplicated total, cached size and free disk. Missing: extracted/imported size, a measured additional-space figure, separate shared-reuse line, button placed above the list rather than aligned to the column. OSM size still comes from the packet plan (on Download). Only OurAirports measured live; confirm dialog text not browser tested |
 | 6 | Polity chevron overlap (4.1) | Chevron below zoom controls at all widths | Tested | Collapsed state measured at 1600, 1280, 900, 600, 390 px. Expanded state not visually checked, including the bottom sheet at 650 px and below |
 | 7 | Single Empire dataset (4.2-4.5) | One entry, complete or not available | Not started | |
 | 8 | Dataset window redesign (4.6) | Full-width rows or cards | Not started | |

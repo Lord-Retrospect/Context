@@ -166,3 +166,18 @@ export function renderPageDatasets(inventory, queue, {onAcquired, openManager}) 
   }
   if (typeof window !== 'undefined') window.__contextSyncOfflineManagerSelection?.();
 }
+
+// 1.3: selected-download total. A URL shared by several datasets is counted once.
+export function summarizeEstimates(items, estimates, sharedPackageBytes = null) {
+  const urls = new Map(); let unknown = 0, cached = 0, shared = false;
+  for (const item of items || []) {
+    cached += Number(item.bytes) || 0;
+    if (item.offline === 'bundle') { shared = true; continue; }
+    const found = estimates?.[item.key];
+    if (!found?.sources?.length) { unknown++; continue; }
+    for (const source of found.sources) urls.set(source.url, source.bytes);
+  }
+  let download = [...urls.values()].reduce((sum, n) => sum + n, 0);
+  if (shared) { if (sharedPackageBytes === null || sharedPackageBytes === undefined) unknown++; else download += sharedPackageBytes; }
+  return {download: urls.size || (shared && sharedPackageBytes > 0) ? download : null, unknown, cached};
+}

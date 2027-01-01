@@ -1,4 +1,4 @@
-import {createAcquisitionQueue,renderPageDatasets} from './page-datasets.mjs';
+import {createAcquisitionQueue,summarizeEstimates,renderPageDatasets} from './page-datasets.mjs';
 import {normaliseColour,dominantColour,timelineBlocks,FALLBACK_POLITY_COLOUR} from './historic.mjs';
 import * as maplibregl from './vendor/maplibre-gl.mjs';
 maplibregl.setWorkerUrl(new URL('./vendor/maplibre-gl-worker.mjs', import.meta.url).toString());
@@ -3120,6 +3120,33 @@ function offlineManagerAge(seconds){if(!Number.isFinite(Number(seconds)))return'
 let pageAcquisitionQueue=null;
 function acquisitionQueue(){return pageAcquisitionQueue||=createAcquisitionQueue(url=>getJSON(url),()=>renderSharedPageDatasets());}
 function renderSharedPageDatasets(){renderPageDatasets(offlineManagerInventory,acquisitionQueue(),{onAcquired:refreshOfflineManagerInventory,openManager:()=>$('open-offline-data-manager')?.click()});}
+let sizeEstimates={},sizeEstimateState={},diskFreeBytes=null,estimatingSizes=false;
+function estimateLabel(item){
+ const state=sizeEstimateState[item.key],found=sizeEstimates[item.key];
+ if(state==='checking')return'Download size: checking…';
+ if(found)return'Download size: '+offlineManagerSize(found.bytes)+(found.stale?' (earlier measurement; latest check failed)':'');
+ if(state==='failed')return'Download size: check failed; press Estimate Size to retry';
+ return'Download size: Unknown'+(state==='unavailable'?' (not published by the source)':'');
+}
+async function estimateOfflineSizes(){
+ const button=$('offline-manager-estimate');if(estimatingSizes||!offlineManagerInventory)return;
+ estimatingSizes=true;if(button)button.disabled=true;
+ const queue=(offlineManagerInventory.datasets||[]).filter(item=>offlineManagerSelectable(item)&&item.offline!=='bundle');
+ let done=0;const total=queue.length;
+ const worker=async()=>{for(let item;(item=queue.shift());){
+  sizeEstimateState[item.key]='checking';renderOfflineManager(offlineManagerInventory);
+  try{const result=await getJSON('/api/offline-manager/estimate?key='+encodeURIComponent(item.key));
+   if(result.bytes)sizeEstimates[item.key]=result;sizeEstimateState[item.key]=result.stale?'failed':result.status;
+  }catch(error){sizeEstimateState[item.key]='failed';}
+  if(button)button.textContent='ESTIMATING '+(++done)+'/'+total;renderOfflineManager(offlineManagerInventory);
+ }};
+ try{await Promise.all([worker(),worker(),worker()]);}
+ finally{estimatingSizes=false;if(button){button.disabled=false;button.textContent='ESTIMATE SIZE';}}
+}
+async function loadSavedSizeEstimates(){
+ try{const saved=await getJSON('/api/offline-manager/estimate');sizeEstimates={...saved.estimates,...sizeEstimates};diskFreeBytes=saved.free_bytes;
+  if(offlineManagerInventory)renderOfflineManager(offlineManagerInventory);}catch(error){console.debug('Saved size estimates unavailable',error);}
+}
 function offlineManagerSelectable(item){
  const actions=(item.actions||(item.action?[item.action]:[])).filter(Boolean);
  return actions.length>0||(item.offline==='bundle'&&String(item.key||'').startsWith('osm-'));
@@ -3152,22 +3179,20 @@ function syncOfflineManagerSelectionControls(){
  if(masterSelected.some(item=>item.key==='airports-ourairports'))snapshotActions=snapshotActions.filter(task=>task.key!=='ourairports');
  const snapshotLabels=[...new Set(snapshotActions.map(task=>task.label))];
  const snapshotActionCategories=new Set(snapshotActions.map(task=>task.key)).size;
- let knownBytes=0,unknown=snapshotActionCategories;
- if(osmSelected.length){
-  const shared=Math.max(0,...osmSelected.map(item=>Number(item.estimate_bytes)||0));
-  if(shared)knownBytes+=shared;else unknown++;
- }
- for(const item of masterSelected.filter(item=>!String(item.key||'').startsWith('osm-'))){
-  const estimate=Number(item.estimate_bytes);
-  if(Number.isFinite(estimate)&&estimate>0)knownBytes+=estimate;else unknown++;
- }
- window.__contextOfflineSelection={ids,include_osm:osmSelected.length>0,labels,snapshot_actions:snapshotActions,snapshot_labels:snapshotLabels,known_estimate_bytes:knownBytes,unknown_estimate_count:unknown};
+ const sharedEstimates=osmSelected.map(item=>Number(item.estimate_bytes)).filter(n=>Number.isFinite(n)&&n>0);
+ const totals=summarizeEstimates(selected,sizeEstimates,sharedEstimates.length?Math.max(...sharedEstimates):null);
+ const knownBytes=totals.download||0,unknown=totals.unknown;
+ const sizeText='Selected download: '+(totals.download===null?'Unknown':offlineManagerSize(totals.download)+(unknown?' plus unknown sizes':''))+
+  ' · already cached: '+offlineManagerSize(totals.cached)+(unknown?' · '+unknown+' without an estimate':'')+
+  (totals.download===null?'':' · free space needed: up to '+offlineManagerSize(totals.download)+(osmSelected.length?' plus import growth (not measured)':''))+
+  (Number.isFinite(diskFreeBytes)?' · available: '+offlineManagerSize(diskFreeBytes):'');
+ window.__contextOfflineSelection={ids,include_osm:osmSelected.length>0,labels,snapshot_actions:snapshotActions,snapshot_labels:snapshotLabels,known_estimate_bytes:knownBytes,unknown_estimate_count:unknown,size_text:sizeText};
  const downloadButton=$('gd-start');if(downloadButton){downloadButton.textContent=window.__contextGlobalAcquisitionRunning?'DOWNLOADING…':window.__contextSnapshotQueueRunning?'REFRESHING…':'DOWNLOAD DATA';downloadButton.disabled=Boolean(window.__contextGlobalAcquisitionRunning||window.__contextSnapshotQueueRunning)||!(ids.length||snapshotActions.length);}
  const summary=$('offline-manager-selection-summary');
  if(summary){
   summary.textContent=selected.length
    ?selected.length+' logical categories selected · '+(osmSelected.length?'one shared OSM global packet set counted once · ':'')+
-    'known estimate '+(knownBytes?offlineManagerSize(knownBytes):'not measured')+(unknown?' · '+unknown+' source estimate(s) unknown':'')+
+    sizeText+
     ' · '+masterSelected.length+' selected for global acquisition; '+snapshotActionCategories+' selected for snapshot refresh ('+snapshotActions.length+' refresh actions).'
    :'No downloadable datasets selected.';
  }
@@ -3212,9 +3237,9 @@ function renderOfflineManager(inventory){
   const size=document.createElement('div');size.className='offline-manager-row-size';size.textContent=Number(item.bytes)>0?offlineManagerSize(item.bytes):item.status==='not_cached'?'Not cached':'—';
   const small=document.createElement('small');
   const estimateText=item.estimate_bytes!==undefined&&item.estimate_bytes!==null
-   ?(item.estimate_scope==='shared'?'Shared remaining packet set: '+offlineManagerSize(item.estimate_bytes):item.status==='cached'?'Local cache size: '+offlineManagerSize(item.estimate_bytes):'Estimated packet size: '+offlineManagerSize(item.estimate_bytes))
-   :item.estimate_basis&&item.estimate_basis!=='not published by the source'?'Packet estimate: '+item.estimate_basis:item.offline==='live'||item.status==='live_only'?'Live only; no offline archive':item.offline==='viewport'?'Viewport cache only; no complete offline archive':'Packet estimate unavailable from source';
-  small.textContent=[item.local_record_count!==undefined?fmt(item.local_record_count)+' local records':item.record_count!==undefined?fmt(item.record_count)+' records':item.cached_files!==undefined?fmt(item.cached_files)+' cached files':null,estimateText,item.modified_at?offlineManagerAge(item.age_seconds):null].filter(Boolean).join(' · ');
+   ?(item.estimate_scope==='shared'?'Shared remaining packet set: '+offlineManagerSize(item.estimate_bytes):item.status==='cached'?'':'Estimated packet size: '+offlineManagerSize(item.estimate_bytes))
+   :item.estimate_basis&&item.estimate_basis!=='not published by the source'?'Packet estimate: '+item.estimate_basis:item.offline==='live'||item.status==='live_only'?'Live only; no offline archive':item.offline==='viewport'?'Viewport cache only; no complete offline archive':'';
+  small.textContent=[offlineManagerSelectable(item)&&item.offline!=='bundle'?estimateLabel(item):null,item.local_record_count!==undefined?fmt(item.local_record_count)+' local records':item.record_count!==undefined?fmt(item.record_count)+' records':item.cached_files!==undefined?fmt(item.cached_files)+' cached files':null,estimateText,item.modified_at?offlineManagerAge(item.age_seconds):null].filter(Boolean).join(' · ');
   size.append(small);row.append(main,status,size);host.append(row);
  }
  syncOfflineManagerSelectionControls();
@@ -3284,6 +3309,8 @@ window.__contextSnapshotQueueCancelRequested=()=>snapshotQueueCancelRequested;
 window.__contextResetSnapshotQueueCancel=()=>{snapshotQueueCancelRequested=false;};
 function initOfflineDataManager(){
  $('offline-manager-refresh')?.addEventListener('click',refreshOfflineManagerInventory);
+ $('offline-manager-estimate')?.addEventListener('click',estimateOfflineSizes);
+ loadSavedSizeEstimates();
  $('offline-manager-refresh-selected')?.addEventListener('click',refreshOfflineManagerSelected);
  $('offline-manager-select-all')?.addEventListener('click',()=>{
   for(const item of offlineManagerInventory?.datasets||[])if(offlineManagerSelectable(item))offlineManagerSelection.add(item.key);

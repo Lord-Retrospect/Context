@@ -39,6 +39,8 @@ import global_data
 import bulk_acquisition
 import global_master
 import empire_data
+import shutil
+import size_estimates
 import spaceport_data
 import energy_data
 import geocoding
@@ -2340,6 +2342,49 @@ DATASET_LAYER = {
 }
 
 
+def free_disk_bytes() -> int | None:
+    target = DATA_DIR
+    while not target.exists() and target != target.parent:
+        target = target.parent
+    try:
+        return shutil.disk_usage(target).free
+    except OSError:
+        return None
+
+
+def estimate_source_urls(key: str) -> list[str]:
+    """Files a refresh of this dataset downloads. Empty means no measurable file."""
+    fixed = {"ourairports": [OURAIRPORTS_URL], "airports-ourairports": [OURAIRPORTS_URL],
+             "owid-co2": [OWID_CO2_DATA_URL], "conflicts": [UCDP_URL]}
+    if key in fixed:
+        return fixed[key]
+    if key == "orbital":
+        return [f"https://celestrak.org/NORAD/elements/gp.php?GROUP={group.upper()}&FORMAT=CSV" for group in
+                ("stations", "starlink", "active", "weather", "communications", "navigation", "military", "science")]
+    if key == "commodities":
+        for url in EIA_BULK_MANIFESTS:
+            try:
+                raw = fetch_bytes(url, timeout=15, accept="application/json, text/plain, */*", max_bytes=5_000_000)
+                files = _eia_bulk_urls_from_manifest(json.loads(raw.decode("utf-8-sig", errors="replace")))
+                return [files[name] for name in EIA_COMMODITY_DATASETS if name in files]
+            except Exception:
+                continue
+        raise RuntimeError("The EIA file list could not be read.")
+    return []
+
+
+def estimate_dataset_size(key: str) -> dict[str, Any]:
+    try:
+        urls = estimate_source_urls(key)
+    except Exception as exc:
+        error = exc
+
+        def unreachable(_url: str) -> int | None:
+            raise error
+        return size_estimates.estimate(key, [""], DATA_DIR, unreachable)
+    return size_estimates.estimate(key, urls, DATA_DIR)
+
+
 def describe_datasets(datasets: list[dict[str, Any]], plan: dict[str, Any] | None,
                       cache: dict[str, Any] | None = None, master: dict[str, Any] | None = None) -> None:
     cache = cache or {}
@@ -2628,6 +2673,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"status": "ok", "dataset": dataset, "bytes": len(raw),
                                     "cache": cache_status, "source": OWID_CO2_SOURCE_URL}); return
                 self.send_json({"status": "error", "error": "Unsupported offline refresh adapter."}, 400); return
+            if path == "/api/offline-manager/estimate":
+                key = (qs.get("key") or [""])[0]
+                if not key:
+                    self.send_json({"estimates": size_estimates.load(DATA_DIR), "free_bytes": free_disk_bytes()}); return
+                self.send_json(estimate_dataset_size(key)); return
             if path == "/api/offline-manager/status":
                 specs = [
                     ("ourairports", "OurAirports airports / airfields", "ourairports-airports.csv", "OurAirports public-domain CSV", "/api/offline-manager/refresh?dataset=ourairports"),

@@ -12,6 +12,11 @@
 - Spaceport: `ports-spaceports.png` is the supplied art; logo badge is offset up-right; only `controller` is badged. Check placement on a live map.
 - Next action: Offline Data Manager size estimation (register item 5).
 
+## Update 3 (2027-01-01); supersedes earlier next actions
+- Estimate Size: `size_estimates.py`, `/api/offline-manager/estimate`, `summarizeEstimates` in page-datasets.mjs. Gaps in register item 5. Added to desktop/scripts/prepare_desktop.py required list.
+- Tests: 153 Python pass, same 2 PyOsmium failures; Node all pass except context_090_browser_acceptance.mjs.
+- Next action: register item 7, single Empire dataset (then item 8, window redesign).
+
 ## Objective
 Implement CONTEXT_1.3_MANDATE.md. Status per item: CONTEXT_1.3_CORRECTION_REGISTER.md.
 

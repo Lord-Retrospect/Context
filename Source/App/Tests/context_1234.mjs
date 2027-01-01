@@ -71,3 +71,12 @@ console.log('Context 1.2.3.4 historical tooltip, timeline and overlay assertions
  if(source.includes('ports-spaceports.svg'))throw new Error('old spaceport art still referenced');
  if(source.includes('result?.operator,result?.owner'))throw new Error('operator/owner used as controller');
 }
+
+// 1.3: size totals count shared files once and never report unknown as zero.
+{
+ const {summarizeEstimates}=await import('../page-datasets.mjs');
+ const one={sources:[{url:'same',bytes:100}]};
+ const total=summarizeEstimates([{key:'a',bytes:5},{key:'b'},{key:'c'},{key:'o1',offline:'bundle'},{key:'o2',offline:'bundle'}],{a:one,b:one},1000);
+ assert.deepEqual(total,{download:1100,unknown:1,cached:5});
+ assert.equal(summarizeEstimates([{key:'c'}],{}).download,null);
+}

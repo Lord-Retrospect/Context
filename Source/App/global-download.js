@@ -67,7 +67,8 @@ $('gd-start').addEventListener('click',async()=>{
     if(snapshotActions.length)parts.push('Snapshot refreshes: '+snapshotLabels.join(', ')+'. These will run sequentially before global packet acquisition.');
     if(includeOsm)parts.push('The selected OSM categories share one physical global PBF packet set; all supported OSM categories in those packets will be imported together. Download '+size(plan.download_bytes)+' in '+plan.packet_count+' pending packets? '+(plan.reused_packet_count||0)+' previously completed packets will be reused. Available disk: '+size(plan.available_disk_bytes)+'. Final database and temporary space are not yet measured.');
     else if(ids.length)parts.push('No OSM packets will be downloaded. Only the selected independent worldwide sources will be acquired.');
-    if(snapshotActions.length)parts.push('Snapshot providers do not publish a comparable compressed download-size estimate. Cancel Pending will let the active refresh finish and cancel refreshes that have not started.');
+    if(snapshotActions.length)parts.push('Cancel Pending will let the active refresh finish and cancel refreshes that have not started.');
+    if(selection.size_text)parts.push(selection.size_text);
     if(!window.confirm(parts.join('\n\n'))){$('gd-summary').textContent='Nothing was downloaded.';return;}
     let snapshotResult=null;
     if(snapshotActions.length){

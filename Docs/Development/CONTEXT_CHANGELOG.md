@@ -6,6 +6,7 @@
 - Fixed: Cliopatria timeline detail queries batched to keep URLs under 2,000 characters.
 - Added: 39 icons cut from owner-supplied sheets (tools/extract_naval_icons.py, assets/icons/naval).
 - Changed: spaceport marker uses the supplied art; entity logo is a badge, controller only.
+- Added: Estimate Size in Offline Data Manager with deduplicated selected total (size_estimates.py).
 - Added: Tests/test_context_130.py and 1.3 mandate, register and handover.
 
 This is an evidence-limited chronology. Earlier releases are not to be
