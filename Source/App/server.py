@@ -2985,6 +2985,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(result, status); return
             if path == "/api/global-data/master/plan":
                 self.send_json(global_master.build_plan(DATA_DIR)); return
+            if path == "/api/global-data/master/cancel-pending":
+                result = global_master.cancel_pending(DATA_DIR)
+                self.send_json(result, 202 if result.get("status") == "cancelling_pending" else 200); return
             if path == "/api/global-data/master/start":
                 selected = payload.get("selected_datasets")
                 if selected is not None and (not isinstance(selected, list) or any(not isinstance(value, str) for value in selected)):
