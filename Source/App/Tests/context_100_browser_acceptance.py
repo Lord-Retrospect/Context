@@ -129,6 +129,10 @@ try:
         page.goto(BASE, wait_until="domcontentloaded", timeout=60000)
         try:
             page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded()", timeout=30000)
+            page.wait_for_function("document.querySelector('#map-data-indicator')?.dataset.state === 'complete'", timeout=15000)
+            indicator = page.locator("#map-data-indicator")
+            assert indicator.get_attribute("aria-valuenow") == "100", "Situation Map indicator must report complete after all map sources settle."
+            assert indicator.locator(".map-data-ring").evaluate("(el)=>el.style.getPropertyValue('--progress')") == "100%", "Completed Situation Map must show a fully green progress ring."
             page.evaluate("window.__contextMap.jumpTo({center:[-80.604,28.600],zoom:5})")
             page.wait_for_function("""() => {
               const map=window.__contextMap;
