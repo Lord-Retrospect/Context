@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import empire_data
-import global_master
+import server
 
 
 def failing(message, calls):
@@ -18,7 +18,7 @@ def failing(message, calls):
 
 class TimelineResilienceTests(unittest.TestCase):
     def test_global_infrastructure_preflight_covers_six_continents(self):
-        regions = global_master.SAMPLE_PREFLIGHT_REGIONS
+        regions = server.SAMPLE_PREFLIGHT_REGIONS
         self.assertEqual(len(regions), 6)
         labels = " ".join(name for name, _ in regions)
         for continent in ("Africa", "Asia", "Europe", "North America", "South America", "Oceania"):

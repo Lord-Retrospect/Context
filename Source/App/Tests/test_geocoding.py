@@ -42,7 +42,7 @@ class NominatimProxyTests(unittest.TestCase):
         self.assertEqual(second["name"], "Kampala")
         self.assertEqual(opener.call_count, 1)
         request = opener.call_args.args[0]
-        self.assertIn("Context/1.2.3.4", request.get_header("User-agent"))
+        self.assertIn("Context/1.3", request.get_header("User-agent"))
         self.assertIn("github.com/Lord-Retrospect/Context", request.get_header("User-agent"))
         self.assertEqual(first["attribution"], "© OpenStreetMap contributors")
         self.assertTrue(geocoding.CACHE_PATH.is_file())

@@ -57,6 +57,7 @@ jobs:
         continue-on-error: true
         working-directory: Source/App
         run: python Tests/context_130_live_smoke.py
+          python Tests/global_sample_live_smoke.py
       - name: Summary
         if: always()
         run: |

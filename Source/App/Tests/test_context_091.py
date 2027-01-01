@@ -18,7 +18,7 @@ class Context110Acceptance(unittest.TestCase):
   self.assertIn("'energy-pipelines'",self.js)
   self.assertNotIn("comms-submarine-cables",self.js)
   self.assertNotIn('refresh-data-cache',self.html)
-  self.assertIn('CONTEXT 1.2',self.html)
+  self.assertIn('CONTEXT 1.3',self.html)
  def test_category_specific_icons_and_no_generic_fallback(self):
   self.assertIn("'event-severe-storms':'weather'",self.js)
   self.assertIn("'natural-event':null",self.js)

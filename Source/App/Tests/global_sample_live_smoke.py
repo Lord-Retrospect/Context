@@ -30,8 +30,8 @@ def main():
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(evidence, indent=2), encoding="utf-8")
     print(json.dumps(evidence, indent=2))
-    if result.get("status") == "unavailable":
-        raise SystemExit("No bounded regional sample could be measured.")
+    if result.get("status") != "measured":
+        raise SystemExit("Six-continent infrastructure sample was incomplete; inspect region-level evidence.")
 
 if __name__ == "__main__":
     main()

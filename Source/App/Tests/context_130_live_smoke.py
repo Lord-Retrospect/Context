@@ -10,7 +10,6 @@ os.environ["CONTEXT_DATA_DIR"] = tempfile.mkdtemp()
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import empire_data
 import empire_package
-import global_master
 import server
 
 report, failed = {}, []
@@ -46,15 +45,6 @@ check("cliopatria_timeline", timeline)
 check("package_snapshot_1000", snapshot(1000))
 check("package_snapshot_2024", snapshot(2024))
 
-
-def six_continent_infrastructure():
-    result = global_master.run_global_data_sample_preflight()
-    if result.get("status") != "measured":
-        raise RuntimeError("Six-continent infrastructure preflight was incomplete: " + json.dumps(result.get("regions", []))[:900])
-    return result
-
-
-check("global_infrastructure_six_continent_preflight", six_continent_infrastructure)
 for key in ("ourairports", "owid-co2", "conflicts", "commodities", "orbital"):
     # "unavailable" is a valid answer; only an exception is a failure of this check.
     check("size_" + key, lambda: {k: v for k, v in server.estimate_dataset_size(key).items() if k != "sources"})
