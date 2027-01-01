@@ -3180,8 +3180,11 @@ def run_global_data_sample_preflight() -> dict[str, Any]:
                 cache_info = global_data.initialize_global_cache(sample_dir)
                 db_path = sample_dir / "context-global.sqlite3"
                 before_bytes = db_path.stat().st_size if db_path.exists() else 0
+                viewport_query_count = 0
                 for layer, features in grouped.items():
                     global_data.upsert_global_features(layer, {"type": "FeatureCollection", "features": features}, data_dir=sample_dir)
+                    viewport_result = global_data.query_global_features(layer, bbox, limit=MAX_OVERPASS_FEATURES, data_dir=sample_dir)
+                    viewport_query_count += int(viewport_result.get("records") or 0)
                 # SQLite uses WAL mode; checkpoint committed sample records before
                 # measuring the main database file, otherwise the measured delta can
                 # incorrectly be zero while all growth remains in the temporary WAL.
@@ -3194,12 +3197,13 @@ def run_global_data_sample_preflight() -> dict[str, Any]:
             provider_name = (provider.get("provider") or provider.get("name") or "unknown") if isinstance(provider, dict) else str(provider or "unknown")
             samples.append({
                 "region": region_name,
-                "status": "measured" if record_count else "no_matching_features",
+                "status": "measured" if record_count and viewport_query_count else "viewport_query_miss" if record_count else "no_matching_features",
                 "provider": provider_name,
                 "response_bytes": len(raw),
                 "osm_elements_returned": len(elements),
                 "features_converted": converted,
                 "features_stored": record_count,
+                "features_returned_by_viewport_query": viewport_query_count,
                 "temporary_sqlite_bytes": db_delta,
                 "json_bytes_per_feature": round(len(raw) / record_count, 2) if record_count else None,
                 "sqlite_bytes_per_feature": round(db_delta / record_count, 2) if record_count else None,
@@ -3209,7 +3213,7 @@ def run_global_data_sample_preflight() -> dict[str, Any]:
             })
         except Exception as exc:
             samples.append({"region": region_name, "status": "unavailable", "error": str(exc)[:300]})
-    usable = [sample for sample in samples if sample.get("status") == "measured" and sample.get("features_stored", 0) > 0]
+    usable = [sample for sample in samples if sample.get("status") == "measured" and sample.get("features_stored", 0) > 0 and sample.get("features_returned_by_viewport_query", 0) > 0]
     json_rates = [float(sample["json_bytes_per_feature"]) for sample in usable]
     db_rates = [float(sample["sqlite_bytes_per_feature"]) for sample in usable if sample.get("sqlite_bytes_per_feature") and float(sample["sqlite_bytes_per_feature"]) > 0]
     return {
