@@ -260,8 +260,10 @@ jobs:
           $exe = Get-Item $shortcutTarget
           Write-Output "Upgrade installed the current Context executable and updated the version-independent shortcut: $($exe.FullName)"
           $env:CONTEXT_NO_DIALOG = "1"
-          $process = Start-Process -FilePath $exe.FullName -PassThru
           $logPath = Join-Path $env:APPDATA "com.context.osint/logs/desktop.log"
+          $openedPattern = "Context 1\.2\.3\.2 desktop window opened successfully"
+          $openedBefore = if (Test-Path $logPath) { [regex]::Matches((Get-Content $logPath -Raw), $openedPattern).Count } else { 0 }
+          $process = Start-Process -FilePath $exe.FullName -PassThru
           $log = $null
           $port = $null
           $launchMarker = Get-Date
@@ -297,6 +299,14 @@ jobs:
           [ContextWin32]::GetWindowThreadProcessId($windowHandle, [ref]$windowPid) | Out-Null
           if ($windowPid -ne [uint32]$process.Id) { throw "Upgrade-test root window handle belongs to PID $windowPid, not Context PID $($process.Id)." }
           Write-Output "Closing Context top-level window HWND=$windowHandle PID=$windowPid."
+          # Wait until Tauri setup has finished and the close handler is attached.
+          $deadline = (Get-Date).AddSeconds(45)
+          $opened = $false
+          while (!$opened -and (Get-Date) -lt $deadline) {
+            if (Test-Path $logPath) { $opened = [regex]::Matches((Get-Content $logPath -Raw), $openedPattern).Count -gt $openedBefore }
+            if (!$opened) { Start-Sleep -Milliseconds 250 }
+          }
+          if (!$opened) { throw "Upgraded Context did not finish opening its window." }
           Start-Sleep -Seconds 2
           if (![ContextWin32]::PostMessage($windowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)) { throw "Could not post WM_CLOSE to the upgraded Context top-level window." }
           $process.WaitForExit(25000) | Out-Null
