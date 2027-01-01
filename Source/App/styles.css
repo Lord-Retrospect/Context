@@ -754,3 +754,16 @@
 .page-dataset.is-live,.page-dataset.is-viewport{opacity:.55}
 .page-dataset.is-queued b.state,.page-dataset.is-downloading b.state{color:var(--gold2)}
 .page-dataset.is-failed b.state{color:#e6584f}
+
+/* 1.2.3.3 corrections: compact polity rail, map-footer timeline and per-row dataset actions */
+.empire-workspace.details-collapsed{grid-template-columns:minmax(0,1fr) 44px;align-items:start}
+.empire-details-panel.is-collapsed{padding:4px;min-width:0}
+.empire-details-panel.is-collapsed .panel-head{justify-content:center;min-height:42px;padding:4px}
+.empire-details-panel.is-collapsed .panel-head>div{display:none}
+.empire-details-panel.is-collapsed #empire-details-collapse{margin:0}
+.empire-map-canvas{height:min(58vh,640px)}
+.empire-map-panel .empire-timeline-panel{margin:12px 0 0;padding:12px}
+.page-dataset .dataset-action{white-space:nowrap;min-width:112px}
+.page-dataset.is-partial b.state{color:var(--gold2)}
+.page-dataset-actions{justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
+@media(max-width:1100px){.empire-workspace.details-collapsed{grid-template-columns:minmax(0,1fr) 44px}}

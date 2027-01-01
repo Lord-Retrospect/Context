@@ -150,7 +150,16 @@
     <section class="view" id="view-empire">
       <div class="page-head"><div><div class="eyebrow">HISTORICAL GEOPOLITICAL REFERENCE</div><h1>Empire</h1><p>Explore dated OpenHistoricalMap empire/union boundaries and documented subordinate polities. The timeline defaults to 1991 and moves backwards; coverage is incomplete and depends on historical records. Boundaries without a recorded start date are excluded; missing end dates remain uncertain.</p></div><div class="updated">REFERENCE YEAR <strong id="empire-date-label">1991</strong></div></div>
       <section class="empire-workspace">
-        <div class="panel empire-map-panel"><div class="panel-head"><div><div class="panel-kicker">STANDARD MAP · TERRAIN SHADING</div><h2>Historical world map</h2></div><span class="small-status" id="empire-map-status">Map not initialised</span></div><div id="empire-map" class="empire-map-canvas" aria-label="Historical world map with dated administrative boundaries"></div><div class="attribution-note">Boundary data: OpenHistoricalMap contributors (CC0 unless otherwise noted). Terrain reference is modern and may be anachronistic.</div></div>
+        <div class="panel empire-map-panel"><div class="panel-head"><div><div class="panel-kicker">STANDARD MAP · TERRAIN SHADING</div><h2>Historical world map</h2></div><span class="small-status" id="empire-map-status">Map not initialised</span></div><div id="empire-map" class="empire-map-canvas" aria-label="Historical world map with dated administrative boundaries"></div><div class="attribution-note">Boundary data: OpenHistoricalMap contributors (CC0 unless otherwise noted). Terrain reference is modern and may be anachronistic.</div>
+      <section class="panel empire-timeline-panel">
+        <div class="empire-timeline-head"><label for="empire-year">HISTORICAL YEAR</label><strong id="empire-year-value">1991</strong></div>
+        <div class="empire-dominance-bar" id="empire-dominance-bar" aria-label="Largest polity by documented area in each period"></div>
+        <input id="empire-year" type="range" min="-3000" max="1991" step="1" value="1991" aria-label="Select historical year; 1991 to year zero">
+        <div class="empire-timeline-range"><span>3000 BCE · technical lower bound</span><span>1991 CE</span></div><div class="small-status">Timeline reference: NATO founded in 1949. The lower bound is a navigation limit, not a claim of complete source coverage.</div>
+        <div class="small-status" id="empire-source-status" role="status">OpenHistoricalMap boundary polygons · CC0 by default unless an individual feature specifies another licence. Only boundaries with a recorded start date and an end date after the selected year (or no recorded end date) are shown; missing end dates are uncertain.</div>
+        <div class="small-status" id="empire-style-status" role="status">Colour bar: largest polity by area in the Cliopatria dataset, not a claim of political dominance. Coverage is incomplete.</div>
+      </section>
+        </div>
         <aside class="panel empire-details-panel">
           <div class="panel-head"><div><div class="panel-kicker">SELECTED POLITY</div><h2 id="empire-selected-name">Select a territory</h2></div><button class="btn subtle small" id="empire-details-collapse" type="button" aria-expanded="false">›</button></div>
           <div id="empire-selected-details" class="empty-state">Select a mapped boundary to retrieve its historical name, administrative seat, ruler, government, subordinate territories and references. Missing source fields remain blank.</div>
@@ -167,15 +176,6 @@
           <div id="empire-links" class="empire-links"></div>
         </aside>
       </section>
-      <section class="panel empire-timeline-panel">
-        <div class="empire-timeline-head"><label for="empire-year">HISTORICAL YEAR</label><strong id="empire-year-value">1991</strong></div>
-        <div class="empire-dominance-bar" id="empire-dominance-bar" aria-label="Largest polity by documented area in each period"></div>
-        <input id="empire-year" type="range" min="-3000" max="1991" step="1" value="1991" aria-label="Select historical year; 1991 to year zero">
-        <div class="empire-timeline-range"><span>3000 BCE · technical lower bound</span><span>1991 CE</span></div><div class="small-status">Timeline reference: NATO founded in 1949. The lower bound is a navigation limit, not a claim of complete source coverage.</div>
-        <div class="small-status" id="empire-source-status" role="status">OpenHistoricalMap boundary polygons · CC0 by default unless an individual feature specifies another licence. Only boundaries with a recorded start date and an end date after the selected year (or no recorded end date) are shown; missing end dates are uncertain.</div>
-        <div class="small-status" id="empire-style-status" role="status">Colour bar: largest polity by area in the Cliopatria dataset, not a claim of political dominance. Coverage is incomplete.</div>
-      </section>
-    </section>
 
     <!-- DOMAIN QUERY -->
     <section class="view" id="view-research">

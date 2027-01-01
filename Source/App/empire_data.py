@@ -838,12 +838,24 @@ def load_polity_styles(qids: list[str], year: int, data_dir: Path | None = None,
         capital = None
         capital_item = capitals.get(capital_ids[q]) if capital_ids[q] else None
         if capital_item:
-            for statement in (capital_item.get("claims") or {}).get("P625", []):
-                point = (statement.get("mainsnak") or {}).get("datavalue", {}).get("value") or {}
-                if statement.get("rank") != "deprecated" and "longitude" in point and "latitude" in point:
-                    capital = {"qid": capital_ids[q], "name": _label(capital_item) or capital_ids[q],
-                               "lon": point["longitude"], "lat": point["latitude"]}
-                    break
+            coordinate_claims = (capital_item.get("claims") or {}).get("P625", [])
+            point = claim_at_year(capital_item.get("claims") or {}, "P625", year)
+            coordinate_date_qualified = isinstance(point, dict) and "longitude" in point and "latitude" in point
+            if not coordinate_date_qualified:
+                # Keep a useful city marker where Wikidata has only a current point,
+                # but disclose that the coordinate itself is not historically dated.
+                point = next(((statement.get("mainsnak") or {}).get("datavalue", {}).get("value") or {}
+                              for statement in coordinate_claims
+                              if statement.get("rank") != "deprecated"
+                              and isinstance((statement.get("mainsnak") or {}).get("datavalue", {}).get("value"), dict)
+                              and "longitude" in (statement.get("mainsnak") or {}).get("datavalue", {}).get("value", {})
+                              and "latitude" in (statement.get("mainsnak") or {}).get("datavalue", {}).get("value", {})), None)
+            if isinstance(point, dict) and "longitude" in point and "latitude" in point:
+                capital = {"qid": capital_ids[q], "name": _label(capital_item) or capital_ids[q],
+                           "lon": point["longitude"], "lat": point["latitude"],
+                           "coordinate_date_qualified": coordinate_date_qualified,
+                           "coordinate_basis": "date-qualified Wikidata coordinate" if coordinate_date_qualified
+                                               else "current Wikidata city coordinate; historical position not independently dated"}
         result[q] = {"name": _label(polities[q]), "flag": image(claim_at_year(claims, "P41", year)),
                      "emblem": image(claim_at_year(claims, "P94", year)), "capital": capital}
     return {"status": "ok", "year": year, "polities": result}

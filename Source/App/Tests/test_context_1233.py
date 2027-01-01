@@ -128,6 +128,19 @@ class Context1233Tests(unittest.TestCase):
         self.assertEqual(rows[0]["status"], "cached")
         self.assertEqual(rows[0]["estimate_bytes"], 0)
 
+    def test_capital_coordinates_disclose_when_not_date_qualified(self):
+        entities = {
+            "Q1": {"labels": {"en": {"value": "Realm"}}, "claims": {"P36": [claim({"id": "Q2"}, 1000)]}},
+            "Q2": {"labels": {"en": {"value": "Seat"}}, "claims": {"P625": [claim({"longitude": 10, "latitude": 20})]}},
+        }
+        with tempfile.TemporaryDirectory() as d:
+            result = empire_data.load_polity_styles(["Q1"], 1500, Path(d),
+                claims_fetcher=lambda qids: {qid: entities[qid] for qid in qids},
+                commons_verifier=lambda name: {"license_eligible": False})
+        capital = result["polities"]["Q1"]["capital"]
+        self.assertFalse(capital["coordinate_date_qualified"])
+        self.assertIn("not independently dated", capital["coordinate_basis"])
+
     def test_timeline_uses_per_year_maxima_not_every_row(self):
         seen = []
         def requester(url):

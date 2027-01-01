@@ -30,4 +30,7 @@ const first=queue.enqueue('/1');queue.enqueue('/2');queue.cancelPending();await 
 
 const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 assert.ok(!app.includes("'fill-pattern'"),'no fill-pattern writes on historical layers');
+assert.ok(app.includes("promoteId:{boundaries:'osm_id'}"),'OHM boundaries expose stable IDs for per-feature styling');
+assert.ok(app.includes("['feature-state','display_color']"),'OHM territories can use their dated flag colour');
+assert.ok(app.includes('applyEmpireVectorPolityStyles'),'visible OHM polities receive date-qualified styles');
 console.log('Context 1.2.3.3 colour, timeline and acquisition checks passed.');

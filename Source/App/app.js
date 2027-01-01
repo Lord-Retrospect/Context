@@ -3182,14 +3182,15 @@ function updateEmpireMapYear(year){
    const ids=new Set(visible.map(feature=>feature.properties?.osm_id??feature.id??JSON.stringify(feature.geometry)));
    if(ids.size){
     if(status)status.textContent=ids.size+' dated OpenHistoricalMap boundary polygons visible · '+label;
+    void applyEmpireVectorPolityStyles(Number(year),sequence);
     return;
    }
   }catch(error){if(status)status.textContent='Historical filter applied for '+label+'; visible feature count unavailable.';console.debug('Empire visible-feature diagnostic unavailable',error);}
  });
 }
-let empireCapitalMarkers=[],empireFallbackTimer=null;
+let empireCapitalMarkers={ohm:[],cliopatria:[]},empireFallbackTimer=null,empireVectorStyleSequence=0;
 const empireFlagColours=new Map();
-function clearEmpireCapitalMarkers(){empireCapitalMarkers.forEach(marker=>marker.remove());empireCapitalMarkers=[];}
+function clearEmpireCapitalMarkers(source=null){const keys=source?[source]:Object.keys(empireCapitalMarkers);for(const key of keys){(empireCapitalMarkers[key]||[]).forEach(marker=>marker.remove());empireCapitalMarkers[key]=[];}}
 function flagColourFromImage(url){
  if(!empireFlagColours.has(url))empireFlagColours.set(url,new Promise(resolve=>{
   const image=new Image();image.crossOrigin='anonymous';image.referrerPolicy='no-referrer';
@@ -3199,15 +3200,16 @@ function flagColourFromImage(url){
  }));
  return empireFlagColours.get(url);
 }
-function addEmpireCapitalMarker(map,polity,name){
+function addEmpireCapitalMarker(map,polity,name,source='cliopatria'){
  const button=document.createElement('button');button.type='button';button.className='empire-capital-marker';
- const emblem=polity.emblem;button.title=polity.capital.name+' · capital of '+name+(emblem?'':' · no verified dated emblem');
+ const emblem=polity.emblem,coordinateBasis=polity.capital.coordinate_basis||'Wikidata city coordinate; historical position not independently dated';
+ button.title=polity.capital.name+' · capital of '+name+' · '+coordinateBasis+(emblem?'':' · no verified dated emblem');
  button.setAttribute('aria-label',button.title);
  if(emblem?.emblem_url){const image=document.createElement('img');image.src=emblem.emblem_url;image.alt='';image.referrerPolicy='no-referrer';image.onerror=()=>{image.remove();button.textContent='★';};button.append(image);}else button.textContent='★';
  const body=document.createElement('div');body.className='empire-capital-popup';
- for(const line of [polity.capital.name,'Capital of '+name,emblem?'Emblem: Wikimedia Commons · '+(emblem.license||'')+(emblem.attribution?' · '+emblem.attribution:''):'Generic marker: no verified emblem dated to this year.']){const row=document.createElement('div');row.textContent=line;body.append(row);}
+ for(const line of [polity.capital.name,'Capital of '+name,'Coordinates: '+coordinateBasis,emblem?'Emblem: Wikimedia Commons · '+(emblem.license||'')+(emblem.attribution?' · '+emblem.attribution:''):'Generic marker: no verified emblem dated to this year.']){const row=document.createElement('div');row.textContent=line;body.append(row);}
  button.addEventListener('click',event=>event.stopPropagation());
- empireCapitalMarkers.push(new maplibregl.Marker({element:button}).setLngLat([polity.capital.lon,polity.capital.lat]).setPopup(new maplibregl.Popup({offset:18}).setDOMContent(body)).addTo(map));
+ empireCapitalMarkers[source].push(new maplibregl.Marker({element:button}).setLngLat([polity.capital.lon,polity.capital.lat]).setPopup(new maplibregl.Popup({offset:18}).setDOMContent(body)).addTo(map));
 }
 async function applyEmpirePolityStyles(map,source,collection,year,request){
  const features=collection.features||[];
@@ -3220,10 +3222,47 @@ async function applyEmpirePolityStyles(map,source,collection,year,request){
   if(request!==empireCliopatriaRequestSequence||map!==empireMap)return;
   for(const feature of features){const colour=colours.get(feature.properties?.Wikidata);feature.properties.display_color=colour||normaliseColour(feature.properties?.Color);feature.properties.colour_basis=colour?'dated flag':'dataset colour (no dated flag verified)';}
   source.setData(collection);
-  clearEmpireCapitalMarkers();
-  for(const [qid,polity] of Object.entries(data.polities||{}))if(polity.capital)addEmpireCapitalMarker(map,polity,polity.name||features.find(feature=>feature.properties?.Wikidata===qid)?.properties?.Name||qid);
-  const note=$('empire-style-status');if(note)note.textContent=colours.size+' of '+qids.length+' linked polities coloured from a dated flag; others use the dataset colour (uncertain). '+empireCapitalMarkers.length+' dated capitals shown.';
+  clearEmpireCapitalMarkers('cliopatria');
+  for(const [qid,polity] of Object.entries(data.polities||{}))if(polity.capital)addEmpireCapitalMarker(map,polity,polity.name||features.find(feature=>feature.properties?.Wikidata===qid)?.properties?.Name||qid,'cliopatria');
+  const note=$('empire-style-status');if(note)note.textContent=colours.size+' of '+qids.length+' linked polities coloured from a dated flag; others use the dataset colour (uncertain). '+empireCapitalMarkers.cliopatria.length+' dated capitals shown.';
  }catch(error){if(request!==empireCliopatriaRequestSequence)return;const note=$('empire-style-status');if(note)note.textContent='Flag and capital lookup unavailable; dataset colours shown.';console.warn('Historical polity styles unavailable:',error);}
+}
+async function applyEmpireVectorPolityStyles(year,filterSequence){
+ const map=empireMap;if(!map||!map.getLayer('empire-boundary-fill'))return;
+ const request=++empireVectorStyleSequence;
+ try{
+  const visible=map.queryRenderedFeatures({layers:['empire-boundary-fill']});
+  const byQid=new Map();
+  for(const feature of visible){
+   const properties=feature.properties||{},qid=String(properties.wikidata||properties.Wikidata||properties['wikidata:QID']||'').match(/Q[1-9][0-9]*/)?.[0];
+   const id=feature.id??(properties.osm_id!==undefined?Number(properties.osm_id):null);
+   if(!qid||id===null||!Number.isFinite(Number(id)))continue;
+   if(!byQid.has(qid))byQid.set(qid,[]);
+   byQid.get(qid).push({id:Number(id),properties});
+  }
+  const qids=[...byQid.keys()].slice(0,40);
+  if(!qids.length)return;
+  const data=await getJSON('/api/empire/polity-styles?year='+encodeURIComponent(year)+'&qids='+qids.join(','));
+  const colours=new Map();
+  await Promise.all(Object.entries(data.polities||{}).map(async([qid,polity])=>{
+   if(polity.flag?.emblem_url){const colour=await flagColourFromImage(polity.flag.emblem_url);if(colour)colours.set(qid,colour);}
+  }));
+  if(request!==empireVectorStyleSequence||filterSequence!==empireFilterSequence||map!==empireMap||Number($('empire-year')?.value||year)!==Number(year))return;
+  try{map.removeFeatureState({source:'empire-boundaries',sourceLayer:'boundaries'},'display_color');}catch(error){console.debug('Could not clear historical feature-state colours:',error);}
+  let coloured=0;
+  for(const [qid,features] of byQid){
+   const colour=colours.get(qid);if(!colour)continue;
+   for(const feature of features){map.setFeatureState({source:'empire-boundaries',sourceLayer:'boundaries',id:feature.id},{display_color:colour});coloured++;}
+  }
+  clearEmpireCapitalMarkers('ohm');
+  for(const [qid,polity] of Object.entries(data.polities||{}))if(polity.capital)addEmpireCapitalMarker(map,polity,polity.name||qid,'ohm');
+  const note=$('empire-style-status');
+  if(note)note.textContent=coloured+' visible OpenHistoricalMap boundary features coloured from date-qualified flags; unsupported or unlinked features retain the source palette. '+empireCapitalMarkers.ohm.length+' dated capital identities shown; coordinate dating is stated on each marker.';
+ }catch(error){
+  if(request!==empireVectorStyleSequence)return;
+  console.warn('OpenHistoricalMap polity styling unavailable:',error);
+  const note=$('empire-style-status');if(note)note.textContent='Date-qualified flag styling unavailable for this view; the source palette remains in use.';
+ }
 }
 async function loadEmpireTimelineBar(){
  const host=$('empire-dominance-bar'),slider=$('empire-year');if(!host||!slider||host.dataset.loaded)return;host.dataset.loaded='1';
@@ -3389,9 +3428,9 @@ function initEmpireMap(){
    const register=await loadEmpireRegister();
    empireMap.addSource('empire-terrain-dem',{type:'raster-dem',tiles:['ctxcache://tile/https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'],tileSize:256,maxzoom:15,encoding:'terrarium',attribution:'Mapzen Terrain Tiles · SRTM / 3DEP / GMTED / ETOPO1'});
    empireMap.addLayer({id:'empire-terrain-layer',type:'hillshade',source:'empire-terrain-dem',paint:{'hillshade-exaggeration':0.55,'hillshade-shadow-color':'#171b16','hillshade-highlight-color':'#c9bd9c','hillshade-accent-color':'#8c967b'}});
-   empireMap.addSource('empire-boundaries',{type:'vector',tiles:['https://vtiles.openhistoricalmap.org/maps/ohm_admin/{z}/{x}/{y}'],minzoom:0,maxzoom:20,attribution:'OpenHistoricalMap boundary polygons (CC0 unless otherwise noted)'});
+   empireMap.addSource('empire-boundaries',{type:'vector',tiles:['https://vtiles.openhistoricalmap.org/maps/ohm_admin/{z}/{x}/{y}'],minzoom:0,maxzoom:20,promoteId:{boundaries:'osm_id'},attribution:'OpenHistoricalMap boundary polygons (CC0 unless otherwise noted)'});
    const filter=empireDateFilter(Number($('empire-year')?.value||1991));
-   empireMap.addLayer({id:'empire-boundary-fill',type:'fill',source:'empire-boundaries','source-layer':'boundaries',filter,paint:{'fill-color':['to-color',['at',['%',['abs',['to-number',['get','osm_id'],0]],12],['literal',EMPIRE_PALETTE]]],'fill-opacity':0.34,'fill-outline-color':'#d9b85e'}});
+   empireMap.addLayer({id:'empire-boundary-fill',type:'fill',source:'empire-boundaries','source-layer':'boundaries',filter,paint:{'fill-color':['to-color',['feature-state','display_color'],['at',['%',['abs',['to-number',['get','osm_id'],0]],12],['literal',EMPIRE_PALETTE]]],'fill-opacity':0.34,'fill-outline-color':'#d9b85e'}});
    empireMap.addLayer({id:'empire-boundary-selected',type:'fill',source:'empire-boundaries','source-layer':'boundaries',filter:['==',['get','osm_id'],-1],paint:{'fill-color':'#d9b85e','fill-opacity':0.48}});
    empireMap.addLayer({id:'empire-boundary-outline',type:'line',source:'empire-boundaries','source-layer':'boundaries',filter,paint:{'line-color':'#e0c16d','line-width':['interpolate',['linear'],['zoom'],1,0.8,5,1.7],'line-opacity':0.96}});
    empireMap.addSource('empire-cliopatria-boundaries',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
