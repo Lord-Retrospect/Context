@@ -292,6 +292,8 @@ try:
         assert page.locator("#empire-year").get_attribute("value") == "1991"
         assert page.locator("#empire-year").get_attribute("min") == "-3000"
         page.locator('[data-view="sources"]').click()
+        page.wait_for_function("document.querySelector('#view-sources')?.classList.contains('active')", timeout=10000)
+        page.locator("#gd-start").wait_for(state="visible", timeout=10000)
         assert page.locator("#gd-start").is_visible()
         assert page.locator("#gd-start").inner_text() == "DOWNLOAD ALL GLOBAL DATA"
         assert page.locator("#global-data-preflight-panel").is_hidden()
