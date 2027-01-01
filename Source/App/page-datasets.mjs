@@ -93,7 +93,9 @@ export function renderPageDatasets(inventory, queue, {onAcquired, openManager}) 
     host.open = wasOpen;
     host.replaceChildren();
     const pageUrls = rows.filter(row => row.url).map(row => row.url);
-    const selectedCount = pageUrls.filter(url => selected.has(url)).length;
+    const hasBundle = rows.some(row => row.offline === 'bundle');
+    const bundleSelected = hasBundle && selected.has('bundle:osm-infrastructure');
+    const selectedCount = pageUrls.filter(url => selected.has(url)).length + (bundleSelected ? 1 : 0);
     const summary = document.createElement('summary');
     summary.textContent = 'PAGE DATASETS · ' + rows.filter(row => row.cached).length + ' local · ' + rows.filter(row => row.partial).length + ' partial · ' + rows.filter(row => row.offline === 'live').length + ' streamed · ' + selectedCount + ' selected';
     host.append(summary);
@@ -111,6 +113,7 @@ export function renderPageDatasets(inventory, queue, {onAcquired, openManager}) 
         row.updated ? 'Last acquired ' + new Date(row.updated).toLocaleString() : null,
         row.cached && row.url ? 'Select to check/refresh this local copy.' : null,
         row.partial ? 'Some local records exist; global coverage is not complete.' : null,
+        row.offline === 'bundle' ? 'Shared-source limitation: Geofabrik PBF packets contain all supported OSM infrastructure layers. Selecting this package imports all OSM categories together; the shared estimate is not additive.' : null,
         job?.error].filter(Boolean).join(' · ');
       text.append(name, details);
       const badge = document.createElement('b'); badge.className = 'state'; badge.textContent = STATE_TEXT[state] || state;
@@ -126,7 +129,16 @@ export function renderPageDatasets(inventory, queue, {onAcquired, openManager}) 
         });
         if (!row.cached && state !== 'complete') eligible.push(row.url);
       } else if (row.offline === 'bundle') {
-        action.textContent = 'OPEN OFFLINE DATA MANAGER'; action.addEventListener('click', openManager);
+        if (row.cached) { action.textContent = 'LOCAL PACKAGE'; action.disabled = true; }
+        else {
+          action.textContent = selected.has('bundle:osm-infrastructure') ? 'SELECTED' : 'SELECT SHARED PACKAGE';
+          action.setAttribute('aria-pressed', String(selected.has('bundle:osm-infrastructure')));
+          action.addEventListener('click', () => {
+            if (selected.has('bundle:osm-infrastructure')) selected.delete('bundle:osm-infrastructure');
+            else selected.add('bundle:osm-infrastructure');
+            renderPageDatasets(inventory, queue, {onAcquired, openManager});
+          });
+        }
       } else if (row.offline === 'live') {
         action.textContent = 'STREAMED LIVE'; action.disabled = true;
       } else if (row.offline === 'viewport') {
@@ -138,14 +150,13 @@ export function renderPageDatasets(inventory, queue, {onAcquired, openManager}) 
     }
     const actions = document.createElement('div'); actions.className = 'sync-actions page-dataset-actions';
     const button = (label, run, disabled = false) => { const el = document.createElement('button'); el.type = 'button'; el.className = 'btn subtle small'; el.textContent = label; el.disabled = disabled; el.addEventListener('click', run); actions.append(el); };
-    button('SELECT ALL NOT LOCAL', () => { eligible.forEach(url => selected.add(url)); renderPageDatasets(inventory, queue, {onAcquired, openManager}); });
-    button('CLEAR SELECTION', () => { pageUrls.forEach(url => selected.delete(url)); renderPageDatasets(inventory, queue, {onAcquired, openManager}); });
-    button('DOWNLOAD SELECTED', async () => {
-      const urls = pageUrls.filter(url => selected.has(url));
-      if (!urls.length) return;
-      urls.forEach(url => selected.delete(url));
-      await Promise.all(urls.map(url => queue.enqueue(url)));
-      await onAcquired();
+    button('SELECT ALL NOT LOCAL', () => { eligible.forEach(url => selected.add(url)); if (hasBundle && rows.some(row => row.offline === 'bundle' && !row.cached)) selected.add('bundle:osm-infrastructure'); renderPageDatasets(inventory, queue, {onAcquired, openManager}); });
+    button('CLEAR SELECTION', () => { pageUrls.forEach(url => selected.delete(url)); if (hasBundle) selected.delete('bundle:osm-infrastructure'); renderPageDatasets(inventory, queue, {onAcquired, openManager}); });
+    button(bundleSelected && pageUrls.every(url => !selected.has(url)) ? 'OPEN GLOBAL PACKAGE MANAGER' : 'DOWNLOAD SELECTED', async () => {
+      const urls = pageUrls.filter(url => selected.has(url)), useBundle = hasBundle && selected.has('bundle:osm-infrastructure');
+      urls.forEach(url => selected.delete(url)); if (useBundle) selected.delete('bundle:osm-infrastructure');
+      if (urls.length) { await Promise.all(urls.map(url => queue.enqueue(url))); await onAcquired(); }
+      if (useBundle) openManager();
     }, selectedCount === 0);
     button('CANCEL PENDING', () => queue.cancelPending());
     if (rows.some(row => row.offline === 'bundle')) button('OPEN GLOBAL PACKAGE MANAGER', openManager);
