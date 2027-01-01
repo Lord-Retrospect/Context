@@ -357,6 +357,9 @@ jobs:
           $target = $shell.CreateShortcut($shortcut).TargetPath
           if (!(Test-Path $target)) { throw "Clean-install shortcut target is missing: $target" }
           $env:CONTEXT_NO_DIALOG = "1"
+          $logPath = Join-Path $env:APPDATA "com.context.osint/logs/desktop.log"
+          $openedPattern = "Context 1\.2\.3\.2 desktop window opened successfully"
+          $openedBefore = if (Test-Path $logPath) { [regex]::Matches((Get-Content $logPath -Raw), $openedPattern).Count } else { 0 }
           $process = Start-Process -FilePath $target -PassThru
           $portFile = Join-Path $env:APPDATA "com.context.osint/port.txt"
           $deadline = (Get-Date).AddSeconds(45)
@@ -374,6 +377,15 @@ jobs:
           $windowPid = [uint32]0
           [ContextCleanInstallWin32]::GetWindowThreadProcessId($process.MainWindowHandle, [ref]$windowPid) | Out-Null
           if ($windowPid -ne [uint32]$process.Id) { throw "Clean-install window handle belongs to PID $windowPid, not Context PID $($process.Id)." }
+          # The window handle exists before Tauri finishes setup; a close posted
+          # before the close handler is attached is not delivered to it.
+          $deadline = (Get-Date).AddSeconds(45)
+          $opened = $false
+          while (!$opened -and (Get-Date) -lt $deadline) {
+            if (Test-Path $logPath) { $opened = [regex]::Matches((Get-Content $logPath -Raw), $openedPattern).Count -gt $openedBefore }
+            if (!$opened) { Start-Sleep -Milliseconds 250 }
+          }
+          if (!$opened) { throw "Clean-installed Context did not finish opening its window." }
           Start-Sleep -Seconds 2
           if (![ContextCleanInstallWin32]::PostMessage($process.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)) { throw "Could not post WM_CLOSE to the clean-installed Context window." }
           $process.WaitForExit(25000) | Out-Null
