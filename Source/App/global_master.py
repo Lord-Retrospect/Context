@@ -256,7 +256,15 @@ def _run(directory: Path, state: dict[str, Any], plan: dict[str, Any], supplemen
     except InterruptedError:
         state.update(status="paused", current=None)
     except Exception as exc:
-        state.update(status="failed", current=None, error=f"{type(exc).__name__}: {str(exc)[:300]}")
+        error = f"{type(exc).__name__}: {str(exc)[:300]}"
+        cancelled = False
+        if _cancel_pending.is_set():
+            for row in state["datasets"]:
+                if row.get("status") == "pending":
+                    row.update(status="cancelled", error="Cancelled before starting by the user.")
+                    cancelled = True
+        state.update(status="cancelled" if cancelled else "failed", current=None,
+                      error=error + (" Pending datasets were also cancelled." if cancelled else ""))
     state["speed_bytes_per_s"] = 0
     save()
 
