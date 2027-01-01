@@ -89,7 +89,7 @@ export function renderPageDatasets(inventory, queue, {onAcquired, openManager}) 
     if (!host) {
       host = document.createElement('details'); host.id = 'page-datasets-' + page; host.className = 'panel page-datasets';
       const anchor = page === 'overview' ? document.getElementById('sync-panel') : null;
-      if (anchor) anchor.after(host); else view.querySelector('.page-head')?.after(host);
+      if (anchor) anchor.append(host); else view.querySelector('.page-head')?.after(host);
     }
     host.open = wasOpen;
     host.replaceChildren();
