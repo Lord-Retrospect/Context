@@ -16,6 +16,9 @@ assert.match(html,/id="empire-year"[^>]*max="2026"/,'historical timeline control
 assert.match(html,/id="empire-year"[^>]*value="1991"/,'established historical default year is preserved');
 assert.equal((html.match(/class="map-data-indicator"/g)||[]).length,2,'both maps expose a data-loading indicator');
 assert.match(app,/function installMapDataIndicator/,'map data progress is driven by source events');
+assert.match(app,/function setMapDataTask/,'external historical requests participate in map loading state');
+assert.match(app,/setMapDataTask\('empire',taskId,true\)/,'historical metadata requests are included in loading state');
+assert.match(app,/data-mode=|dataset\.mode=indeterminate/,'provider requests use indeterminate rather than fabricated progress');
 assert.match(app,/installMapDataIndicator\(map,'map-data-indicator'/,'Situation Map loading is tracked');
 assert.match(app,/installMapDataIndicator\(empireMap,'empire-map-data-indicator'/,'Historical World Map loading is tracked');
 assert.match(html,/offline-manager-select-all-not-local/,'Offline Data Manager supports Select All Not Local');
