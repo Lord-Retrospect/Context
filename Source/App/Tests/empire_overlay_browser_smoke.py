@@ -130,11 +130,26 @@ def main() -> None:
                                   status:document.querySelector('#empire-map-status')?.textContent||''};
                             }""")
                         page.locator("#empire-year").evaluate("(el) => { el.value='-666'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
-                        page.wait_for_function("""() => {
-                            const map=window.__contextEmpireMap;
-                            return map && map.queryRenderedFeatures({layers:['empire-cliopatria-fill']}).length > 0
-                                && window.__contextCliopatriaFallback?.status && window.__contextCliopatriaFallback.status !== 'unavailable';
-                        }""", timeout=25000)
+                        try:
+                            page.wait_for_function("""() => {
+                                const map=window.__contextEmpireMap;
+                                return map && map.queryRenderedFeatures({layers:['empire-cliopatria-fill']}).length > 0
+                                    && window.__contextCliopatriaFallback?.status && window.__contextCliopatriaFallback.status !== 'unavailable';
+                            }""", timeout=25000)
+                        except Exception as error:
+                            diagnostics = page.evaluate("""() => {
+                                const map=window.__contextEmpireMap;
+                                let sourceFeatures=[],rendered=[];
+                                try{sourceFeatures=map?.querySourceFeatures('empire-cliopatria-boundaries')||[];}catch(e){}
+                                try{rendered=map?.queryRenderedFeatures({layers:['empire-cliopatria-fill']})||[];}catch(e){}
+                                return {year:document.querySelector('#empire-year')?.value,
+                                  fallback:window.__contextCliopatriaFallback||null,
+                                  sourceLoaded:map?.isSourceLoaded('empire-cliopatria-boundaries')||false,
+                                  sourceFeatureCount:sourceFeatures.length,renderedFeatureCount:rendered.length,
+                                  layerPresent:!!map?.getLayer('empire-cliopatria-fill'),
+                                  status:document.querySelector('#empire-map-status')?.textContent||''};
+                            }""")
+                            raise AssertionError(f"Cliopatria fallback did not render after the BCE date request: {diagnostics}; failed_requests={failed_requests[-10:]}; console_errors={console_errors[-10:]}") from error
                         cliopatria_fallback = page.evaluate("""() => {
                             const map=window.__contextEmpireMap;
                             const features=map.queryRenderedFeatures({layers:['empire-cliopatria-fill']});
