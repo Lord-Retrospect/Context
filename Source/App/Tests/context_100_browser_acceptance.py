@@ -567,7 +567,7 @@ try:
         empire_vector_requests = []
         empire_terrain_requests = []
         # Valid flat sea-level Terrarium tile plus one deterministic OHM boundary feature.
-        terrain_image = Image.new("RGB", (256, 256), (128, 128, 128))
+        terrain_image = Image.new("RGBA", (256, 256), (128, 128, 128, 255))
         terrain_buffer = io.BytesIO()
         terrain_image.save(terrain_buffer, format="PNG")
         empty_png = terrain_buffer.getvalue()
