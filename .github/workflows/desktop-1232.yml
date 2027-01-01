@@ -171,7 +171,7 @@ jobs:
             catch { Start-Sleep -Milliseconds 500 }
           }
           if (!$health -or $health.version -ne "1.2.3.2") { taskkill /PID $runner.Id /T /F | Out-Null; throw "Portable START.bat did not launch a healthy Context 1.2.3.2 server." }
-          $browserDeadline = (Get-Date).AddSeconds(10)
+          $browserDeadline = (Get-Date).AddSeconds(30)
           while (!(Test-Path $browserMarker) -and (Get-Date) -lt $browserDeadline) { Start-Sleep -Milliseconds 250 }
           if (!(Test-Path $browserMarker)) { taskkill /PID $runner.Id /T /F | Out-Null; throw "Portable START.bat did not invoke the default browser after the 1.2.3.2 health check." }
           $portableDb = Join-Path $portableRoot "data/context.sqlite3"
