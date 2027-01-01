@@ -47,6 +47,8 @@ assert.match(server,/if not selected:/,'server rejects empty acquisition selecti
 assert.match(server,/selected_osm = bool\(set\(selected\) & osm_keys\)/,'server derives OSM acquisition only from selected OSM categories');
 assert.match(master,/def cancel_pending/,'global acquisition can cancel pending datasets without aborting the active one');
 assert.match(app,/button\.title=polity\.capital\.name;[\s\S]*button\.setAttribute\('aria-label',polity\.capital\.name\)/,'capital hover text is only the capital name');
+assert.match(app,/window\.__contextCliopatriaFallback=fallbackState/,'Cliopatria provider status is published before global map idle');
+assert.match(app,/requestAnimationFrame\(\(\)=>requestAnimationFrame\(updateFallbackDisplay\)\)/,'Cliopatria render status is refreshed without waiting for unrelated map sources');
 assert.match(app,/empire-territory-tooltip/,'historical territory hover tooltip is present');
 assert.match(app,/queryRenderedFeatures\(event\.point,\{layers\}\)/,'hover tooltip resolves the territory under the pointer');
 assert.match(css,/\.empire-details-panel\{position:absolute/,'details panel overlays rather than resizes the map');
