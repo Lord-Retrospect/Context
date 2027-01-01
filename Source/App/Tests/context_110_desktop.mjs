@@ -9,10 +9,10 @@ const capability=JSON.parse(read("desktop/src-tauri/capabilities/default.json"))
 const prepare=read("desktop/scripts/prepare_desktop.py");
 const startBatch=read("START.bat");
 const hooks=read("desktop/src-tauri/windows/hooks.nsh");
-const desktopWorkflow=read("../../.github/workflows/desktop-123.yml");
+const desktopWorkflow=read("../../.github/workflows/desktop-1234.yml");
 assert.equal(config.productName,"Context");
 assert.equal(config.mainBinaryName,"Context");
-assert.equal(config.version,"1.2.3");
+assert.equal(config.version,"1.2.3+4");
 assert.equal(config.bundle.windows.webviewInstallMode.type,"downloadBootstrapper");
 assert.equal(config.bundle.windows.nsis.installMode,"currentUser");
 assert.equal(config.bundle.windows.nsis.startMenuFolder,"Context");
@@ -47,10 +47,10 @@ assert.ok(hooks.includes('CreateShortCut "$DESKTOP\\Context.lnk"')&&hooks.includ
 assert.ok(hooks.includes('Delete "$DESKTOP\\Context 1.1.1.lnk"'),"Upgrade must remove the stale 1.1.1 desktop shortcut.");
 assert.ok(hooks.includes('Uninstall\\Context 1.1'),"Installer must preserve the original Context 1.1 installation directory during upgrade.");
 assert.ok(desktopWorkflow.includes("stable-port conflict")&&desktopWorkflow.includes("unrelated service"),"Windows lifecycle validation must preserve unrelated processes.");
-assert.ok(desktopWorkflow.includes("--console")&&desktopWorkflow.includes("Context-1.2.3-Portable.zip")&&desktopWorkflow.includes("Launch and validate portable browser package"),"Windows workflow must build and launch-test the self-contained portable ZIP.");
+assert.ok(desktopWorkflow.includes("--console")&&desktopWorkflow.includes("Context-1.2.3.4-Portable.zip")&&desktopWorkflow.includes("Launch and validate portable browser package"),"Windows workflow must build and launch-test the self-contained portable ZIP.");
 assert.ok(desktopWorkflow.includes("52628978362")&&desktopWorkflow.includes("18188884469"),"Upgrade test must use the recorded 1.2.1 baseline installer artifact.");
 assert.ok(desktopWorkflow.includes("context-upgrade-exe.txt")&&desktopWorkflow.includes("expectedExePath")&&desktopWorkflow.includes("version-independent Context shortcut"),"Windows upgrade test must verify the current version-independent executable path and shortcut target.");
-assert.ok(rust.includes('"version": \\"1.2.3\\"')||rust.includes('1.2'),"Desktop server health check must require Context 1.2.3.");
+assert.match(rust,/version.*1\\.2\\.3\\.4/,"Desktop server health check must require exact Context 1.2.3.4.");
 assert.ok(rust.includes('.title("Context")')&&!rust.includes('.title("Context 1.2.3")'),"The installed application window title must be Context without a version suffix.");
 assert.ok(rust.includes("std::process::exit(0)")&&rust.includes("api.prevent_close()")&&rust.includes("thread::spawn(move ||"),"Closing the main window must exit after owned-server shutdown without blocking the native close handler.");
 assert.ok(rust.includes("Desktop shutdown cleanup complete; exiting Context."),"Desktop shutdown must record cleanup completion before process exit.");
