@@ -3353,6 +3353,8 @@ function addEmpireCapitalMarker(map,polity,name,source='cliopatria'){
  empireCapitalMarkers[source].push(new maplibregl.Marker({element:button}).setLngLat([polity.capital.lon,polity.capital.lat]).setPopup(new maplibregl.Popup({offset:18}).setDOMContent(body)).addTo(map));
 }
 async function applyEmpirePolityStyles(map,source,collection,year,request){
+ await new Promise(resolve=>setTimeout(resolve,250));
+ if(request!==empireCliopatriaRequestSequence||map!==empireMap||Number($('empire-year')?.value||year)!==Number(year))return;
  const features=collection.features||[];
  const qids=[...new Set([...features].sort((a,b)=>Number(b.properties?.AreaSqKM||0)-Number(a.properties?.AreaSqKM||0)).map(feature=>String(feature.properties?.Wikidata||'')).filter(qid=>/^Q[1-9][0-9]*$/.test(qid)))].slice(0,40);
  if(!qids.length)return;
@@ -3365,10 +3367,12 @@ async function applyEmpirePolityStyles(map,source,collection,year,request){
   source.setData(collection);
   clearEmpireCapitalMarkers('cliopatria');
   for(const [qid,polity] of Object.entries(data.polities||{}))if(polity.capital)addEmpireCapitalMarker(map,polity,polity.name||features.find(feature=>feature.properties?.Wikidata===qid)?.properties?.Name||qid,'cliopatria');
-  const note=$('empire-style-status');if(note)note.textContent=colours.size+' of '+qids.length+' linked polities coloured from a dated flag; others use the dataset colour (uncertain). '+empireCapitalMarkers.cliopatria.length+' dated capitals shown.';
+  const note=$('empire-style-status');if(note)note.textContent=colours.size+' of '+qids.length+' linked polities coloured from a dated flag; others use the dataset colour. '+empireCapitalMarkers.cliopatria.length+' dated capitals shown.'+(data.status==='partial'?' · Some provider data came from retained cache or remains unavailable.':'');
  }catch(error){if(request!==empireCliopatriaRequestSequence)return;const note=$('empire-style-status');if(note)note.textContent='Flag and capital lookup unavailable; dataset colours shown.';console.warn('Historical polity styles unavailable:',error);}
 }
 async function applyEmpireVectorPolityStyles(year,filterSequence){
+ await new Promise(resolve=>setTimeout(resolve,250));
+ if(filterSequence!==empireFilterSequence||Number($('empire-year')?.value||year)!==Number(year))return;
  const map=empireMap;if(!map||!map.getLayer('empire-boundary-fill'))return;
  const request=++empireVectorStyleSequence;
  try{
@@ -3406,7 +3410,9 @@ async function applyEmpireVectorPolityStyles(year,filterSequence){
  }
 }
 async function loadEmpireTimelineBar(){
- const host=$('empire-dominance-bar'),slider=$('empire-year');if(!host||!slider||host.dataset.loaded)return;host.dataset.loaded='1';
+ const host=$('empire-dominance-bar'),slider=$('empire-year');if(!host||!slider||host.dataset.loaded==='1'||host.dataset.loading==='1')return;
+ if(Number(host.dataset.retryAfter||0)>Date.now())return;
+ host.dataset.loading='1';
  try{
   const data=await getJSON('/api/empire/cliopatria-timeline');
   host.replaceChildren(...timelineBlocks(data.segments||[],Number(slider.min),Number(slider.max)).map(block=>{
@@ -3416,9 +3422,13 @@ async function loadEmpireTimelineBar(){
    else{cell.className='is-gap';cell.title='No dataset evidence · '+range;}
    return cell;
   }));
- }catch(error){delete host.dataset.loaded;host.title='Dominant-polity timeline unavailable';console.warn('Dominant-polity timeline unavailable:',error);}
+  host.dataset.loaded='1';delete host.dataset.retryAfter;host.title=data.status==='stale'?'Dominant-polity timeline from cached source data':'Dominant-polity timeline';
+ }catch(error){host.dataset.retryAfter=String(Date.now()+60000);host.title='Dominant-polity timeline unavailable; retry is delayed to avoid repeated provider requests';host.setAttribute('aria-label',host.title);console.warn('Dominant-polity timeline unavailable:',error);}
+ finally{delete host.dataset.loading;}
 }
 async function loadEmpireCliopatriaFallback(year,sequence){
+ await new Promise(resolve=>setTimeout(resolve,250));
+ if(sequence!==empireFilterSequence||Number($('empire-year')?.value||year)!==Number(year))return;
  const map=empireMap,source=map?.getSource('empire-cliopatria-boundaries');
  if(!map||!source)return;
  const bounds=map.getBounds(),bbox=[bounds.getWest(),bounds.getSouth(),bounds.getEast(),bounds.getNorth()];
@@ -3590,8 +3600,8 @@ function initEmpireMap(){
    territoryTooltip.hidden=true;
    host.append(territoryTooltip);
    empireMap.on('mousemove',event=>{
-    if(!empireMap.getLayer('empire-boundary-fill'))return;
     const layers=['empire-boundary-fill','empire-cliopatria-fill'].filter(id=>empireMap.getLayer(id));
+    if(!layers.length)return;
     const feature=layers.length?empireMap.queryRenderedFeatures(event.point,{layers}).find(item=>item?.properties):null;
     const properties=feature?.properties||{};
     const label=String(properties.name_en||properties.name||properties.Name||properties.NAME||properties['name:en']||properties.polity_name||'').trim();
