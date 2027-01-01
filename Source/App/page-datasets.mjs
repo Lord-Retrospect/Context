@@ -43,7 +43,7 @@ export function stateOf(row, job) {
 }
 
 const STATE_TEXT = {cached: 'LOCAL COPY', partial: 'PARTIAL LOCAL CACHE', available: 'AVAILABLE', live: 'STREAMED LIVE',
-  viewport: 'CACHED AS VIEWED', bundle: 'GLOBAL PACKAGE', queued: 'QUEUED', downloading: 'DOWNLOADING',
+  viewport: 'STREAMED / VIEWPORT CACHE', bundle: 'GLOBAL PACKAGE', queued: 'QUEUED', downloading: 'DOWNLOADING',
   complete: 'COMPLETE', failed: 'FAILED', cancelled: 'CANCELLED'};
 const selected = new Set();
 
@@ -143,7 +143,7 @@ export function renderPageDatasets(inventory, queue, {onAcquired, openManager}) 
       } else if (row.offline === 'live') {
         action.textContent = 'STREAMED LIVE'; action.disabled = true;
       } else if (row.offline === 'viewport') {
-        action.textContent = 'CACHED AS VIEWED'; action.disabled = true;
+        action.textContent = row.cached ? 'LOCAL CACHE' : 'STREAMED; CACHES AS VIEWED'; action.disabled = true;
       } else {
         action.textContent = row.cached ? 'LOCAL COPY' : 'NOT AVAILABLE'; action.disabled = true;
       }

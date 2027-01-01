@@ -211,6 +211,8 @@ try:
             assert page_rows.filter(has_text="Weather forecasts").locator("button", has_text="STREAMED LIVE").is_disabled()
             assert page_rows.filter(has_text="Data Centres").locator("button", has_text="SELECT SHARED PACKAGE").count() == 1
             assert page_rows.filter(has_text="Land border crossings").count() == 1
+            assert page_rows.filter(has_text="Browser basemap, vector, terrain and overlay tiles").count() == 1
+            assert page_rows.filter(has_text="Browser persistent infrastructure cache").count() == 1
             page_rows.filter(has_text="Data Centres").locator("button", has_text="SELECT SHARED PACKAGE").click()
             assert "1 selected" in page.locator("#page-datasets-overview summary").inner_text()
             assert page_rows.filter(has_text="Energy · Substations").locator("button", has_text="SELECTED").count() == 1
