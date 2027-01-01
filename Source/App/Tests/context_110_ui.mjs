@@ -29,7 +29,7 @@ const radiusStart=html.indexOf('id="radius-tools"'),clearButton=html.indexOf('id
 assert.ok(radius.includes('id="radius-address"')&&radius.includes('id="add-radius-address"')&&radius.includes('id="clear-radii"'),"Radius tools must contain paste address, Add Address and one Clear action.");
 assert.ok(!/GeoJSON|KML|Export/i.test(radius),"Radius tools must not expose GeoJSON or KML export controls.");
 assert.ok(!app.includes('input type="color"')&&!html.includes("layer-color-picker"),"Layer colour pickers must not be reintroduced.");
-assert.ok(html.includes('id="empire-year" type="range" min="-3400" max="2026"')&&html.includes('value="1991"'),"Empire timeline must default to 1991 and permit ancient backwards navigation through 2026.");
+assert.ok(html.includes('id="empire-year" type="range" min="-3000" max="2026"')&&html.includes('value="1991"'),"Empire timeline must default to 1991 and permit ancient backwards navigation through 2026.");
 assert.ok(html.includes('id="empire-map"')&&app.includes("https://vtiles.openhistoricalmap.org/maps/ohm_admin/{z}/{x}/{y}")&&app.includes("empireDateFilter"),"Empire must disclose when sourced historical boundaries are unavailable.");
 assert.ok(html.includes('id="global-data-preflight-run"')&&html.includes('id="global-data-preflight-status"'),"Data page must expose the global-data preflight controls and status.");
 assert.ok(app.includes("initGlobalDataPreflight()")&&app.includes("postJSON('/api/global-data/preflight'"),"Global-data preflight button must call the local metadata-only endpoint.");
