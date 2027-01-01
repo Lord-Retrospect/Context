@@ -806,3 +806,5 @@
 @keyframes context-map-progress-spin{to{transform:rotate(360deg)}}
 .map-data-indicator[data-state="loading"] .map-data-ring{animation:context-map-progress-spin 1.5s linear infinite}
 @media(prefers-reduced-motion:reduce){.map-data-indicator[data-state="loading"] .map-data-ring{animation:none}}
+
+.map-data-indicator[data-mode="indeterminate"] .map-data-ring{background:conic-gradient(#3dbb70 25%,#35402f 0)}
