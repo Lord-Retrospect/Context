@@ -41,6 +41,7 @@ import global_master
 import empire_data
 import shutil
 import empire_package
+import naval_assets
 import size_estimates
 import spaceport_data
 import energy_data
@@ -2291,6 +2292,8 @@ DATASET_INFO = {
     "spaceports-wikidata": (("overview",), "Worldwide spaceports and launch sites (Wikidata).", "snapshot"),
     "airports-ourairports": (("overview",), "Worldwide airports and airfields (OurAirports).", "snapshot"),
     "energy-nuclear-wikidata": (("overview",), "Nuclear power plants recorded in Wikidata; source coverage is incomplete.", "snapshot"),
+    "empire-package": (("empire",), "One indivisible historical polity package: boundaries, timeline, polity index, briefs, capitals and licence-verified heraldry.", "snapshot"),
+    "naval-assets": (("data",), "Historical naval vessel identities, documented formations and delayed public position observations; no global live tracking feed.", "snapshot"),
     "osm-infrastructure": ((), "Aggregate status for the shared whole-globe OpenStreetMap infrastructure package.", "bundle"),
     "osm-data-centres": (("overview",), "Data centres from the shared global OpenStreetMap package; all OSM infrastructure layers are imported together.", "bundle"),
     "osm-energy-solar": (("overview",), "Solar generation facilities from the shared global OpenStreetMap package; all OSM infrastructure layers are imported together.", "bundle"),
@@ -2375,6 +2378,10 @@ def estimate_source_urls(key: str) -> list[str]:
 
 
 def estimate_dataset_size(key: str) -> dict[str, Any]:
+    if key == "empire-package":
+        return {"key": key, "status": "unavailable", "reason": "The providers do not publish a reliable total package size; acquisition progress is reported by completed tasks and measured bytes."}
+    if key == "naval-assets":
+        return {"key": key, "status": "unavailable", "reason": "No single approved global naval bulk dataset exists; local imported records are reported separately."}
     try:
         urls = estimate_source_urls(key)
     except Exception as exc:
@@ -2411,6 +2418,16 @@ def describe_datasets(datasets: list[dict[str, Any]], plan: dict[str, Any] | Non
             item["estimate_scope"] = "shared"
             item["estimate_basis"] = ("remaining global Geofabrik packets; shared by all OSM infrastructure layers and not additive"
                                        if plan_extracts else "global packet preflight has not been measured")
+            continue
+        if item["key"] == "empire-package":
+            item["estimate_bytes"] = None
+            item["estimate_basis"] = "Expected total download size is not published by the providers; local package size is shown separately and progress is task-based."
+            item["local_record_count"] = int(item.get("record_count") or 0)
+            continue
+        if item["key"] == "naval-assets":
+            item["estimate_bytes"] = None
+            item["estimate_basis"] = "No single approved global naval bulk dataset is available; imported local records are shown separately."
+            item["local_record_count"] = int(item.get("record_count") or 0)
             continue
         cached_bytes = item.get("bytes") if item.get("status") == "cached" else None
         item["estimate_bytes"] = cached_bytes or None
@@ -2644,6 +2661,21 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"status": "unavailable", "error": f"Wikidata polity lookup failed: {type(exc).__name__}: {str(exc)[:240]}", "qid": (qs.get("qid") or [None])[0], "year": (qs.get("year") or ["1991"])[0]}, 502); return
             if path == "/api/empire/package":
                 self.send_json(empire_package.status(DATA_DIR)); return
+            if path == "/api/naval/status":
+                self.send_json(naval_assets.status(DATA_DIR)); return
+            if path == "/api/naval/catalogue":
+                self.send_json(naval_assets.catalogue(DATA_DIR, (qs.get("query") or qs.get("q") or [None])[0])); return
+            if path == "/api/naval/assets":
+                raw_bbox = (qs.get("bbox") or [""])[0]
+                bbox = None
+                if raw_bbox:
+                    values = [float(value) for value in raw_bbox.split(",")]
+                    if len(values) != 4:
+                        self.send_json({"status": "error", "error": "bbox must contain west,south,east,north"}, 400); return
+                    bbox = tuple(values)
+                raw_types = (qs.get("types") or [""])[0]
+                enabled_types = {value for value in raw_types.split(",") if value}
+                self.send_json(naval_assets.geojson(DATA_DIR, bbox, enabled_types)); return
             if path == "/api/empire/cliopatria-timeline":
                 self.send_json(empire_data.load_cliopatria_timeline(DATA_DIR)); return
             if path == "/api/empire/polity-styles":
@@ -2753,7 +2785,7 @@ class Handler(BaseHTTPRequestHandler):
                     ("spaceport-logos", "Spaceport entity logos and attribution", "spaceport-logos", "Wikidata / Wikimedia Commons"),
                 ]:
                     folder = DATA_DIR / folder_name
-                    folder_files = [item for item in folder.rglob("*") if item.is_file()] if folder.is_dir() else []
+                    folder_files = [item for item in folder.rglob("*") if item.is_file() and not (key == "empire" and "package" in item.relative_to(folder).parts)] if folder.is_dir() else []
                     folder_stats = []
                     for item in folder_files:
                         try:
@@ -2767,6 +2799,34 @@ class Handler(BaseHTTPRequestHandler):
                         "status": "cached" if count else "not_cached", "bytes": size, "cached_files": count,
                         "modified_at": datetime.fromtimestamp(latest, timezone.utc).isoformat() if latest else None,
                         "age_seconds": max(0, int(time.time() - latest)) if latest else None})
+                empire_package_status = empire_package.status(DATA_DIR)
+                empire_package_root = empire_package.root(DATA_DIR)
+                empire_package_files = [item for item in empire_package_root.rglob("*") if item.is_file()] if empire_package_root.is_dir() else []
+                empire_package_latest = max((item.stat().st_mtime for item in empire_package_files), default=0.0)
+                datasets.append({"key": "empire-package", "label": empire_package_status["name"],
+                    "provider": "Cliopatria / Wikidata / Wikipedia / Wikimedia Commons",
+                    "action": "/api/empire/package/start",
+                    "status": "cached" if empire_package_status.get("complete") else "partial_cached" if empire_package_status.get("local_bytes") else "not_cached",
+                    "bytes": int(empire_package_status.get("local_bytes") or 0),
+                    "record_count": int(empire_package_status.get("polity_count") or 0),
+                    "cached_files": len(empire_package_files),
+                    "modified_at": datetime.fromtimestamp(empire_package_latest, timezone.utc).isoformat() if empire_package_latest else None,
+                    "age_seconds": max(0, int(time.time() - empire_package_latest)) if empire_package_latest else None,
+                    "acquisition": empire_package_status})
+                naval_status = naval_assets.status(DATA_DIR)
+                naval_root = DATA_DIR / "naval"
+                naval_files = [item for item in naval_root.rglob("*") if item.is_file()] if naval_root.is_dir() else []
+                naval_latest = max((item.stat().st_mtime for item in naval_files), default=0.0)
+                datasets.append({"key": "naval-assets", "label": "Naval Assets – verified historical catalogue",
+                    "provider": "U.S. Naval Vessel Register / NOAA AccessAIS / official national registers",
+                    "action": None, "status": "partial_cached" if naval_status.get("record_count") else "not_cached",
+                    "bytes": sum(item.stat().st_size for item in naval_files),
+                    "record_count": int(naval_status.get("record_count") or 0),
+                    "position_count": int(naval_status.get("position_count") or 0),
+                    "cached_files": len(naval_files),
+                    "modified_at": datetime.fromtimestamp(naval_latest, timezone.utc).isoformat() if naval_latest else None,
+                    "age_seconds": max(0, int(time.time() - naval_latest)) if naval_latest else None,
+                    "acquisition": naval_status})
                 datasets.append({"key": "empire-tiles", "label": "Historical Empire map tiles", "provider": "OpenHistoricalMap",
                     "action": None, "status": "viewport_cache", "bytes": 0, "modified_at": None, "age_seconds": None})
                 sync = {row["dataset_id"]: row for row in cache.get("sync_state", [])}
@@ -3036,6 +3096,12 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 status = 202 if result.get("status") == "started" else 409 if result.get("status") in {"blocked", "busy"} else 400
                 self.send_json(result, status); return
+            if path == "/api/naval/import":
+                try:
+                    result = naval_assets.import_bundle(DATA_DIR, payload)
+                    self.send_json({"status": "ok", "naval": result}); return
+                except (ValueError, TypeError) as exc:
+                    self.send_json({"status": "error", "error": str(exc)}, 400); return
             if path == "/api/empire/package/start":
                 if payload.get("confirm") is not True:
                     self.send_json({"status": "error", "error": "Explicit confirmation is required."}, 400); return

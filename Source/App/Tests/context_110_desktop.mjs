@@ -12,7 +12,7 @@ const hooks=read("desktop/src-tauri/windows/hooks.nsh");
 const desktopWorkflow=read("../../.github/workflows/desktop-1234.yml");
 assert.equal(config.productName,"Context");
 assert.equal(config.mainBinaryName,"Context");
-assert.equal(config.version,"1.2.3+4");
+assert.equal(config.version,"1.3.0");
 assert.equal(config.bundle.windows.webviewInstallMode.type,"downloadBootstrapper");
 assert.equal(config.bundle.windows.nsis.installMode,"currentUser");
 assert.equal(config.bundle.windows.nsis.startMenuFolder,"Context");

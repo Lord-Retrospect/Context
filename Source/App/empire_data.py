@@ -35,7 +35,8 @@ _PROVIDER_GATES_LOCK = threading.Lock()
 _PROVIDER_GATES: dict[str, dict[str, Any]] = {}
 
 
-def _request_json(url: str, data: bytes | None = None, timeout: int = 25) -> dict[str, Any]:
+def _request_json(url: str, data: bytes | None = None, timeout: int = 25,
+                  on_bytes: Callable[[int], None] | None = None) -> dict[str, Any]:
     request = urllib.request.Request(url, data=data, headers={
         "User-Agent": USER_AGENT,
         "Accept": "application/json",
@@ -59,6 +60,8 @@ def _request_json(url: str, data: bytes | None = None, timeout: int = 25) -> dic
                     if response.status != 200:
                         raise RuntimeError(f"Source returned HTTP {response.status}")
                     raw = response.read(40_000_000)
+                    if on_bytes is not None:
+                        on_bytes(len(raw))
                 gate["next_at"] = time.monotonic() + minimum_interval
                 break
             except urllib.error.HTTPError as exc:
@@ -100,14 +103,14 @@ def fetch_ohm_relation(osm_id: int) -> dict[str, Any]:
 def fetch_wikidata_entity(qid: str) -> dict[str, Any]:
     return _request_json(WIKIDATA_ENTITY + urllib.parse.quote(qid) + ".json")
 
-def fetch_wikidata_labels(qids: list[str]) -> dict[str, Any]:
+def fetch_wikidata_labels(qids: list[str], requester: Callable[[str], dict[str, Any]] = _request_json) -> dict[str, Any]:
     if not qids:
         return {}
     params = urllib.parse.urlencode({
         "action": "wbgetentities", "ids": "|".join(qids[:40]),
         "props": "labels|descriptions", "languages": "en", "format": "json",
     })
-    payload = _request_json(WIKIDATA_API + "?" + params)
+    payload = requester(WIKIDATA_API + "?" + params)
     return payload.get("entities") or {}
 
 def _qid(value: Any) -> str | None:
@@ -969,10 +972,10 @@ def claim_at_year(claims: dict[str, Any], prop: str, year: int) -> Any:
     return best[2] if best else None
 
 
-def fetch_wikidata_claims(qids: list[str]) -> dict[str, Any]:
+def fetch_wikidata_claims(qids: list[str], requester: Callable[[str], dict[str, Any]] = _request_json) -> dict[str, Any]:
     params = urllib.parse.urlencode({"action": "wbgetentities", "ids": "|".join(qids),
-                                     "props": "labels|claims", "languages": "en", "format": "json"})
-    entities = _request_json(WIKIDATA_API + "?" + params).get("entities")
+                                     "props": "labels|claims|sitelinks", "languages": "en", "format": "json"})
+    entities = requester(WIKIDATA_API + "?" + params).get("entities")
     if not isinstance(entities, dict):
         raise RuntimeError("Wikidata returned no entity list.")
     return entities

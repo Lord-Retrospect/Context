@@ -61,6 +61,7 @@ export function createAcquisitionQueue(request, onChange = () => {}) {
       job.state = 'downloading'; onChange();
       try {
         const result = await request(url);
+        if (result?.status === 'cancelled') { job.state = 'cancelled'; job.error = null; onChange(); return job; }
         if (['unavailable', 'error', 'stale', 'busy'].includes(result?.status))
           throw new Error(result.warning || result.error || 'Source ' + result.status + '; existing data kept.');
         job.state = 'complete';

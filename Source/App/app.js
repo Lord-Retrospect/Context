@@ -365,8 +365,21 @@ function escapeAttr(v){return escapeHTML(v);}
 
 // ---------- MapLibre map, layer registry and map tools ----------
 const MAP_STYLES={dark:'https://tiles.openfreemap.org/styles/dark',liberty:'https://tiles.openfreemap.org/styles/liberty',bright:'https://tiles.openfreemap.org/styles/bright',positron:'https://tiles.openfreemap.org/styles/positron',fiord:'https://tiles.openfreemap.org/styles/fiord',satellite:'https://tiles.openfreemap.org/styles/dark'};
+const NAVAL_GROUPS=[
+ {key:'aircraft-carriers',label:'Aircraft Carriers',items:[{key:'aircraft-carrier',label:'Aircraft Carriers',icon:'aircraft-carrier'}]},
+ {key:'surface-combatants',label:'Surface Combatants',items:[{key:'cruiser',label:'Cruisers',icon:'cruiser'},{key:'destroyer',label:'Destroyers',icon:'destroyer'},{key:'frigate',label:'Frigates',icon:'frigate'},{key:'corvette',label:'Corvettes',icon:'corvette'}]},
+ {key:'amphibious-warfare',label:'Amphibious Warfare',items:[{key:'amphibious-assault-ship',label:'Amphibious Assault Ships',icon:'amphibious-assault-ship'},{key:'landing-helicopter-dock',label:'Landing Helicopter Docks',icon:'landing-helicopter-dock'},{key:'landing-platform-dock',label:'Landing Platform Docks',icon:'landing-platform-dock'},{key:'landing-ship',label:'Landing Ships',icon:'landing-ship'}]},
+ {key:'patrol-coastal-warfare',label:'Patrol and Coastal Warfare',items:[{key:'offshore-patrol-vessel',label:'Offshore Patrol Vessels',icon:'offshore-patrol-vessel'},{key:'patrol-boat',label:'Patrol Boats',icon:'patrol-boat'},{key:'fast-attack-craft',label:'Fast Attack Craft',icon:'fast-attack-craft'},{key:'missile-boat',label:'Missile Boats',icon:'missile-boat'},{key:'coastal-defence-vessel',label:'Coastal Defence Vessels',icon:'coastal-defence-vessel'}]},
+ {key:'mine-warfare',label:'Mine Warfare',items:[{key:'minehunter',label:'Minehunters',icon:'minehunter'},{key:'minesweeper',label:'Minesweepers',icon:'minesweeper'},{key:'minelayer',label:'Minelayers',icon:'minelayer'},{key:'mine-countermeasure-support-vessel',label:'Mine Countermeasure Support Vessels',icon:'mcm-support-vessel'}]},
+ {key:'naval-auxiliary-logistics',label:'Naval Auxiliary and Logistics',items:[{key:'fleet-replenishment-ship',label:'Fleet Replenishment Ships',icon:'fleet-replenishment-ship'},{key:'naval-oiler',label:'Naval Oilers / Fuel Tankers',icon:'naval-oiler'},{key:'naval-cargo-supply-ship',label:'Naval Cargo / Supply Ships',icon:'cargo-supply-ship'},{key:'repair-maintenance-vessel',label:'Repair and Maintenance Vessels',icon:'repair-vessel'},{key:'salvage-vessel',label:'Salvage Vessels',icon:'salvage-vessel'},{key:'naval-tug',label:'Naval Tugs',icon:'naval-tug'},{key:'submarine-support-vessel',label:'Submarine Support Vessels',icon:'submarine-support-vessel'}]},
+ {key:'special-purpose-naval-vessels',label:'Special-purpose Naval Vessels',items:[{key:'intelligence-vessel',label:'Intelligence Vessels',icon:'intelligence-vessel'},{key:'signals-intelligence-vessel',label:'Signals Intelligence Vessels',icon:'sigint-vessel'},{key:'hydrographic-survey-vessel',label:'Hydrographic Survey Vessels',icon:'hydrographic-survey-vessel'},{key:'oceanographic-research-vessel',label:'Oceanographic Research Vessels',icon:'oceanographic-research-vessel'},{key:'training-vessel',label:'Training Vessels',icon:'training-vessel'},{key:'hospital-ship',label:'Hospital Ships',icon:'hospital-ship'},{key:'icebreaker',label:'Icebreakers',icon:'icebreaker'}]},
+ {key:'submarines',label:'Submarines',items:[{key:'submarine-nuclear-attack',label:'Nuclear Attack Submarines',icon:'nuclear-attack-submarine'},{key:'submarine-ballistic-missile',label:'Ballistic Missile Submarines',icon:'ballistic-missile-submarine'},{key:'submarine-guided-missile',label:'Guided Missile Submarines',icon:'guided-missile-submarine'},{key:'submarine-diesel-electric',label:'Diesel-electric Submarines',icon:'diesel-electric-submarine'},{key:'submarine-air-independent-propulsion',label:'Air-independent Propulsion Submarines',icon:'aip-submarine'}]}
+];
+const NAVAL_LAYER_KEYS=NAVAL_GROUPS.flatMap(group=>group.items.map(item=>item.key));
+const NAVAL_LAYER_LABELS=Object.fromEntries(NAVAL_GROUPS.flatMap(group=>group.items.map(item=>['naval-'+item.key,item.label])));
 const LAYER_GROUPS=[
  {title:'Conflict Records',items:[['conflict-event','Conflict Records']]},
+ {title:'Naval Assets',items:NAVAL_GROUPS.flatMap(group=>group.items.map(item=>['naval-'+item.key,item.label]))},
  {title:'Terrestrial Events',items:TERRESTRIAL_LAYERS.map(x=>[x.key,x.label])},
  {title:'Orbital Objects',items:[['satellite','Orbital Objects']]}
 ];
@@ -381,7 +394,8 @@ const INFRA_LABELS=Object.fromEntries([
  ['comms-data-centres','Data Centres']
 ]);
 state.layerEnabled['energy-marine']=false;
-const LAYER_LABELS={...INFRA_LABELS,...Object.fromEntries(LAYER_GROUPS.flatMap(g=>g.items))};
+const LAYER_LABELS={...INFRA_LABELS,...Object.fromEntries(LAYER_GROUPS.flatMap(g=>g.items)),...NAVAL_LAYER_LABELS};
+for(const key of NAVAL_LAYER_KEYS)if(state.layerEnabled['naval-'+key]===undefined)state.layerEnabled['naval-'+key]=false;
 const MAP_ATTR='OpenFreeMap © OpenMapTiles · Data from OpenStreetMap · OurAirports (public domain) · NASA GIBS · GEBCO 2026';
 function persistMapSettings(){LOCAL.setItem('context.layerEnabled',JSON.stringify(state.layerEnabled));LOCAL.setItem('context.layerColors',JSON.stringify(state.layerColors));LOCAL.setItem('context.layerOpacity',JSON.stringify(state.layerOpacity));LOCAL.setItem('context.circles',JSON.stringify(state.circles));}
 function haversine(a,b){const R=6371.0088,rad=Math.PI/180,dLat=(b.lat-a.lat)*rad,dLon=(b.lon-a.lon)*rad,h=Math.sin(dLat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
@@ -650,6 +664,8 @@ function mapClusterGroupKey(item,iconKind){
  }
  return null;
 }
+let navalIconManifestPromise=null,navalMapRequestKey=null,navalMapRefreshPromise=null,navalMapRefreshPending=false,navalMapLastFetchedAt=0,navalCatalogueCache=null;
+const navalIconPromises=new Map();
 function ensureMapFeatureLayers(){const m=state.map.instance;if(!mapStyleReady(m))return;
  if(!m.getSource('context-event-points'))m.addSource('context-event-points',{type:'geojson',data:{type:'FeatureCollection',features:[]},cluster:false});
  if(!m.getLayer('context-event-dots'))m.addLayer({id:'context-event-dots',type:'circle',source:'context-event-points',filter:['!', ['has','point_count']],paint:{'circle-radius':0,'circle-opacity':0,'circle-stroke-width':0}});
@@ -658,6 +674,14 @@ function ensureMapFeatureLayers(){const m=state.map.instance;if(!mapStyleReady(m
 if(!m.getLayer('context-asset-dots'))m.addLayer({id:'context-asset-dots',type:'circle',source:'context-asset-points',filter:['!', ['has','point_count']],paint:{'circle-color':['get','color'],'circle-radius':0,'circle-opacity':0,'circle-stroke-width':0}});
  if(!m.getLayer('context-asset-symbol'))m.addLayer({id:'context-asset-symbol',type:'symbol',source:'context-asset-points',filter:['has','icon'],layout:{'icon-image':['get','icon'],'icon-size':mapIconSizeExpression(),'icon-rotate':['get','heading'],'icon-rotation-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':2}});
  if(!m.getLayer('context-asset-country-flag'))m.addLayer({id:'context-asset-country-flag',type:'symbol',source:'context-asset-points',filter:['all',['has','flag_icon'],['!=',['get','flag_icon'],'']],layout:{'icon-image':['get','flag_icon'],'icon-size':['*',mapIconSizeExpression(),.48],'icon-offset':[1.15,-1.0],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':0}});
+ if(!m.getSource('naval-assets')){m.addSource('naval-assets',{type:'geojson',data:{type:'FeatureCollection',features:[]}});navalMapRequestKey=null;navalIconPromises.clear();navalIconManifestPromise=null;}
+ if(!m.getSource('naval-formation-clusters'))m.addSource('naval-formation-clusters',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+ if(!m.getLayer('naval-assets-symbol'))m.addLayer({id:'naval-assets-symbol',type:'symbol',source:'naval-assets',filter:['has','icon_id'],layout:{'icon-image':['get','icon_id'],'icon-size':mapIconSizeExpression(),'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':2}});
+ if(!m.getLayer('naval-assets-country-flag'))m.addLayer({id:'naval-assets-country-flag',type:'symbol',source:'naval-assets',filter:['all',['has','flag_icon'],['!=',['get','flag_icon'],'']],layout:{'icon-image':['get','flag_icon'],'icon-size':['*',mapIconSizeExpression(),.48],'icon-offset':[1.15,-1.0],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':0}});
+ if(!m.getLayer('naval-formation-clusters-circle'))m.addLayer({id:'naval-formation-clusters-circle',type:'circle',source:'naval-formation-clusters',paint:{'circle-color':'#090d0b','circle-opacity':0,'circle-stroke-color':'#d8bd70','circle-stroke-width':2,'circle-radius':['*',mapClusterIconSizeExpression(),38]}});
+ if(!m.getLayer('naval-formation-clusters-symbol'))m.addLayer({id:'naval-formation-clusters-symbol',type:'symbol',source:'naval-formation-clusters',layout:{'icon-image':['get','icon_id'],'icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-.35],'icon-allow-overlap':true,'icon-ignore-placement':true}});
+ if(!m.getLayer('naval-formation-clusters-count'))m.addLayer({id:'naval-formation-clusters-count',type:'symbol',source:'naval-formation-clusters',layout:{'text-field':['to-string',['get','count']],'text-size':11,'text-offset':[0,1.15],'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#f6f0dc','text-halo-color':'#080b09','text-halo-width':1.5}});
+
  const addCompositeClusterSource=(sourceId,groups,strokeColor,maxZoom)=>{
   const clusterProperties=Object.fromEntries(groups.map(group=>[group.id,['+', ['case',['==',['get','clusterCategory'],group.id],1,0]]]));
   if(!m.getSource(sourceId))m.addSource(sourceId,{type:'geojson',data:{type:'FeatureCollection',features:[]},cluster:true,clusterRadius:48,clusterMaxZoom:maxZoom,clusterProperties});
@@ -677,12 +701,12 @@ if(!m.getLayer('context-asset-dots'))m.addLayer({id:'context-asset-dots',type:'c
    const mixedLayerId=sourceId+'-icon-'+group.id,singleLayerId=sourceId+'-single-'+group.id;
    const singleFilter=['all',['has','point_count'],['>', ['get',group.id],0],...groups.filter(other=>other.id!==group.id).map(other=>['==',['get',other.id],0])];
    const mixedFilter=['all',['has','point_count'],['>', ['get',group.id],0],['>',activeCount,1]];
-   if(!m.getLayer(singleLayerId))m.addLayer({id:singleLayerId,type:'symbol',source:sourceId,filter:singleFilter,layout:{'icon-image':group.icon,'icon-size':['interpolate',['linear'],['zoom'],1,.52,8,.62,16,.72],'icon-offset':[0,-.58],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':0}});
-   if(!m.getLayer(mixedLayerId))m.addLayer({id:mixedLayerId,type:'symbol',source:sourceId,filter:mixedFilter,layout:{'icon-image':group.icon,'icon-size':['interpolate',['linear'],['zoom'],1,.44,8,.52,16,.62],'icon-offset':offset,'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':0}});
+   if(!m.getLayer(singleLayerId))m.addLayer({id:singleLayerId,type:'symbol',source:sourceId,filter:singleFilter,layout:{'icon-image':group.icon,'icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-.58],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':0}});
+   if(!m.getLayer(mixedLayerId))m.addLayer({id:mixedLayerId,type:'symbol',source:sourceId,filter:mixedFilter,layout:{'icon-image':group.icon,'icon-size':mapClusterIconSizeExpression(),'icon-offset':offset,'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':0}});
   });
   const fallbackIcon=sourceId.includes('event')?'ctx-approved-event-manmade':'ctx-approved-satellite-unknown';
   const fallbackLayer=sourceId+'-fallback-icon';
-  if(m.hasImage(fallbackIcon)&&!m.getLayer(fallbackLayer))m.addLayer({id:fallbackLayer,type:'symbol',source:sourceId,filter:['all',['has','point_count'],['==',activeCount,0]],layout:{'icon-image':fallbackIcon,'icon-size':['interpolate',['linear'],['zoom'],1,.5,8,.6,16,.7],'icon-offset':[0,-.58],'icon-allow-overlap':true,'icon-ignore-placement':true}});
+  if(m.hasImage(fallbackIcon)&&!m.getLayer(fallbackLayer))m.addLayer({id:fallbackLayer,type:'symbol',source:sourceId,filter:['all',['has','point_count'],['==',activeCount,0]],layout:{'icon-image':fallbackIcon,'icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-.58],'icon-allow-overlap':true,'icon-ignore-placement':true}});
   if(!m.getLayer(sourceId+'-count'))m.addLayer({id:sourceId+'-count',type:'symbol',source:sourceId,filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':['interpolate',['linear'],['zoom'],1,10,10,12,16,14],'text-font':['Noto Sans Bold'],'text-offset':[0,2.25],'text-allow-overlap':true},paint:{'text-color':'#f5f5f0','text-halo-color':'#080b08','text-halo-width':1.3}});
   if(!m.getLayer(sourceId+'-individual'))m.addLayer({id:sourceId+'-individual',type:'symbol',source:sourceId,filter:['all',['!', ['has','point_count']],['has','icon']],layout:{'icon-image':['get','icon'],'icon-size':mapIconSizeExpression(),'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':2}});
  };
@@ -697,7 +721,7 @@ if(!m.getLayer('context-asset-dots'))m.addLayer({id:'context-asset-dots',type:'c
   const angle=eventCompositeIndex<0?0:(eventCompositeIndex/eventCompositeGroups.length)*Math.PI*2;
   const eventOffset=eventCompositeIndex<0?[0,-11]:[Math.round(Math.cos(angle)*18),Math.round(Math.sin(angle)*18)-8];
   const eventCountOffset=eventCompositeIndex<0?[0,1.45]:[eventOffset[0],eventOffset[1]+18];
-  if(!m.getLayer(group.source+'-icon'))m.addLayer({id:group.source+'-icon',type:'symbol',source:group.source,filter:['has','point_count'],layout:{'icon-image':group.icon,'icon-size':['interpolate',['linear'],['zoom'],1,.74,8,.78,16,.82],'icon-offset':eventOffset,'icon-allow-overlap':true,'icon-ignore-placement':true}});
+  if(!m.getLayer(group.source+'-icon'))m.addLayer({id:group.source+'-icon',type:'symbol',source:group.source,filter:['has','point_count'],layout:{'icon-image':group.icon,'icon-size':mapClusterIconSizeExpression(),'icon-offset':eventOffset,'icon-allow-overlap':true,'icon-ignore-placement':true}});
   if(!m.getLayer(group.source+'-count'))m.addLayer({id:group.source+'-count',type:'symbol',source:group.source,filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':['interpolate',['linear'],['zoom'],1,11,10,13,16,15],'text-font':['Noto Sans Bold'],'text-offset':eventCountOffset,'text-allow-overlap':true},paint:{'text-color':'#f5f5f0','text-halo-color':'#080b08','text-halo-width':1.2}});
   if(!m.getLayer(group.source+'-individual'))m.addLayer({id:group.source+'-individual',type:'symbol',source:group.source,filter:['all',['!', ['has','point_count']],['has','icon']],layout:{'icon-image':['get','icon'],'icon-size':mapIconSizeExpression(),'icon-rotate':['get','heading'],'icon-rotation-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':2}});
 
@@ -756,6 +780,14 @@ if(!m.getLayer('context-asset-dots'))m.addLayer({id:'context-asset-dots',type:'c
  };
 
 
+ if(!state.map.navalHandlersBound){
+  m.on('click','naval-assets-symbol',event=>{const feature=event.features&&event.features[0];if(feature)showNavalVesselPopup(feature.properties,feature.geometry.coordinates);});
+  m.on('click','naval-formation-clusters-symbol',event=>{const feature=event.features&&event.features[0];if(feature)showNavalFormationPopup(feature.properties,event.lngLat);});
+  m.on('click','naval-formation-clusters-count',event=>{const feature=event.features&&event.features[0];if(feature)showNavalFormationPopup(feature.properties,event.lngLat);});
+  for(const layer of ['naval-assets-symbol','naval-formation-clusters-symbol','naval-formation-clusters-count']){m.on('mouseenter',layer,()=>{m.getCanvas().style.cursor='pointer';});m.on('mouseleave',layer,()=>{m.getCanvas().style.cursor=state.map.mode==='radius'?'crosshair':'grab';});}
+  m.on('moveend',()=>{refreshNavalMapLayer().catch(error=>console.warn('Naval viewport refresh failed:',error));});
+  state.map.navalHandlersBound=true;
+ }
  m.on('click',e=>{const debug=window.__contextClusterClickDebug;if(debug)debug.clicks++;const layers=[...MAP_CLUSTER_GROUPS.flatMap(group=>[group.source+'-circles',group.source+'-icon',group.source+'-count']), 'context-event-cluster-composite-circles','context-event-cluster-composite-count','context-asset-cluster-orbital-composite-circles','context-asset-cluster-orbital-composite-count',...EVENT_COMPOSITE_GROUPS.map(group=>'context-event-cluster-composite-icon-'+group.id),...ORBITAL_COMPOSITE_GROUPS.map(group=>'context-asset-cluster-orbital-composite-icon-'+group.id)].filter(id=>m.getLayer(id));const hits=m.queryRenderedFeatures(e.point,{layers});if(debug)debug.hits=hits.length;const feature=hits.find(f=>f?.properties&&f.properties.cluster_id!==undefined);if(!feature)return;const sourceId=feature.layer?.source;if(debug)debug.layer=feature.layer?.id;inspectCluster(sourceId,feature.layer?.id,{point:e.point,features:[feature]});});
  for(const layer of [...MAP_CLUSTER_GROUPS.flatMap(group=>[group.source+'-circles',group.source+'-icon',group.source+'-count']), 'context-event-cluster-composite-circles','context-event-cluster-composite-count','context-asset-cluster-orbital-composite-circles','context-asset-cluster-orbital-composite-count',...EVENT_COMPOSITE_GROUPS.map(group=>'context-event-cluster-composite-icon-'+group.id),...ORBITAL_COMPOSITE_GROUPS.map(group=>'context-asset-cluster-orbital-composite-icon-'+group.id)]){if(!m.getLayer(layer))continue;m.on('mouseenter',layer,()=>{m.getCanvas().style.cursor='pointer';});m.on('mouseleave',layer,()=>{m.getCanvas().style.cursor=state.map.mode==='radius'?'crosshair':'grab';});}
  for(const [sourceId,kind] of [['context-event-cluster-composite','event'],['context-asset-cluster-orbital-composite','orbital']]){const layer=sourceId+'-individual';if(m.getLayer(layer)){m.on('click',layer,e=>{const feature=m.queryRenderedFeatures(e.point,{layers:[layer]})[0];const item=feature&&state.mapItemsByKey.get(feature.properties.key);if(item){if(kind==='event')openEventReport(item);else showItem(item);}});m.on('mouseenter',layer,()=>{m.getCanvas().style.cursor='pointer';});m.on('mouseleave',layer,()=>{m.getCanvas().style.cursor=state.map.mode==='radius'?'crosshair':'grab';});}}
@@ -1177,7 +1209,7 @@ function refreshInfrastructureVisibility(key){
 function renderLayerControls(){
  const host=$('map-layer-groups');if(!host)return;host.innerHTML='';
  const openState=safeParse('context.layerGroupsOpen',{});
- const saveAndRefresh=()=>{state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);persistMapSettings();LOCAL.setItem('context.aircraftFilters',JSON.stringify(state.aircraftFilters));LOCAL.setItem('context.militaryAircraftFilters',JSON.stringify(state.militaryAircraftFilters));LOCAL.setItem('context.orbitalTypes',JSON.stringify(state.orbitalTypes));renderLayerControls();renderMap();for(const key of INFRA_KEYS)refreshInfrastructureVisibility(key);};
+ const saveAndRefresh=()=>{state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);persistMapSettings();LOCAL.setItem('context.aircraftFilters',JSON.stringify(state.aircraftFilters));LOCAL.setItem('context.militaryAircraftFilters',JSON.stringify(state.militaryAircraftFilters));LOCAL.setItem('context.orbitalTypes',JSON.stringify(state.orbitalTypes));renderLayerControls();renderMap();for(const key of INFRA_KEYS)refreshInfrastructureVisibility(key);refreshNavalMapLayer().catch(error=>console.warn('Naval map refresh failed:',error));};
  const makeLabel=(parent,{key,label,icon=null,checked=false,indeterminate=false,role='leaf',onChange})=>{
   const name=document.createElement('label');name.className='layer-setting-name';name.dataset.layerKey=key;name.dataset.layerRole=role;
   const check=document.createElement('input');check.type='checkbox';check.checked=!!checked;check.indeterminate=!!indeterminate;check.dataset.layerKey=key;check.dataset.layerRole=role;
@@ -1187,7 +1219,7 @@ function renderLayerControls(){
   const spriteId=approvedIconId(icon||key),spriteName=spriteId?.startsWith('ctx-approved-')?spriteId.slice('ctx-approved-'.length):'',spriteIndex=APPROVED_MAP_ICON_INDEX[spriteName];
   if(Number.isInteger(spriteIndex))glyph.style.backgroundPosition='-'+(spriteIndex%5)*30+'px -'+Math.floor(spriteIndex/5)*30+'px';
   else if(icon&&icon.startsWith('terrestrial-')){const uri=terrestrialIconDataUri(icon);if(uri){glyph.style.backgroundImage='url("'+uri+'")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';}else glyph.hidden=true;}
-  else if(icon==='spacecraft'){glyph.style.backgroundImage='url("'+spacecraftIconDataUri()+'")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';}else if(icon==='ports-spaceports'){glyph.style.backgroundImage='url("/assets/icons/ports-spaceports.png")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';}
+  else if(icon==='spacecraft'){glyph.style.backgroundImage='url("'+spacecraftIconDataUri()+'")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';}else if(icon==='ports-spaceports'){glyph.style.backgroundImage='url("/assets/icons/ports-spaceports.png")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';}else if(icon&&icon.startsWith('naval-')){glyph.style.backgroundImage='url("/assets/icons/naval/'+icon.slice(6)+'.png")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';glyph.style.backgroundRepeat='no-repeat';}
   else glyph.hidden=true;
   const text=document.createElement('span');text.className='layer-setting-label';text.textContent=label;
   name.append(check);if(icon)name.append(glyph);name.append(text);parent.append(name);return check;
@@ -1207,6 +1239,10 @@ function renderLayerControls(){
  makeRow(dataCentre,{key:'comms-data-centres',label:'Data Centres',icon:'comms-data-centres',checked:!!state.layerEnabled['comms-data-centres'],onChange:value=>{state.layerEnabled['comms-data-centres']=value;}});host.append(dataCentre);
  const conflict=document.createElement('div');conflict.className='layer-group layer-group-standalone';
  makeRow(conflict,{key:'conflict-event',label:'Conflict Records',icon:'conflict-event',checked:!!state.layerEnabled['conflict-event'],onChange:value=>{state.layerEnabled['conflict-event']=value;if(value&&!state.loaded.conflicts)loadConflicts();}});host.append(conflict);
+ const navalKeys=NAVAL_LAYER_KEYS.map(key=>'naval-'+key),navalState=parentState(navalKeys.map(key=>!!state.layerEnabled[key]));
+ const naval=makeDetails('Naval Assets','naval-assets',navalState.checked,navalState.indeterminate,value=>{for(const key of navalKeys)state.layerEnabled[key]=value;},'naval-strike-group');
+ for(const group of NAVAL_GROUPS){const keys=group.items.map(item=>'naval-'+item.key),groupState=parentState(keys.map(key=>!!state.layerEnabled[key])),sub=makeDetails(group.label,'naval-group-'+group.key,groupState.checked,groupState.indeterminate,value=>{for(const key of keys)state.layerEnabled[key]=value;},null,naval,1);for(const item of group.items)makeRow(sub,{key:'naval-'+item.key,label:item.label,icon:'naval-'+item.icon,depth:1,checked:!!state.layerEnabled['naval-'+item.key],onChange:value=>{state.layerEnabled['naval-'+item.key]=value;}});}
+ const navalNote=document.createElement('div');navalNote.className='small-status';navalNote.textContent='Historical or delayed source-verified positions only. The built-in catalogue contains historical identity records and no current positions.';naval.append(navalNote);host.append(naval.parentElement);
  const energyKeys=INFRA_GROUPS[0].groups.flatMap(group=>group.keys),energyState=parentState(energyKeys.map(key=>!!state.layerEnabled[key]));
  const energy=makeDetails('Energy Infrastructure','energy-infrastructure',energyState.checked,energyState.indeterminate,value=>{for(const key of energyKeys)state.layerEnabled[key]=value;},'energy-substations');
  for(const group of INFRA_GROUPS[0].groups){const subState=parentState(group.keys.map(key=>!!state.layerEnabled[key])),sub=makeDetails(group.title,'energy-'+group.title.toLowerCase().replace(/[^a-z0-9]+/g,'-'),subState.checked,subState.indeterminate,value=>{for(const key of group.keys)state.layerEnabled[key]=value;},null,energy,1);for(const key of group.keys)makeRow(sub,{key,label:INFRA_LABELS[key]||key,icon:key,depth:1,checked:!!state.layerEnabled[key],onChange:value=>{state.layerEnabled[key]=value;}});}
@@ -1220,7 +1256,7 @@ function renderLayerControls(){
  for(const [key,label] of SATELLITE_TYPE_ROWS)makeRow(satellites,{key:'orbital-'+key,label,icon:({communications:'satellite-communications',weather:'satellite-weather',navigation:'satellite-navigation',science:'satellite-science',military:'satellite-military',other:'satellite-unknown'})[key]||'satellite',depth:1,checked:!!state.orbitalTypes[key],onChange:value=>{state.orbitalTypes[key]=value;state.layerEnabled.satellite=Object.values(state.orbitalTypes).some(Boolean);}});
  const portGroups=INFRA_GROUPS[1].groups,portKeys=portGroups.flatMap(group=>group.keys),portState=parentState(portKeys.map(key=>!!state.layerEnabled[key])),ports=makeDetails('Ports','ports',portState.checked,portState.indeterminate,value=>{for(const key of portKeys)state.layerEnabled[key]=value;},'ports-seaports');
  for(const group of portGroups){const key=group.keys[0];makeRow(ports,{key,label:group.title,icon:key,depth:1,checked:!!state.layerEnabled[key],onChange:value=>{state.layerEnabled[key]=value;}});}
- const activeCount=(state.layerEnabled['comms-data-centres']?1:0)+(state.layerEnabled['conflict-event']?1:0)+TERRESTRIAL_KEYS.filter(key=>state.layerEnabled[key]).length+orbitalValues.filter(Boolean).length+[...INFRA_KEYS].filter(key=>state.layerEnabled[key]).length;
+ const activeCount=(state.layerEnabled['comms-data-centres']?1:0)+(state.layerEnabled['conflict-event']?1:0)+NAVAL_LAYER_KEYS.filter(key=>state.layerEnabled['naval-'+key]).length+TERRESTRIAL_KEYS.filter(key=>state.layerEnabled[key]).length+orbitalValues.filter(Boolean).length+[...INFRA_KEYS].filter(key=>state.layerEnabled[key]).length;
  $('enabled-layers').textContent=activeCount+' ACTIVE';
  let pinBar=$('asset-pin-filter');if(!pinBar){pinBar=document.createElement('div');pinBar.id='asset-pin-filter';pinBar.className='asset-pin-filter';$('map-layer-groups').after(pinBar);}
  pinBar.innerHTML=`<label><input type="checkbox" id="only-pinned-assets" ${state.onlyPinned?'checked':''}> SHOW ONLY PINNED AIRCRAFT / SPACE OBJECTS</label><button type="button" id="clear-unpinned-assets" class="btn subtle small">CLEAR UNPINNED</button><button type="button" id="clear-all-asset-pins" class="btn subtle small">CLEAR ALL PINS (${state.pinnedAssets.length})</button>`;
@@ -3118,7 +3154,28 @@ const offlineManagerSelection=new Set();
 function offlineManagerSize(bytes){const value=Number(bytes)||0;if(value<1024)return value+' B';const units=['KB','MB','GB','TB'];let amount=value/1024,index=0;while(amount>=1024&&index<units.length-1){amount/=1024;index++;}return amount.toFixed(amount>=100?0:amount>=10?1:2)+' '+units[index];}
 function offlineManagerAge(seconds){if(!Number.isFinite(Number(seconds)))return'update time unavailable';const n=Math.max(0,Number(seconds));if(n<60)return'updated less than a minute ago';if(n<3600)return Math.floor(n/60)+' minutes old';if(n<86400)return Math.floor(n/3600)+' hours old';return Math.floor(n/86400)+' days old';}
 let pageAcquisitionQueue=null;
-function acquisitionQueue(){return pageAcquisitionQueue||=createAcquisitionQueue(url=>getJSON(url),()=>renderSharedPageDatasets());}
+async function requestPageDataset(url){
+ if(url==='/api/empire/package/start'){
+  if(!window.__contextAcquisitionConfirmed){
+   const [packageState,diskState]=await Promise.all([getJSON('/api/empire/package'),getJSON('/api/offline-manager/estimate')]);
+   const free=diskState.free_bytes;
+   const message='Acquire the complete Empire historical polity dataset?\\n\\nExpected total download size: not published by the providers.\\nExisting local package: '+offlineManagerSize(packageState.local_bytes||0)+'.\\nAvailable disk space: '+(Number.isFinite(free)?offlineManagerSize(free):'unknown')+'.\\nProgress will report processed records and actual downloaded bytes; total bytes, remaining bytes and byte-based ETA are unavailable.\\n\\nThe package remains incomplete if required briefs or licence-eligible heraldry cannot be acquired.';
+   if(!window.confirm(message))return{status:'cancelled'};
+  }
+  await postJSON(url,{confirm:true});
+  const started=Date.now();
+  while(Date.now()-started<6*60*60*1000){
+   const state=await getJSON('/api/empire/package');
+   if(state.complete)return{status:'ok',package:state};
+   if(['failed','paused','incomplete'].includes(state.state))throw new Error(state.error||('Empire package '+state.state+'; see component gaps in the Empire page.'));
+   if(state.state!=='downloading'&&state.state!=='not_downloaded')throw new Error('Empire package acquisition stopped in state '+state.state+'.');
+   await new Promise(resolve=>setTimeout(resolve,1500));
+  }
+  throw new Error('Empire package acquisition exceeded the six-hour session limit; completed files remain cached and the operation can be resumed.');
+ }
+ return getJSON(url);
+}
+function acquisitionQueue(){return pageAcquisitionQueue||=createAcquisitionQueue(requestPageDataset,()=>renderSharedPageDatasets());}
 function renderSharedPageDatasets(){renderPageDatasets(offlineManagerInventory,acquisitionQueue(),{onAcquired:refreshOfflineManagerInventory,openManager:()=>$('open-offline-data-manager')?.click()});}
 let sizeEstimates={},sizeEstimateState={},diskFreeBytes=null,estimatingSizes=false;
 function estimateLabel(item){
@@ -3182,10 +3239,12 @@ function syncOfflineManagerSelectionControls(){
  const sharedEstimates=osmSelected.map(item=>Number(item.estimate_bytes)).filter(n=>Number.isFinite(n)&&n>0);
  const totals=summarizeEstimates(selected,sizeEstimates,sharedEstimates.length?Math.max(...sharedEstimates):null);
  const knownBytes=totals.download||0,unknown=totals.unknown;
- const sizeText='Selected download: '+(totals.download===null?'Unknown':offlineManagerSize(totals.download)+(unknown?' plus unknown sizes':''))+
-  ' · already cached: '+offlineManagerSize(totals.cached)+(unknown?' · '+unknown+' without an estimate':'')+
-  (totals.download===null?'':' · free space needed: up to '+offlineManagerSize(totals.download)+(osmSelected.length?' plus import growth (not measured)':''))+
-  (Number.isFinite(diskFreeBytes)?' · available: '+offlineManagerSize(diskFreeBytes):'');
+ const sizeText='Selected download payload: '+(totals.download===null?'Unknown':offlineManagerSize(totals.download)+(unknown?' plus unknown sizes':''))+
+  ' · existing cached data: '+offlineManagerSize(totals.cached)+(unknown?' · '+unknown+' dataset(s) without a reliable estimate':'')+
+  ' · extracted/imported storage growth: Unknown where providers do not publish it'+
+  (totals.download===null?' · additional free space required: Unknown':' · minimum additional free space: '+offlineManagerSize(totals.download)+' (payload only; excludes unknown extraction/import growth)')+
+  (osmSelected.length?' · shared-file reuse: one common OSM packet set counted once; completed packets reused':'')+
+  (Number.isFinite(diskFreeBytes)?' · available disk space: '+offlineManagerSize(diskFreeBytes):'');
  window.__contextOfflineSelection={ids,include_osm:osmSelected.length>0,labels,snapshot_actions:snapshotActions,snapshot_labels:snapshotLabels,known_estimate_bytes:knownBytes,unknown_estimate_count:unknown,size_text:sizeText};
  const downloadButton=$('gd-start');if(downloadButton){downloadButton.textContent=window.__contextGlobalAcquisitionRunning?'DOWNLOADING…':window.__contextSnapshotQueueRunning?'REFRESHING…':'DOWNLOAD DATA';downloadButton.disabled=Boolean(window.__contextGlobalAcquisitionRunning||window.__contextSnapshotQueueRunning)||!(ids.length||snapshotActions.length);}
  const summary=$('offline-manager-selection-summary');
@@ -3287,7 +3346,7 @@ async function refreshOfflineManagerSelected(taskOverride=null){
    try{job=await acquisitionQueue().enqueue(task.url);}
    catch(error){job={state:'failed',error:error.message};}
    completed++;
-   if(job.state!=='complete'){failures++;console.warn('Offline snapshot refresh failed:',task.url,job.error);}
+   if(job.state==='cancelled'){cancelled++;}else if(job.state!=='complete'){failures++;console.warn('Offline snapshot refresh failed:',task.url,job.error);}
    const remaining=tasks.length-completed-cancelled,elapsed=(performance.now()-started)/1000,eta=completed?elapsed/completed*remaining:NaN;
    const pct=Math.round((completed+cancelled)/tasks.length*100),bar=$('offline-manager-progress-bar'),label=$('offline-manager-progress-percent'),etaLabel=$('offline-manager-progress-eta');
    if(bar)bar.value=pct;if(label)label.textContent=pct+'%';
@@ -3777,7 +3836,117 @@ function initEmpireTimeline(){
 initGlobalDataPreflight();
 initGlobalBulkAcquisition();
 initOfflineDataManager();
+
+async function getNavalIconManifest(){if(!navalIconManifestPromise)navalIconManifestPromise=getJSON('/assets/icons/naval/manifest.json');return navalIconManifestPromise;}
+async function ensureNavalMapIcon(iconKey){
+ const m=state.map.instance,id='ctx-naval-'+iconKey;if(!m||!mapStyleReady(m))return null;if(m.hasImage(id))return id;if(navalIconPromises.has(id))return navalIconPromises.get(id);
+ const task=(async()=>{const manifest=await getNavalIconManifest(),entry=manifest[iconKey];if(!entry||!entry.file)throw new Error('Supplied naval icon is missing from its manifest: '+iconKey);const image=await new Promise((resolve,reject)=>m.loadImage('/assets/icons/naval/'+entry.file,(error,result)=>error?reject(error):resolve(result)));if(!m.hasImage(id))m.addImage(id,image,{pixelRatio:2});return id;})();
+ navalIconPromises.set(id,task);try{return await task;}catch(error){navalIconPromises.delete(id);throw error;}
+}
+function clusterNavalFormationFeatures(features,m){
+ const groups=new Map();for(const feature of features){const id=feature.properties?.formation_id;if(!id)continue;if(!groups.has(id))groups.set(id,[]);groups.get(id).push(feature);}
+ const clustered=new Set(),clusters=[];
+ for(const [id,members] of groups){if(members.length<2)continue;const points=members.map(item=>m.project(item.geometry.coordinates)),cx=points.reduce((sum,p)=>sum+p.x,0)/points.length,cy=points.reduce((sum,p)=>sum+p.y,0)/points.length,spread=Math.max(...points.map(p=>Math.hypot(p.x-cx,p.y-cy)));
+  const times=members.map(item=>Date.parse(item.properties.observed_at||'')).filter(Number.isFinite),timeCoherent=times.length===members.length&&(Math.max(...times)-Math.min(...times)<=24*60*60*1000);if(spread<=48&&timeCoherent){const centre=m.unproject([cx,cy]),first=members[0].properties;clusters.push({type:'Feature',id:'naval-formation-'+id,geometry:{type:'Point',coordinates:[centre.lng,centre.lat]},properties:{formation_id:id,formation_name:first.formation_name,formation_type:first.formation_type,country_code:first.country_code,count:members.length,member_ids:members.map(item=>item.properties.vessel_id),icon_id:'ctx-naval-strike-group'}});members.forEach(item=>clustered.add(item.id));}
+ }
+ return{individuals:features.filter(item=>!clustered.has(item.id)),clusters};
+}
+async function refreshNavalMapLayer(){
+ const m=state.map.instance;if(!m||!mapStyleReady(m)||!m.getSource('naval-assets'))return;
+ const selected=NAVAL_GROUPS.flatMap(group=>group.items.map(item=>({group,item}))).filter(entry=>state.layerEnabled['naval-'+entry.item.key]);
+ const visible=selected.length>0;
+ for(const id of ['naval-assets-symbol','naval-assets-country-flag','naval-formation-clusters-circle','naval-formation-clusters-symbol','naval-formation-clusters-count'])if(m.getLayer(id))m.setLayoutProperty(id,'visibility',visible?'visible':'none');
+ if(!visible){m.getSource('naval-assets').setData({type:'FeatureCollection',features:[]});m.getSource('naval-formation-clusters').setData({type:'FeatureCollection',features:[]});navalMapRequestKey=null;return;}
+ const bounds=m.getBounds(),bbox=[bounds.getWest(),bounds.getSouth(),bounds.getEast(),bounds.getNorth()].map(value=>Number(value.toFixed(4))).join(','),types=[...new Set(selected.map(entry=>entry.item.icon))].join(','),key=bbox+'|'+types;
+ if(key===navalMapRequestKey&&Date.now()-navalMapLastFetchedAt<12000)return;if(navalMapRefreshPromise){navalMapRefreshPending=true;return navalMapRefreshPromise;}
+ navalMapRefreshPromise=(async()=>{const collection=await getJSON('/api/naval/assets?bbox='+encodeURIComponent(bbox)+'&types='+encodeURIComponent(types)),features=Array.isArray(collection.features)?collection.features:[],prepared=[];
+  for(const feature of features){try{const icon=await ensureNavalMapIcon(feature.properties.icon_key);if(!icon)continue;feature.properties.icon_id=icon;feature.properties.flag_icon=ensureCountryFlagIcon(feature.properties.country_code)||'';prepared.push(feature);}catch(error){console.warn('Supplied naval icon could not be loaded:',feature.properties.icon_key,error);}}
+  const clustered=clusterNavalFormationFeatures(prepared,m);if(clustered.clusters.length)await ensureNavalMapIcon('strike-group');
+  m.getSource('naval-assets').setData({type:'FeatureCollection',features:clustered.individuals});
+  m.getSource('naval-formation-clusters').setData({type:'FeatureCollection',features:clustered.clusters});
+  navalMapRequestKey=key;navalMapLastFetchedAt=Date.now();
+ })().finally(()=>{navalMapRefreshPromise=null;if(navalMapRefreshPending){navalMapRefreshPending=false;refreshNavalMapLayer().catch(error=>console.warn('Naval map refresh retry failed:',error));}});
+ return navalMapRefreshPromise;
+}
+function navalEscapeHtml(value){return String(value??'Unknown').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));}
+function showNavalVesselPopup(properties,coordinates){
+ const m=state.map.instance;if(!m||!window.maplibregl?.Popup)return;const p=properties||{},rows=[['Name',p.name],['Hull number',p.hull_number],['Country',p.country_code],['Vessel type',p.vessel_type],['Class',p.vessel_class],['Operator',p.operator],['Service status',p.service_status],['Home port',p.home_port],['Naval base',p.naval_base],['Fleet assignment',p.fleet_assignment],['Formation',p.formation_name],['Position observed',p.observed_at],['Position type',p.position_kind],['Position source',p.position_source],['Data age',p.data_age_seconds==null?null:Math.round(p.data_age_seconds/86400)+' days']];
+ const html='<div class="naval-map-popup"><h3>'+navalEscapeHtml(p.name)+'</h3><dl>'+rows.map(([key,value])=>'<div><dt>'+navalEscapeHtml(key)+'</dt><dd>'+navalEscapeHtml(value)+'</dd></div>').join('')+'</dl><p>Sources: '+navalEscapeHtml((p.sources||[]).map(item=>item.name).join('; ')||'Unknown')+'</p></div>';
+ new maplibregl.Popup({closeButton:true,closeOnClick:true,maxWidth:'360px'}).setLngLat(coordinates).setHTML(html).addTo(m);
+}
+async function showNavalFormationPopup(properties,location){
+ const m=state.map.instance;if(!m||!window.maplibregl?.Popup)return;try{if(!navalCatalogueCache)await loadNavalCatalogue();const formation=navalCatalogueCache.formations.find(item=>item.id===properties.formation_id);if(!formation)return;const members=formation.members.map(id=>navalCatalogueCache.vessels.find(item=>item.id===id)).filter(Boolean),html='<div class="naval-map-popup"><h3>'+navalEscapeHtml(formation.name)+'</h3><p>'+navalEscapeHtml(formation.formation_type)+' · '+navalEscapeHtml(formation.country_code)+' · historical observation '+navalEscapeHtml(formation.observed_on)+'</p><p>'+navalEscapeHtml(formation.flagship_status||'Flagship not documented')+'</p><p>'+Number(properties.count||0)+' geographically coherent member positions represented in this cluster.</p><ul>'+members.map(item=>'<li>'+navalEscapeHtml(item.name)+' ('+navalEscapeHtml(item.hull_number)+')</li>').join('')+'</ul><p>Sources: '+navalEscapeHtml((formation.sources||[]).map(item=>item.name).join('; '))+'</p></div>';new maplibregl.Popup({closeButton:true,maxWidth:'360px'}).setLngLat(location).setHTML(html).addTo(m);}catch(error){console.warn('Naval formation details unavailable:',error);}
+}
+async function loadNavalCatalogue(){navalCatalogueCache=await getJSON('/api/naval/catalogue');return navalCatalogueCache;}
+function showNavalVesselDetails(id){
+ const host=$('naval-vessel-detail');if(!host||!navalCatalogueCache)return;const vessel=navalCatalogueCache.vessels.find(item=>item.id===id);if(!vessel)return;
+ const memberships=(vessel.formation_memberships||[]).map(fid=>navalCatalogueCache.formations.find(item=>item.id===fid)).filter(Boolean);
+ const rows=[['Name',vessel.name],['Hull number',vessel.hull_number],['Country',vessel.country_code],['Type',vessel.vessel_type],['Class',vessel.vessel_class],['Operator',vessel.operator],['Service status',vessel.service_status],['Home port',vessel.home_port],['Naval base',vessel.naval_base],['Fleet assignment',vessel.fleet_assignment],['Commissioned',vessel.commissioning_date],['Position',vessel.position?JSON.stringify(vessel.position):'No verified historical position is installed']];
+ host.innerHTML='<div class="naval-detail-card"><h3>'+navalEscapeHtml(vessel.name)+'</h3><dl>'+rows.map(([key,value])=>'<div><dt>'+navalEscapeHtml(key)+'</dt><dd>'+navalEscapeHtml(value)+'</dd></div>').join('')+'</dl><p><b>Documented formations:</b> '+navalEscapeHtml(memberships.map(item=>item.name+' ('+item.observed_on+')').join('; ')||'None recorded')+'</p><p><b>Sources:</b> '+navalEscapeHtml((vessel.sources||[]).map(item=>item.name+' · '+item.verified_on).join('; '))+'</p></div>';
+}
+function isNavalMembershipValidAt(formation,observedAt){const observed=Date.parse(observedAt||'');if(!Number.isFinite(observed))return false;if(formation.valid_from&&formation.valid_to){const start=Date.parse(formation.valid_from),end=Date.parse(formation.valid_to);return Number.isFinite(start)&&Number.isFinite(end)&&observed>=start&&observed<=end;}return Boolean(formation.observed_on&&new Date(observed).toISOString().slice(0,10)===formation.observed_on);}
+function showNavalFormationDetails(id){
+ const host=$('naval-formation-detail');if(!host||!navalCatalogueCache)return;const formation=navalCatalogueCache.formations.find(item=>item.id===id);if(!formation){host.textContent='No documented formation is available.';return;}
+ const members=formation.members.map(mid=>navalCatalogueCache.vessels.find(item=>item.id===mid)).filter(Boolean);
+ host.innerHTML='<div class="naval-detail-card"><h3>'+navalEscapeHtml(formation.name)+'</h3><dl><div><dt>Formation type</dt><dd>'+navalEscapeHtml(formation.formation_type)+'</dd></div><div><dt>Country</dt><dd>'+navalEscapeHtml(formation.country_code)+'</dd></div><div><dt>Documented on</dt><dd>'+navalEscapeHtml(formation.observed_on)+'</dd></div><div><dt>Flagship</dt><dd>'+navalEscapeHtml(formation.flagship_id?members.find(item=>item.id===formation.flagship_id)?.name:formation.flagship_status)+'</dd></div></dl><b>Documented members</b><ul>'+members.map(item=>'<li>'+navalEscapeHtml(item.name)+' ('+navalEscapeHtml(item.hull_number)+') · '+navalEscapeHtml(item.vessel_type)+'</li>').join('')+'</ul><p><b>Temporal limitation:</b> '+navalEscapeHtml(formation.temporal_status)+'</p><p><b>Sources:</b> '+navalEscapeHtml((formation.sources||[]).map(item=>item.name+' · '+item.verified_on).join('; '))+'</p></div>';
+}
+function renderNavalCatalogue(){
+ if(!navalCatalogueCache)return;const stateData=navalCatalogueCache.status||{},status=$('naval-assets-status'),select=$('naval-formation-select'),sources=$('naval-source-register');
+ if(status)status.textContent=(stateData.record_count||0)+' vessel records · '+(stateData.formation_count||0)+' documented formations · '+(stateData.position_count||0)+' eligible historical positions · global coverage: no';
+ if(select){select.replaceChildren();const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Select a documented formation';select.append(placeholder);for(const formation of navalCatalogueCache.formations||[]){const option=document.createElement('option');option.value=formation.id;option.textContent=formation.name+' · '+formation.observed_on+' (historical)';select.append(option);}}
+ if(sources){sources.replaceChildren();for(const source of stateData.sources||[]){const row=document.createElement('div');row.className='naval-source-row';const name=document.createElement('b');name.textContent=source.name;const note=document.createElement('span');note.textContent=source.coverage+' '+source.limitation;sources.append(name,note);}}
+ const limitations=$('naval-source-limitations');if(limitations)limitations.textContent=(stateData.limitations||[]).join(' ');
+}
+function renderNavalVesselSearch(){
+ const query=String($('naval-vessel-query')?.value||'').trim().toLocaleLowerCase(),host=$('naval-vessel-results');if(!host||!navalCatalogueCache)return;host.replaceChildren();const matches=(navalCatalogueCache.vessels||[]).filter(item=>!query||String(item.name).toLocaleLowerCase().includes(query)||String(item.hull_number).toLocaleLowerCase().includes(query));
+ if(!matches.length){host.textContent='No matching vessel in the locally verified catalogue.';return;}for(const item of matches){const button=document.createElement('button');button.type='button';button.className='naval-vessel-result';button.textContent=item.name+' ('+item.hull_number+') · '+(item.vessel_type||'type not recorded');button.addEventListener('click',()=>showNavalVesselDetails(item.id));host.append(button);}
+}
+async function trackNavalFormation(){
+ const id=$('naval-formation-select')?.value;if(!id||!navalCatalogueCache)return;const formation=navalCatalogueCache.formations.find(item=>item.id===id);if(!formation)return;showNavalFormationDetails(id);
+ const members=formation.members.map(mid=>navalCatalogueCache.vessels.find(item=>item.id===mid)).filter(Boolean),positions=members.filter(item=>item.position&&Number.isFinite(item.position.longitude)&&Number.isFinite(item.position.latitude)&&isNavalMembershipValidAt(formation,item.position.observed_at));
+ if(!positions.length){const host=$('naval-formation-detail');if(host){const note=document.createElement('p');note.textContent='No verified historical position observations are installed for this formation. No artificial group position has been created.';host.append(note);}return;}
+ for(const vessel of positions){const item=NAVAL_GROUPS.flatMap(group=>group.items).find(entry=>entry.icon===vessel.icon_key);if(item)state.layerEnabled['naval-'+item.key]=true;}
+ persistMapSettings();renderLayerControls();renderMap();refreshNavalMapLayer().catch(()=>{});
+ const m=state.map.instance;if(m){if(positions.length>1){const bounds=new maplibregl.LngLatBounds();positions.forEach(item=>bounds.extend([item.position.longitude,item.position.latitude]));m.fitBounds(bounds,{padding:90,maxZoom:8});}else m.flyTo({center:[positions[0].position.longitude,positions[0].position.latitude],zoom:7});}
+}
+function initNavalTracker(){
+ $('naval-vessel-search')?.addEventListener('click',renderNavalVesselSearch);$('naval-vessel-query')?.addEventListener('keydown',event=>{if(event.key==='Enter')renderNavalVesselSearch();});
+ $('naval-formation-select')?.addEventListener('change',event=>showNavalFormationDetails(event.target.value));$('naval-formation-track')?.addEventListener('click',()=>trackNavalFormation());
+ $('naval-catalogue-refresh')?.addEventListener('click',async()=>{try{await loadNavalCatalogue();renderNavalCatalogue();renderNavalVesselSearch();}catch(error){$('naval-assets-status').textContent='Catalogue refresh failed: '+error.message;}});
+ $('naval-import-submit')?.addEventListener('click',async()=>{const file=$('naval-import-file')?.files?.[0],label=$('naval-import-status');if(!file){if(label)label.textContent='Select a verified JSON bundle first.';return;}try{const bundle=JSON.parse(await file.text());const result=await postJSON('/api/naval/import',bundle);if(label)label.textContent='Imported and validated. '+(result.naval?.record_count||0)+' vessel records are now available.';await loadNavalCatalogue();renderNavalCatalogue();renderNavalVesselSearch();navalMapRequestKey=null;refreshNavalMapLayer().catch(()=>{});if(typeof refreshOfflineManagerInventory==='function')refreshOfflineManagerInventory();}catch(error){if(label)label.textContent='Import rejected: '+error.message;}});
+ loadNavalCatalogue().then(()=>{renderNavalCatalogue();renderNavalVesselSearch();}).catch(error=>{const status=$('naval-assets-status');if(status)status.textContent='Naval catalogue unavailable: '+error.message;});
+}
+
 initEmpireTimeline();
+let empirePackagePollTimer=null;
+async function refreshEmpirePackagePanel(){
+ clearTimeout(empirePackagePollTimer);
+ const state=await getJSON('/api/empire/package');
+ const label=$('empire-package-status'),bar=$('empire-package-progress'),percent=$('empire-package-percent');
+ const detail=$('empire-package-progress-detail'),bytes=$('empire-package-bytes'),components=$('empire-package-components');
+ const start=$('empire-package-start'),pause=$('empire-package-pause');
+ if(label)label.textContent=String(state.state||'unknown').replaceAll('_',' ').toUpperCase()+' · '+(state.stage||'Status unavailable')+(state.current?' · '+state.current:'');
+ if(bar){if(Number.isFinite(state.progress_percent)){bar.value=state.progress_percent;bar.setAttribute('aria-valuenow',String(Math.round(state.progress_percent)));}else{bar.removeAttribute('value');bar.removeAttribute('aria-valuenow');}}
+ if(percent)percent.textContent=Number.isFinite(state.progress_percent)?Math.round(state.progress_percent)+'% of processing tasks':'Indeterminate';
+ if(detail)detail.textContent='Snapshots '+(state.snapshots_done||0)+'/'+(state.snapshots_total||0)+' · '+(state.polity_count||0).toLocaleString()+' polities · '+(state.qid_count||0).toLocaleString()+' Wikidata identifiers · total provider payload not published';
+ if(bytes)bytes.textContent='Downloaded '+offlineManagerSize(state.downloaded_bytes||0)+' · '+offlineManagerSize(state.download_speed_bytes_per_second||0)+'/s · remaining bytes and byte-based ETA unavailable · local package '+offlineManagerSize(state.local_bytes||0);
+ if(components){components.replaceChildren();for(const item of state.components||[]){const row=document.createElement('div');row.className='empire-package-component';const name=document.createElement('span');name.textContent=item.label;const value=document.createElement('b');value.textContent=item.complete?'COMPLETE':item.present?'ACQUIRED / GAPS':'NOT ACQUIRED';row.append(name,value);components.append(row);}}
+ const gaps=state.gaps||{};
+ const gapText='Briefs unavailable: '+(gaps.briefs_unavailable||0)+' · capital records unknown: '+(gaps.capitals_unknown||0)+' · heraldry unavailable: '+(gaps.heraldry_unavailable||0)+' · heraldry excluded/failed: '+(gaps.heraldry_excluded_or_failed||0);
+ const gapHost=$('empire-package-gaps');if(gapHost)gapHost.textContent=gapText;
+ if(start){start.disabled=state.state==='downloading';start.textContent=state.complete?'DATASET COMPLETE':state.state==='downloading'?'ACQUIRING…':state.state==='incomplete'?'RETRY FAILED COMPONENTS':'DOWNLOAD COMPLETE DATASET';}
+ if(pause)pause.hidden=state.state!=='downloading';
+ if(state.state==='downloading')empirePackagePollTimer=setTimeout(()=>refreshEmpirePackagePanel().catch(error=>{if(label)label.textContent='Status refresh failed: '+error.message;}),1500);
+ return state;
+}
+function initEmpirePackageManager(){
+ const start=$('empire-package-start'),pause=$('empire-package-pause');
+ start?.addEventListener('click',async()=>{start.disabled=true;try{await requestPageDataset('/api/empire/package/start');}catch(error){const label=$('empire-package-status');if(label)label.textContent=error.message;}finally{refreshEmpirePackagePanel().catch(()=>{});}});
+ pause?.addEventListener('click',async()=>{pause.disabled=true;try{await postJSON('/api/empire/package/pause',{});}catch(error){const label=$('empire-package-status');if(label)label.textContent='Pause request failed: '+error.message;}finally{pause.disabled=false;refreshEmpirePackagePanel().catch(()=>{});}});
+ refreshEmpirePackagePanel().catch(error=>{const label=$('empire-package-status');if(label)label.textContent='Package status unavailable: '+error.message;});
+}
+initEmpirePackageManager();
+initNavalTracker();
 function initMapControlsCollapse(){
  const panel=document.querySelector('.map-controls-panel'),button=$('map-controls-collapse');if(!panel||!button||button.dataset.bound==='1')return;
  button.dataset.bound='1';

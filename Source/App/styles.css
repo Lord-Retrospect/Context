@@ -808,3 +808,38 @@
 @media(prefers-reduced-motion:reduce){.map-data-indicator[data-state="loading"] .map-data-ring{animation:none}}
 
 .map-data-indicator[data-mode="indeterminate"] .map-data-ring{background:conic-gradient(#3dbb70 25%,#35402f 0)}
+
+
+/* Context 1.3 — Empire package and naval asset tracker. */
+.empire-package-panel{display:grid;gap:12px;margin-bottom:16px}
+.empire-package-progress{display:grid;gap:7px;min-width:0}
+.empire-package-progress progress{width:100%;min-height:9px;accent-color:var(--gold,#d9b65c)}
+.empire-package-components{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+.empire-package-component{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:8px;min-width:0}
+.empire-package-component span{font-size:.78rem;line-height:1.35;color:var(--text-muted,#aaa)}
+.empire-package-component b{font-size:.68rem;letter-spacing:.035em;text-align:right;white-space:nowrap}
+.naval-tracker-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.naval-tracker-column{display:grid;gap:9px;min-width:0}
+.naval-tracker-column>label{font-size:.72rem;letter-spacing:.06em;color:var(--text-muted,#aaa)}
+.naval-search-row{display:flex;gap:8px}.naval-search-row input{flex:1;min-width:0}
+.naval-vessel-results{display:grid;gap:6px}
+.naval-vessel-result{text-align:left;width:100%;padding:9px 11px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:7px;background:var(--panel-2,rgba(255,255,255,.035));color:inherit;cursor:pointer}
+.naval-vessel-result:hover{border-color:var(--gold,#c9a85a)}
+.naval-detail-card{margin-top:9px;padding:12px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:8px;min-width:0}
+.naval-detail-card h3{margin:0 0 9px;font-size:1rem}
+.naval-detail-card dl,.naval-map-popup dl{display:grid;grid-template-columns:minmax(100px,.7fr) minmax(0,1.3fr);gap:5px 10px;margin:0}
+.naval-detail-card dl>div,.naval-map-popup dl>div{display:contents}
+.naval-detail-card dt,.naval-map-popup dt{color:var(--text-muted,#aaa);font-size:.75rem}
+.naval-detail-card dd,.naval-map-popup dd{margin:0;font-size:.78rem;overflow-wrap:anywhere}
+.naval-source-register{display:grid;gap:8px;margin-top:10px}
+.naval-source-row{display:grid;gap:3px;padding:8px 0;border-bottom:1px solid var(--line,rgba(255,255,255,.1))}
+.naval-source-row b{font-size:.8rem}.naval-source-row span{font-size:.75rem;color:var(--text-muted,#aaa)}
+.naval-import-panel{margin-top:12px;padding-top:10px;border-top:1px solid var(--line,rgba(255,255,255,.12))}
+.naval-import-panel p{font-size:.78rem;color:var(--text-muted,#aaa)}
+.naval-import-panel input[type=file]{display:block;margin:9px 0;max-width:100%}
+.naval-map-popup{color:#e9e6dc;min-width:230px}.naval-map-popup h3{margin:0 0 8px;font-size:1rem}.naval-map-popup p,.naval-map-popup li{font-size:.75rem}
+@media(max-width:760px){.empire-package-components,.naval-tracker-grid{grid-template-columns:1fr}.naval-detail-card dl,.naval-map-popup dl{grid-template-columns:100px minmax(0,1fr)}}
+
+.offline-manager-estimate-header{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(110px,.65fr) minmax(130px,.8fr);align-items:center;gap:12px;margin-top:12px}.offline-manager-estimate-header button{grid-column:3;justify-self:end}
+
+@media(max-width:760px){.offline-manager-estimate-header{grid-template-columns:minmax(0,1fr)}.offline-manager-estimate-header span{display:none}.offline-manager-estimate-header button{grid-column:1}}

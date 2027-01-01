@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const css=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+const server=readFileSync(new URL('../server.py',import.meta.url),'utf8');
+const queue=readFileSync(new URL('../page-datasets.mjs',import.meta.url),'utf8');
+assert.ok(html.includes('class="offline-manager-estimate-header"')&&html.includes('id="offline-manager-estimate"'),'Estimate Size must sit in its own aligned header row above the size column.');
+assert.ok(css.includes('.offline-manager-estimate-header{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(110px,.65fr) minmax(130px,.8fr)')&&css.includes('.offline-manager-estimate-header button{grid-column:3'),'Estimate Size must align to the existing right-hand size column.');
+assert.ok(app.includes('Selected download payload:')&&app.includes('existing cached data:')&&app.includes('extracted/imported storage growth: Unknown'),'Selection summary must distinguish download payload, cached data and unknown extracted/imported growth.');
+assert.ok(app.includes('minimum additional free space:')&&app.includes('available disk space:')&&app.includes('shared-file reuse: one common OSM packet set counted once'),'Preflight must show minimum additional space, available disk space and shared packet reuse.');
+assert.ok(queue.includes('urls.set(source.url, source.bytes)')&&queue.includes('sharedPackageBytes'),'Cumulative estimates must deduplicate shared source URLs and count the OSM packet set once.');
+assert.ok(server.includes('if key == "empire-package"')&&server.includes('providers do not publish a reliable total package size'),'Empire package size must remain unknown rather than display a fabricated zero.');
+assert.ok(app.includes("result.status==='unavailable'")||app.includes("result.status;"),'Estimate status must preserve unavailable-source state.');
+assert.ok(css.includes('@media(max-width:760px){.offline-manager-estimate-header'),'The aligned estimate control must collapse responsively on narrow windows.');
+console.log(JSON.stringify({status:'passed',checks:8}));

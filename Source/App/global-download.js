@@ -70,6 +70,7 @@ $('gd-start').addEventListener('click',async()=>{
     if(snapshotActions.length)parts.push('Cancel Pending will let the active refresh finish and cancel refreshes that have not started.');
     if(selection.size_text)parts.push(selection.size_text);
     if(!window.confirm(parts.join('\n\n'))){$('gd-summary').textContent='Nothing was downloaded.';return;}
+    window.__contextAcquisitionConfirmed=true;
     let snapshotResult=null;
     if(snapshotActions.length){
       $('gd-summary').textContent='Refreshing '+snapshotActions.length+' selected snapshot sources before global acquisition…';
@@ -94,6 +95,7 @@ $('gd-start').addEventListener('click',async()=>{
     }
   }catch(error){window.__contextGlobalAcquisitionRunning=false;$('gd-summary').textContent='Could not start: '+error.message;}
   finally{
+    window.__contextAcquisitionConfirmed=false;
     const current=window.__contextOfflineSelection||{ids:[],snapshot_actions:[]};
     button.disabled=Boolean(window.__contextGlobalAcquisitionRunning||window.__contextSnapshotQueueRunning)||!(current.ids?.length||(current.snapshot_actions||[]).length);
   }
