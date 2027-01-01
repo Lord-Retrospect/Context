@@ -6,6 +6,7 @@ const server=readFileSync(new URL('../server.py',import.meta.url),'utf8');
 const model=readFileSync(new URL('../naval_assets.py',import.meta.url),'utf8');
 const manifest=JSON.parse(readFileSync(new URL('../assets/icons/naval/manifest.json',import.meta.url),'utf8'));
 const css=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+const live=readFileSync(new URL('./naval_source_live_smoke.py',import.meta.url),'utf8');
 assert.equal((model.match(/"key": "[a-z-]+", "label":/g)||[]).length>=8,true);
 assert.ok(app.includes("makeDetails('Naval Assets'")&&app.includes("makeRow(conflict")&&app.indexOf("makeDetails('Naval Assets'")<app.indexOf("makeDetails('Energy Infrastructure'"),'Naval Assets must appear immediately below Conflict Records and before Energy Infrastructure.');
 assert.ok(model.includes('POSITION_MIN_AGE_HOURS = 24')&&model.includes('position_kind')&&model.includes('observed_at'),'Naval positions must be historical/delayed and at least 24 hours old.');
@@ -20,6 +21,7 @@ assert.ok(app.includes("icon-size':mapIconSizeExpression()")&&app.includes("icon
 assert.ok(app.includes('ensureCountryFlagIcon(feature.properties.country_code)')&&app.includes("ctx-naval-strike-group"),'Individual vessels must reuse national flag badges and the supplied strike-group cluster icon.');
 assert.ok(app.includes('function navalFlagEmoji')&&app.includes('Country and national flag')&&app.includes('Operational command')&&app.includes('Conflicting-source warnings'),'Vessel information panels must expose the required identification, assignment and provenance fields, including national flags.');
 assert.ok(model.includes('"member_roles"')&&model.includes('"last_verified_at"')&&model.includes('"confidence"'),'Formation roles and source-verification confidence must be recorded, not inferred.');
+assert.ok(live.includes('method = "HEAD"')&&live.includes('Range')&&live.includes('no dataset files downloaded'),'Naval source smoke must check public endpoint availability without downloading datasets or requiring credentials.');
 assert.ok(app.includes('spread<=48')&&app.includes('timeCoherent'),'Formation clusters must be geographically coherent and use temporally coherent observations.');
 assert.ok(app.includes('isNavalMembershipValidAt')&&model.includes('def _formation_applies'),'Historical formation membership must not be treated as current outside its documented period.');
 assert.ok(manifest['strike-group']&&Object.values(manifest).length>=39,'Supplied naval and strike-group icon package must be available.');

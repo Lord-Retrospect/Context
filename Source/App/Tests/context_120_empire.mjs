@@ -7,6 +7,7 @@ const empire=readFileSync(new URL("../empire_data.py",import.meta.url),"utf8");
 const server=readFileSync(new URL("../server.py",import.meta.url),"utf8");
 const smoke=readFileSync(new URL("./empire_live_smoke.py",import.meta.url),"utf8");
 const pack=readFileSync(new URL("../empire_package.py",import.meta.url),"utf8");
+const empireData=readFileSync(new URL("../empire_data.py",import.meta.url),"utf8");
 const datasets=readFileSync(new URL("../page-datasets.mjs",import.meta.url),"utf8");
 const globalDownload=readFileSync(new URL("../global-download.js",import.meta.url),"utf8");
 
@@ -36,6 +37,7 @@ assert.ok(pack.includes('def _acquire_briefs')&&pack.includes('def _acquire_capi
 assert.ok(pack.includes('"total_download_bytes": None')&&pack.includes('"remaining_bytes": None')&&pack.includes('"download_speed_bytes_per_second"'),"Empire progress must report measured transfer data without fabricating an unavailable provider total.");
 assert.ok(pack.includes('brief_unavailable == 0')&&pack.includes('heraldry_unavailable == 0')&&pack.includes('heraldry_excluded == 0'),"The Empire package must remain incomplete while required briefs or licence-eligible heraldry are missing.");
 assert.ok(pack.includes('commons_url')&&pack.includes('license_url')&&pack.includes('attribution'),"Offline heraldry assets must retain Commons licence and attribution provenance.");
+assert.ok(pack.includes("def polity_details")&&empireData.includes("empire_package.polity_details")&&server.includes("/api/empire/package/heraldry/"),"The complete Empire package must serve cached polity details and licence-verified heraldry while offline.");
 assert.ok(server.includes('"empire-package"')&&server.includes('/api/empire/package/start')&&server.includes('empire_package.status(DATA_DIR)'),"The complete Empire package must be one independently managed Offline Data Manager entry.");
 assert.ok(app.includes("requestPageDataset('/api/empire/package/start')")&&app.includes("postJSON(url,{confirm:true})")&&app.includes("getJSON('/api/empire/package')"),"Empire acquisition must require confirmation and poll its real package status.");
 assert.ok(app.includes("initEmpirePackageManager()")&&app.includes("empire-package-components")&&app.includes("remaining bytes and byte-based ETA unavailable"),"The Empire page must display package components, processing progress, actual bytes, speed and honest unknown totals.");

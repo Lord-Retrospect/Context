@@ -521,6 +521,14 @@ def load_wikidata_polity_details(
             value = {key: item for key, item in cached.items() if key != "_cached_at"}
             value.update(status="stale", provider_warning=reason)
             return value
+        try:
+            import empire_package
+            packaged = empire_package.polity_details(directory, normalized_qid, year)
+            if packaged:
+                packaged["provider_warning"] = reason
+                return packaged
+        except Exception:
+            pass
         return None
 
     try:

@@ -2659,6 +2659,21 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"status": "error", "error": str(exc)}, 400); return
                 except Exception as exc:
                     self.send_json({"status": "unavailable", "error": f"Wikidata polity lookup failed: {type(exc).__name__}: {str(exc)[:240]}", "qid": (qs.get("qid") or [None])[0], "year": (qs.get("year") or ["1991"])[0]}, 502); return
+            if path.startswith("/api/empire/package/heraldry/"):
+                relative = urllib.parse.unquote(path[len("/api/empire/package/heraldry/"):])
+                base = (empire_package.root(DATA_DIR) / "heraldry").resolve()
+                target = (base / relative).resolve()
+                if base not in target.parents or not target.is_file():
+                    self.send_json({"status": "unavailable", "error": "Stored heraldry asset not found."}, 404); return
+                payload = target.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", mimetypes.guess_type(str(target))[0] or "application/octet-stream")
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Cache-Control", "private, max-age=86400")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                self.wfile.write(payload)
+                return
             if path == "/api/empire/package":
                 self.send_json(empire_package.status(DATA_DIR)); return
             if path == "/api/naval/status":

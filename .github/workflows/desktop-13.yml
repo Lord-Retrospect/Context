@@ -218,7 +218,7 @@ jobs:
           Set-Content (Join-Path $dataDir "context-upgrade-exe.txt") $exe.FullName
           $database = Join-Path $dataDir "context.sqlite3"
           python -c "import sqlite3,sys; db=sqlite3.connect(sys.argv[1]); db.execute('CREATE TABLE IF NOT EXISTS context_upgrade_marker (marker TEXT PRIMARY KEY)'); db.execute('INSERT OR REPLACE INTO context_upgrade_marker(marker) VALUES (?)', ('context-1.2.1-upgrade-test',)); db.commit(); db.close()" $database
-          Write-Output "Context 1.2.1 installed, launched and closed; app data, WebView2 profile and SQLite database markers seeded for the 1.2 in-place upgrade."
+          Write-Output "Context 1.2.1 installed, launched and closed; app data, WebView2 profile and SQLite database markers seeded for the 1.3 in-place upgrade."
 
       - name: Install and test desktop lifecycle
         shell: pwsh
@@ -249,7 +249,7 @@ jobs:
           Write-Output "Upgrade installed the current Context executable and updated the version-independent shortcut: $($exe.FullName)"
           $env:CONTEXT_NO_DIALOG = "1"
           $logPath = Join-Path $env:APPDATA "com.context.osint/logs/desktop.log"
-          $openedPattern = "Context 1\.2\.3\.4 desktop window opened successfully"
+          $openedPattern = "Context 1\.3 desktop window opened successfully"
           $openedBefore = if (Test-Path $logPath) { [regex]::Matches((Get-Content $logPath -Raw), $openedPattern).Count } else { 0 }
           $process = Start-Process -FilePath $exe.FullName -PassThru
           $log = $null
@@ -260,7 +260,7 @@ jobs:
             if (Test-Path $logPath) {
               $log = Get-Item $logPath
               $text = Get-Content $logPath -Raw
-              $launchMatches = [regex]::Matches($text, "Starting Context 1\.2\.3\.4 server on 127\.0\.0\.1:(\d+)")
+              $launchMatches = [regex]::Matches($text, "Starting Context 1\.3 server on 127\.0\.0\.1:(\d+)")
               if ($launchMatches.Count -gt 0) { $port = [int]$launchMatches[$launchMatches.Count - 1].Groups[1].Value; break }
             }
             Start-Sleep -Milliseconds 500
@@ -356,7 +356,7 @@ jobs:
           if (!(Test-Path $target)) { throw "Clean-install shortcut target is missing: $target" }
           $env:CONTEXT_NO_DIALOG = "1"
           $logPath = Join-Path $env:APPDATA "com.context.osint/logs/desktop.log"
-          $openedPattern = "Context 1\.2\.3\.4 desktop window opened successfully"
+          $openedPattern = "Context 1\.3 desktop window opened successfully"
           $openedBefore = if (Test-Path $logPath) { [regex]::Matches((Get-Content $logPath -Raw), $openedPattern).Count } else { 0 }
           $process = Start-Process -FilePath $target -PassThru
           $portFile = Join-Path $env:APPDATA "com.context.osint/port.txt"

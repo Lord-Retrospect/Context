@@ -120,6 +120,22 @@ class EmpirePackageTests(unittest.TestCase):
             self.assertEqual(asset["license"], "CC BY-SA 4.0")
             self.assertEqual(asset["attribution"], "Fixture artist")
 
+    def test_offline_polity_details_fall_back_to_the_complete_package(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            empire_package.acquire(data, [2024], lambda url: {"features": [FEATURE]}, **metadata_kwargs())
+            def unavailable(qid):
+                raise RuntimeError("Wikidata offline")
+            result = empire_package.empire_data.load_wikidata_polity_details(
+                "Q1", 1200, data_dir=data, entity_fetcher=unavailable)
+            self.assertTrue(result["offline"])
+            self.assertEqual(result["name"], "Fixture")
+            self.assertEqual(result["administrative_seat"], "Fixture capital")
+            self.assertEqual(result["summary"], "A documented polity summary.")
+            self.assertTrue(result["emblem_url"].startswith("/api/empire/package/heraldry/"))
+            self.assertEqual(result["emblem_license"], "CC BY-SA 4.0")
+            self.assertIn("Wikidata offline", result["provider_warning"])
+
     def test_missing_briefs_and_unlicensed_heraldry_are_explicit_gaps(self):
         with tempfile.TemporaryDirectory() as folder:
             data = Path(folder)

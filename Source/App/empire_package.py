@@ -232,6 +232,7 @@ def _acquire_claims(data_dir: Path, polities: dict[str, Any], claims_fetcher: Ca
                 entity = response.get(qid) if isinstance(response, dict) else None
                 if isinstance(entity, dict):
                     claims[qid] = {"labels": entity.get("labels") or {}, "claims": entity.get("claims") or {},
+                                   "descriptions": entity.get("descriptions") or {}, "aliases": entity.get("aliases") or {},
                                    "sitelinks": entity.get("sitelinks") or {}, "status": "available"}
                 else:
                     claims[qid] = {"status": "unavailable", "reason": "Wikidata returned no entity for this identifier."}
@@ -568,6 +569,85 @@ def acquire(data_dir: Path, years: list[int] | None = None,
               stage="Validation complete" if result["complete"] else "Validation found documented source gaps",
               current=None, error=None if result["complete"] else "Some polities have unavailable summaries or licence-ineligible/unavailable heraldry; see the component gap counts.")
     return None
+
+
+def polity_details(data_dir: Path, qid: str, year: int) -> dict[str, Any] | None:
+    """Return the acquired, licence-checked offline Empire record for a QID and historical year."""
+    normalized = empire_data._qid(qid)
+    if not normalized:
+        return None
+    index = _read_manifest(root(data_dir) / "index.json.gz")
+    polities = index.get("polities") if isinstance(index.get("polities"), dict) else {}
+    key = next((name for name, item in polities.items()
+                if _valid_qid(item.get("wikidata")) == normalized), None)
+    if key is None:
+        return None
+    item = polities[key]
+    claims_manifest = _read_manifest(root(data_dir) / "wikidata-claims.json.gz")
+    claim_record = claims_manifest.get(normalized) or {}
+    brief = _read_manifest(root(data_dir) / "briefs.json.gz").get(key) or {}
+    capital_record = _read_manifest(root(data_dir) / "capitals.json.gz").get(key) or {}
+    heraldry_record = _read_manifest(root(data_dir) / "heraldry" / "index.json.gz").get(key) or {}
+    active_capitals = []
+    for capital in capital_record.get("records", []) or []:
+        start, end = capital.get("valid_from"), capital.get("valid_to")
+        if (start is None or int(start) <= int(year)) and (end is None or int(end) >= int(year)):
+            active_capitals.append(capital)
+    assets = []
+    heraldry_root = (root(data_dir) / "heraldry").resolve()
+    for asset in heraldry_record.get("assets", []) or []:
+        if asset.get("status") != "verified" or not asset.get("path") or not asset.get("sha256"):
+            continue
+        start, end = asset.get("valid_from"), asset.get("valid_to")
+        if start is None or end is None or not int(start) <= int(year) <= int(end):
+            continue
+        asset_path = (heraldry_root / str(asset["path"])).resolve()
+        if heraldry_root not in asset_path.parents or not asset_path.is_file():
+            continue
+        if hashlib.sha256(asset_path.read_bytes()).hexdigest() != asset["sha256"]:
+            continue
+        assets.append(asset)
+    emblem = next((asset for asset in assets if asset.get("kind") == "coat of arms"), None)
+    if emblem is None:
+        emblem = next((asset for asset in assets if asset.get("kind") == "flag"), None)
+    entity_description = ((claim_record.get("descriptions") or {}).get("en") or {}).get("value")
+    aliases = [entry.get("value") for entry in ((claim_record.get("aliases") or {}).get("en") or []) if entry.get("value")]
+    summary = brief.get("extract") or entity_description or "No offline English polity brief is available."
+    wiki_url = item.get("wikipedia") or brief.get("source_url")
+    warnings = []
+    if brief.get("status") != "available":
+        warnings.append(brief.get("reason") or "The offline polity brief is unavailable.")
+    if not active_capitals:
+        warnings.append("No capital record with date coverage for the selected year is available.")
+    if not emblem:
+        warnings.append(heraldry_record.get("reason") or "No licence-verified, date-qualified heraldry asset is available for the selected year.")
+    emblem_url = None
+    if emblem:
+        emblem_url = "/api/empire/package/heraldry/" + urllib.parse.quote(str(emblem["path"]).replace("\\", "/"), safe="/")
+    return {
+        "status": "cached" if not warnings else "partial",
+        "qid": normalized, "year": int(year), "name": item.get("name") or normalized,
+        "name_language": "en" if item.get("name") else "unavailable",
+        "description": entity_description, "aliases": list(dict.fromkeys(aliases))[:30],
+        "administrative_seat": active_capitals[0].get("name") if active_capitals else None,
+        "capital_records": active_capitals, "head_of_state": None, "government": None,
+        "subordinate_territories": None, "summary": summary,
+        "summary_note": brief.get("summary_scope") or "Offline encyclopedia overview; not a complete year-specific historical assertion.",
+        "summary_source_url": brief.get("source_url"), "summary_source_license": brief.get("license"),
+        "summary_attribution": brief.get("attribution"),
+        "emblem_url": emblem_url, "emblem_license_eligible": bool(emblem),
+        "emblem_status": "verified" if emblem else heraldry_record.get("status", "unavailable"),
+        "emblem_type": emblem.get("kind") if emblem else None, "emblem_date_qualified": bool(emblem),
+        "emblem_license": emblem.get("license") if emblem else None,
+        "emblem_license_url": emblem.get("license_url") if emblem else None,
+        "emblem_attribution": emblem.get("attribution") if emblem else None,
+        "emblem_commons_url": emblem.get("commons_url") if emblem else None,
+        "emblem_reason": None if emblem else (heraldry_record.get("reason") or "No verified emblem is stored for this period."),
+        "historical_claims_note": "Offline package data is limited to the acquired, date-qualified records. Unknown rulers, governments and subordinate territories remain unknown.",
+        "wikidata_url": "https://www.wikidata.org/wiki/" + normalized, "wikipedia_url": wiki_url,
+        "source": "Context complete historical polity dataset (offline)", "offline": True,
+        "provider_warnings": warnings, "cache_schema_version": 1,
+    }
 
 
 def start(data_dir: Path) -> dict[str, Any]:

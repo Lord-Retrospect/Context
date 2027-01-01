@@ -72,10 +72,10 @@ SOURCE_REGISTER = [
      "method": "Public individual records and visible official listings. No undocumented bulk endpoint is assumed.",
      "limitation": "United States only; not a global naval register."},
     {"id": "noaa-accessais", "name": "NOAA AccessAIS / MarineCadastre", "url": "https://coast.noaa.gov/accessais/",
-     "coverage": "Historical AIS observations in U.S. geographic coverage.",
-     "licence": "CC0 1.0 for applicable released AIS datasets.",
-     "method": "Permitted static downloads and public dataset metadata; no API key dependency.",
-     "limitation": "Not global; some military and government vessels may be absent; AIS observations are not proof of a vessel's complete track."},
+     "coverage": "U.S. coastal waters, including Hawaii, Alaska, Puerto Rico and Guam; AccessAIS broadcast-point coverage for calendar years 2015–2026 as of 2027-01-02.",
+     "licence": "CC0 1.0 Universal; NOAA AccessAIS states that its content is dedicated to the public domain.",
+     "method": "Prefer public static bulk files and public metadata. Custom AccessAIS orders require a user email and are not invoked by Context; no API key dependency.",
+     "limitation": "U.S. coverage only; point observations, not complete tracks; no live feed or satellite AIS. Alaska availability ends in March 2021. Some military/government vessels may not broadcast or may be absent."},
     {"id": "national-registers", "name": "Official national naval registers and publications", "url": None,
      "coverage": "Country-specific, dependent on public official publication.",
      "licence": "Must be verified individually before redistribution.",
@@ -182,6 +182,9 @@ def _validate_vessel(record: dict[str, Any]) -> None:
         raise ValueError("Unknown supplied naval icon key: " + str(record["icon_key"]))
     if len(str(record["country_code"])) != 2 or not str(record["country_code"]).isalpha():
         raise ValueError("Country code must be a two-letter ISO code.")
+    mmsi = str(record.get("mmsi") or "").strip()
+    if mmsi and (len(mmsi) != 9 or not mmsi.isdigit()):
+        raise ValueError("MMSI must be a nine-digit identifier when supplied.")
     sources = record.get("sources")
     if not isinstance(sources, list) or not sources or not all(isinstance(item, dict) and _source_valid(item) for item in sources):
         raise ValueError("Every vessel requires at least one HTTPS provenance source.")
@@ -357,7 +360,7 @@ def geojson(data_dir: Path, bbox: tuple[float, float, float, float] | None = Non
         formation = next((formation_map.get(value) for value in memberships
                           if formation_map.get(value) and _formation_applies(formation_map[value], observed)), None)
         props = {
-            "vessel_id": item["id"], "name": item["name"], "hull_number": item["hull_number"],
+            "vessel_id": item["id"], "name": item["name"], "hull_number": item["hull_number"], "mmsi": item.get("mmsi"),
             "country_code": item["country_code"], "category_key": category,
             "icon_key": item["icon_key"], "vessel_type": item.get("vessel_type"), "vessel_class": item.get("vessel_class"),
             "operator": item.get("operator"), "service_status": item.get("service_status"),
@@ -374,7 +377,7 @@ def geojson(data_dir: Path, bbox: tuple[float, float, float, float] | None = Non
             "formation_role": (formation.get("member_roles") or {}).get(item["id"]) if formation else None,
             "observed_at": observed.isoformat() if observed else None,
             "position_kind": position.get("position_kind"),
-            "position_source": position.get("source_name"),
+            "position_source": position.get("source_name") or (position.get("sources") or [{}])[0].get("name"),
             "position_source_url": (position.get("sources") or [{}])[0].get("url"),
             "data_age_seconds": int((datetime.now(timezone.utc) - observed).total_seconds()) if observed else None,
             "sources": item.get("sources") or [],

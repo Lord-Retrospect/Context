@@ -50,6 +50,14 @@ class NavalAssetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "own source provenance"):
             naval_assets._validate_vessel(record)
 
+    def test_mmsi_is_validated_when_supplied(self):
+        record = {"id": "test-ship", "name": "Test Ship", "hull_number": "T-1",
+                  "country_code": "GB", "category_key": "surface-combatants",
+                  "icon_key": "destroyer", "mmsi": "123",
+                  "sources": [{"name": "Test", "url": "https://www.noaa.gov/test"}]}
+        with self.assertRaisesRegex(ValueError, "MMSI must be a nine-digit"):
+            naval_assets._validate_vessel(record)
+
     def test_only_explicitly_historical_positions_enter_geojson(self):
         with tempfile.TemporaryDirectory() as folder:
             observed = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
@@ -113,6 +121,13 @@ class NavalAssetTests(unittest.TestCase):
                          "sources": [{"name": "Navy", "url": "https://www.navy.example/test"}]}
             with self.assertRaisesRegex(ValueError, "conflicts with the formation member list"):
                 naval_assets.import_bundle(Path(folder), {"vessels": [vessel], "formations": [formation]})
+
+    def test_noaa_coverage_and_licence_limits_are_explicit(self):
+        source = next(item for item in naval_assets.SOURCE_REGISTER if "NOAA" in item["name"])
+        self.assertIn("CC0 1.0", source["licence"])
+        self.assertIn("U.S. coastal waters", source["coverage"])
+        self.assertIn("no live feed", source["limitation"])
+        self.assertIn("user email", source["method"])
 
     def test_excluded_commercial_sources_are_not_in_the_approved_register(self):
         names = " ".join(item["name"] for item in naval_assets.SOURCE_REGISTER)

@@ -61,13 +61,16 @@ jobs:
           python Tests/context_130_live_smoke.py || first=$?
           second=0
           python Tests/global_sample_live_smoke.py || second=$?
-          if [ "$first" -ne 0 ] || [ "$second" -ne 0 ]; then exit 1; fi
+          third=0
+          python Tests/naval_source_live_smoke.py || third=$?
+          if [ "$first" -ne 0 ] || [ "$second" -ne 0 ] || [ "$third" -ne 0 ]; then exit 1; fi
       - name: Summary
         if: always()
         run: |
           echo "Commit ${GITHUB_SHA}; live checks: ${{ steps.live.outcome }}" >> "$GITHUB_STEP_SUMMARY"
           cat Source/App/Validation/context-130-live-smoke.json >> "$GITHUB_STEP_SUMMARY" || true
           cat Source/App/Validation/global-sample-live-smoke.json >> "$GITHUB_STEP_SUMMARY" || true
+          cat Source/App/Validation/naval-source-live-smoke.json >> "$GITHUB_STEP_SUMMARY" || true
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -76,6 +79,7 @@ jobs:
           path: |
             Source/App/Validation/context-130-live-smoke.json
             Source/App/Validation/global-sample-live-smoke.json
+            Source/App/Validation/naval-source-live-smoke.json
             artifacts/screenshots/
           retention-days: 30
 
