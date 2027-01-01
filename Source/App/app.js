@@ -3140,6 +3140,8 @@ function syncOfflineManagerSelectionControls(){
     ' · '+masterSelected.length+' selected for Download Data; '+(selected.length-masterSelected.length)+' selected for snapshot refresh only.'
    :'No downloadable datasets selected.';
  }
+ const refreshButton=$('offline-manager-refresh-selected');
+ if(refreshButton)refreshButton.disabled=!selected.some(item=>(item.actions||(item.action?[item.action]:[])).filter(Boolean).length);
 }
 window.__contextSyncOfflineManagerSelection=syncOfflineManagerSelectionControls;
 function renderOfflineManager(inventory){
@@ -3226,6 +3228,28 @@ async function refreshOfflineManagerSelected(){
 function initOfflineDataManager(){
  $('offline-manager-refresh')?.addEventListener('click',refreshOfflineManagerInventory);
  $('offline-manager-refresh-selected')?.addEventListener('click',refreshOfflineManagerSelected);
+ $('offline-manager-select-all')?.addEventListener('click',()=>{
+  for(const item of offlineManagerInventory?.datasets||[])if(offlineManagerSelectable(item))offlineManagerSelection.add(item.key);
+  if((offlineManagerInventory?.datasets||[]).some(item=>offlineManagerSelection.has(item.key)&&item.offline==='bundle'&&String(item.key).startsWith('osm-')))window.__contextPageDatasetSelection?.add('bundle:osm-infrastructure');
+  for(const item of offlineManagerInventory?.datasets||[])if(offlineManagerSelection.has(item.key))for(const url of (item.actions||(item.action?[item.action]:[])).filter(Boolean))window.__contextPageDatasetSelection?.add(url);
+  renderOfflineManager(offlineManagerInventory);
+ });
+ $('offline-manager-select-all-not-local')?.addEventListener('click',()=>{
+  for(const item of offlineManagerInventory?.datasets||[])if(offlineManagerSelectable(item)&&!['cached','complete'].includes(item.status))offlineManagerSelection.add(item.key);
+  if((offlineManagerInventory?.datasets||[]).some(item=>offlineManagerSelection.has(item.key)&&item.offline==='bundle'&&String(item.key).startsWith('osm-')))window.__contextPageDatasetSelection?.add('bundle:osm-infrastructure');
+  for(const item of offlineManagerInventory?.datasets||[])if(offlineManagerSelection.has(item.key))for(const url of (item.actions||(item.action?[item.action]:[])).filter(Boolean))window.__contextPageDatasetSelection?.add(url);
+  renderOfflineManager(offlineManagerInventory);
+ });
+ $('offline-manager-clear-selection')?.addEventListener('click',()=>{
+  offlineManagerSelection.clear();
+  const pageSelection=window.__contextPageDatasetSelection;
+  if(pageSelection){pageSelection.delete('bundle:osm-infrastructure');for(const item of offlineManagerInventory?.datasets||[])for(const url of (item.actions||(item.action?[item.action]:[])).filter(Boolean))pageSelection.delete(url);}
+  renderOfflineManager(offlineManagerInventory);
+ });
+ $('offline-manager-cancel-pending')?.addEventListener('click',()=>{
+  acquisitionQueue().cancelPending();
+  const status=$('offline-manager-status');if(status)status.textContent='Pending queued snapshot refreshes were cancelled. An active global acquisition, if any, was not interrupted.';
+ });
  refreshOfflineManagerInventory();
 }
 async function initGlobalDataPreflight(){
