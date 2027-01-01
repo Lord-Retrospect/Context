@@ -215,7 +215,7 @@ try:
             assert page_rows.filter(has_text="Browser persistent infrastructure cache").count() == 1
             page_rows.filter(has_text="Data Centres").locator("button", has_text="SELECT SHARED PACKAGE").click()
             assert "1 selected" in page.locator("#page-datasets-overview summary").inner_text()
-            assert page_rows.filter(has_text="Energy · Substations").locator("button", has_text="SELECTED").count() == 1
+            assert page_rows.filter(has_text="Energy transfer · Substations").locator("button", has_text="SELECTED").count() == 1
             page.locator("#page-datasets-overview").get_by_role("button", name="CLEAR SELECTION").click()
         except Exception:
             diagnostic = page.evaluate("""() => { const m=window.__contextMap; const el=document.querySelector('#map-stage'); return {mapExists:!!m,styleLoaded:m?.isStyleLoaded?.()||false,loaded:m?.loaded?.()||false,style:m?.getStyle?.()?.name||null,styleLayers:m?.getStyle?.()?.layers?.length||0,container:el?{width:el.clientWidth,height:el.clientHeight}:null,iconDiagnostics:window.__contextIconDiagnostics||null}; }""")
