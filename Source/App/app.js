@@ -3249,26 +3249,30 @@ async function refreshOfflineManagerSelected(taskOverride=null){
  if(button)button.disabled=true;if(progress)progress.hidden=false;
  syncOfflineManagerSelectionControls();
  const started=performance.now();let failures=0,completed=0,cancelled=0;
- for(let index=0;index<tasks.length;index++){
-  if(snapshotQueueCancelRequested){cancelled=tasks.length-index;break;}
-  const task=tasks[index],detail=$('offline-manager-progress-detail'),stage=$('offline-manager-progress-stage');
-  if(stage)stage.textContent='Refreshing '+task.label+' ('+(index+1)+'/'+tasks.length+')';
-  const job=await acquisitionQueue().enqueue(task.url);
-  completed++;
-  if(job.state!=='complete'){failures++;console.warn('Offline snapshot refresh failed:',task.url,job.error);}
-  const remaining=tasks.length-completed-cancelled,elapsed=(performance.now()-started)/1000,eta=completed?elapsed/completed*remaining:NaN;
-  const pct=Math.round((completed+cancelled)/tasks.length*100),bar=$('offline-manager-progress-bar'),label=$('offline-manager-progress-percent'),etaLabel=$('offline-manager-progress-eta');
-  if(bar)bar.value=pct;if(label)label.textContent=pct+'%'; 
-  if(detail)detail.textContent=completed+' of '+tasks.length+' source refreshes processed · '+failures+' unavailable or failed · '+cancelled+' cancelled';
-  if(etaLabel)etaLabel.textContent=remaining?'Estimated remaining: '+globalDataDurationLabel(eta):'Refresh queue complete';
+ try{
+  for(let index=0;index<tasks.length;index++){
+   if(snapshotQueueCancelRequested){cancelled=tasks.length-index;break;}
+   const task=tasks[index],detail=$('offline-manager-progress-detail'),stage=$('offline-manager-progress-stage');
+   if(stage)stage.textContent='Refreshing '+task.label+' ('+(index+1)+'/'+tasks.length+')';
+   let job;
+   try{job=await acquisitionQueue().enqueue(task.url);}
+   catch(error){job={state:'failed',error:error.message};}
+   completed++;
+   if(job.state!=='complete'){failures++;console.warn('Offline snapshot refresh failed:',task.url,job.error);}
+   const remaining=tasks.length-completed-cancelled,elapsed=(performance.now()-started)/1000,eta=completed?elapsed/completed*remaining:NaN;
+   const pct=Math.round((completed+cancelled)/tasks.length*100),bar=$('offline-manager-progress-bar'),label=$('offline-manager-progress-percent'),etaLabel=$('offline-manager-progress-eta');
+   if(bar)bar.value=pct;if(label)label.textContent=pct+'%';
+   if(detail)detail.textContent=completed+' of '+tasks.length+' source refreshes processed · '+failures+' unavailable or failed · '+cancelled+' cancelled';
+   if(etaLabel)etaLabel.textContent=remaining?'Estimated remaining: '+globalDataDurationLabel(eta):'Refresh queue complete';
+  }
+ }finally{
+  window.__contextSnapshotQueueRunning=false;if(progress)progress.hidden=true;
+  syncOfflineManagerSelectionControls();
  }
  const cancelRequested=snapshotQueueCancelRequested;
- window.__contextSnapshotQueueRunning=false;if(progress)progress.hidden=true;
  const status=$('offline-manager-status');
  if(status)status.textContent='Selected snapshot refreshes processed: '+completed+' completed or attempted, '+failures+' failed or unavailable, '+cancelled+' cancelled.';
- syncOfflineManagerSelectionControls();
- if(!taskOverride)await refreshOfflineManagerInventory();
- else await refreshOfflineManagerInventory();
+ await refreshOfflineManagerInventory();
  return{completed,failures,cancelled,cancelRequested};
 }
 window.__contextQueueSelectedSnapshots=async tasks=>refreshOfflineManagerSelected(tasks);
