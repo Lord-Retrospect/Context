@@ -1631,7 +1631,7 @@ function installMapDataIndicator(map,elementId,label){
   if(caption)caption.textContent=state==='complete'?label+' loaded':state==='partial'?label+' partially loaded · '+failed.size+' source(s) unavailable':label+' loading'+(total?' · '+percent+'%':'');
   host.setAttribute('aria-label',state==='complete'?label+' loaded':state==='partial'?label+' partially loaded; '+failed.size+' sources unavailable':label+' loading');
   host.setAttribute('aria-valuenow',String(percent));
-  host.setAttribute('aria-valuemin','0');host.setAttribute('aria-valuemax','100');
+  host.setAttribute('aria-valuemin','0');host.setAttribute('aria-valuemax','100');host.setAttribute('aria-valuetext',caption?.textContent||label+' loading');
   lastState=state;
  };
  map.on('sourcedataloading',event=>{
