@@ -278,6 +278,7 @@ def start(data_dir: Path, confirm: bool, supplements: list[Supplement],
     directory = Path(data_dir).resolve()
     if confirm is not True:
         return {"status": "blocked", "code": "confirmation_required"}
+    directory.mkdir(parents=True, exist_ok=True)
     _cancel_pending.clear()
     if selected_datasets is None:
         selected_supplements = list(supplements)
@@ -285,8 +286,10 @@ def start(data_dir: Path, confirm: bool, supplements: list[Supplement],
         selected_ids = [item[0] for item in supplements] + ["osm-infrastructure"]
     else:
         selected_ids = list(dict.fromkeys(str(value) for value in selected_datasets))
+        if not selected_ids:
+            return {"status": "blocked", "code": "no_selection"}
         selected_supplements = [item for item in supplements if item[0] in selected_ids]
-        include_osm = bool(include_osm)
+        include_osm = bool(include_osm and any(value.startswith("osm-") for value in selected_ids))
     if not include_osm and not selected_supplements:
         return {"status": "blocked", "code": "no_datasets_selected"}
     if include_osm:
