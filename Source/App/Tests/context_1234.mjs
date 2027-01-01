@@ -60,3 +60,14 @@ const blocks=timelineBlocks([{start:1900,end:1900,name:'Last known snapshot'}],-
 assert.equal(blocks.at(-1).end,2026);
 assert.equal(blocks.at(-1).segment,null,'timeline must expose an evidence gap after the last documented snapshot');
 console.log('Context 1.2.3.4 historical tooltip, timeline and overlay assertions passed.');
+
+// 1.3: the supplied spaceport art is the base marker; only a documented controller is badged.
+{
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const manifest=JSON.parse(readFileSync(new URL('../assets/icons/naval/manifest.json',import.meta.url),'utf8'));
+ if(Object.keys(manifest).length!==39)throw new Error('expected 39 supplied icons');
+ for(const item of Object.values(manifest))readFileSync(new URL('../assets/icons/naval/'+item.file,import.meta.url));
+ if(source.includes('ports-spaceports.svg'))throw new Error('old spaceport art still referenced');
+ if(source.includes('result?.operator,result?.owner'))throw new Error('operator/owner used as controller');
+}

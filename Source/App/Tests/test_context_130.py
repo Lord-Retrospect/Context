@@ -40,6 +40,20 @@ class TimelineResilienceTests(unittest.TestCase):
             self.assertEqual(result["segments"][0]["name"], "Fixture")
             self.assertEqual(path.read_text(encoding="utf-8"), text)
 
+    def test_every_request_stays_under_the_url_limit(self):
+        urls = []
+
+        def requester(url):
+            urls.append(url)
+            if "outStatistics" in url:
+                return {"features": [{"attributes": {"Year": -3000 + i, "MaxArea": 12345678.5}} for i in range(300)]}
+            return {"features": [{"attributes": {"Year": 1, "Name": "x", "AreaSqKM": 5}}]}
+
+        with tempfile.TemporaryDirectory() as folder:
+            empire_data.load_cliopatria_timeline(Path(folder), requester)
+        self.assertGreater(len(urls), 2)
+        self.assertLess(max(map(len, urls)), 2000)
+
 
 if __name__ == "__main__":
     unittest.main()

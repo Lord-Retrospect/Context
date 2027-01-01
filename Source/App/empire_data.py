@@ -864,11 +864,19 @@ def load_cliopatria_timeline(data_dir: Path | None = None,
                                                       "outStatisticFieldName": "MaxArea"}])})
         wanted = [(int(r["Year"]), float(r["MaxArea"])) for r in maxima
                   if r.get("Year") is not None and r.get("MaxArea") is not None]
-        rows = []
-        for index in range(0, len(wanted), 40):
-            clause = " OR ".join(f"(Year = {year} AND AreaSqKM >= {area - 1:.3f})"
-                                 for year, area in wanted[index:index + 40])
-            rows += query({"where": f"Type = 'POLITY' AND ({clause})", "outFields": "Year,Name,AreaSqKM,Color"})
+        # ArcGIS Online answers an over-long GET URL with HTTP 404, so batch by URL length.
+        def detail_params(clauses: list[str]) -> dict[str, str]:
+            return {"where": f"Type = 'POLITY' AND ({' OR '.join(clauses)})", "outFields": "Year,Name,AreaSqKM,Color"}
+
+        rows, batch = [], []
+        for year, area in wanted:
+            clause = f"(Year = {year} AND AreaSqKM >= {area - 1:.3f})"
+            if batch and len(urllib.parse.urlencode(detail_params(batch + [clause]))) > 1600:
+                rows += query(detail_params(batch))
+                batch = []
+            batch.append(clause)
+        if batch:
+            rows += query(detail_params(batch))
         result = {"status": "live", "source": "Aligned Cliopatria v1.2", "license": CLIOPATRIA_LICENSE,
                   "basis": "Largest documented polity area in each published snapshot.",
                   "segments": dominant_segments(rows)}

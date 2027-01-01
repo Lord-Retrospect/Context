@@ -1,0 +1,158 @@
+{
+  "spaceport": {
+    "file": "spaceport.png",
+    "source_sheet": 1
+  },
+  "aircraft-carrier": {
+    "file": "aircraft-carrier.png",
+    "source_sheet": 1
+  },
+  "cruiser": {
+    "file": "cruiser.png",
+    "source_sheet": 1
+  },
+  "destroyer": {
+    "file": "destroyer.png",
+    "source_sheet": 1
+  },
+  "frigate": {
+    "file": "frigate.png",
+    "source_sheet": 1
+  },
+  "corvette": {
+    "file": "corvette.png",
+    "source_sheet": 1
+  },
+  "amphibious-assault-ship": {
+    "file": "amphibious-assault-ship.png",
+    "source_sheet": 1
+  },
+  "landing-helicopter-dock": {
+    "file": "landing-helicopter-dock.png",
+    "source_sheet": 1
+  },
+  "landing-platform-dock": {
+    "file": "landing-platform-dock.png",
+    "source_sheet": 1
+  },
+  "landing-ship": {
+    "file": "landing-ship.png",
+    "source_sheet": 1
+  },
+  "offshore-patrol-vessel": {
+    "file": "offshore-patrol-vessel.png",
+    "source_sheet": 2
+  },
+  "patrol-boat": {
+    "file": "patrol-boat.png",
+    "source_sheet": 2
+  },
+  "fast-attack-craft": {
+    "file": "fast-attack-craft.png",
+    "source_sheet": 2
+  },
+  "missile-boat": {
+    "file": "missile-boat.png",
+    "source_sheet": 2
+  },
+  "coastal-defence-vessel": {
+    "file": "coastal-defence-vessel.png",
+    "source_sheet": 2
+  },
+  "minehunter": {
+    "file": "minehunter.png",
+    "source_sheet": 2
+  },
+  "minesweeper": {
+    "file": "minesweeper.png",
+    "source_sheet": 2
+  },
+  "minelayer": {
+    "file": "minelayer.png",
+    "source_sheet": 2
+  },
+  "mcm-support-vessel": {
+    "file": "mcm-support-vessel.png",
+    "source_sheet": 2
+  },
+  "fleet-replenishment-ship": {
+    "file": "fleet-replenishment-ship.png",
+    "source_sheet": 2
+  },
+  "naval-oiler": {
+    "file": "naval-oiler.png",
+    "source_sheet": 3
+  },
+  "cargo-supply-ship": {
+    "file": "cargo-supply-ship.png",
+    "source_sheet": 3
+  },
+  "repair-vessel": {
+    "file": "repair-vessel.png",
+    "source_sheet": 3
+  },
+  "salvage-vessel": {
+    "file": "salvage-vessel.png",
+    "source_sheet": 3
+  },
+  "naval-tug": {
+    "file": "naval-tug.png",
+    "source_sheet": 3
+  },
+  "submarine-support-vessel": {
+    "file": "submarine-support-vessel.png",
+    "source_sheet": 3
+  },
+  "intelligence-vessel": {
+    "file": "intelligence-vessel.png",
+    "source_sheet": 3
+  },
+  "sigint-vessel": {
+    "file": "sigint-vessel.png",
+    "source_sheet": 3
+  },
+  "hydrographic-survey-vessel": {
+    "file": "hydrographic-survey-vessel.png",
+    "source_sheet": 3
+  },
+  "oceanographic-research-vessel": {
+    "file": "oceanographic-research-vessel.png",
+    "source_sheet": 3
+  },
+  "training-vessel": {
+    "file": "training-vessel.png",
+    "source_sheet": 3
+  },
+  "hospital-ship": {
+    "file": "hospital-ship.png",
+    "source_sheet": 3
+  },
+  "icebreaker": {
+    "file": "icebreaker.png",
+    "source_sheet": 3
+  },
+  "nuclear-attack-submarine": {
+    "file": "nuclear-attack-submarine.png",
+    "source_sheet": 3
+  },
+  "ballistic-missile-submarine": {
+    "file": "ballistic-missile-submarine.png",
+    "source_sheet": 3
+  },
+  "guided-missile-submarine": {
+    "file": "guided-missile-submarine.png",
+    "source_sheet": 4
+  },
+  "diesel-electric-submarine": {
+    "file": "diesel-electric-submarine.png",
+    "source_sheet": 4
+  },
+  "aip-submarine": {
+    "file": "aip-submarine.png",
+    "source_sheet": 4
+  },
+  "strike-group": {
+    "file": "strike-group.png",
+    "source_sheet": 4
+  }
+}

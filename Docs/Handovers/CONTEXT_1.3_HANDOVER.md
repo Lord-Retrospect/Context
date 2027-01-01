@@ -4,6 +4,14 @@
 - `main` (6e665c8, 2026-12-28) declares a "Context 1.0" stable baseline and holds docs and archives. It was not used. Owner to confirm.
 - Version strings: unchanged.
 
+## Update 2 (2027-01-01 23:43 onward); supersedes conflicting lines below
+- Owner: 1.0 is the stable release; 1.2.3.4 is the latest iteration and the correct 1.3 base.
+- Owner: the four JPEG sheets are the icon source; no ZIP is coming. Do not wait for one.
+- Timeline: service metadata is saved in CONTEXT_1.3_CLIOPATRIA_SERVICE_METADATA.json. The app sent a 2,477-character GET; ArcGIS Online is reported to answer long GETs with 404. Queries are now batched. NEXT CHECK: run the app with network access and confirm the timeline bar fills.
+- Icons: `tools/extract_naval_icons.py` regenerates `assets/icons/naval/` (39 files plus manifest.json: 37 vessel types, strike group, spaceport).
+- Spaceport: `ports-spaceports.png` is the supplied art; logo badge is offset up-right; only `controller` is badged. Check placement on a live map.
+- Next action: Offline Data Manager size estimation (register item 5).
+
 ## Objective
 Implement CONTEXT_1.3_MANDATE.md. Status per item: CONTEXT_1.3_CORRECTION_REGISTER.md.
 

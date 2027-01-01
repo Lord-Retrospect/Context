@@ -952,7 +952,7 @@ function registerSpaceportRocketIcon(){
   const image=new Image();
   image.onload=()=>{try{if(!m.hasImage(id))m.addImage(id,image,{pixelRatio:image.width/48||2});resolve(m.hasImage(id));}catch(error){console.warn('Spaceport rocket image registration failed:',error);resolve(false);}};
   image.onerror=()=>{console.warn('Spaceport rocket SVG could not be loaded; using the text-glyph fallback.');resolve(false);};
-  image.src='/assets/icons/ports-spaceports.svg';
+  image.src='/assets/icons/ports-spaceports.png';
  }).finally(()=>{spaceportRocketIconPromise=null;});
  return spaceportRocketIconPromise;
 }
@@ -964,12 +964,12 @@ function ensureInfraGlyph(key,color){
   registerSpaceportRocketIcon().then(iconReady=>{
    if(!mapStyleReady(m)||!m.getSource(source))return;
    const layer=source+'-symbol',clusterIcon=source+'-cluster-icon',logoLayer=source+'-entity-logo',point=source+'-point';
-   const pointFilter=['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['!', ['has','entity_logo_id']]];
+   const pointFilter=['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']]];
    const iconLayout=iconReady?{'icon-image':'ctx-spaceport-rocket','icon-size':mapIconSizeExpression(),'icon-allow-overlap':true,'icon-ignore-placement':true}:{'text-field':'🚀','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,17,6,20,12,24,16,28],'text-allow-overlap':true,'text-ignore-placement':true};
    if(!m.getLayer(layer))m.addLayer({id:layer,type:'symbol',source,filter:pointFilter,layout:iconLayout,paint:iconReady?{}:{'text-color':'#009B68','text-halo-color':'#080b08','text-halo-width':1.2}});
    const clusterLayout=iconReady?{'icon-image':'ctx-spaceport-rocket','icon-size':mapClusterIconSizeExpression(),'icon-offset':[0,-23],'icon-allow-overlap':true,'icon-ignore-placement':true}:{'text-field':'🚀','text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],1,12,8,14,16,16],'text-offset':[0,-.5],'text-allow-overlap':true,'text-ignore-placement':true};
    if(!m.getLayer(clusterIcon))m.addLayer({id:clusterIcon,type:'symbol',source,filter:['has','point_count'],layout:clusterLayout,paint:iconReady?{}:{'text-color':'#009B68','text-halo-color':'#080b08','text-halo-width':1.1}});
-   if(!m.getLayer(logoLayer))m.addLayer({id:logoLayer,type:'symbol',source,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['has','entity_logo_id']],layout:{'icon-image':['get','entity_logo_id'],'icon-size':['interpolate',['linear'],['zoom'],3,.12,7,.16,11,.2,16,.24],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':1}});
+   if(!m.getLayer(logoLayer))m.addLayer({id:logoLayer,type:'symbol',source,filter:['all',['in',['geometry-type'],['literal',['Point','MultiPoint']]],['!', ['has','point_count']],['has','entity_logo_id']],layout:{'icon-image':['get','entity_logo_id'],'icon-size':['interpolate',['linear'],['zoom'],3,.12,7,.16,11,.2,16,.24],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':1},paint:{'icon-translate':['interpolate',['linear'],['zoom'],1,['literal',[13,-13]],15,['literal',[27,-27]]]}});
    if(m.getLayer(source+'-cluster-count'))m.moveLayer(source+'-cluster-count');
    for(const id of [layer,clusterIcon,logoLayer])m.setLayoutProperty(id,'visibility',state.layerEnabled[key]?'visible':'none');
    if(m.getLayer(point))m.setLayoutProperty(point,'visibility','none');
@@ -1187,7 +1187,7 @@ function renderLayerControls(){
   const spriteId=approvedIconId(icon||key),spriteName=spriteId?.startsWith('ctx-approved-')?spriteId.slice('ctx-approved-'.length):'',spriteIndex=APPROVED_MAP_ICON_INDEX[spriteName];
   if(Number.isInteger(spriteIndex))glyph.style.backgroundPosition='-'+(spriteIndex%5)*30+'px -'+Math.floor(spriteIndex/5)*30+'px';
   else if(icon&&icon.startsWith('terrestrial-')){const uri=terrestrialIconDataUri(icon);if(uri){glyph.style.backgroundImage='url("'+uri+'")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';}else glyph.hidden=true;}
-  else if(icon==='spacecraft'){glyph.style.backgroundImage='url("'+spacecraftIconDataUri()+'")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';}else if(icon==='ports-spaceports'){glyph.style.backgroundImage='url("/assets/icons/ports-spaceports.svg")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';}
+  else if(icon==='spacecraft'){glyph.style.backgroundImage='url("'+spacecraftIconDataUri()+'")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';}else if(icon==='ports-spaceports'){glyph.style.backgroundImage='url("/assets/icons/ports-spaceports.png")';glyph.style.backgroundPosition='center';glyph.style.backgroundSize='30px 30px';}
   else glyph.hidden=true;
   const text=document.createElement('span');text.className='layer-setting-label';text.textContent=label;
   name.append(check);if(icon)name.append(glyph);name.append(text);parent.append(name);return check;
@@ -2005,14 +2005,14 @@ async function resolveSpaceportMarkerLogos(collection){
    if(spaceportLogoResults.size>=25)continue;
    spaceportLogoResults.set(key,getJSON('/api/spaceport/logos?operator_qid='+encodeURIComponent(ids[0])+'&owner_qid='+encodeURIComponent(ids[1])+'&controller_qid='+encodeURIComponent(ids[2])).catch(error=>{console.debug('Spaceport logo lookup unavailable',error);return null;}));
   }
-  const result=await spaceportLogoResults.get(key),logo=[result?.operator,result?.owner,result?.controller].find(item=>item?.status==='verified'&&item.logo_url);
+  const result=await spaceportLogoResults.get(key),logo=[result?.controller].find(item=>item?.status==='verified'&&item.logo_url);
   if(logo)applySpaceportMapLogo(p,logo.logo_url,logo.qid);
  }
 }
 async function loadSpaceportLogos(popup,properties){
  const host=popup?.getElement?.()?.querySelector('.spaceport-logo-panel');if(!host)return;
  const ownerQid=properties?.['owner:wikidata']||'',operatorQid=properties?.['operator:wikidata']||'',controllerQid=properties?.['controller:wikidata']||'';
- if(!ownerQid&&!operatorQid&&!controllerQid){host.textContent='No owner, operator or controller Wikidata identifier is present in this source record. No logo is inferred; the generic rocket marker remains.';return;}
+ if(!ownerQid&&!operatorQid&&!controllerQid){host.textContent='No owner, operator or controller Wikidata identifier is present in this source record. No logo is inferred; the default spaceport marker remains.';return;}
  host.textContent='Verifying official entity logos and image licences…';
  try{
   const query='/api/spaceport/logos?owner_qid='+encodeURIComponent(ownerQid)+'&operator_qid='+encodeURIComponent(operatorQid)+'&controller_qid='+encodeURIComponent(controllerQid);
@@ -2035,10 +2035,10 @@ async function loadSpaceportLogos(popup,properties){
    }
    panel.append(block);
   }
-  if(!panel.childElementCount)panel.textContent='No verified controlling, operating or controller logo was found. The generic rocket marker remains.';
-  const markerLogo=[result?.operator,result?.owner,result?.controller].find(item=>item?.status==='verified'&&item.logo_url);
+  if(!panel.childElementCount)panel.textContent='No verified controlling, operating or controller logo was found. The default spaceport marker remains.';
+  const markerLogo=[result?.controller].find(item=>item?.status==='verified'&&item.logo_url);
   if(markerLogo)applySpaceportMapLogo(properties,markerLogo.logo_url,markerLogo.qid);
- }catch(error){const panel=popup?.getElement?.()?.querySelector('.spaceport-logo-panel');if(panel)panel.textContent='Entity-logo verification unavailable: '+String(error?.message||error)+'. The generic rocket marker remains.';}
+ }catch(error){const panel=popup?.getElement?.()?.querySelector('.spaceport-logo-panel');if(panel)panel.textContent='Entity-logo verification unavailable: '+String(error?.message||error)+'. The default spaceport marker remains.';}
 }
 
 function bindInfrastructureClicks(){

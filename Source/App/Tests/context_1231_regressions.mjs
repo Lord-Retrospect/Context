@@ -39,10 +39,10 @@ assert.match(app, /if\(!globalExtractCatalog\)await loadGlobalExtractCatalog\(\)
 assert.match(app, /setCoreSyncStage/);
 assert.match(app, /globalExtractOverlaps/);
 assert.match(app, /ctx-spaceport-rocket/);
-assert.match(app, /ports-spaceports\.svg/);
+assert.match(app, /ports-spaceports\.png/);
 assert.match(app, /controller:wikidata/);
 assert.match(app, /controller_qid/);
-assert.match(app, /generic rocket marker/);
+assert.match(app, /default spaceport marker/);
 assert.match(app, /source\+'-cluster-icon'/);
 assert.match(app, /source\+'-entity-logo'/);
 assert.match(app, /mapClusterIconSizeExpression\(\).*\.36/);

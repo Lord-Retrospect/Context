@@ -3,6 +3,9 @@
 ## 1.3 development (2027-01-01, unreleased)
 - Fixed: polity-details chevron overlapping the Empire map zoom controls (app.js, styles.css).
 - Changed: Cliopatria timeline failures return stale or structured unavailable responses with backoff, not 502 (empire_data.py, app.js). Upstream 404 cause still open.
+- Fixed: Cliopatria timeline detail queries batched to keep URLs under 2,000 characters.
+- Added: 39 icons cut from owner-supplied sheets (tools/extract_naval_icons.py, assets/icons/naval).
+- Changed: spaceport marker uses the supplied art; entity logo is a badge, controller only.
 - Added: Tests/test_context_130.py and 1.3 mandate, register and handover.
 
 This is an evidence-limited chronology. Earlier releases are not to be
