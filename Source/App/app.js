@@ -3089,19 +3089,90 @@ async function initGlobalBulkAcquisition(){
 }
 
 let offlineManagerInventory=null;
+const offlineManagerSelection=new Set();
 function offlineManagerSize(bytes){const value=Number(bytes)||0;if(value<1024)return value+' B';const units=['KB','MB','GB','TB'];let amount=value/1024,index=0;while(amount>=1024&&index<units.length-1){amount/=1024;index++;}return amount.toFixed(amount>=100?0:amount>=10?1:2)+' '+units[index];}
 function offlineManagerAge(seconds){if(!Number.isFinite(Number(seconds)))return'update time unavailable';const n=Math.max(0,Number(seconds));if(n<60)return'updated less than a minute ago';if(n<3600)return Math.floor(n/60)+' minutes old';if(n<86400)return Math.floor(n/3600)+' hours old';return Math.floor(n/86400)+' days old';}
 let pageAcquisitionQueue=null;
 function acquisitionQueue(){return pageAcquisitionQueue||=createAcquisitionQueue(url=>getJSON(url),()=>renderSharedPageDatasets());}
 function renderSharedPageDatasets(){renderPageDatasets(offlineManagerInventory,acquisitionQueue(),{onAcquired:refreshOfflineManagerInventory,openManager:()=>$('open-offline-data-manager')?.click()});}
+function offlineManagerSelectable(item){
+ const actions=(item.actions||(item.action?[item.action]:[])).filter(Boolean);
+ return actions.length>0||(item.offline==='bundle'&&String(item.key||'').startsWith('osm-'));
+}
+function syncOfflineManagerSelectionControls(){
+ const inventory=offlineManagerInventory;if(!inventory)return;
+ const pageSelection=window.__contextPageDatasetSelection;
+ const osmItems=(inventory.datasets||[]).filter(item=>item.offline==='bundle'&&String(item.key||'').startsWith('osm-'));
+ const osmChosen=Boolean(pageSelection?.has('bundle:osm-infrastructure'))||[...offlineManagerSelection].some(key=>String(key).startsWith('osm-'));
+ if(osmChosen){for(const item of osmItems)offlineManagerSelection.add(item.key);pageSelection?.add('bundle:osm-infrastructure');}
+ else{for(const item of osmItems)offlineManagerSelection.delete(item.key);pageSelection?.delete('bundle:osm-infrastructure');}
+ if(pageSelection){
+  for(const item of inventory.datasets||[]){
+   const actions=(item.actions||(item.action?[item.action]:[])).filter(Boolean);
+   if(!actions.length||item.offline==='bundle')continue;
+   if(actions.some(url=>pageSelection.has(url)))offlineManagerSelection.add(item.key);
+   else offlineManagerSelection.delete(item.key);
+  }
+ }
+ const host=$('offline-manager-list');
+ if(host)for(const input of host.querySelectorAll('[data-offline-dataset]'))input.checked=offlineManagerSelection.has(input.dataset.offlineDataset);
+ const selected=(inventory.datasets||[]).filter(item=>offlineManagerSelection.has(item.key));
+ const osmSelected=selected.filter(item=>item.offline==='bundle'&&String(item.key||'').startsWith('osm-'));
+ const masterKeys=new Set(['spaceports-wikidata','airports-ourairports','energy-nuclear-wikidata']);
+ const masterSelected=selected.filter(item=>masterKeys.has(item.key)||String(item.key||'').startsWith('osm-'));
+ const ids=masterSelected.map(item=>item.key);
+ const labels=masterSelected.map(item=>item.label);
+ let knownBytes=0,unknown=0;
+ if(osmSelected.length){
+  const shared=Math.max(0,...osmSelected.map(item=>Number(item.estimate_bytes)||0));
+  if(shared)knownBytes+=shared;else unknown++;
+ }
+ for(const item of masterSelected.filter(item=>!String(item.key||'').startsWith('osm-'))){
+  const estimate=Number(item.estimate_bytes);
+  if(Number.isFinite(estimate)&&estimate>0)knownBytes+=estimate;else unknown++;
+ }
+ window.__contextOfflineSelection={ids,include_osm:osmSelected.length>0,labels,known_estimate_bytes:knownBytes,unknown_estimate_count:unknown};
+ const summary=$('offline-manager-selection-summary');
+ if(summary){
+  summary.textContent=selected.length
+   ?selected.length+' logical categories selected · '+(osmSelected.length?'one shared OSM global packet set counted once · ':'')+
+    'known estimate '+(knownBytes?offlineManagerSize(knownBytes):'not measured')+(unknown?' · '+unknown+' source estimate(s) unknown':'')+
+    ' · '+masterSelected.length+' selected for Download Data; '+(selected.length-masterSelected.length)+' selected for snapshot refresh only.'
+   :'No downloadable datasets selected.';
+ }
+}
+window.__contextSyncOfflineManagerSelection=syncOfflineManagerSelectionControls;
 function renderOfflineManager(inventory){
- offlineManagerInventory=inventory;renderSharedPageDatasets();const host=$('offline-manager-list');if(!host)return;host.replaceChildren();
+ offlineManagerInventory=inventory;renderSharedPageDatasets();
+ const host=$('offline-manager-list');if(!host)return;host.replaceChildren();
  for(const item of inventory.datasets||[]){
   const row=document.createElement('div');row.className='offline-manager-row';
   const main=document.createElement('div');main.className='offline-manager-row-main';
-  const actions=(item.actions|| (item.action?[item.action]:[])).filter(Boolean);
-  if(actions.length){const label=document.createElement('label');const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.dataset.offlineDataset=item.key;const text=document.createElement('span');text.innerHTML='<b>'+escapeHTML(item.label)+'</b><small>'+escapeHTML(item.provider||'Provider unavailable')+'</small>';label.append(checkbox,text);main.append(label);}
-  else{const text=document.createElement('span');text.innerHTML='<b>'+escapeHTML(item.label)+'</b><small>'+escapeHTML(item.provider||'Provider unavailable')+'</small>';main.append(text);}
+  const actions=(item.actions||(item.action?[item.action]:[])).filter(Boolean);
+  if(offlineManagerSelectable(item)){
+   const label=document.createElement('label'),checkbox=document.createElement('input');
+   checkbox.type='checkbox';checkbox.dataset.offlineDataset=item.key;checkbox.checked=offlineManagerSelection.has(item.key);
+   checkbox.setAttribute('aria-label','Select '+item.label+' for acquisition or refresh');
+   const text=document.createElement('span');
+   const shared=item.offline==='bundle'&&String(item.key||'').startsWith('osm-');
+   text.innerHTML='<b>'+escapeHTML(item.label)+'</b><small>'+escapeHTML(item.provider||'Provider unavailable')+(shared?' · shared global OSM package; all OSM categories are imported together':'')+'</small>';
+   label.append(checkbox,text);main.append(label);
+   checkbox.addEventListener('change',()=>{
+    if(shared){
+     const choose=checkbox.checked;
+     for(const candidate of inventory.datasets||[])if(candidate.offline==='bundle'&&String(candidate.key||'').startsWith('osm-'))choose?offlineManagerSelection.add(candidate.key):offlineManagerSelection.delete(candidate.key);
+     const pageSelection=window.__contextPageDatasetSelection;
+     if(choose)pageSelection?.add('bundle:osm-infrastructure');else pageSelection?.delete('bundle:osm-infrastructure');
+    }else{
+     if(checkbox.checked)offlineManagerSelection.add(item.key);else offlineManagerSelection.delete(item.key);
+     const pageSelection=window.__contextPageDatasetSelection;
+     for(const url of actions)if(checkbox.checked)pageSelection?.add(url);else pageSelection?.delete(url);
+    }
+    renderOfflineManager(inventory);
+   });
+  }else{
+   const text=document.createElement('span');text.innerHTML='<b>'+escapeHTML(item.label)+'</b><small>'+escapeHTML(item.provider||'Provider unavailable')+'</small>';main.append(text);
+  }
   const status=document.createElement('div');status.className='offline-manager-row-status';status.textContent=String(item.status||'unknown').replaceAll('_',' ');
   const size=document.createElement('div');size.className='offline-manager-row-size';size.textContent=Number(item.bytes)>0?offlineManagerSize(item.bytes):item.status==='not_cached'?'Not cached':'—';
   const small=document.createElement('small');
@@ -3111,8 +3182,11 @@ function renderOfflineManager(inventory){
   small.textContent=[item.local_record_count!==undefined?fmt(item.local_record_count)+' local records':item.record_count!==undefined?fmt(item.record_count)+' records':item.cached_files!==undefined?fmt(item.cached_files)+' cached files':null,estimateText,item.modified_at?offlineManagerAge(item.age_seconds):null].filter(Boolean).join(' · ');
   size.append(small);row.append(main,status,size);host.append(row);
  }
- const refresh=$('offline-manager-refresh-selected');if(refresh)refresh.disabled=!host.querySelector('[data-offline-dataset]');
- const status=$('offline-manager-status'),totalBytes=(inventory.datasets||[]).reduce((sum,item)=>sum+(Number(item.bytes)||0),0),refreshable=(inventory.datasets||[]).filter(item=>(item.actions|| (item.action?[item.action]:[])).filter(Boolean).length).length;if(status)status.textContent='Inventory updated '+new Date(inventory.retrieved_at||Date.now()).toLocaleString()+' · '+offlineManagerSize(totalBytes)+' measured cached payload across '+(inventory.datasets||[]).length+' datasets · '+refreshable+' datasets support refresh here. Live feeds are not full offline archives; OSM bulk acquisition remains a separate explicit operation.';
+ syncOfflineManagerSelectionControls();
+ const selectedRefreshable=(inventory.datasets||[]).filter(item=>offlineManagerSelection.has(item.key)&&(item.actions||(item.action?[item.action]:[])).filter(Boolean).length).length;
+ const refresh=$('offline-manager-refresh-selected');if(refresh)refresh.disabled=!selectedRefreshable;
+ const status=$('offline-manager-status'),totalBytes=(inventory.datasets||[]).reduce((sum,item)=>sum+(Number(item.bytes)||0),0),refreshable=(inventory.datasets||[]).filter(item=>(item.actions||(item.action?[item.action]:[])).filter(Boolean).length).length;
+ if(status)status.textContent='Inventory updated '+new Date(inventory.retrieved_at||Date.now()).toLocaleString()+' · '+offlineManagerSize(totalBytes)+' measured cached payload across '+(inventory.datasets||[]).length+' datasets · '+refreshable+' datasets support source refresh. Live feeds are not full offline archives.';
 }
 async function refreshOfflineManagerInventory(){
  const status=$('offline-manager-status');if(status)status.textContent='Measuring local dataset caches and acquisition state…';
