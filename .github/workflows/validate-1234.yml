@@ -255,6 +255,8 @@ jobs:
           test -s Source/App/Tests/context_123_regressions.mjs
           test -s Source/App/Tests/context_1231_regressions.mjs
           test -s Source/App/Tests/test_context_1231_regressions.py
+          test -s Source/App/Tests/context_1234.mjs
+          test -s Source/App/Tests/test_context_1234.py
           test -s Source/App/empire_data.py
           test -s Source/App/assets/context-map-icons.png
           if [[ -f Source/App/assets/empire-register.json ]]; then echo "Empire register asset present: $(wc -c < Source/App/assets/empire-register.json) bytes"; else echo "Empire register build unavailable; runtime will use the date-qualified OHM tile fallback."; fi
@@ -305,7 +307,7 @@ jobs:
           summary = [
               "# Live provider results",
               f"- OSM infrastructure / OurAirports: {checks[0]['status']}.",
-              f"- Bounded global sample preflight: {checks[1]['status']}; successful regions: {(sample or {}).get('successful_regions', 'not measured')}; sample features: {(sample or {}).get('sample_feature_count', 'not measured')}.",
+              f"- Bounded global sample preflight: {checks[1]['status']}; successful continents: {(sample or {}).get('successful_regions', 'not measured')}; sample features: {(sample or {}).get('sample_feature_count', 'not measured')}; viewport query features: {(sample or {}).get('viewport_feature_count', 'not measured')}.",
               f"- OpenHistoricalMap: {checks[2]['status']}; vector-tile, Overpass and terrain details are in empire-live-smoke.json.",
               f"- Cliopatria supplemental historical polity snapshots: {checks[3]['status']}; CC BY 4.0, no-key public query.",
               f"- Wikidata / Commons spaceport logos: {checks[4]['status']}.",
