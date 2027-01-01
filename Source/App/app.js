@@ -3173,7 +3173,7 @@ function updateEmpireMapYear(year){
  }
  const status=$('empire-map-status'),label=empireYearLabel(Number(year));
  if(status)status.textContent='Applying historical boundary filter for '+label+'…';
- clearEmpireCapitalMarkers();empireCliopatriaRequestSequence++;clearTimeout(empireFallbackTimer);
+ clearEmpireCapitalMarkers();empireCliopatriaRequestSequence++;window.__contextCliopatriaFallback=null;clearTimeout(empireFallbackTimer);
  empireFallbackTimer=setTimeout(()=>loadEmpireCliopatriaFallback(Number(year),sequence),180);
  empireMap.once('idle',()=>{
   if(sequence!==empireFilterSequence||!empireMap)return;

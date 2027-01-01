@@ -101,5 +101,18 @@ class Context1233Tests(unittest.TestCase):
         self.assertNotIn("energy-storage-facilities", f({"man_made": "storage_tank", "content": "water"}))
 
 
+    def test_timeline_uses_per_year_maxima_not_every_row(self):
+        seen = []
+        def requester(url):
+            seen.append(url)
+            if "outStatistics" in url:
+                return {"features": [{"attributes": {"Year": 100, "MaxArea": 7.0}}]}
+            return {"features": [{"attributes": {"Year": 100, "Name": "A", "AreaSqKM": 7.0, "Color": "0x010203"}}]}
+        with tempfile.TemporaryDirectory() as d:
+            result = empire_data.load_cliopatria_timeline(Path(d), requester)
+        self.assertEqual(result["segments"][0]["colour"], "#010203")
+        self.assertEqual(len(seen), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

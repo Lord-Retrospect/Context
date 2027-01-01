@@ -60,7 +60,7 @@ def main():
         for qid in ("Q23548", "Q42262"):  # NASA and European Space Agency
             result = load_spaceport_entity_logo(qid, data_dir=Path(folder))
             if result.get("status") not in {"verified", "excluded", "no_verified_logo"}:
-                raise RuntimeError(f"Unexpected live logo resolver status for {qid}: {result.get('status')}")
+                raise RuntimeError(f"Unexpected live logo resolver status for {qid}: {result.get('status')} {result.get('error', '')}")
             if result.get("status") == "verified" and not result.get("license"):
                 raise RuntimeError(f"Verified logo for {qid} has no recorded licence")
             results.append({

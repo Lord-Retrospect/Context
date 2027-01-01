@@ -708,23 +708,34 @@ def load_cliopatria_timeline(data_dir: Path | None = None,
             return {**cached, "status": "cached"}
     except (OSError, ValueError):
         cached = None
-    try:
+    def query(extra: dict[str, str]) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
-        for _page in range(60):
-            params = urllib.parse.urlencode({
-                "where": "Type = 'POLITY'", "outFields": "Year,Name,AreaSqKM,Color",
-                "returnGeometry": "false", "orderByFields": "OBJECTID",
-                "resultOffset": str(len(rows)), "resultRecordCount": "2000", "f": "json",
-            })
+        for _page in range(20):
+            params = urllib.parse.urlencode({**extra, "returnGeometry": "false",
+                                             "resultOffset": str(len(rows)), "f": "json"})
             payload = requester(CLIOPATRIA_SERVICE_URL + "/query?" + params)
             features = payload.get("features")
             if not isinstance(features, list):
-                raise RuntimeError("Cliopatria returned no feature list.")
+                raise RuntimeError(str(payload.get("error") or "Cliopatria returned no feature list.")[:300])
             rows += [item.get("attributes") or {} for item in features]
             if not features or not payload.get("exceededTransferLimit"):
-                break
-        else:
-            raise RuntimeError("Cliopatria timeline query exceeded its page limit; refusing a partial timeline.")
+                return rows
+        raise RuntimeError("Cliopatria timeline query exceeded its page limit; refusing a partial timeline.")
+
+    try:
+        # The layer has far too many rows to page through: ask for the largest area
+        # per snapshot year, then fetch only those polities.
+        maxima = query({"where": "Type = 'POLITY'", "groupByFieldsForStatistics": "Year",
+                        "orderByFields": "Year",
+                        "outStatistics": json.dumps([{"statisticType": "max", "onStatisticField": "AreaSqKM",
+                                                      "outStatisticFieldName": "MaxArea"}])})
+        wanted = [(int(r["Year"]), float(r["MaxArea"])) for r in maxima
+                  if r.get("Year") is not None and r.get("MaxArea") is not None]
+        rows = []
+        for index in range(0, len(wanted), 40):
+            clause = " OR ".join(f"(Year = {year} AND AreaSqKM >= {area - 1:.3f})"
+                                 for year, area in wanted[index:index + 40])
+            rows += query({"where": f"Type = 'POLITY' AND ({clause})", "outFields": "Year,Name,AreaSqKM,Color"})
         result = {"status": "live", "source": "Aligned Cliopatria v1.2", "license": CLIOPATRIA_LICENSE,
                   "basis": "Largest documented polity area in each published snapshot.",
                   "segments": dominant_segments(rows)}
@@ -765,7 +776,10 @@ def claim_at_year(claims: dict[str, Any], prop: str, year: int) -> Any:
 def fetch_wikidata_claims(qids: list[str]) -> dict[str, Any]:
     params = urllib.parse.urlencode({"action": "wbgetentities", "ids": "|".join(qids),
                                      "props": "labels|claims", "languages": "en", "format": "json"})
-    return _request_json(WIKIDATA_API + "?" + params).get("entities") or {}
+    entities = _request_json(WIKIDATA_API + "?" + params).get("entities")
+    if not isinstance(entities, dict):
+        raise RuntimeError("Wikidata returned no entity list.")
+    return entities
 
 
 def load_polity_styles(qids: list[str], year: int, data_dir: Path | None = None,
@@ -788,10 +802,12 @@ def load_polity_styles(qids: list[str], year: int, data_dir: Path | None = None,
     def entities(ids: list[str]) -> dict[str, Any]:
         found = {q: read(f"entity-{q}.json", 30 * 86400) for q in ids}
         missing = [q for q, value in found.items() if value is None]
-        for index in range(0, len(missing), 40):
-            batch = claims_fetcher(missing[index:index + 40])
-            for q in missing[index:index + 40]:
-                item = batch.get(q) or {}
+        for index in range(0, len(missing), 20):
+            batch = claims_fetcher(missing[index:index + 20])
+            for q in missing[index:index + 20]:
+                item = batch.get(q)
+                if item is None:
+                    continue
                 slim = {"labels": item.get("labels") or {},
                         "claims": {p: (item.get("claims") or {}).get(p, []) for p in ("P41", "P94", "P36", "P625")}}
                 _atomic_json(directory / f"entity-{q}.json", slim)
