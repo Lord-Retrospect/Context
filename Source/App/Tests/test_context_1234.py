@@ -24,6 +24,13 @@ class Context1234Tests(unittest.TestCase):
         self.assertEqual((segments[0]["start"], segments[0]["end"]), (1000, 1099))
         self.assertEqual((segments[1]["start"], segments[1]["end"]), (1100, 1100))
 
+    def test_2026_map_view_uses_nearest_published_snapshot_without_claiming_2026_data(self):
+        manifest = ROOT / "assets" / "cliopatria-manifest.json"
+        available = empire_data.cliopatria_available_years(manifest)
+        self.assertEqual(max(available), 2024)
+        self.assertEqual(empire_data.nearest_cliopatria_year(2026, manifest), 2024)
+        self.assertEqual(empire_data.nearest_cliopatria_year(2025, manifest), 2024)
+
     def test_timeline_supports_a_documented_2026_snapshot(self):
         rows = [{"Year": 2026, "Name": "Current documented polity", "AreaSqKM": 30, "Color": "#334455"}]
         segments = empire_data.dominant_segments(rows)
