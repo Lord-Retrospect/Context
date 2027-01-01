@@ -1,14 +1,13 @@
-// Per-page dataset lists and the one acquisition queue that both these lists and the
-// Offline Data Manager use. The catalogue is the Offline Data Manager inventory.
-
+// Per-page dataset lists and the one acquisition queue shared with the Offline Data Manager.
 export const PAGES = ['overview', 'events', 'statistics', 'commodities', 'empire', 'news', 'finances'];
 export const ORBITAL_GROUPS = {stations: 'Space Stations', active: 'Spacecraft and active satellites',
   starlink: 'Satellites · Starlink', weather: 'Satellites · Weather', communications: 'Satellites · Communications',
   navigation: 'Satellites · Navigation', military: 'Satellites · Military', science: 'Satellites · Science'};
 
-const size = n => !n ? null : n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
+const size = n => n === 0 ? '0 B' : !Number.isFinite(Number(n)) ? null : Number(n) >= 1e9 ? (Number(n) / 1e9).toFixed(2) + ' GB' : Number(n) >= 1e6 ? (Number(n) / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(Number(n) / 1e3)) + ' KB';
+const CACHED_STATES = new Set(['cached', 'complete']);
 
-// One row per separately acquirable packet. The orbital catalogue expands into its groups.
+// One row per separately refreshable dataset. OSM layer rows share the same global PBF packet set.
 export function rowsForPage(datasets, page) {
   const rows = [];
   for (const item of datasets || []) {
@@ -17,32 +16,38 @@ export function rowsForPage(datasets, page) {
     if (item.key === 'orbital') {
       for (const url of actions) {
         const group = new URL(url, 'http://local').searchParams.get('group');
+        const cached = (item.cached_groups || []).includes(group);
         rows.push({id: 'orbital:' + group, label: ORBITAL_GROUPS[group] || group, description: 'Orbital Objects catalogue (CelesTrak).',
-          offline: item.offline, cached: (item.cached_groups || []).includes(group), url, estimate: null, basis: 'not published by the source'});
+          offline: item.offline, cached, url, estimate: null, basis: 'not published by the source'});
       }
       continue;
     }
     rows.push({id: item.key, label: item.label, description: item.description, offline: item.offline,
-      cached: item.status === 'cached', url: item.offline === 'snapshot' ? actions[0] || null : null,
-      estimate: item.estimate_bytes, basis: item.estimate_basis, updated: item.modified_at, bytes: item.bytes});
+      cached: CACHED_STATES.has(item.status), partial: item.status === 'partial_cached',
+      url: item.offline === 'snapshot' ? actions[0] || null : null,
+      estimate: item.estimate_bytes, basis: item.estimate_basis, estimateScope: item.estimate_scope,
+      updated: item.modified_at, bytes: item.bytes, localRecords: item.local_record_count});
   }
   return rows;
 }
 
 export function stateOf(row, job) {
   if (job) return job.state;
-  if (row.offline === 'live') return 'live';
   if (row.cached) return 'cached';
+  if (row.partial) return 'partial';
+  if (row.offline === 'live') return 'live';
   if (row.offline === 'viewport') return 'viewport';
   if (row.offline === 'bundle') return 'bundle';
   return 'available';
 }
 
-const STATE_TEXT = {cached: 'LOCAL COPY', available: 'AVAILABLE', live: 'LIVE ONLY', viewport: 'CACHED AS VIEWED',
-  bundle: 'GLOBAL PACKAGE', queued: 'QUEUED', downloading: 'DOWNLOADING', complete: 'COMPLETE', failed: 'FAILED'};
+const STATE_TEXT = {cached: 'LOCAL COPY', partial: 'PARTIAL LOCAL CACHE', available: 'AVAILABLE', live: 'STREAMED LIVE',
+  viewport: 'CACHED AS VIEWED', bundle: 'GLOBAL PACKAGE', queued: 'QUEUED', downloading: 'DOWNLOADING',
+  complete: 'COMPLETE', failed: 'FAILED', cancelled: 'CANCELLED'};
+const selected = new Set();
 
 export function createAcquisitionQueue(request, onChange = () => {}) {
-  const jobs = new Map(); // url -> {state, error, promise}
+  const jobs = new Map();
   let chain = Promise.resolve();
   function enqueue(url) {
     const existing = jobs.get(url);
@@ -54,8 +59,8 @@ export function createAcquisitionQueue(request, onChange = () => {}) {
       job.state = 'downloading'; onChange();
       try {
         const result = await request(url);
-        // A stale fallback keeps the old copy but is not a successful update.
-        if (['unavailable', 'error', 'stale', 'busy'].includes(result?.status)) throw new Error(result.warning || result.error || 'Source ' + result.status + '; existing data kept.');
+        if (['unavailable', 'error', 'stale', 'busy'].includes(result?.status))
+          throw new Error(result.warning || result.error || 'Source ' + result.status + '; existing data kept.');
         job.state = 'complete';
       } catch (error) { job.state = 'failed'; job.error = String(error?.message || error); }
       onChange();
@@ -72,57 +77,78 @@ export function createAcquisitionQueue(request, onChange = () => {}) {
   return {enqueue, cancelPending, job: url => jobs.get(url)};
 }
 
-const selected = new Set();
-
 export function renderPageDatasets(inventory, queue, {onAcquired, openManager}) {
   for (const page of PAGES) {
     const view = document.getElementById('view-' + page);
     if (!view) continue;
     let host = document.getElementById('page-datasets-' + page);
+    const rows = rowsForPage(inventory?.datasets, page);
+    if (!rows.length) { host?.remove(); continue; }
+    const wasOpen = host?.open || false;
     if (!host) {
       host = document.createElement('details'); host.id = 'page-datasets-' + page; host.className = 'panel page-datasets';
       const anchor = page === 'overview' ? document.getElementById('sync-panel') : null;
-      if (anchor) anchor.append(host); else view.querySelector('.page-head')?.after(host);
+      if (anchor) anchor.after(host); else view.querySelector('.page-head')?.after(host);
     }
-    const rows = rowsForPage(inventory?.datasets, page);
+    host.open = wasOpen;
     host.replaceChildren();
+    const pageUrls = rows.filter(row => row.url).map(row => row.url);
+    const selectedCount = pageUrls.filter(url => selected.has(url)).length;
     const summary = document.createElement('summary');
-    summary.textContent = 'Page datasets · ' + rows.filter(row => row.cached).length + ' local of ' + rows.length;
+    summary.textContent = 'PAGE DATASETS · ' + rows.filter(row => row.cached).length + ' local · ' + rows.filter(row => row.partial).length + ' partial · ' + rows.filter(row => row.offline === 'live').length + ' streamed · ' + selectedCount + ' selected';
     host.append(summary);
     const eligible = [];
     for (const row of rows) {
       const job = row.url ? queue.job(row.url) : null, state = stateOf(row, job);
-      const line = document.createElement('label'); line.className = 'page-dataset is-' + state;
-      const box = document.createElement('input'); box.type = 'checkbox';
-      box.disabled = !row.url || state === 'queued' || state === 'downloading';
-      box.checked = selected.has(row.url) && !box.disabled;
-      box.addEventListener('change', () => { if (box.checked) selected.add(row.url); else selected.delete(row.url); });
-      if (row.url && !row.cached) eligible.push({url: row.url, box});
+      const line = document.createElement('div'); line.className = 'page-dataset is-' + state;
       const text = document.createElement('span'), name = document.createElement('span');
       name.textContent = row.label;
       const details = document.createElement('small');
-      details.textContent = [row.description,
-        row.offline === 'live' ? null : 'Size: ' + (size(row.estimate) ? '≈ ' + size(row.estimate) + ' (' + row.basis + ')' : 'unavailable'),
+      const estimate = row.offline === 'live' ? null : row.estimateScope === 'shared'
+        ? 'Shared global packet set: ' + (size(row.estimate) ? '≈ ' + size(row.estimate) : 'not yet measured') + ' · shared by OSM infrastructure layers; not additive'
+        : 'Packet size: ' + (size(row.estimate) ? '≈ ' + size(row.estimate) + (row.basis ? ' (' + row.basis + ')' : '') : 'unavailable from source');
+      details.textContent = [row.description, estimate, row.localRecords ? row.localRecords.toLocaleString() + ' local records' : null,
         row.updated ? 'Last acquired ' + new Date(row.updated).toLocaleString() : null,
-        row.cached && row.url ? 'Update availability is not published; select to check for a newer copy.' : null,
+        row.cached && row.url ? 'Select to check/refresh this local copy.' : null,
+        row.partial ? 'Some local records exist; global coverage is not complete.' : null,
         job?.error].filter(Boolean).join(' · ');
       text.append(name, details);
       const badge = document.createElement('b'); badge.className = 'state'; badge.textContent = STATE_TEXT[state] || state;
-      line.append(box, text, badge); host.append(line);
+      const action = document.createElement('button'); action.type = 'button'; action.className = 'btn subtle small dataset-action';
+      if (row.url) {
+        const busy = state === 'queued' || state === 'downloading';
+        action.textContent = busy ? STATE_TEXT[state] : selected.has(row.url) ? 'SELECTED' : row.cached ? 'SELECT UPDATE' : 'SELECT';
+        action.disabled = busy || state === 'complete';
+        action.setAttribute('aria-pressed', String(selected.has(row.url)));
+        action.addEventListener('click', () => {
+          if (selected.has(row.url)) selected.delete(row.url); else selected.add(row.url);
+          renderPageDatasets(inventory, queue, {onAcquired, openManager});
+        });
+        if (!row.cached && state !== 'complete') eligible.push(row.url);
+      } else if (row.offline === 'bundle') {
+        action.textContent = 'OPEN OFFLINE DATA MANAGER'; action.addEventListener('click', openManager);
+      } else if (row.offline === 'live') {
+        action.textContent = 'STREAMED LIVE'; action.disabled = true;
+      } else if (row.offline === 'viewport') {
+        action.textContent = 'CACHED AS VIEWED'; action.disabled = true;
+      } else {
+        action.textContent = row.cached ? 'LOCAL COPY' : 'NOT AVAILABLE'; action.disabled = true;
+      }
+      line.append(text, badge, action); host.append(line);
     }
-    const actions = document.createElement('div'); actions.className = 'sync-actions';
-    const button = (label, run) => { const el = document.createElement('button'); el.type = 'button'; el.className = 'btn subtle small'; el.textContent = label; el.addEventListener('click', run); actions.append(el); };
-    button('SELECT ALL NOT LOCAL', () => eligible.forEach(({url, box}) => { selected.add(url); box.checked = true; }));
-    button('CLEAR', () => { rows.forEach(row => selected.delete(row.url)); host.querySelectorAll('input').forEach(box => { box.checked = false; }); });
+    const actions = document.createElement('div'); actions.className = 'sync-actions page-dataset-actions';
+    const button = (label, run, disabled = false) => { const el = document.createElement('button'); el.type = 'button'; el.className = 'btn subtle small'; el.textContent = label; el.disabled = disabled; el.addEventListener('click', run); actions.append(el); };
+    button('SELECT ALL NOT LOCAL', () => { eligible.forEach(url => selected.add(url)); renderPageDatasets(inventory, queue, {onAcquired, openManager}); });
+    button('CLEAR SELECTION', () => { pageUrls.forEach(url => selected.delete(url)); renderPageDatasets(inventory, queue, {onAcquired, openManager}); });
     button('DOWNLOAD SELECTED', async () => {
-      const urls = rows.filter(row => row.url && selected.has(row.url)).map(row => row.url);
+      const urls = pageUrls.filter(url => selected.has(url));
       if (!urls.length) return;
       urls.forEach(url => selected.delete(url));
       await Promise.all(urls.map(url => queue.enqueue(url)));
       await onAcquired();
-    });
+    }, selectedCount === 0);
     button('CANCEL PENDING', () => queue.cancelPending());
-    if (rows.some(row => row.offline === 'bundle')) button('OPEN GLOBAL PACKAGE', openManager);
+    if (rows.some(row => row.offline === 'bundle')) button('OPEN GLOBAL PACKAGE MANAGER', openManager);
     host.append(actions);
   }
 }

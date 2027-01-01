@@ -101,6 +101,33 @@ class Context1233Tests(unittest.TestCase):
         self.assertNotIn("energy-storage-facilities", f({"man_made": "storage_tank", "content": "water"}))
 
 
+
+    def test_page_catalogue_exposes_layer_categories_and_streamed_feeds(self):
+        self.assertIn("osm-data-centres", server.DATASET_INFO)
+        self.assertIn("osm-energy-substations", server.DATASET_INFO)
+        self.assertIn("osm-ports-border-crossings", server.DATASET_INFO)
+        self.assertEqual(server.DATASET_INFO["weather"][2], "live")
+        self.assertEqual(server.DATASET_INFO["aircraft"][2], "live")
+
+    def test_osm_layer_cache_state_uses_shared_master_packets(self):
+        rows = [{"key": "osm-energy-solar", "status": "not_cached", "bytes": 0}]
+        plan = {"extracts": [{"id": "europe", "size_bytes": 100}, {"id": "asia", "size_bytes": 200}]}
+        cache = {"records_by_layer": {"energy-solar": 12}}
+        master = {"datasets": [{"id": "europe", "status": "complete"}]}
+        server.describe_datasets(rows, plan, cache, master)
+        self.assertEqual(rows[0]["status"], "partial_cached")
+        self.assertEqual(rows[0]["local_record_count"], 12)
+        self.assertEqual(rows[0]["estimate_bytes"], 200)
+        self.assertEqual(rows[0]["estimate_scope"], "shared")
+
+    def test_complete_master_marks_osm_layers_cached_without_recounting_packet_cost(self):
+        rows = [{"key": "osm-ports-seaports", "status": "not_cached", "bytes": 0}]
+        plan = {"extracts": [{"id": "europe", "size_bytes": 100}]}
+        master = {"datasets": [{"id": "europe", "status": "complete"}]}
+        server.describe_datasets(rows, plan, {"records_by_layer": {}}, master)
+        self.assertEqual(rows[0]["status"], "cached")
+        self.assertEqual(rows[0]["estimate_bytes"], 0)
+
     def test_timeline_uses_per_year_maxima_not_every_row(self):
         seen = []
         def requester(url):

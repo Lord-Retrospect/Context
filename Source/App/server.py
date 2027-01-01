@@ -2280,14 +2280,34 @@ def acquire_supplement(dataset_id: str) -> dict[str, Any]:
 # key: (pages, description, offline mode). "snapshot" is a downloadable local copy,
 # "bundle" ships only inside the explicit global acquisition, "viewport" caches what
 # is viewed, "live" has no offline archive.
+# key: (pages, description, offline mode). Snapshot rows can be refreshed; bundle rows share the global OSM packet set.
 DATASET_INFO = {
     "conflicts": (("overview", "events"), "Recent armed-conflict records (UCDP candidate snapshot).", "snapshot"),
-    "eonet": (("overview", "events"), "Open natural events reported by NASA EONET.", "snapshot"),
+    "eonet": (("overview", "events"), "NASA EONET natural-event observations.", "snapshot"),
     "orbital": (("overview",), "Orbital elements for stations, spacecraft and satellite groups.", "snapshot"),
     "spaceports-wikidata": (("overview",), "Worldwide spaceports and launch sites (Wikidata).", "snapshot"),
-    "airports-ourairports": (("overview",), "Worldwide airports and airfields on the map (OurAirports).", "snapshot"),
-    "energy-nuclear-wikidata": (("overview",), "Nuclear power plants recorded in Wikidata. Not every plant is recorded.", "snapshot"),
-    "osm-infrastructure": (("overview",), "Energy, data centres, ports and border crossings from OpenStreetMap, as one global package.", "bundle"),
+    "airports-ourairports": (("overview",), "Worldwide airports and airfields (OurAirports).", "snapshot"),
+    "energy-nuclear-wikidata": (("overview",), "Nuclear power plants recorded in Wikidata; source coverage is incomplete.", "snapshot"),
+    "osm-infrastructure": ((), "Aggregate status for the shared whole-globe OpenStreetMap infrastructure package.", "bundle"),
+    "osm-data-centres": (("overview",), "Data centres from the global OpenStreetMap infrastructure package.", "bundle"),
+    "osm-energy-solar": (("overview",), "Solar generation facilities from the shared OpenStreetMap package.", "bundle"),
+    "osm-energy-wind": (("overview",), "Wind generation facilities from the shared OpenStreetMap package.", "bundle"),
+    "osm-energy-hydro": (("overview",), "Hydroelectric facilities from the shared OpenStreetMap package.", "bundle"),
+    "osm-energy-bioenergy": (("overview",), "Biomass and biogas generation facilities from the shared OpenStreetMap package.", "bundle"),
+    "osm-energy-geothermal": (("overview",), "Geothermal generation facilities from the shared OpenStreetMap package.", "bundle"),
+    "osm-energy-oil": (("overview",), "Oil-fired generation facilities from the shared OpenStreetMap package.", "bundle"),
+    "osm-energy-gas": (("overview",), "Gas-fired generation facilities from the shared OpenStreetMap package.", "bundle"),
+    "osm-energy-coal": (("overview",), "Coal-fired generation facilities from the shared OpenStreetMap package.", "bundle"),
+    "osm-energy-nuclear": (("overview",), "Nuclear generation facilities from the shared OpenStreetMap package; Wikidata supplement is listed separately.", "bundle"),
+    "osm-energy-pipelines": (("overview",), "Energy pipelines from the shared OpenStreetMap package; non-energy contents are excluded.", "bundle"),
+    "osm-energy-refineries": (("overview",), "Refineries from the shared OpenStreetMap package.", "bundle"),
+    "osm-energy-substations": (("overview",), "Electrical substations from the shared OpenStreetMap package.", "bundle"),
+    "osm-energy-lng": (("overview",), "LNG terminals from the shared OpenStreetMap package.", "bundle"),
+    "osm-energy-storage": (("overview",), "Energy storage facilities from the shared OpenStreetMap package.", "bundle"),
+    "osm-ports-seaports": (("overview",), "Sea ports and major harbours from the shared OpenStreetMap package.", "bundle"),
+    "osm-ports-airports": (("overview",), "Airports and airfields from the shared OpenStreetMap package.", "bundle"),
+    "osm-ports-border-crossings": (("overview",), "Land border crossings from the shared OpenStreetMap package.", "bundle"),
+    "osm-ports-spaceports": (("overview",), "Spaceport features from the shared OpenStreetMap package.", "bundle"),
     "ourairports": (("overview",), "Source airport list (CSV).", "snapshot"),
     "commodities": (("commodities",), "Daily commodity price observations (EIA).", "snapshot"),
     "owid-co2": (("statistics",), "CO2 per-capita series by country.", "snapshot"),
@@ -2296,20 +2316,59 @@ DATASET_INFO = {
     "spaceport-logos": (("overview",), "Verified operator logos already looked up.", "viewport"),
     "browser-map-tiles": (("overview",), "Basemap, terrain and overlay tiles, cached as viewed or by Sync Now.", "viewport"),
     "browser-infrastructure": (("overview",), "Infrastructure tiles for areas already viewed.", "viewport"),
-    "live-feeds": (("overview", "events", "news", "finances"), "Weather and alerts, earthquakes, aircraft, news and currencies.", "live"),
+    "weather": (("overview", "events"), "Point forecasts from Open-Meteo; live queries, not a global offline archive.", "live"),
+    "weather-alerts": (("overview", "events"), "Current official weather alerts; live feed, not a complete historical archive.", "live"),
+    "earthquakes": (("overview", "events"), "Current and recent USGS earthquake observations; feed coverage is time-bounded.", "live"),
+    "aircraft": (("overview",), "Aircraft observations queried on demand; not bulk-downloaded.", "live"),
+    "news": (("news",), "GDELT news search results; retrieved on demand and not a static offline archive.", "live"),
+    "currency": (("finances",), "Foreign-exchange reference rates; retrieved from live/public rate sources.", "live"),
+    "crypto-markets": (("finances",), "Exchange-specific cryptocurrency market observations; live data.", "live"),
+}
+
+# OSM logical layers share one physical set of Geofabrik PBF packets. Their estimates
+# are therefore the same shared packet cost, not independent/additive layer sizes.
+DATASET_LAYER = {
+    "osm-data-centres": "comms-data-centres",
+    "osm-energy-solar": "energy-solar", "osm-energy-wind": "energy-wind", "osm-energy-hydro": "energy-hydro",
+    "osm-energy-bioenergy": "energy-bioenergy", "osm-energy-geothermal": "energy-geothermal",
+    "osm-energy-oil": "energy-oil", "osm-energy-gas": "energy-gas", "osm-energy-coal": "energy-coal",
+    "osm-energy-nuclear": "energy-nuclear", "osm-energy-pipelines": "energy-pipelines",
+    "osm-energy-refineries": "energy-refineries", "osm-energy-substations": "energy-substations",
+    "osm-energy-lng": "energy-lng-terminals", "osm-energy-storage": "energy-storage-facilities",
+    "osm-ports-seaports": "ports-seaports", "osm-ports-airports": "ports-airports",
+    "osm-ports-border-crossings": "ports-border-crossings", "osm-ports-spaceports": "ports-spaceports",
 }
 
 
-def describe_datasets(datasets: list[dict[str, Any]], plan: dict[str, Any] | None) -> None:
+def describe_datasets(datasets: list[dict[str, Any]], plan: dict[str, Any] | None,
+                      cache: dict[str, Any] | None = None, master: dict[str, Any] | None = None) -> None:
+    cache = cache or {}
+    master = master or {}
+    records_by_layer = cache.get("records_by_layer") or {}
+    plan_extracts = (plan or {}).get("extracts") or []
+    master_rows = {str(row.get("id")): row for row in master.get("datasets", []) if isinstance(row, dict)}
+    complete_ids = {key for key, row in master_rows.items() if row.get("status") == "complete"}
+    extract_ids = {str(row.get("id")) for row in plan_extracts}
+    all_packets_complete = bool(extract_ids) and extract_ids.issubset(complete_ids)
+    remaining_bytes = sum(int(row.get("size_bytes") or 0) for row in plan_extracts
+                          if str(row.get("id")) not in complete_ids)
     for item in datasets:
         pages, description, mode = DATASET_INFO.get(item["key"], ((), "", "viewport"))
         item.update(pages=list(pages), description=description, offline=mode)
+        layer = DATASET_LAYER.get(item["key"])
+        if layer:
+            local_records = int(records_by_layer.get(layer) or 0)
+            item["layer"] = layer
+            item["local_record_count"] = local_records
+            item["status"] = "cached" if all_packets_complete else "partial_cached" if local_records else "not_cached"
+            item["estimate_bytes"] = remaining_bytes if plan_extracts else None
+            item["estimate_scope"] = "shared"
+            item["estimate_basis"] = ("remaining global Geofabrik packets; shared by all OSM infrastructure layers and not additive"
+                                       if plan_extracts else "global packet preflight has not been measured")
+            continue
         cached_bytes = item.get("bytes") if item.get("status") == "cached" else None
         item["estimate_bytes"] = cached_bytes or None
         item["estimate_basis"] = "size of the current local copy" if cached_bytes else "not published by the source"
-        if item["key"] == "osm-infrastructure" and plan:
-            item["estimate_bytes"] = plan.get("download_bytes")
-            item["estimate_basis"] = "compressed Geofabrik packets measured " + str(plan.get("created_at", ""))[:10]
 
 
 def global_supplements() -> list:
@@ -2613,14 +2672,29 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 cache = global_data.global_cache_status(DATA_DIR)
                 acquisition = bulk_acquisition.read_state(DATA_DIR)
+                master_acquisition = global_master.status(DATA_DIR)
                 datasets.insert(0, {
-                    "key": "osm-infrastructure", "label": "OpenStreetMap infrastructure", "provider": "Geofabrik regional PBF / OpenStreetMap",
-                    "action": None, "status": acquisition.get("status", "not_started"),
+                    "key": "osm-infrastructure", "label": "OpenStreetMap infrastructure · shared global package", "provider": "Geofabrik / OpenStreetMap",
+                    "action": None, "status": master_acquisition.get("status", "not_started"),
                     "bytes": int(cache.get("database_bytes") or 0), "record_count": int(cache.get("record_count") or 0),
                     "modified_at": None, "age_seconds": None,
-                    "download_started": bool(acquisition.get("download_started")),
-                    "acquisition": acquisition,
+                    "download_started": bool(master_acquisition.get("status") == "running"),
+                    "acquisition": master_acquisition,
                 })
+                for key, label in [
+                    ("osm-data-centres", "Data Centres"),
+                    ("osm-energy-solar", "Energy · Solar"), ("osm-energy-wind", "Energy · Wind"),
+                    ("osm-energy-hydro", "Energy · Hydro"), ("osm-energy-bioenergy", "Energy · Biomass / Biogas"),
+                    ("osm-energy-geothermal", "Energy · Geothermal"), ("osm-energy-oil", "Energy · Oil"),
+                    ("osm-energy-gas", "Energy · Gas"), ("osm-energy-coal", "Energy · Coal"),
+                    ("osm-energy-nuclear", "Energy · Nuclear"), ("osm-energy-pipelines", "Energy transfer · Pipelines"),
+                    ("osm-energy-refineries", "Energy transfer · Refineries"), ("osm-energy-substations", "Energy transfer · Substations"),
+                    ("osm-energy-lng", "Energy transfer · LNG terminals"), ("osm-energy-storage", "Energy transfer · Storage facilities"),
+                    ("osm-ports-seaports", "Ports · Sea ports / major harbours"), ("osm-ports-airports", "Ports · Airports / airfields"),
+                    ("osm-ports-border-crossings", "Ports · Land border crossings"), ("osm-ports-spaceports", "Ports · Spaceports"),
+                ]:
+                    datasets.append({"key": key, "label": label, "provider": "Shared Geofabrik / OpenStreetMap global packet set",
+                                     "status": "not_cached", "bytes": 0, "record_count": 0, "modified_at": None})
                 for key, label, folder_name, provider in [
                     ("empire", "Historical Empire details", "empire", "OpenHistoricalMap / Wikidata"),
                     ("spaceport-logos", "Spaceport entity logos and attribution", "spaceport-logos", "Wikidata / Wikimedia Commons"),
@@ -2650,11 +2724,20 @@ class Handler(BaseHTTPRequestHandler):
                         "action": "/api/offline-manager/refresh?dataset=" + key,
                         "status": "cached" if done else "not_cached", "bytes": 0,
                         "record_count": int(row.get("record_count") or 0), "modified_at": row.get("last_success_at")})
-                datasets.append({"key": "live-feeds", "label": "Weather, currencies, news and aircraft observations", "provider": "Source-specific live providers",
-                    "action": None, "status": "live_only", "bytes": 0, "modified_at": None, "age_seconds": None})
-                describe_datasets(datasets, global_master.status(DATA_DIR).get("plan"))
+                for key, label, provider in [
+                    ("weather", "Weather forecasts", "Open-Meteo"),
+                    ("weather-alerts", "Weather alerts", "Official alert feeds"),
+                    ("earthquakes", "Earthquakes", "USGS"),
+                    ("aircraft", "Aircraft observations", "ADS-B provider queried on demand"),
+                    ("news", "News search", "GDELT"),
+                    ("currency", "Currency reference rates", "Public FX sources"),
+                    ("crypto-markets", "Cryptocurrency markets", "Public exchange feeds"),
+                ]:
+                    datasets.append({"key": key, "label": label, "provider": provider,
+                                    "status": "live_only", "bytes": 0, "modified_at": None, "age_seconds": None})
+                describe_datasets(datasets, master_acquisition.get("plan"), cache, master_acquisition)
                 self.send_json({"status": "ok", "retrieved_at": utc_now(), "datasets": datasets,
-                                "database": cache, "acquisition": acquisition,
+                                "database": cache, "acquisition": acquisition, "master_acquisition": master_acquisition,
                                 "notes": ["Live feeds are not complete offline archives.", "Refreshing a source creates or updates its supported local snapshot; it does not download a full historical archive.", "OpenStreetMap PBF acquisition remains a separate explicit size/disk preflight and confirmation."]}); return
             if path == "/api/global-data/master/status":
                 self.send_json(global_master.status(DATA_DIR)); return

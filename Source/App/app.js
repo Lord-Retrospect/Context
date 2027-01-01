@@ -1852,7 +1852,7 @@ async function runCoreManualSync(){
  }finally{coreSyncProgressState=null;if(button)button.disabled=false;}
 }
 function bindMapControls(){
- $('sync-now')?.addEventListener('click',runCoreManualSync);
+ $('sync-now')?.addEventListener('click',async()=>{await refreshOfflineManagerInventory();const picker=$('page-datasets-overview');if(picker)picker.open=true;await runCoreManualSync();});
  $('open-offline-data-manager')?.addEventListener('click',()=>{document.querySelector('.nav-item[data-view="sources"]')?.click();requestAnimationFrame(()=>$('offline-data-manager')?.scrollIntoView({behavior:'smooth',block:'start'}));});
  $('open-bulk-acquisition')?.addEventListener('click',async()=>{$('global-data-preflight-panel')?.scrollIntoView({behavior:'smooth',block:'start'});$('global-data-preflight-run')?.focus();if(!globalExtractCatalog)await loadGlobalExtractCatalog();});
  $('map-style').addEventListener('change',e=>setMapStyle(e.target.value));$('map-language').addEventListener('change',e=>changeMapLanguage(e.target.value));$('open-non-terrestrial-finder').addEventListener('click',async()=>{const panel=$('station-finder-window');panel.hidden=!panel.hidden;$('open-non-terrestrial-finder').setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden){if(state.aircraftFinderMode==='space'){if(!state.loaded.satellites)await loadSpaceStations();$('space-station-select').focus();}else{$('aircraft-registration-search').focus();renderAircraftFinderMatches();$('aircraft-finder-status').textContent='Enter a registration / tail number and choose LOOK UP TAIL NUMBER. No civilian aircraft are bulk-loaded.';}}});

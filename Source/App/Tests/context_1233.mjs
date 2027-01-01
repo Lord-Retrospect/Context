@@ -19,6 +19,8 @@ const rows=rowsForPage([
 ],'overview');
 assert.deepEqual(rows.map(r=>stateOf(r)),['cached','available','live']);
 assert.equal(rows[2].url,null,'live data must not offer a download');
+const layerRows=rowsForPage([{key:'osm-energy-solar',label:'Solar',pages:['overview'],offline:'bundle',status:'partial_cached',estimate_bytes:1000,estimate_scope:'shared'}],'overview');
+assert.equal(stateOf(layerRows[0]),'partial');assert.equal(layerRows[0].estimateScope,'shared');
 
 let calls=0;const queue=createAcquisitionQueue(async url=>{calls++;await new Promise(r=>setTimeout(r,5));return url==='/stale'?{status:'stale'}:{status:'ok'};});
 const [a,b]=await Promise.all([queue.enqueue('/x'),queue.enqueue('/x')]);
