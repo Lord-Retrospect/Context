@@ -10,7 +10,7 @@ from typing import Any, Callable
 from spaceport_data import _clean, _point_from_wkt, _qid_from_uri, _request_sparql
 
 NUCLEAR_POWER_PLANT_CLASS = "Q134447"
-NUCLEAR_CACHE_SCHEMA_VERSION = 1
+NUCLEAR_CACHE_SCHEMA_VERSION = 2
 NUCLEAR_CACHE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60
 NUCLEAR_SPARQL_QUERY = """
 SELECT ?item ?itemLabel ?coord ?country ?countryLabel ?operator ?operatorLabel ?owner ?ownerLabel
@@ -23,11 +23,16 @@ SELECT ?item ?itemLabel ?coord ?country ?countryLabel ?operator ?operatorLabel ?
   OPTIONAL { ?item wdt:P571 ?inception. }
   OPTIONAL { ?item wdt:P729 ?serviceEntry. }
   OPTIONAL { ?item wdt:P730 ?serviceRetirement. }
-  OPTIONAL { ?item wdt:P2109 ?capacity. }
+  # Normalised (SI) quantity, so the value is always in watts whatever unit the editor used.
+  OPTIONAL {
+    ?item p:P2109 ?capacityStatement.
+    ?capacityStatement a wikibase:BestRank;
+                       psn:P2109/wikibase:quantityAmount ?capacity.
+  }
   OPTIONAL { ?item wdt:P18 ?image. }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
 }
-LIMIT 2000
+LIMIT 20000
 """
 
 
@@ -45,18 +50,17 @@ def _binding_value(row: dict[str, Any], key: str) -> str | None:
 
 
 def _capacity_value(row: dict[str, Any]) -> str | None:
-    binding = row.get("capacity") or {}
-    value = binding.get("value")
-    if value in (None, ""):
+    """Format the SI-normalised (watt) Wikidata nominal power as megawatts."""
+    value = _binding_value(row, "capacity")
+    if value is None:
         return None
-    unit = binding.get("datatype", "")
     try:
-        number = float(value)
-        if number.is_integer():
-            value = str(int(number))
+        watts = float(value)
     except (TypeError, ValueError):
-        pass
-    return f"{value} W" if "quantity" in unit else _clean(value)
+        return None
+    if not 0 < watts < float("inf"):
+        return None
+    return f"{watts / 1_000_000:.10g} MW"
 
 
 def _merge_value(existing: dict[str, Any], key: str, value: str | None) -> None:

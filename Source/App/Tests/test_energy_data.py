@@ -29,7 +29,7 @@ class WikidataNuclearPlantTests(unittest.TestCase):
                         "operator": uri("http://www.wikidata.org/entity/Q123"),
                         "operatorLabel": binding("Florida Power & Light"),
                         "inception": binding("+1972-01-01T00:00:00Z", "http://www.w3.org/2001/XMLSchema#dateTime"),
-                        "capacity": binding("2.3E9", "http://wikiba.se/ontology#Quantity"),
+                        "capacity": binding("2.3E9", "http://www.w3.org/2001/XMLSchema#decimal"),
                     },
                     {
                         "item": uri("http://www.wikidata.org/entity/Q1739486"),
@@ -48,7 +48,7 @@ class WikidataNuclearPlantTests(unittest.TestCase):
             self.assertEqual(record["country"], "United States of America")
             self.assertEqual(record["operator"], "Florida Power & Light")
             self.assertEqual(record["owner"], "NextEra Energy")
-            self.assertEqual(record["capacity"], "2300000000 W")
+            self.assertEqual(record["capacity"], "2300 MW")
             self.assertEqual(record["longitude"], -80.55)
             self.assertEqual(record["latitude"], 25.5)
 

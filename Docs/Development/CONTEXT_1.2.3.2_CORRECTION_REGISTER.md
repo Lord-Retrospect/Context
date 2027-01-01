@@ -51,3 +51,9 @@ The following additional corrections were applied after reviewing the pushed 1.2
 6. Confirm spaceport markers and all infrastructure layers in the actual application map after data has been imported.
 7. Validate the English Empire display and heraldry against live selected entities, including cases without a linked Wikidata English label or reusable heraldry.
 8. User acceptance remains pending. No release approval has been granted.
+
+## 2027-01-01 continuation
+
+- Fixed the failing Linux validation at `bb750b5`: Wikidata nuclear capacity was requested as a raw amount in whatever unit the editor used, with no reliable unit label. The query now requests the SI-normalised quantity (watts) and the interface shows MW. Cache schema incremented; row limit raised from 2,000 to 20,000 so multi-valued rows cannot silently drop plants.
+- Added a live worldwide nuclear catalogue smoke test (`Tests/nuclear_live_smoke.py`) to Linux validation. Its result must be read from the workflow run.
+

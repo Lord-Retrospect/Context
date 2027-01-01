@@ -144,6 +144,12 @@ jobs:
         working-directory: Source/App
         run: python Tests/real_pbf_import_live_smoke.py
 
+      - name: Live worldwide Wikidata nuclear power plant smoke test
+        id: nuclear_live
+        continue-on-error: true
+        working-directory: Source/App
+        run: python Tests/nuclear_live_smoke.py
+
       - name: Live Empire timeline overlay browser test
         id: empire_browser
         continue-on-error: true
@@ -212,6 +218,7 @@ jobs:
           PBF_IMPORT_OUTCOME: ${{ steps.real_pbf_import.outcome }}
           EMPIRE_BROWSER_OUTCOME: ${{ steps.empire_browser.outcome }}
           CLIOPATRIA_OUTCOME: ${{ steps.cliopatria_live.outcome }}
+          NUCLEAR_OUTCOME: ${{ steps.nuclear_live.outcome }}
         run: |
           set -euo pipefail
           mkdir -p dist
@@ -274,6 +281,7 @@ jobs:
               {"name": "Bounded global sample preflight", "status": resolved(sample, os.environ.get("SAMPLE_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("SAMPLE_OUTCOME", "unknown"), "evidence": sample},
               {"name": "OpenHistoricalMap", "status": (empire or {}).get("status", os.environ.get("EMPIRE_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("EMPIRE_OUTCOME", "unknown"), "evidence": empire},
               {"name": "Cliopatria supplemental historical polity snapshots", "status": (cliopatria or {}).get("status", os.environ.get("CLIOPATRIA_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("CLIOPATRIA_OUTCOME", "unknown"), "evidence": cliopatria},
+              {"name": "Wikidata nuclear power plants (worldwide)", "status": os.environ.get("NUCLEAR_OUTCOME", "unknown"), "workflow_outcome": os.environ.get("NUCLEAR_OUTCOME", "unknown"), "evidence": None},
               {"name": "Wikidata / Commons spaceport logos", "status": resolved(spaceport, os.environ.get("SPACEPORT_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("SPACEPORT_OUTCOME", "unknown"), "evidence": spaceport},
               {"name": "ADS-B.lol aircraft", "status": resolved(aircraft, os.environ.get("ADSB_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("ADSB_OUTCOME", "unknown"), "evidence": aircraft},
               {"name": "Geofabrik catalogue / extract sizes", "status": resolved(bulk_catalogue, os.environ.get("BULK_CATALOGUE_OUTCOME", "unknown")), "workflow_outcome": os.environ.get("BULK_CATALOGUE_OUTCOME", "unknown"), "evidence": bulk_catalogue},
@@ -350,7 +358,7 @@ jobs:
               echo "Provider evidence summary was not generated."
             fi
             echo ""
-            echo "Raw workflow outcomes: OSM=${{ steps.live_provider.outcome }}, sample=${{ steps.global_sample.outcome }}, real-PBF-import=${{ steps.real_pbf_import.outcome }}, OHM=${{ steps.empire_live.outcome }}, Empire browser=${{ steps.empire_browser.outcome }}, Geofabrik=${{ steps.bulk_catalogue.outcome }}, EONET=${{ steps.eonet_live.outcome }}, fonts=${{ steps.font_live.outcome }}, spaceport=${{ steps.spaceport_live.outcome }}, ADS-B.lol=${{ steps.adsb_live.outcome }}."
+            echo "Raw workflow outcomes: OSM=${{ steps.live_provider.outcome }}, sample=${{ steps.global_sample.outcome }}, real-PBF-import=${{ steps.real_pbf_import.outcome }}, OHM=${{ steps.empire_live.outcome }}, Empire browser=${{ steps.empire_browser.outcome }}, Geofabrik=${{ steps.bulk_catalogue.outcome }}, nuclear=${{ steps.nuclear_live.outcome }}, EONET=${{ steps.eonet_live.outcome }}, fonts=${{ steps.font_live.outcome }}, spaceport=${{ steps.spaceport_live.outcome }}, ADS-B.lol=${{ steps.adsb_live.outcome }}."
             echo "Provider smoke checks are supplementary; partial, skipped, failed or continued-on-error checks are not full passes."
           } >> "$GITHUB_STEP_SUMMARY"
 
