@@ -22,6 +22,7 @@ assert.match(app,/setMapDataTask\('empire',taskId,true\)/,'historical metadata r
 assert.match(app,/data-mode=|dataset\.mode=indeterminate/,'provider requests use indeterminate rather than fabricated progress');
 assert.match(app,/installMapDataIndicator\(map,'map-data-indicator'/,'Situation Map loading is tracked');
 assert.match(app,/installMapDataIndicator\(empireMap,'empire-map-data-indicator'/,'Historical World Map loading is tracked');
+assert.match(app,/map\.on\('style\.load',[\s\S]*known\.clear\(\);active\.clear\(\);failed\.clear\(\)/,'map style replacement resets source progress instead of retaining stale source IDs');
 assert.match(html,/offline-manager-select-all-not-local/,'Offline Data Manager supports Select All Not Local');
 assert.match(html,/offline-manager-cancel-pending/,'Offline Data Manager supports Cancel Pending');
 assert.match(html,/DOWNLOAD DATA/,'global acquisition action uses concise Download Data wording');
