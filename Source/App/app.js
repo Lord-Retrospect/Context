@@ -1623,9 +1623,10 @@ function installMapDataIndicator(map,elementId,label){
   let loaded=0;
   for(const id of known){if(!active.has(id)&&!failed.has(id)){try{if(map.isSourceLoaded(id))loaded++;}catch{}}}
   const total=known.size;
-  let state=active.size?'loading':failed.size?'partial':terminal?'complete':'loading';
+  let state=active.size?'loading':failed.size?'partial':terminal&&total?'complete':lastState==='complete'?'complete':'loading';
   let percent=total?Math.round(100*loaded/total):0;
   if(state==='complete')percent=100;
+  else if(state==='loading'&&percent>=100)percent=99;
   host.hidden=false;host.dataset.state=state;
   if(ring)ring.style.setProperty('--progress',percent+'%');
   if(caption)caption.textContent=state==='complete'?label+' loaded':state==='partial'?label+' partially loaded · '+failed.size+' source(s) unavailable':label+' loading'+(total?' · '+percent+'%':'');
