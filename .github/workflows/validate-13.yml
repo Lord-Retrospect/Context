@@ -3,11 +3,12 @@ name: Context 1.3 validation
 on:
   push:
     branches: [context-1.3-dev]
-    paths: ["Source/App/**", ".github/workflows/validate-13.yml"]
+    paths: ["Source/App/**", ".github/workflows/validate-13.yml", ".github/workflows/desktop-13.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: context-13-validation-${{ github.ref }}
