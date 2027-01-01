@@ -1,7 +1,10 @@
 from pathlib import Path
 import base64
+import io
+import mapbox_vector_tile
 import json, os, subprocess, time, urllib.request, urllib.error, socket, shutil, sys, hashlib, tempfile
 from playwright.sync_api import sync_playwright
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 TEST_DATA = tempfile.TemporaryDirectory(prefix="context-browser-acceptance-")
@@ -547,17 +550,38 @@ try:
         # Open the actual Empire workspace and exercise its map with bounded local tile fixtures.
         empire_vector_requests = []
         empire_terrain_requests = []
-        # A valid flat sea-level terrarium tile; the earlier 1x1 image could not be decoded.
-        empty_png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAAB+0lEQVR42u3TQQ0AAAjEMED5SeeNBloJS9Yp+GskwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABoBrAcQ8AoDeAlclAAAAAElFTkSuQmCC")
+        # Valid flat sea-level Terrarium tile plus one deterministic OHM boundary feature.
+        empty_png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAAB+0lEQVR42u3TQQ0AAAjEMED5SeeNBloJS9Yp+GskwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABoBrAcQ8AoDeAlclAAAAAElFTkSuQmCC")
+        flag_image = Image.new("RGB", (64, 40), (200, 0, 0))
+        flag_buffer = io.BytesIO()
+        flag_image.save(flag_buffer, format="PNG")
+        flag_png = flag_buffer.getvalue()
+        empire_tile = mapbox_vector_tile.encode([{"name": "boundaries", "features": [{
+            "id": 987654,
+            "geometry": {"type": "Polygon", "coordinates": [[(0,0),(4096,0),(4096,4096),(0,4096),(0,0)]]},
+            "properties": {"osm_id": 987654, "wikidata": "Q123", "border_type": "empire",
+                           "start_decdate": -3000, "end_decdate": 1991, "name": "Fixture Empire"}
+        }]}], default_options={"quantize_bounds": (0,0,4096,4096), "extents": 4096})
         # Keep the Empire test deterministic: supply a minimal valid
         # MapLibre style, then separately record its OHM boundary/terrain requests.
         page.route("https://tiles.openfreemap.org/styles/liberty",
                    lambda route: route.fulfill(status=200, content_type="application/json",
                        body='{"version":8,"sources":{},"layers":[{"id":"background","type":"background","paint":{"background-color":"#111111"}}]}'))
         page.route("https://vtiles.openhistoricalmap.org/maps/ohm_admin/**",
-                   lambda route: (empire_vector_requests.append(route.request.url), route.fulfill(status=200, content_type="application/x-protobuf", body=b"")))
+                   lambda route: (empire_vector_requests.append(route.request.url), route.fulfill(status=200, content_type="application/x-protobuf", body=empire_tile)))
         page.route("https://elevation-tiles-prod.s3.amazonaws.com/**",
                    lambda route: (empire_terrain_requests.append(route.request.url), route.fulfill(status=200, content_type="image/png", body=empty_png)))
+        page.route("**/api/empire/cliopatria**", lambda route: route.fulfill(status=200, content_type="application/json",
+                   body=json.dumps({"status":"ok","geojson":{"type":"FeatureCollection","features":[]},"snapshot_year":1991,"snapshot_offset_years":0})))
+        page.route("**/api/empire/cliopatria-timeline", lambda route: route.fulfill(status=200, content_type="application/json",
+                   body=json.dumps({"segments":[]})))
+        polity_fixture = {"polities":{"Q123":{"name":"Fixture Empire",
+            "flag":{"emblem_url":"https://context-test.local/flag.png"},
+            "emblem":{"emblem_url":"https://context-test.local/flag.png","license":"CC BY 4.0","attribution":"Browser fixture"},
+            "capital":{"name":"Test Capital","lon":0,"lat":0,"coordinate_date_qualified":True,"coordinate_basis":"date-qualified Wikidata coordinate"}}}}
+        page.route("**/api/empire/polity-styles**", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(polity_fixture)))
+        page.route("https://context-test.local/flag.png", lambda route: route.fulfill(status=200, content_type="image/png",
+                   headers={"Access-Control-Allow-Origin":"*"}, body=flag_png))
         page.locator('[data-view="empire"]').click()
         try:
             page.wait_for_function("window.__contextEmpireMap && window.__contextEmpireMap.isStyleLoaded() && document.querySelector('#empire-map canvas')", timeout=12000)
@@ -575,6 +599,27 @@ try:
         page.locator("#empire-map canvas").wait_for(state="attached", timeout=10000)
         page.wait_for_timeout(800)
         assert empire_vector_requests, "Empire map did not request the OHM boundary vector source."
+        assert page.locator(".empire-map-panel .empire-timeline-panel").count() == 1
+        assert page.locator(".empire-map-panel #empire-year").count() == 1
+        empire_style = page.evaluate("""() => {
+          const map=window.__contextEmpireMap, source=map.getStyle().sources['empire-boundaries'];
+          return {promoteId:source?.promoteId, fill:map.getPaintProperty('empire-boundary-fill','fill-color')};
+        }""")
+        assert empire_style["promoteId"] == {"boundaries":"osm_id"}, empire_style
+        assert "feature-state" in json.dumps(empire_style["fill"]), empire_style
+        details_panel=page.locator(".empire-details-panel")
+        collapse_button=page.locator("#empire-details-collapse")
+        if not details_panel.evaluate("(el)=>el.classList.contains('is-collapsed')"):
+            collapse_button.click()
+        page.wait_for_function("document.querySelector('.empire-details-panel').classList.contains('is-collapsed')")
+        details_box=details_panel.bounding_box()
+        assert details_box and 36 <= details_box["width"] <= 52, details_box
+        assert collapse_button.get_attribute("aria-expanded") == "false"
+        page.wait_for_function("""() => {
+          const map=window.__contextEmpireMap;
+          return map?.getFeatureState({source:'empire-boundaries',sourceLayer:'boundaries',id:987654})?.display_color === '#c80000';
+        }""", timeout=10000)
+        assert page.locator(".empire-capital-marker img").count() >= 1
         terrain_integration = page.evaluate("""() => ({
           source:!!window.__contextEmpireMap?.getSource('empire-terrain-dem'),
           hillshade:!!window.__contextEmpireMap?.getLayer('empire-terrain-layer'),
