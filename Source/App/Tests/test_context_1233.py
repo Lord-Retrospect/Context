@@ -75,10 +75,8 @@ class Context1233Tests(unittest.TestCase):
                 server._SUPPLEMENT_LOCK.release()
 
     def test_every_catalogue_entry_declares_pages_and_mode(self):
-        for key, (pages, description, mode) in server.DATASET_INFO.items():
-            self.assertTrue(description)
-            if key != "osm-infrastructure":
-                self.assertTrue(pages)
+        for pages, description, mode in server.DATASET_INFO.values():
+            self.assertTrue(pages and description)
             self.assertIn(mode, {"snapshot", "bundle", "viewport", "live"})
         items = [{"key": "commodities", "status": "cached", "bytes": 10}, {"key": "conflicts", "status": "not_cached", "bytes": 0}]
         server.describe_datasets(items, None)
