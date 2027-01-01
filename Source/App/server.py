@@ -2996,10 +2996,15 @@ class Handler(BaseHTTPRequestHandler):
                             if mode == "bundle" and key.startswith("osm-") and key != "osm-infrastructure"}
                 allowed = set(SUPPLEMENT_KEYS) | osm_keys
                 if selected is not None:
+                    if not selected:
+                        self.send_json({"status": "error", "error": "Select at least one downloadable dataset."}, 400); return
                     unknown = sorted(set(selected) - allowed)
                     if unknown:
                         self.send_json({"status": "error", "error": "Unsupported offline dataset selection: " + ", ".join(unknown)}, 400); return
-                    include_osm = bool(payload.get("include_osm")) or bool(set(selected) & osm_keys)
+                    selected_osm = bool(set(selected) & osm_keys)
+                    if bool(payload.get("include_osm")) and not selected_osm:
+                        self.send_json({"status": "error", "error": "The global OSM package can only be selected through its OSM dataset categories."}, 400); return
+                    include_osm = selected_osm
                 else:
                     include_osm = True
                 result = global_master.start(DATA_DIR, payload.get("confirm") is True, global_supplements(),
