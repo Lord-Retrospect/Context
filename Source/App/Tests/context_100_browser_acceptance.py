@@ -53,7 +53,7 @@ try:
             break
         except Exception:
             time.sleep(0.25)
-    assert health and health.get("version") == "1.2.3.3", f"server health/version mismatch: {health}"
+    assert health and health.get("version") == "1.2.3.4", f"server health/version mismatch: {health}"
     served_app_js = urllib.request.urlopen(BASE + "/app.js", timeout=5).read()
     local_app_js = (ROOT / "app.js").read_bytes()
     assert served_app_js == local_app_js, f"Static app.js response differs from source: served={len(served_app_js)} bytes/{hashlib.sha256(served_app_js).hexdigest()}, local={len(local_app_js)} bytes/{hashlib.sha256(local_app_js).hexdigest()}"
@@ -287,7 +287,7 @@ try:
         }""")
         assert icon_meta["hasHot"] and icon_meta["hasCold"], icon_meta
 
-        # Context 1.2.3.3 exposes one whole-globe master acquisition action. The retired
+        # Context 1.2.3.4 exposes one whole-globe master acquisition action. The retired
         # regional selector remains in the DOM for compatibility but must not be visible.
         assert page.locator("#global-data-preflight-run").count() == 1
         assert page.locator("#empire-year").get_attribute("value") == "1991"
@@ -312,7 +312,7 @@ try:
         assert page.locator("#gd-start").inner_text() == "DOWNLOAD ALL GLOBAL DATA"
         assert page.locator("#global-data-preflight-panel").is_hidden()
         assert page.locator("#open-bulk-acquisition").is_hidden()
-        assert not bulk_acquisition_requests, f"Context 1.2.3.3 must remain download-free during browser acceptance: {bulk_acquisition_requests}"
+        assert not bulk_acquisition_requests, f"Context 1.2.3.4 must remain download-free during browser acceptance: {bulk_acquisition_requests}"
 
         # Natural events and orbital assets use separate composite cluster sources.
         page.evaluate("""() => {
@@ -557,7 +557,7 @@ try:
           };
         }""")
         assert icon_scales["infrastructureIndividual"] == icon_scales["establishedIndividual"], icon_scales
-        assert icon_scales["infrastructureCluster"][4] < icon_scales["establishedCluster"][4], icon_scales  # 1.2.3.3: keep clear of the count
+        assert icon_scales["infrastructureCluster"][4] < icon_scales["establishedCluster"][4], icon_scales  # 1.2.3.4: keep clear of the count
         assert icon_scales["infrastructureRingRadius"] == icon_scales["establishedRingRadius"], icon_scales
         assert icon_scales["clusterCountOffset"] == [0, 1.12] and icon_scales["clusterFillOpacity"] == 0, icon_scales
         assert icon_scales["airportRing"] == "#189868", icon_scales
