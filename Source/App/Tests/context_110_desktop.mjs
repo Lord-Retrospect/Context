@@ -52,7 +52,7 @@ assert.ok(desktopWorkflow.includes("52628978362")&&desktopWorkflow.includes("181
 assert.ok(desktopWorkflow.includes("context-upgrade-exe.txt")&&desktopWorkflow.includes("expectedExePath")&&desktopWorkflow.includes("version-independent Context shortcut"),"Windows upgrade test must verify the current version-independent executable path and shortcut target.");
 assert.ok(rust.includes('"version": \\"1.2.3\\"')||rust.includes('1.2'),"Desktop server health check must require Context 1.2.3.");
 assert.ok(rust.includes('.title("Context")')&&!rust.includes('.title("Context 1.2.3")'),"The installed application window title must be Context without a version suffix.");
-assert.ok(/(?:app_handle|shutdown_app)\.exit\(0\)/.test(rust)&&rust.includes("api.prevent_close()")&&rust.includes("thread::spawn(move ||"),"Closing the main window must request Tauri event-loop exit after owned-server shutdown.");
-assert.ok(rust.includes("Duration::from_millis(500)")&&rust.includes("Desktop event loop did not exit promptly; forcing process exit"),"Desktop shutdown must have a bounded process-exit fallback after owned-server cleanup.");
+assert.ok(rust.includes("std::process::exit(0)")&&rust.includes("api.prevent_close()")&&rust.includes("thread::spawn(move ||"),"Closing the main window must exit after owned-server shutdown without blocking the native close handler.");
+assert.ok(rust.includes("Desktop shutdown cleanup complete; exiting Context."),"Desktop shutdown must record cleanup completion before process exit.");
 assert.ok(!rust.includes("run_on_main_thread")&&!rust.includes("window_to_destroy.destroy()"),"Desktop shutdown must not block on synchronous WebView destruction from the close callback.");
 console.log(JSON.stringify({status:"passed",checks:31,coverage:"desktop packaging, profile/data preservation and process lifecycle source assertions"}));
