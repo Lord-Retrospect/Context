@@ -3482,12 +3482,25 @@ async function applyEmpireVectorPolityStyles(year,filterSequence){
  }
  finally{setMapDataTask('empire',taskId,false);}
 }
+// 1.3: keep the polity-details chevron below the zoom controls at any window size.
+function trackEmpireDetailsOffset(map){
+ const workspace=document.querySelector('.empire-workspace'),container=map.getContainer();if(!workspace)return;
+ const place=()=>{const group=container.querySelector('.maplibregl-ctrl-top-right .maplibregl-ctrl-group');if(!group)return;
+  const bottom=group.getBoundingClientRect().bottom,top=workspace.getBoundingClientRect().top;
+  if(bottom>top)workspace.style.setProperty('--empire-details-top',Math.ceil(bottom-top+8)+'px');};
+ if(window.ResizeObserver){const observer=new ResizeObserver(place);observer.observe(workspace);observer.observe(container);}
+ window.addEventListener('resize',place);requestAnimationFrame(place);
+}
 async function loadEmpireTimelineBar(){
  const host=$('empire-dominance-bar'),slider=$('empire-year');if(!host||!slider||host.dataset.loaded==='1'||host.dataset.loading==='1')return;
  if(Number(host.dataset.retryAfter||0)>Date.now())return;
  host.dataset.loading='1';setMapDataTask('empire','cliopatria-timeline',true);
  try{
   const data=await getJSON('/api/empire/cliopatria-timeline');
+  if(data.status==='unavailable'){
+   setMapDataTask('empire','cliopatria-timeline',false,true);host.dataset.retryAfter=String(Date.now()+(data.retry_after_seconds||60)*1000);
+   host.title=data.message;host.setAttribute('aria-label',host.title);return;
+  }
   if(data.status==='partial'||data.status==='stale')setMapDataTask('empire','cliopatria-timeline',false,true);
   host.replaceChildren(...timelineBlocks(data.segments||[],Number(slider.min),Number(slider.max)).map(block=>{
    const cell=document.createElement('span'),segment=block.segment,range=empireYearLabel(block.start)+' – '+empireYearLabel(block.end);
@@ -3672,6 +3685,7 @@ function initEmpireMap(){
   installMapDataIndicator(empireMap,'empire-map-data-indicator','Historical World Map data');
   window.__contextEmpireMap=empireMap;
   empireMap.addControl(new maplibregl.NavigationControl({showCompass:true}),'top-right');
+  trackEmpireDetailsOffset(empireMap);
   empireMap.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'OpenFreeMap © OpenMapTiles · Data from OpenStreetMap · OpenHistoricalMap contributors (CC0 unless otherwise noted) · Mapzen Terrain Tiles · SRTM / 3DEP / GMTED / ETOPO1'}),'bottom-right');
   empireMap.on('load',async()=>{
    const register=await loadEmpireRegister();

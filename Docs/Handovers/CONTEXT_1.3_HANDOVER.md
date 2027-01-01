@@ -1,0 +1,38 @@
+# Context 1.3 handover (checkpoint 2027-01-01, Africa/Kampala)
+
+- Repository: Lord-Retrospect/Context. Branch: `context-1.3-dev`, from `context-1.2.3.4-dev` at 974def2cb7dc994439361a70a37b89596f6977fb. The branch head is the checkpoint commit.
+- `main` (6e665c8, 2026-12-28) declares a "Context 1.0" stable baseline and holds docs and archives. It was not used. Owner to confirm.
+- Version strings: unchanged.
+
+## Objective
+Implement CONTEXT_1.3_MANDATE.md. Status per item: CONTEXT_1.3_CORRECTION_REGISTER.md.
+
+## Done
+- Chevron placement: `trackEmpireDetailsOffset` in `Source/App/app.js`; `--empire-details-top` in `styles.css`.
+- Timeline failure handling: `load_cliopatria_timeline` in `empire_data.py` returns `stale` or `unavailable` (HTTP 200) and backs off (404: 1 h; other: 60 s, in memory). `app.js` handles `unavailable`.
+- Test: `Source/App/Tests/test_context_130.py`.
+
+## Validation actually run
+- `python3 -m pytest -q Tests`: 150 passed, 2 failed (PyOsmium bulk tests; `osmium` is not installed here; same 2 failed before changes).
+- `node --check app.js`: passed. `Tests/*.mjs`: all passed except `context_090_browser_acceptance.mjs` (failed before changes too; cause not investigated).
+- Headless Chromium chevron geometry check (external hosts blocked).
+- Not run: GitHub Actions, Windows, live providers.
+
+## Findings
+- 502 mechanism: the `/api/empire/cliopatria-timeline` route has no handler, so the generic handler turned the upstream HTTP error into 502.
+- 404 cause: unknown. The service URL is `CLIOPATRIA_SERVICE_URL` in `empire_data.py`; `services2.arcgis.com` is blocked in the development sandbox. The map fallback uses the same URL.
+- Africa coverage lead (unverified): `server.py` has an Africa-only Overpass provider; the Empire map code inspected adds no energy or port sources, so confirm which page the report refers to. Inspect `/api/infrastructure` and `/api/global-data/features` callers in `app.js`.
+
+## Needed from owner
+1. The naval icon ZIP and the spaceport icon ZIP. Only four JPEG reference sheets were received.
+2. The result of opening the Cliopatria service URL + `?f=json` in a browser.
+
+## Next action
+Offline Data Manager size estimation (register item 5), unless the ZIPs arrive first.
+
+## Resume commands
+    cd Source/App
+    PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider Tests
+    for f in Tests/*.mjs; do node $f; done
+Delete the `Source/App/data` folder that tests create; do not commit it.
+Workflows are branch-filtered; none targets `context-1.3-dev`.

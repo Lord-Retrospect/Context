@@ -1,5 +1,10 @@
 # Context --- Consolidated Changelog
 
+## 1.3 development (2027-01-01, unreleased)
+- Fixed: polity-details chevron overlapping the Empire map zoom controls (app.js, styles.css).
+- Changed: Cliopatria timeline failures return stale or structured unavailable responses with backoff, not 502 (empire_data.py, app.js). Upstream 404 cause still open.
+- Added: Tests/test_context_130.py and 1.3 mandate, register and handover.
+
 This is an evidence-limited chronology. Earlier releases are not to be
 invented; complete history is to be reconciled against the user's
 consolidated historical archive.

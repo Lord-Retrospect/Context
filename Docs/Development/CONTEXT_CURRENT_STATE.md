@@ -1,5 +1,8 @@
 # Current state — Context 1.2.3.1 corrective development
 
+## Current: Context 1.3 in progress (2027-01-01)
+Branch `context-1.3-dev`. Early stage, not a candidate. See `Docs/Handovers/CONTEXT_1.3_HANDOVER.md` and `CONTEXT_1.3_CORRECTION_REGISTER.md`. The sections below are historical.
+
 **Application:** Context 1.2.3.1 corrective candidate; not released.  
 **Branch:** `context-1.2.3.1-dev`.  
 **Source baseline:** Context 1.2.3 development baseline `b40656e58c28b542e629f95a24bf50425de86871`.  

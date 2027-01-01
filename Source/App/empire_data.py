@@ -836,6 +836,11 @@ def load_cliopatria_timeline(data_dir: Path | None = None,
             return {**cached, "status": "cached"}
     except (OSError, ValueError):
         cached = None
+    # 1.3: after a failure, do not ask the provider again until the delay has passed.
+    failure = _TIMELINE_FAILURES.get(path)
+    if failure and time.monotonic() < failure[0]:
+        return _timeline_fallback(cached, failure[1], failure[0] - time.monotonic())
+
     def query(extra: dict[str, str]) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
         for _page in range(20):
@@ -870,11 +875,26 @@ def load_cliopatria_timeline(data_dir: Path | None = None,
         if not result["segments"]:
             raise RuntimeError("Cliopatria returned no usable polity areas.")
         _atomic_json(path, result)
+        _TIMELINE_FAILURES.pop(path, None)
         return result
-    except Exception:
-        if cached:
-            return {**cached, "status": "stale"}
-        raise
+    except Exception as exc:
+        # A missing resource (404) is not a passing outage, so wait much longer.
+        delay = 3600.0 if "HTTP 404" in str(exc) else 60.0
+        reason = f"{type(exc).__name__}: {str(exc)[:240]}"
+        _TIMELINE_FAILURES[path] = (time.monotonic() + delay, reason)
+        return _timeline_fallback(cached, reason, delay)
+
+
+_TIMELINE_FAILURES: dict[Path, tuple[float, str]] = {}
+
+
+def _timeline_fallback(cached: dict[str, Any] | None, reason: str, delay: float) -> dict[str, Any]:
+    if cached:
+        return {**cached, "status": "stale", "reason": reason}
+    return {"status": "unavailable", "segments": [], "reason": reason,
+            "retry_after_seconds": max(1, int(delay)),
+            "message": "Dominant-polity timeline unavailable from the Cliopatria service. "
+                       "The year slider and historical map still work."}
 
 
 def claim_at_year(claims: dict[str, Any], prop: str, year: int) -> Any:
