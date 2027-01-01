@@ -296,6 +296,11 @@ def load_empire_details(
 
     try:
         relation = relation_fetcher(int(osm_id))
+        if not isinstance(relation, dict) or not isinstance(relation.get("tags"), dict) or not relation.get("tags"):
+            stale = stale_cache("OpenHistoricalMap returned an empty boundary record; previously cached details were retained.")
+            if stale is not None:
+                return stale
+            raise RuntimeError("OpenHistoricalMap returned an empty boundary record.")
     except Exception as exc:
         stale = stale_cache(f"OpenHistoricalMap metadata temporarily unavailable ({type(exc).__name__}); previously cached details were retained.")
         if stale is not None:
@@ -738,6 +743,10 @@ def load_cliopatria_polities(
                 "data_accuracy_note": CLIOPATRIA_ACCURACY_NOTE,
             })
             normalized.append({**feature, "properties": properties})
+        if not normalized and cached and isinstance(cached.get("geojson", {}).get("features"), list) and cached["geojson"]["features"]:
+            cached["status"] = "stale"
+            cached["warning"] = "The provider returned an empty viewport result; previously cached boundary features were preserved."
+            return _normalise_cached_colours(cached)
         result = {
             "status": "live",
             "source": "Aligned Cliopatria v1.2",
