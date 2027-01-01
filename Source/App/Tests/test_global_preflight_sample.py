@@ -37,12 +37,18 @@ class GlobalSamplePreflightTests(unittest.TestCase):
         }
         def fake_fetch(body, bbox):
             self.assertIn("out body geom", urllib.parse.parse_qs(body.decode("utf-8"))["data"][0])
-            return json.dumps(payload).encode("utf-8"), {"provider": "Test Overpass"}, []
+            west, south, east, north = bbox
+            sample_payload = {"elements": [
+                {**element, "lat": (south + north) / 2 + index * 0.0001,
+                 "lon": (west + east) / 2 + index * 0.0001}
+                for index, element in enumerate(payload["elements"])
+            ]}
+            return json.dumps(sample_payload).encode("utf-8"), {"provider": "Test Overpass"}, []
         with patch.object(server, "fetch_overpass", side_effect=fake_fetch):
             result = server.run_global_data_sample_preflight()
         self.assertEqual(result["status"], "measured")
-        self.assertEqual(result["successful_regions"], 4)
-        self.assertEqual(result["sample_feature_count"], 200)
+        self.assertEqual(result["successful_regions"], 6)
+        self.assertEqual(result["sample_feature_count"], 300)
         self.assertGreater(result["json_bytes_per_feature_min"], 0)
         self.assertGreater(result["sqlite_bytes_per_feature_min"], 0)
         self.assertTrue(result["database_measurement_includes_spatial_index"])
