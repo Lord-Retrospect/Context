@@ -567,7 +567,10 @@ try:
         empire_vector_requests = []
         empire_terrain_requests = []
         # Valid flat sea-level Terrarium tile plus one deterministic OHM boundary feature.
-        empty_png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAAB+0lEQVR42u3TQQ0AAAjEMED5SeeNBloJS9Yp+GskwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABoBrAcQ8AoDeAlclAAAAAElFTkSuQmCC")
+        terrain_image = Image.new("RGB", (256, 256), (128, 128, 128))
+        terrain_buffer = io.BytesIO()
+        terrain_image.save(terrain_buffer, format="PNG")
+        empty_png = terrain_buffer.getvalue()
         flag_image = Image.new("RGB", (64, 40), (200, 0, 0))
         flag_buffer = io.BytesIO()
         flag_image.save(flag_buffer, format="PNG")
