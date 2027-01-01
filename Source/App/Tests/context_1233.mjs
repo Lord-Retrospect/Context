@@ -33,6 +33,7 @@ const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 assert.ok(!app.includes("'fill-pattern'"),'no fill-pattern writes on historical layers');
 assert.ok(app.includes("promoteId:{boundaries:'osm_id'}"),'OHM boundaries expose stable IDs for per-feature styling');
 assert.ok(app.includes("['feature-state','display_color']"),'OHM territories can use their dated flag colour');
+assert.ok(app.includes("removeFeatureState({source:'empire-boundaries',sourceLayer:'boundaries'})")&&!app.includes("removeFeatureState({source:'empire-boundaries',sourceLayer:'boundaries'},'display_color')"),'MapLibre clears source-layer feature state without an invalid key-only target.');
 assert.ok(app.includes('applyEmpireVectorPolityStyles'),'visible OHM polities receive date-qualified styles');
 assert.ok(app.includes("await refreshOfflineManagerInventory();const picker=$('page-datasets-overview');if(picker)picker.open=true;await runCoreManualSync();"),'Sync Now refreshes the page dataset catalogue and opens its choices before normal sync.');
 console.log('Context 1.2.3.3 colour, timeline and acquisition checks passed.');

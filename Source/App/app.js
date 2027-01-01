@@ -3252,7 +3252,7 @@ async function applyEmpireVectorPolityStyles(year,filterSequence){
    if(polity.flag?.emblem_url){const colour=await flagColourFromImage(polity.flag.emblem_url);if(colour)colours.set(qid,colour);}
   }));
   if(request!==empireVectorStyleSequence||filterSequence!==empireFilterSequence||map!==empireMap||Number($('empire-year')?.value||year)!==Number(year))return;
-  try{map.removeFeatureState({source:'empire-boundaries',sourceLayer:'boundaries'},'display_color');}catch(error){console.debug('Could not clear historical feature-state colours:',error);}
+  try{map.removeFeatureState({source:'empire-boundaries',sourceLayer:'boundaries'});}catch(error){console.debug('Could not clear historical feature-state colours:',error);}
   let coloured=0;
   for(const [qid,features] of byQid){
    const colour=colours.get(qid);if(!colour)continue;
