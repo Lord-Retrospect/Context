@@ -119,7 +119,7 @@ def main() -> None:
                         # The live OHM viewport is source-dependent. Test its real 1500/1510
                         # rendering separately from the deterministic date-filter regression.
                         live_year_counts = {}
-                        for year in ["-666", "-91", "1066", "1500", "1510", "1800", "1914", "1980", "1991"]:
+                        for year in ["-1162", "-666", "-91", "1066", "1342", "1500", "1510", "1800", "1914", "1980", "1991", "2000", "2010", "2020", "2026"]:
                             page.locator("#empire-year").evaluate("(el, value) => { el.value=value; el.dispatchEvent(new Event('input',{bubbles:true})); }", year)
                             page.wait_for_timeout(1100)
                             live_year_counts[year] = page.evaluate("""() => {
@@ -151,9 +151,10 @@ def main() -> None:
                         # claim that OHM has complete real-world coverage for every period.
                         fixture_features = []
                         fixture_ranges = {
-                            "-666": (-900, -600), "-91": (-300, 100), "1066": (1000, 1100),
-                            "1500": (1450, 1505), "1510": (1506, 1600), "1800": (1750, 1850),
-                            "1914": (1900, 1950), "1980": (1950, 1990), "1991": (1990, 2026)
+                            "-1162": (-1200, -1100), "-666": (-900, -600), "-91": (-300, 100), "1066": (1000, 1100),
+                            "1342": (1300, 1400), "1500": (1450, 1505), "1510": (1506, 1600), "1800": (1750, 1850),
+                            "1914": (1900, 1950), "1980": (1950, 1989), "1991": (1990, 1999),
+                            "2000": (2000, 2005), "2010": (2006, 2015), "2020": (2016, 2020), "2026": (2026, 2026)
                         }
                         for index, (year, (start_year, end_year)) in enumerate(fixture_ranges.items()):
                             fixture_features.append({
