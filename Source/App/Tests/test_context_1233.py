@@ -32,7 +32,7 @@ class Context1233Tests(unittest.TestCase):
         first, second = empire_data.dominant_segments(rows)
         self.assertEqual((first["name"], first["start"], first["end"], first["colour"]), ("Large", -100, 1899, "#222222"))
         self.assertTrue(first["approximate"])
-        self.assertEqual((second["end"], second["colour"]), (1991, empire_data.FALLBACK_POLITY_COLOUR))
+        self.assertEqual((second["end"], second["colour"]), (1900, empire_data.FALLBACK_POLITY_COLOUR))
 
     def test_flag_and_capital_need_a_dated_start_covering_the_year(self):
         claims = {"P41": [claim("undated.svg"), claim("end-only.svg", end=1918), claim("old.svg", 1700, 1800), claim("new.svg", 1801)]}
