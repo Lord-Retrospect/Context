@@ -3397,7 +3397,7 @@ async function applyEmpirePolityStyles(map,source,collection,year,request){
   source.setData(collection);
   clearEmpireCapitalMarkers('cliopatria');
   for(const [qid,polity] of Object.entries(data.polities||{}))if(polity.capital)addEmpireCapitalMarker(map,polity,polity.name||features.find(feature=>feature.properties?.Wikidata===qid)?.properties?.Name||qid,'cliopatria');
-  const note=$('empire-style-status');if(note)note.textContent=colours.size+' of '+qids.length+' linked polities coloured from a dated flag; others use the dataset colour. '+empireCapitalMarkers.cliopatria.length+' dated capitals shown.'+(data.status==='partial'?' · Some provider data came from retained cache or remains unavailable.':'');
+  const note=$('empire-style-status');if(note)note.textContent=colours.size+' of '+qids.length+' linked polities coloured from a dated flag; others use the dataset colour. '+empireCapitalMarkers.cliopatria.length+' dated capitals shown.'+(data.status==='partial'||data.status==='stale'?' · Some provider data came from retained cache or remains unavailable.':'');
  }catch(error){setMapDataTask('empire',taskId,false,true);if(request!==empireCliopatriaRequestSequence)return;const note=$('empire-style-status');if(note)note.textContent='Flag and capital lookup unavailable; dataset colours shown.';console.warn('Historical polity styles unavailable:',error);}
  finally{setMapDataTask('empire',taskId,false);}
 }
