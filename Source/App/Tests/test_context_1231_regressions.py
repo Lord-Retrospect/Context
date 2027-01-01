@@ -25,10 +25,9 @@ class Context1231IdentityTests(unittest.TestCase):
     def test_tauri_and_cargo_versions_match(self):
         config = json.loads((APP / "desktop/src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
         cargo = (APP / "desktop/src-tauri/Cargo.toml").read_text(encoding="utf-8")
-        # Tauri and Cargo require SemVer's three numeric components;
-        # +4 carries the Context corrective build identity without invalid SemVer.
         self.assertEqual(config["version"], "1.2.3+4")
-        self.assertRegex(cargo, r'(?m)^version = "1\.2\.3\+4"$')
+        self.assertRegex(cargo, r'(?m)^version = "1\.2\.3\+4"
+
     def test_desktop_health_check_uses_full_version(self):
         source = (APP / "desktop/src-tauri/src/main.rs").read_text(encoding="utf-8")
         self.assertIn('version.trim() != "1.2.3.4"', source)
