@@ -32,7 +32,7 @@ assert.match(datasets,/anchor\.append\(host\)/,'overview dataset selector stays 
 assert.match(css,/\.page-datasets\[open\].*grid-template-columns/,'dataset selector uses a compact grid');
 assert.match(server,/selected_datasets/,'backend accepts validated selected dataset identifiers');
 assert.match(master,/selected_datasets: list\[str\] \| None/,'global acquisition accepts selected datasets');
-assert.match(download,/selected_datasets:selection\.ids/,'Download Data sends the selected dataset identifiers');
+assert.match(download,/selected_datasets:ids/,'Download Data sends the selected global dataset identifiers');
 assert.match(app,/snapshot_actions:snapshotActions/,'Download Data includes selected snapshot actions');
 assert.match(app,/window\.__contextQueueSelectedSnapshots/,'snapshot refreshes share the existing acquisition queue');
 assert.match(download,/window\.__contextQueueSelectedSnapshots\(snapshotActions\)/,'Download Data runs selected snapshot refreshes');
