@@ -205,7 +205,12 @@ try:
             page.locator('[data-view="sources"]').click()
             page.wait_for_function("document.querySelector('#offline-manager-status')?.textContent.includes('Inventory updated')", timeout=10000)
             assert page.locator("#offline-manager-list .offline-manager-row").count() >= 8
-            assert page.locator("#offline-manager-refresh-selected").is_enabled()
+            assert not page.locator("#offline-manager-refresh-selected").is_enabled(), "Snapshot refresh must remain disabled until a refreshable dataset is selected."
+            page.locator('#offline-manager-list [data-offline-dataset="commodities"]').check()
+            assert page.locator("#offline-manager-refresh-selected").is_enabled(), "Selecting an independent snapshot must enable snapshot refresh."
+            assert page.locator("#gd-start").is_enabled(), "Download Data must include selected snapshot actions."
+            page.locator('#offline-manager-list [data-offline-dataset="commodities"]').uncheck()
+            assert not page.locator("#offline-manager-refresh-selected").is_enabled()
             page.locator('[data-view="overview"]').click()
             page.wait_for_selector("#page-datasets-overview", timeout=10000)
             page.locator("#page-datasets-overview summary").click()
