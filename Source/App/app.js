@@ -3159,7 +3159,7 @@ function syncOfflineManagerSelectionControls(){
   if(Number.isFinite(estimate)&&estimate>0)knownBytes+=estimate;else unknown++;
  }
  window.__contextOfflineSelection={ids,include_osm:osmSelected.length>0,labels,snapshot_actions:snapshotActions,snapshot_labels:snapshotLabels,known_estimate_bytes:knownBytes,unknown_estimate_count:unknown};
- const downloadButton=$('gd-start');if(downloadButton&&downloadButton.textContent!=='DOWNLOADING…')downloadButton.disabled=Boolean(window.__contextGlobalAcquisitionRunning||window.__contextSnapshotQueueRunning)||!(ids.length||snapshotActions.length);
+ const downloadButton=$('gd-start');if(downloadButton){downloadButton.textContent=window.__contextGlobalAcquisitionRunning?'DOWNLOADING…':window.__contextSnapshotQueueRunning?'REFRESHING…':'DOWNLOAD DATA';downloadButton.disabled=Boolean(window.__contextGlobalAcquisitionRunning||window.__contextSnapshotQueueRunning)||!(ids.length||snapshotActions.length);}
  const summary=$('offline-manager-selection-summary');
  if(summary){
   summary.textContent=selected.length
