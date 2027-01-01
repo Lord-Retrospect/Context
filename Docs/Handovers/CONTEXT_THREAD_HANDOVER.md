@@ -1,3 +1,25 @@
+# Context 1.2.3.4 work-in-progress handover (read this first)
+
+- Branch: `context-1.2.3.4-dev`, created from `context-1.2.3.3-dev` at `e16fa87`.
+- Requirements: `Docs/Development/CONTEXT_1.2.3.4_MANDATE.md` (owner's brief, verbatim).
+- Per-item state: `Docs/Development/CONTEXT_1.2.3.4_CORRECTION_REGISTER.md`.
+- Rules: no merge to `main`, no release or deploy, no paid services, keep user data and caches.
+- Baseline at `e16fa87`: 131 Python tests and all non-browser Node tests passed.
+
+## How to run the tests
+    cd Source/App
+    pip install -r requirements-bulk.txt
+    python -m unittest discover -s Tests -p "test_*.py"
+    for f in Tests/context_*.mjs Tests/terrestrial_event_classification.mjs Tests/test_satellite_omm.mjs; do [[ $f == *browser* ]] || node $f; done
+
+## Progress and next step
+Updated at each push.
+
+- [x] Branch, brief, register, handover.
+- Next: diagnose and fix provider failures, then historical map, data manager, loading indicators, version and CI, build.
+
+---
+
 # Current handover — Context 1.2.2 development
 
 **Branch:** context-1.2.2-dev  
