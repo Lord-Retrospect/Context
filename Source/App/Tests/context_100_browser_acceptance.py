@@ -314,7 +314,7 @@ try:
           return {viewActive:document.querySelector('#view-sources')?.className,chain};
         }""")
         assert page.locator("#gd-start").is_visible(), gd_visibility
-        assert page.locator("#gd-start").inner_text() == "DOWNLOAD ALL GLOBAL DATA"
+        assert page.locator("#gd-start").inner_text() == "DOWNLOAD DATA"
         assert page.locator("#global-data-preflight-panel").is_hidden()
         assert page.locator("#open-bulk-acquisition").is_hidden()
         assert not bulk_acquisition_requests, f"Context 1.2.3.4 must remain download-free during browser acceptance: {bulk_acquisition_requests}"
