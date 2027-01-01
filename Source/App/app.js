@@ -3182,7 +3182,7 @@ function renderOfflineManager(inventory){
   const actions=(item.actions||(item.action?[item.action]:[])).filter(Boolean);
   if(offlineManagerSelectable(item)){
    const label=document.createElement('label'),checkbox=document.createElement('input');
-   checkbox.type='checkbox';checkbox.dataset.offlineDataset=item.key;checkbox.checked=offlineManagerSelection.has(item.key);checkbox.disabled=Boolean(window.__contextGlobalAcquisitionRunning);
+   checkbox.type='checkbox';checkbox.dataset.offlineDataset=item.key;checkbox.checked=offlineManagerSelection.has(item.key);checkbox.disabled=Boolean(window.__contextGlobalAcquisitionRunning||window.__contextSnapshotQueueRunning);
    checkbox.setAttribute('aria-label','Select '+item.label+' for acquisition or refresh');
    const text=document.createElement('span');
    const shared=item.offline==='bundle'&&String(item.key||'').startsWith('osm-');
@@ -3260,7 +3260,7 @@ async function refreshOfflineManagerSelected(taskOverride=null){
   const pct=Math.round((completed+cancelled)/tasks.length*100),bar=$('offline-manager-progress-bar'),label=$('offline-manager-progress-percent'),etaLabel=$('offline-manager-progress-eta');
   if(bar)bar.value=pct;if(label)label.textContent=pct+'%'; 
   if(detail)detail.textContent=completed+' of '+tasks.length+' source refreshes processed · '+failures+' unavailable or failed · '+cancelled+' cancelled';
-  if(etaLabel)etaLabel.textContent?etaLabel.textContent=remaining?'Estimated remaining: '+globalDataDurationLabel(eta):'Refresh queue complete':'';
+  if(etaLabel)etaLabel.textContent=remaining?'Estimated remaining: '+globalDataDurationLabel(eta):'Refresh queue complete';
  }
  const cancelRequested=snapshotQueueCancelRequested;
  window.__contextSnapshotQueueRunning=false;if(progress)progress.hidden=true;
@@ -3294,14 +3294,18 @@ function initOfflineDataManager(){
   renderOfflineManager(offlineManagerInventory);
  });
  $('offline-manager-cancel-pending')?.addEventListener('click',async()=>{
+  const snapshotWasRunning=Boolean(window.__contextSnapshotQueueRunning);
+  snapshotQueueCancelRequested=true;
   acquisitionQueue().cancelPending();
   const status=$('offline-manager-status');
   try{
    const result=await postJSON('/api/global-data/master/cancel-pending',{});
-   if(status)status.textContent=result.status==='cancelling_pending'
-    ?'The active dataset will finish; all datasets that have not started will then be cancelled.'
-    :result.status==='cancelled'?'Cancelled '+fmt(result.cancelled)+' pending global datasets.':'There were no pending global datasets to cancel.';
-  }catch(error){if(status)status.textContent='Could not cancel pending datasets: '+error.message;}
+   const snapshotMessage=snapshotWasRunning?' The active snapshot refresh will finish; unstarted snapshot refreshes will be cancelled.':'';
+   if(status)status.textContent=(result.status==='cancelling_pending'
+    ?'The active global dataset will finish; all global datasets that have not started will then be cancelled.'
+    :result.status==='cancelled'?'Cancelled '+fmt(result.cancelled)+' pending global datasets.'
+    :'There were no pending global datasets to cancel.')+snapshotMessage;
+  }catch(error){if(status)status.textContent='Could not cancel pending global datasets: '+error.message;}
  });
  refreshOfflineManagerInventory();
 }
