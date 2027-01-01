@@ -293,8 +293,12 @@ try:
         assert page.locator("#empire-year").get_attribute("value") == "1991"
         assert page.locator("#empire-year").get_attribute("min") == "-3000"
         page.locator('[data-view="sources"]').click()
-        page.wait_for_function("document.querySelector('#view-sources')?.classList.contains('active')", timeout=10000)
-        page.locator("#gd-start").wait_for(state="attached", timeout=10000)
+        page.wait_for_function("""() => {
+          const view=document.querySelector('#view-sources'), button=document.querySelector('#gd-start');
+          if(!view?.classList.contains('active')||!button) return false;
+          const rect=button.getBoundingClientRect(), style=getComputedStyle(button);
+          return rect.width>0 && rect.height>0 && style.display!=='none' && style.visibility!=='hidden';
+        }""", timeout=10000)
         gd_visibility = page.evaluate("""() => {
           const button=document.querySelector('#gd-start'), chain=[];let node=button;
           while(node){const style=getComputedStyle(node),rect=node.getBoundingClientRect();chain.push({
