@@ -33,6 +33,12 @@ assert.match(css,/\.page-datasets\[open\].*grid-template-columns/,'dataset selec
 assert.match(server,/selected_datasets/,'backend accepts validated selected dataset identifiers');
 assert.match(master,/selected_datasets: list\[str\] \| None/,'global acquisition accepts selected datasets');
 assert.match(download,/selected_datasets:selection\.ids/,'Download Data sends the selected dataset identifiers');
+assert.match(app,/snapshot_actions:snapshotActions/,'Download Data includes selected snapshot actions');
+assert.match(app,/window\.__contextQueueSelectedSnapshots/,'snapshot refreshes share the existing acquisition queue');
+assert.match(download,/window\.__contextQueueSelectedSnapshots\(snapshotActions\)/,'Download Data runs selected snapshot refreshes');
+assert.match(download,/if\(ids\.length\)/,'global acquisition starts only when global datasets are selected');
+assert.match(server,/cancel-pending/,'backend exposes safe cancellation of pending global datasets');
+assert.match(master,/def cancel_pending/,'global acquisition can cancel pending datasets without aborting the active one');
 assert.match(app,/button\.title=polity\.capital\.name;[\s\S]*button\.setAttribute\('aria-label',polity\.capital\.name\)/,'capital hover text is only the capital name');
 assert.match(app,/empire-territory-tooltip/,'historical territory hover tooltip is present');
 assert.match(app,/queryRenderedFeatures\(event\.point,\{layers\}\)/,'hover tooltip resolves the territory under the pointer');
