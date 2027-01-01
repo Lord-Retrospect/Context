@@ -3520,16 +3520,27 @@ async function loadEmpireCliopatriaFallback(year,sequence){
   for(const feature of collection.features||[])feature.properties.display_color=normaliseColour(feature.properties?.Color);
   source.setData(collection);
   applyEmpirePolityStyles(map,source,collection,year,request);
-  map.once('idle',()=>{
-   if(request!==empireCliopatriaRequestSequence||sequence!==empireFilterSequence)return;
-   const visible=map.queryRenderedFeatures({layers:['empire-cliopatria-fill']});
+  const snapshot=Number(result.snapshot_year),offset=Math.abs(Number(result.snapshot_offset_years)||0);
+  const fallbackState={status:result.status,count:collection.features.length,rendered_feature_count:0,source_feature_count:collection.features.length,snapshot_year:snapshot,requested_year:year,offset_years:offset,source:result.source,license:result.license};
+  // Publish the provider result immediately. Waiting for the whole map's idle
+  // event can stall this layer when an unrelated OHM/vector-tile source is slow.
+  window.__contextCliopatriaFallback=fallbackState;
+  const updateFallbackDisplay=()=>{
+   if(request!==empireCliopatriaRequestSequence||sequence!==empireFilterSequence||window.__contextCliopatriaFallback!==fallbackState)return;
+   let visible=[];
+   try{visible=map.queryRenderedFeatures({layers:['empire-cliopatria-fill']});}catch(_){}
    const ids=new Set(visible.map(feature=>feature.properties?.OBJECTID??feature.id??JSON.stringify(feature.geometry)));
-   const snapshot=Number(result.snapshot_year),offset=Math.abs(Number(result.snapshot_offset_years)||0);
-   window.__contextCliopatriaFallback={status:result.status,count:ids.size,snapshot_year:snapshot,requested_year:year,offset_years:offset,source:result.source,license:result.license};
+   fallbackState.count=ids.size;fallbackState.rendered_feature_count=ids.size;
    if(status)status.textContent=ids.size
     ?'Showing '+ids.size+' supplemental polity boundaries from '+empireYearLabel(snapshot)+' (nearest published snapshot; '+offset+' year difference) · '+(result.status==='stale'?'cached copy':'Cliopatria v1.2')+'. Indicative boundaries; select a polygon for source details.'
-    :'No supplemental polity polygons in the current view for '+empireYearLabel(year)+'. '+(result.status==='stale'?'Cached data was used.':'The nearest Cliopatria snapshot was '+empireYearLabel(snapshot)+'.');
-  });
+    :collection.features.length
+     ?'Loaded '+collection.features.length+' supplemental polity records for '+empireYearLabel(snapshot)+'; map rendering is still settling.'
+     :'No supplemental polity polygons in the current view for '+empireYearLabel(year)+'. '+(result.status==='stale'?'Cached data was used.':'The nearest Cliopatria snapshot was '+empireYearLabel(snapshot)+'.');
+  };
+  requestAnimationFrame(()=>requestAnimationFrame(updateFallbackDisplay));
+  setTimeout(updateFallbackDisplay,350);
+  setTimeout(updateFallbackDisplay,1200);
+  map.once('idle',updateFallbackDisplay);
  }catch(error){
   setMapDataTask('empire',taskId,false,true);
   if(request!==empireCliopatriaRequestSequence||sequence!==empireFilterSequence)return;
