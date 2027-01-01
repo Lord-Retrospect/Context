@@ -802,3 +802,7 @@
 .page-datasets .page-dataset b.state{white-space:nowrap;font-size:8px}
 .page-datasets .page-dataset .dataset-action{min-width:88px;padding:7px 8px;font-size:8px}
 .page-datasets .page-dataset-actions{grid-column:1/-1;position:sticky;bottom:-1px;z-index:2;padding:8px 0 2px;background:#10150f}
+
+@keyframes context-map-progress-spin{to{transform:rotate(360deg)}}
+.map-data-indicator[data-state="loading"] .map-data-ring{animation:context-map-progress-spin 1.5s linear infinite}
+@media(prefers-reduced-motion:reduce){.map-data-indicator[data-state="loading"] .map-data-ring{animation:none}}
