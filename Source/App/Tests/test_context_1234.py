@@ -4,7 +4,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import empire_data, global_master, bulk_acquisition
+import empire_data, global_master, bulk_acquisition, server
 
 
 class Context1234Tests(unittest.TestCase):
@@ -91,6 +91,17 @@ class Context1234Tests(unittest.TestCase):
             result = empire_data.load_empire_details(123, 1066, data_dir=Path(folder), relation_fetcher=unavailable)
             self.assertEqual(result["status"], "stale")
             self.assertEqual(result["name"], "Cached Polity")
+
+    def test_global_sample_preflight_covers_all_six_continents_without_full_world_scope(self):
+        samples = server.SAMPLE_PREFLIGHT_REGIONS
+        self.assertEqual(len(samples), 6)
+        names = " ".join(name.lower() for name, _bbox in samples)
+        for continent in ("africa", "asia", "europe", "north america", "south america", "oceania"):
+            self.assertIn(continent, names)
+        for _name, bbox in samples:
+            west, south, east, north = bbox
+            self.assertLess(east - west, 0.2)
+            self.assertLess(north - south, 0.2)
 
     def test_global_extract_planner_covers_six_regions_without_parent_child_overlap(self):
         regions = ["africa", "asia", "europe", "north-america", "south-america", "oceania"]
