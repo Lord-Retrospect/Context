@@ -46,6 +46,7 @@ const STATE_TEXT = {cached: 'LOCAL COPY', partial: 'PARTIAL LOCAL CACHE', availa
   viewport: 'STREAMED / VIEWPORT CACHE', bundle: 'GLOBAL PACKAGE', queued: 'QUEUED', downloading: 'DOWNLOADING',
   complete: 'COMPLETE', failed: 'FAILED', cancelled: 'CANCELLED'};
 const selected = new Set();
+if (typeof window !== 'undefined') window.__contextPageDatasetSelection = selected;
 
 export function createAcquisitionQueue(request, onChange = () => {}) {
   const jobs = new Map();
@@ -163,4 +164,5 @@ export function renderPageDatasets(inventory, queue, {onAcquired, openManager}) 
     if (rows.some(row => row.offline === 'bundle')) button('OPEN GLOBAL PACKAGE MANAGER', openManager);
     host.append(actions);
   }
+  if (typeof window !== 'undefined') window.__contextSyncOfflineManagerSelection?.();
 }
