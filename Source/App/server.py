@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Context 1.2.3.3 — local-first OSINT dashboard.
+"""Context 1.2.3.4 — local-first OSINT dashboard.
 
 Only Python's standard library is required. The server binds to loopback only.
 Public data sources are proxied with caching and explicit attribution metadata.
@@ -63,7 +63,7 @@ OWID_CO2_SOURCE_URL = "https://ourworldindata.org/grapher/co2"
 OWID_CO2_LOCK = threading.Lock()
 HOST = os.environ.get("CONTEXT_HOST", "127.0.0.1")
 PORT = int(os.environ.get("CONTEXT_PORT", "8787"))
-USER_AGENT = "ContextLocal/1.2.3.3 (personal research dashboard; local installation)"
+USER_AGENT = "ContextLocal/1.2.3.4 (personal research dashboard; local installation)"
 CACHE: dict[str, dict[str, Any]] = {}
 CACHE_LOCK = threading.RLock()
 # Avoid repeatedly hitting an unavailable optional CelesTrak group during one server run.
@@ -2534,7 +2534,7 @@ def append_local_log(level: str, message: Any, source: str = "server") -> None:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ContextLocal/1.2.3.3"
+    server_version = "ContextLocal/1.2.3.4"
 
     def log_message(self, fmt: str, *args):
         append_local_log("INFO", f"{self.address_string()} {fmt % args}", "http")
@@ -2778,7 +2778,7 @@ class Handler(BaseHTTPRequestHandler):
                     lines = []
                 self.send_json({"status": "ok", "retrieved_at": utc_now(), "count": len(lines), "lines": lines}); return
             if path == "/api/health":
-                self.send_json({"status": "ok", "app": "Context", "version": "1.2.3.3", "time": utc_now()}); return
+                self.send_json({"status": "ok", "app": "Context", "version": "1.2.3.4", "time": utc_now()}); return
             if path == "/api/sources":
                 self.send_json({"status": "ok", "count": len(SOURCES), "items": SOURCES}); return
             if path == "/api/infrastructure-imports":
@@ -3017,7 +3017,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     print("=" * 58)
-    print(" CONTEXT 1.2.3.3 — LOCAL OSINT DASHBOARD")
+    print(" CONTEXT 1.2.3.4 — LOCAL OSINT DASHBOARD")
     print(f" Local address: http://{HOST}:{PORT}")
     print(" Stop with Ctrl+C. The server is bound to this computer only.")
     print("=" * 58)
