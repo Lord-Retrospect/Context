@@ -9,7 +9,7 @@ import gzip, json, sys, time, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-UA = {"User-Agent": "Context/1.2.3 empire register (github.com/Lord-Retrospect/Context)",
+UA = {"User-Agent": "Context/1.2.3.4 empire register (github.com/Lord-Retrospect/Context)",
       "Referer": "https://www.openhistoricalmap.org/"}
 
 def get(url, data=None, accept=None):
