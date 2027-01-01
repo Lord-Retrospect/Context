@@ -11,6 +11,8 @@ import html
 import math
 import hashlib
 import json
+import email.utils
+import threading
 import os
 import re
 import tempfile
@@ -29,21 +31,53 @@ CACHE_SCHEMA_VERSION = 4
 USER_AGENT = "Context/1.2 (local historical map; contact via project repository)"
 DATA_DIR = Path(os.environ.get("CONTEXT_DATA_DIR", Path(__file__).resolve().parent / "data")).resolve()
 
+_PROVIDER_GATES_LOCK = threading.Lock()
+_PROVIDER_GATES: dict[str, dict[str, Any]] = {}
+
+
 def _request_json(url: str, data: bytes | None = None, timeout: int = 25) -> dict[str, Any]:
     request = urllib.request.Request(url, data=data, headers={
         "User-Agent": USER_AGENT,
         "Accept": "application/json",
         "Content-Type": "application/x-www-form-urlencoded" if data else "application/json",
     })
-    with netutil.urlopen(request, timeout=timeout) as response:
-        if response.status != 200:
-            raise RuntimeError(f"Source returned HTTP {response.status}")
-        raw = response.read(40_000_000)
+    host = urllib.parse.urlsplit(url).netloc.lower()
+    with _PROVIDER_GATES_LOCK:
+        gate = _PROVIDER_GATES.setdefault(host, {"lock": threading.Lock(), "next_at": 0.0})
+    raw = b""
+    with gate["lock"]:
+        for attempt in range(3):
+            wait = max(0.0, float(gate["next_at"]) - time.monotonic())
+            if wait:
+                time.sleep(wait)
+            try:
+                with netutil.urlopen(request, timeout=timeout) as response:
+                    if response.status != 200:
+                        raise RuntimeError(f"Source returned HTTP {response.status}")
+                    raw = response.read(40_000_000)
+                gate["next_at"] = time.monotonic() + 0.2
+                break
+            except urllib.error.HTTPError as exc:
+                status = int(exc.code)
+                if status == 429 or status in (500, 502, 503, 504):
+                    retry_after = 0.0
+                    raw_retry = exc.headers.get("Retry-After") if exc.headers else None
+                    if raw_retry:
+                        try:
+                            retry_after = max(0.0, float(raw_retry))
+                        except (TypeError, ValueError):
+                            try:
+                                retry_after = max(0.0, email.utils.parsedate_to_datetime(raw_retry).timestamp() - time.time())
+                            except (TypeError, ValueError, OverflowError):
+                                retry_after = 0.0
+                    delay = min(60.0, max(retry_after, 0.75 * (2 ** attempt)))
+                    gate["next_at"] = time.monotonic() + delay
+                    if attempt < 2:
+                        continue
+                raise RuntimeError(f"Historical metadata provider returned HTTP {status}") from exc
     try:
         payload = json.loads(raw.decode("utf-8-sig"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        # A malformed upstream response is a provider failure, not invalid user input.
-        # Keep it out of the HTTP 400 validation path in the local API handler.
         raise RuntimeError("Historical metadata provider returned malformed JSON") from exc
     if not isinstance(payload, dict):
         raise RuntimeError("Historical metadata provider returned a non-object JSON response")
@@ -790,12 +824,15 @@ def load_polity_styles(qids: list[str], year: int, data_dir: Path | None = None,
     year = int(year)
     directory = Path(data_dir or DATA_DIR).resolve() / "empire" / "styles"
 
-    def read(name: str, ttl: int) -> Any:
+    warnings: list[str] = []
+
+    def read(name: str, ttl: int, allow_stale: bool = False) -> Any:
         target = directory / name
         try:
-            if time.time() - target.stat().st_mtime < ttl:
-                return json.loads(target.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            value = json.loads(target.read_text(encoding="utf-8"))
+            if isinstance(value, dict) and (allow_stale or time.time() - target.stat().st_mtime < ttl):
+                return value
+        except (OSError, ValueError, TypeError):
             pass
         return None
 
@@ -803,10 +840,23 @@ def load_polity_styles(qids: list[str], year: int, data_dir: Path | None = None,
         found = {q: read(f"entity-{q}.json", 30 * 86400) for q in ids}
         missing = [q for q, value in found.items() if value is None]
         for index in range(0, len(missing), 20):
-            batch = claims_fetcher(missing[index:index + 20])
-            for q in missing[index:index + 20]:
+            batch_ids = missing[index:index + 20]
+            try:
+                batch = claims_fetcher(batch_ids)
+            except Exception as exc:
+                warnings.append(f"Wikidata batch unavailable ({type(exc).__name__}); cached entity records were retained where available.")
+                for q in batch_ids:
+                    stale = read(f"entity-{q}.json", 30 * 86400, allow_stale=True)
+                    if stale is not None:
+                        found[q] = stale
+                continue
+            for q in batch_ids:
                 item = batch.get(q)
                 if item is None:
+                    stale = read(f"entity-{q}.json", 30 * 86400, allow_stale=True)
+                    if stale is not None:
+                        found[q] = stale
+                        warnings.append(f"Wikidata returned no entity for {q}; a previously cached record was retained.")
                     continue
                 slim = {"labels": item.get("labels") or {},
                         "claims": {p: (item.get("claims") or {}).get(p, []) for p in ("P41", "P94", "P36", "P625")}}
@@ -822,9 +872,14 @@ def load_polity_styles(qids: list[str], year: int, data_dir: Path | None = None,
         if checked is None:
             try:
                 checked = commons_verifier(filename)
-                _atomic_json(directory / name, checked)
-            except Exception:
-                return None
+                if isinstance(checked, dict):
+                    _atomic_json(directory / name, checked)
+            except Exception as exc:
+                checked = read(name, 30 * 86400, allow_stale=True)
+                if checked is None:
+                    warnings.append(f"Commons verification unavailable for one emblem ({type(exc).__name__}); no unverified image was used.")
+                    return None
+                warnings.append("A previously licence-verified Commons emblem was reused after a temporary provider failure.")
         if not checked.get("license_eligible"):
             return None
         return {key: checked.get(key) for key in ("emblem_url", "commons_url", "license", "license_url", "attribution")}
@@ -858,4 +913,5 @@ def load_polity_styles(qids: list[str], year: int, data_dir: Path | None = None,
                                                else "current Wikidata city coordinate; historical position not independently dated"}
         result[q] = {"name": _label(polities[q]), "flag": image(claim_at_year(claims, "P41", year)),
                      "emblem": image(claim_at_year(claims, "P94", year)), "capital": capital}
-    return {"status": "ok", "year": year, "polities": result}
+    return {"status": "partial" if warnings else "ok", "year": year, "polities": result,
+            "warnings": list(dict.fromkeys(warnings))}
