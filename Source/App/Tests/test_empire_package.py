@@ -134,7 +134,7 @@ class EmpirePackageTests(unittest.TestCase):
             self.assertEqual(result["summary"], "A documented polity summary.")
             self.assertTrue(result["emblem_url"].startswith("/api/empire/package/heraldry/"))
             self.assertEqual(result["emblem_license"], "CC BY-SA 4.0")
-            self.assertIn("Wikidata offline", result["provider_warning"])
+            self.assertIn("offline Empire package was used", result["provider_warning"])
 
     def test_missing_briefs_and_unlicensed_heraldry_are_explicit_gaps(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -525,7 +525,7 @@ def load_wikidata_polity_details(
             import empire_package
             packaged = empire_package.polity_details(directory, normalized_qid, year)
             if packaged:
-                packaged["provider_warning"] = reason
+                packaged["provider_warning"] = reason.replace("previously cached details were retained.", "the acquired offline Empire package was used.")
                 return packaged
         except Exception:
             pass
