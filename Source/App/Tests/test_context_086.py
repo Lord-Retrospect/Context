@@ -19,7 +19,7 @@ class Context086AcceptanceTests(unittest.TestCase):
         self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "1.3")
         self.assertIn("<title>Context 1.3 — OSINT</title>", self.html)
         self.assertIn('"version": "1.3"', self.server)
-        self.assertIn("ContextLocal/1.2", self.server)
+        self.assertIn("ContextLocal/1.3", self.server)
         self.assertIn("title Context", self.start)
 
     def test_global_activity_default_is_dominant_and_preserves_custom_layout(self):
