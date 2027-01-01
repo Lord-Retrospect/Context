@@ -56,7 +56,7 @@ assert.match(app, /props\['operator:en'\]\|\|props.operator/);
 assert.match(app, /Original source name:/);
 assert.match(app, /English name unavailable/);
 assert.match(globalDownload, /percent.toFixed\(1\)\+'% complete'/);
-assert.match(globalDownload, /source responses; their sizes are not included/);
+assert.match(globalDownload, /provider sizes are not published/);
 assert.match(app, /'icon-offset':\[0,-23\]/);
 assert.match(app, /globalExtractHasMeasuredSize/);
 assert.match(app, /catalog\/measure/);
