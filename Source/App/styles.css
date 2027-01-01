@@ -793,7 +793,7 @@
 @media(max-width:650px){.map-data-indicator{top:8px;left:8px;font-size:9px;padding:6px 8px}.empire-map-panel>#empire-map-data-indicator{top:60px}}
 
 /* Compact dataset tiles remain inside the Local Data Cache window. */
-.sync-panel>.page-datasets{margin:10px 0 0;padding:10px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none}
+#sync-panel>.page-datasets{margin:10px 0 0;padding:10px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none}
 .page-datasets[open]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px 10px;max-height:360px;overflow:auto;align-content:start}
 .page-datasets>summary{grid-column:1/-1;position:sticky;top:0;z-index:3;padding:8px 4px;background:#10150f}
 .page-datasets .page-dataset{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;min-width:0;padding:8px 9px;border:1px solid var(--line);border-radius:7px;background:rgba(10,15,9,.72)}
