@@ -81,11 +81,12 @@ $('gd-start').addEventListener('click',async()=>{
     if(ids.length){
       $('gd-summary').textContent='Starting selected global datasets…'+(snapshotResult?' Snapshot refreshes: '+snapshotResult.completed+' processed, '+snapshotResult.failures+' failed.':'');
       await json('/api/global-data/master/start',{confirm:true,selected_datasets:ids,include_osm:includeOsm});
+      window.__contextGlobalAcquisitionRunning=true;
       await poll();
     }else{
       $('gd-summary').textContent='Snapshot refreshes processed: '+(snapshotResult?.completed||0)+' completed or attempted, '+(snapshotResult?.failures||0)+' failed or unavailable, '+(snapshotResult?.cancelled||0)+' cancelled. No global OSM packets were selected.';
     }
-  }catch(error){$('gd-summary').textContent='Could not start: '+error.message;}
+  }catch(error){window.__contextGlobalAcquisitionRunning=false;$('gd-summary').textContent='Could not start: '+error.message;}
   finally{
     const current=window.__contextOfflineSelection||{ids:[],snapshot_actions:[]};
     button.disabled=Boolean(window.__contextGlobalAcquisitionRunning||window.__contextSnapshotQueueRunning)||!(current.ids?.length||(current.snapshot_actions||[]).length);
