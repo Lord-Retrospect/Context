@@ -3142,8 +3142,12 @@ function syncOfflineManagerSelectionControls(){
  const osmSelected=selected.filter(item=>item.offline==='bundle'&&String(item.key||'').startsWith('osm-'));
  const masterKeys=new Set(['spaceports-wikidata','airports-ourairports','energy-nuclear-wikidata']);
  const masterSelected=selected.filter(item=>masterKeys.has(item.key)||String(item.key||'').startsWith('osm-'));
+ const snapshotSelected=selected.filter(item=>!masterKeys.has(item.key)&&!String(item.key||'').startsWith('osm-')&&(item.actions||(item.action?[item.action]:[])).filter(Boolean).length);
  const ids=masterSelected.map(item=>item.key);
  const labels=masterSelected.map(item=>item.label);
+ let snapshotActions=snapshotSelected.flatMap(item=>(item.actions||(item.action?[item.action]:[])).filter(Boolean).map(url=>({key:item.key,label:item.label,url})));
+ if(masterSelected.some(item=>item.key==='airports-ourairports'))snapshotActions=snapshotActions.filter(task=>task.key!=='ourairports');
+ const snapshotLabels=[...new Set(snapshotActions.map(task=>task.label))];
  let knownBytes=0,unknown=0;
  if(osmSelected.length){
   const shared=Math.max(0,...osmSelected.map(item=>Number(item.estimate_bytes)||0));
@@ -3153,19 +3157,20 @@ function syncOfflineManagerSelectionControls(){
   const estimate=Number(item.estimate_bytes);
   if(Number.isFinite(estimate)&&estimate>0)knownBytes+=estimate;else unknown++;
  }
- window.__contextOfflineSelection={ids,include_osm:osmSelected.length>0,labels,known_estimate_bytes:knownBytes,unknown_estimate_count:unknown};
- const downloadButton=$('gd-start');if(downloadButton&&downloadButton.textContent!=='DOWNLOADING…')downloadButton.disabled=!ids.length;
+ window.__contextOfflineSelection={ids,include_osm:osmSelected.length>0,labels,snapshot_actions:snapshotActions,snapshot_labels:snapshotLabels,known_estimate_bytes:knownBytes,unknown_estimate_count:unknown};
+ const downloadButton=$('gd-start');if(downloadButton&&downloadButton.textContent!=='DOWNLOADING…')downloadButton.disabled=Boolean(window.__contextGlobalAcquisitionRunning||window.__contextSnapshotQueueRunning)||!(ids.length||snapshotActions.length);
  const summary=$('offline-manager-selection-summary');
  if(summary){
   summary.textContent=selected.length
    ?selected.length+' logical categories selected · '+(osmSelected.length?'one shared OSM global packet set counted once · ':'')+
     'known estimate '+(knownBytes?offlineManagerSize(knownBytes):'not measured')+(unknown?' · '+unknown+' source estimate(s) unknown':'')+
-    ' · '+masterSelected.length+' selected for Download Data; '+(selected.length-masterSelected.length)+' selected for snapshot refresh only.'
+    ' · '+masterSelected.length+' selected for global acquisition; '+snapshotSelected.length+' selected for snapshot refresh ('+snapshotActions.length+' refresh actions).'
    :'No downloadable datasets selected.';
  }
- for(const id of ['offline-manager-select-all','offline-manager-select-all-not-local','offline-manager-clear-selection','offline-manager-refresh-selected']){const control=$(id);if(control)control.disabled=Boolean(window.__contextGlobalAcquisitionRunning)||control.id==='offline-manager-refresh-selected'&&!selected.some(item=>(item.actions||(item.action?[item.action]:[])).filter(Boolean).length);}
+ const acquisitionBusy=Boolean(window.__contextGlobalAcquisitionRunning||window.__contextSnapshotQueueRunning);
+ for(const id of ['offline-manager-select-all','offline-manager-select-all-not-local','offline-manager-clear-selection','offline-manager-refresh-selected']){const control=$(id);if(control)control.disabled=acquisitionBusy||control.id==='offline-manager-refresh-selected'&&!snapshotActions.length;}
  const refreshButton=$('offline-manager-refresh-selected');
- if(refreshButton)refreshButton.disabled=Boolean(window.__contextGlobalAcquisitionRunning)||!selected.some(item=>(item.actions||(item.action?[item.action]:[])).filter(Boolean).length);
+ if(refreshButton)refreshButton.disabled=acquisitionBusy||!snapshotActions.length;
 }
 window.__contextSyncOfflineManagerSelection=syncOfflineManagerSelectionControls;
 function renderOfflineManager(inventory){
@@ -3227,28 +3232,46 @@ async function refreshOfflineManagerInventory(){
   renderOfflineManager(inventory);
  }catch(error){if(status)status.textContent='Offline inventory unavailable: '+String(error?.message||error);}
 }
-async function refreshOfflineManagerSelected(){
- const host=$('offline-manager-list'),button=$('offline-manager-refresh-selected'),progress=$('offline-manager-progress');
- const selected=[...host.querySelectorAll('[data-offline-dataset]:checked')].map(input=>offlineManagerInventory?.datasets?.find(item=>item.key===input.dataset.offlineDataset)).filter(Boolean);
- const tasks=selected.flatMap(item=>(item.actions|| (item.action?[item.action]:[])).filter(Boolean).map(url=>({item,url})));
- if(!tasks.length){notify('Select at least one refreshable dataset.');return;}
- button.disabled=true;if(progress)progress.hidden=false;
- const started=performance.now();let failures=0;
- for(let index=0;index<tasks.length;index++){
-  const task=tasks[index],detail=$('offline-manager-progress-detail'),stage=$('offline-manager-progress-stage');
-  if(stage)stage.textContent='Refreshing '+task.item.label+' ('+(index+1)+'/'+tasks.length+')';
-  const job=await acquisitionQueue().enqueue(task.url);
-  if(job.state!=='complete'){failures++;console.warn('Offline snapshot refresh failed:',task.url,job.error);}
-  const completed=index+1,remaining=tasks.length-completed,elapsed=(performance.now()-started)/1000,eta=completed?elapsed/completed*remaining:NaN;
-  const pct=Math.round(completed/tasks.length*100),bar=$('offline-manager-progress-bar'),label=$('offline-manager-progress-percent'),etaLabel=$('offline-manager-progress-eta');
-  if(bar)bar.value=pct;if(label)label.textContent=pct+'%';
-  if(detail)detail.textContent=completed+' of '+tasks.length+' source refreshes completed · '+failures+' unavailable or failed';
-  if(etaLabel)etaLabel.textContent=remaining?'Estimated remaining: '+globalDataDurationLabel(eta):'Refresh queue complete';
+let snapshotQueueCancelRequested=false;
+async function refreshOfflineManagerSelected(taskOverride=null){
+ const button=$('offline-manager-refresh-selected'),progress=$('offline-manager-progress');
+ let tasks=taskOverride;
+ if(!tasks){
+  const host=$('offline-manager-list');
+  const selected=[...host.querySelectorAll('[data-offline-dataset]:checked')].map(input=>offlineManagerInventory?.datasets?.find(item=>item.key===input.dataset.offlineDataset)).filter(Boolean);
+  tasks=selected.flatMap(item=>(item.actions||(item.action?[item.action]:[])).filter(Boolean).map(url=>({key:item.key,label:item.label,url})));
+  if(selected.some(item=>item.key==='airports-ourairports'))tasks=tasks.filter(task=>task.key!=='ourairports');
  }
- if(progress)progress.hidden=true;button.disabled=false;
- const status=$('offline-manager-status');if(status)status.textContent='Selected source refreshes completed with '+failures+' unavailable or failed result(s). Existing cached data was retained where the source supports stale-cache fallback.';
- await refreshOfflineManagerInventory();
+ const unique=new Map((tasks||[]).filter(task=>task?.url).map(task=>[task.url,task]));
+ tasks=[...unique.values()];
+ if(!tasks.length){if(!taskOverride)notify('Select at least one refreshable dataset.');return{completed:0,failures:0,cancelled:0,cancelRequested:false};}
+ snapshotQueueCancelRequested=false;window.__contextSnapshotQueueRunning=true;
+ if(button)button.disabled=true;if(progress)progress.hidden=false;
+ syncOfflineManagerSelectionControls();
+ const started=performance.now();let failures=0,completed=0,cancelled=0;
+ for(let index=0;index<tasks.length;index++){
+  if(snapshotQueueCancelRequested){cancelled=tasks.length-index;break;}
+  const task=tasks[index],detail=$('offline-manager-progress-detail'),stage=$('offline-manager-progress-stage');
+  if(stage)stage.textContent='Refreshing '+task.label+' ('+(index+1)+'/'+tasks.length+')';
+  const job=await acquisitionQueue().enqueue(task.url);
+  completed++;
+  if(job.state!=='complete'){failures++;console.warn('Offline snapshot refresh failed:',task.url,job.error);}
+  const remaining=tasks.length-completed-cancelled,elapsed=(performance.now()-started)/1000,eta=completed?elapsed/completed*remaining:NaN;
+  const pct=Math.round((completed+cancelled)/tasks.length*100),bar=$('offline-manager-progress-bar'),label=$('offline-manager-progress-percent'),etaLabel=$('offline-manager-progress-eta');
+  if(bar)bar.value=pct;if(label)label.textContent=pct+'%'; 
+  if(detail)detail.textContent=completed+' of '+tasks.length+' source refreshes processed · '+failures+' unavailable or failed · '+cancelled+' cancelled';
+  if(etaLabel)etaLabel.textContent?etaLabel.textContent=remaining?'Estimated remaining: '+globalDataDurationLabel(eta):'Refresh queue complete':'';
+ }
+ const cancelRequested=snapshotQueueCancelRequested;
+ window.__contextSnapshotQueueRunning=false;if(progress)progress.hidden=true;
+ const status=$('offline-manager-status');
+ if(status)status.textContent='Selected snapshot refreshes processed: '+completed+' completed or attempted, '+failures+' failed or unavailable, '+cancelled+' cancelled.';
+ syncOfflineManagerSelectionControls();
+ if(!taskOverride)await refreshOfflineManagerInventory();
+ else await refreshOfflineManagerInventory();
+ return{completed,failures,cancelled,cancelRequested};
 }
+window.__contextQueueSelectedSnapshots=async tasks=>refreshOfflineManagerSelected(tasks);
 function initOfflineDataManager(){
  $('offline-manager-refresh')?.addEventListener('click',refreshOfflineManagerInventory);
  $('offline-manager-refresh-selected')?.addEventListener('click',refreshOfflineManagerSelected);
