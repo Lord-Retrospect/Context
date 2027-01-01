@@ -102,7 +102,7 @@ def status(data_dir: Path) -> dict[str, Any]:
     if state.get("status") == "running" and not (_worker and _worker.is_alive()):
         state["status"] = "paused"
         state["error"] = "Context closed during acquisition. Press the button to resume."
-    state["plan"] = _load(directory / PLAN_NAME)
+    state["plan"] = _load(directory / PLAN_NAME) if state.get("include_osm", True) else None
     return state
 
 
@@ -219,34 +219,56 @@ def _run(directory: Path, state: dict[str, Any], plan: dict[str, Any], supplemen
     save()
 
 
-def start(data_dir: Path, confirm: bool, supplements: list[Supplement]) -> dict[str, Any]:
+def start(data_dir: Path, confirm: bool, supplements: list[Supplement],
+          selected_datasets: list[str] | None = None, include_osm: bool = True) -> dict[str, Any]:
+    """Start only selected independent supplements and, when selected, the shared OSM bundle."""
     global _worker
     directory = Path(data_dir).resolve()
     if confirm is not True:
         return {"status": "blocked", "code": "confirmation_required"}
-    plan = _load(directory / PLAN_NAME)
-    if not plan:
-        return {"status": "blocked", "code": "plan_required"}
+    if selected_datasets is None:
+        selected_supplements = list(supplements)
+        include_osm = True
+        selected_ids = [item[0] for item in supplements] + ["osm-infrastructure"]
+    else:
+        selected_ids = list(dict.fromkeys(str(value) for value in selected_datasets))
+        selected_supplements = [item for item in supplements if item[0] in selected_ids]
+        include_osm = bool(include_osm)
+    if not include_osm and not selected_supplements:
+        return {"status": "blocked", "code": "no_datasets_selected"}
+    if include_osm:
+        plan = _load(directory / PLAN_NAME)
+        if not plan:
+            return {"status": "blocked", "code": "plan_required"}
+    else:
+        plan = {"status": "ready", "extracts": [], "unavailable": [], "packet_count": 0,
+                "download_bytes": 0, "largest_packet_bytes": 0, "available_disk_bytes": shutil.disk_usage(directory).free,
+                "final_storage_bytes": None, "temporary_bytes": None,
+                "storage_note": "No OSM packet was selected; provider-specific final storage is not measured.",
+                "restrictions": "Only selected independent public datasets will be acquired.", "live_only": LIVE_ONLY}
     with bulk._lock:
         if (bulk._worker and bulk._worker.is_alive()):
             return {"status": "busy", "message": "An acquisition is already running."}
         done = _completed(directory)
-        datasets = [{"id": s[0], "name": s[1], "size_bytes": None, "downloaded_bytes": 0, "status": "pending",
-                     "records": 0, "error": None} for s in supplements]
+        datasets = [{"id": item[0], "name": item[1], "size_bytes": None, "downloaded_bytes": 0, "status": "pending",
+                     "records": 0, "error": None} for item in selected_supplements]
         for extract in plan["extracts"]:
             complete = extract["id"] in done
             datasets.append({"id": extract["id"], "name": extract.get("path_name") or extract["name"],
-                             "size_bytes": extract["size_bytes"],
-                             "downloaded_bytes": extract["size_bytes"] if complete else 0,
+                             "size_bytes": extract["size_bytes"], "downloaded_bytes": 0,
+                             "reused_bytes": extract["size_bytes"] if complete else 0,
                              "status": "complete" if complete else "pending",
                              "records": done[extract["id"]][1] if complete else 0, "error": None})
         datasets += [{"id": item["id"], "name": item["name"], "size_bytes": item["size_bytes"], "downloaded_bytes": 0,
                       "status": "unavailable", "records": 0, "error": item["reason"]} for item in plan["unavailable"]]
+        reused_bytes = sum(int(row.get("reused_bytes") or 0) for row in datasets)
         state = {"status": "running", "started_at": bulk._now(), "current": None, "datasets": datasets,
-                 "total_bytes": plan["download_bytes"], "speed_bytes_per_s": 0, "error": None}
+                 "total_bytes": plan["download_bytes"], "downloaded_bytes": 0, "reused_bytes": reused_bytes,
+                 "include_osm": include_osm, "selected_datasets": selected_ids,
+                 "speed_bytes_per_s": 0, "error": None}
         bulk._cancel.clear()
         bulk._write_state_file(directory / STATE_NAME, state)
-        _worker = bulk._worker = threading.Thread(target=_run, args=(directory, state, plan, supplements),
+        _worker = bulk._worker = threading.Thread(target=_run, args=(directory, state, plan, selected_supplements),
                                                   name="ContextGlobalAcquisition", daemon=True)
         _worker.start()
-    return {"status": "started"}
+    return {"status": "started", "selected_datasets": selected_ids, "include_osm": include_osm}
