@@ -31,7 +31,7 @@ function render(state){
   state.datasets.forEach(row);
   const total=state.total_bytes||0,done=state.downloaded_bytes||0,speed=state.speed_bytes_per_s||0,c=state.counts||{};
   $('gd-overall').value=total?100*done/total:0;
-  $('gd-summary').textContent=state.status.replaceAll('_',' ').toUpperCase()+' · '+(total?(100*done/total).toFixed(1)+'% · '+size(done)+' of '+size(total)+', '+size(Math.max(0,total-done))+' left':'download byte size not published')+(state.reused_bytes?' · '+size(state.reused_bytes)+' reused locally':'')+' · '+(speed?size(speed)+'/s, about '+time((total-done)/speed)+' left':'speed —')+' · '+(c.complete||0)+' complete, '+(c.pending||0)+' pending, '+(c.failed||0)+' failed, '+(c.unavailable||0)+' unavailable'+(state.current?' · Now: '+state.current:'')+(state.error?' · '+state.error:'');
+  $('gd-summary').textContent=state.status.replaceAll('_',' ').toUpperCase()+' · '+(total?(100*done/total).toFixed(1)+'% · '+size(done)+' of '+size(total)+', '+size(Math.max(0,total-done))+' left':'download byte size not published')+(state.reused_bytes?' · '+size(state.reused_bytes)+' reused locally':'')+' · '+(speed?size(speed)+'/s, about '+time((total-done)/speed)+' left':'speed —')+' · '+(c.complete||0)+' complete, '+(c.pending||0)+' pending, '+(c.failed||0)+' failed, '+(c.unavailable||0)+' unavailable, '+(c.cancelled||0)+' cancelled'+(state.current?' · Now: '+state.current:'')+(state.error?' · '+state.error:'');
 }
 
 async function poll(){
