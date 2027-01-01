@@ -166,9 +166,8 @@ jobs:
         continue-on-error: true
         working-directory: Source/App
         run: python Tests/infrastructure_live_smoke.py
-      - name: Bounded global sample preflight smoke test (commit-gated)
+      - name: Bounded six-continent global sample preflight smoke test (no PBF download)
         id: global_sample
-        if: contains(github.event.head_commit.message, 'sample preflight smoke')
         continue-on-error: true
         working-directory: Source/App
         run: python Tests/global_sample_live_smoke.py
