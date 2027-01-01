@@ -139,6 +139,8 @@ def _run(directory: Path, state: dict[str, Any], plan: dict[str, Any], supplemen
             if bulk._cancel.is_set():
                 raise InterruptedError
             row = rows[dataset_id]
+            if row.get("status") == "complete":
+                continue
             row["status"], row["error"] = "downloading", None
             state["current"] = row["name"]
             save()
@@ -256,8 +258,11 @@ def start(data_dir: Path, confirm: bool, supplements: list[Supplement],
         if (bulk._worker and bulk._worker.is_alive()):
             return {"status": "busy", "message": "An acquisition is already running."}
         done = _completed(directory)
-        datasets = [{"id": item[0], "name": item[1], "size_bytes": None, "downloaded_bytes": 0, "status": "pending",
-                     "records": 0, "error": None} for item in selected_supplements]
+        datasets = [{"id": item[0], "name": item[1], "size_bytes": None, "downloaded_bytes": 0,
+                     "status": "complete" if item[0] in done else "pending",
+                     "records": done[item[0]][1] if item[0] in done else 0, "error": None,
+                     "reused_records": done[item[0]][1] if item[0] in done else 0}
+                    for item in selected_supplements]
         for extract in plan["extracts"]:
             complete = extract["id"] in done
             datasets.append({"id": extract["id"], "name": extract.get("path_name") or extract["name"],
