@@ -496,24 +496,49 @@ def load_wikidata_polity_details(
         raise ValueError("Historical year must be between 3000 BCE and 2026 CE")
     directory = Path(data_dir or DATA_DIR).resolve()
     cache_path = directory / "empire" / f"wikidata-{normalized_qid}-{year}.json"
+    cached = None
     try:
         cached = json.loads(cache_path.read_text(encoding="utf-8"))
         if cached.get("cache_schema_version") == 1 and time.time() - float(cached.get("_cached_at", 0)) < 86400:
             return {key: value for key, value in cached.items() if key != "_cached_at"}
     except (OSError, ValueError, TypeError):
-        pass
+        cached = None
 
-    entity_payload = entity_fetcher(normalized_qid)
+    def stale_cache(reason: str) -> dict[str, Any] | None:
+        if isinstance(cached, dict) and cached.get("cache_schema_version") == 1:
+            value = {key: item for key, item in cached.items() if key != "_cached_at"}
+            value.update(status="stale", provider_warning=reason)
+            return value
+        return None
+
+    try:
+        entity_payload = entity_fetcher(normalized_qid)
+    except Exception as exc:
+        stale = stale_cache(f"Wikidata temporarily unavailable ({type(exc).__name__}); previously cached details were retained.")
+        if stale is not None:
+            return stale
+        raise
     entity = _entity_item(entity_payload, normalized_qid)
     if not entity:
+        stale = stale_cache("Wikidata returned no entity; previously cached details were retained.")
+        if stale is not None:
+            return stale
         raise LookupError(f"Wikidata entity {normalized_qid} was not found")
+    provider_warnings: list[str] = []
     claims = entity.get("claims") or {}
     capitals = _qid_values(claims, "P36", year, 4, require_date=True)
     rulers = _qid_values(claims, "P35", year, 4, require_date=True)
     governments = _qid_values(claims, "P122", year, 4, require_date=True)
     subordinate_ids = _qid_values(claims, "P150", year, 20, require_date=True)
     related_ids = list(dict.fromkeys(capitals + rulers + governments + subordinate_ids))
-    labels_payload = labels_fetcher(related_ids) if related_ids else {}
+    try:
+        labels_payload = labels_fetcher(related_ids) if related_ids else {}
+    except Exception as exc:
+        stale = stale_cache(f"Wikidata labels temporarily unavailable ({type(exc).__name__}); previously cached details were retained.")
+        if stale is not None:
+            return stale
+        labels_payload = {}
+        provider_warnings.append("Wikidata labels unavailable; linked identifiers could not be resolved to names.")
     label_for = lambda value: _label(labels_payload.get(value, {}))
     wiki_title = (entity.get("sitelinks") or {}).get("enwiki", {}).get("title")
     wiki_summary = None
@@ -548,7 +573,11 @@ def load_wikidata_polity_details(
         try:
             emblem_check = commons_verifier(emblem_filename)
         except Exception as exc:
+            stale = stale_cache(f"Commons verification temporarily unavailable ({type(exc).__name__}); previously cached details were retained.")
+            if stale is not None:
+                return stale
             emblem_check = {"status": "verification_failed", "license_eligible": False, "reason": f"Commons verification failed: {type(exc).__name__}"}
+            provider_warnings.append("Commons licence verification unavailable; no unverified emblem was displayed.")
 
     english_name = _label(entity)
     aliases = [entry.get("value") for entry in (entity.get("aliases") or {}).get("en", []) if entry.get("value")]
@@ -587,6 +616,9 @@ def load_wikidata_polity_details(
         "source": "Wikidata (CC0); English Wikipedia (CC BY-SA 4.0); Wikimedia Commons (per-file licence verification)",
         "cache_schema_version": 1,
     }
+    if provider_warnings:
+        result["status"] = "partial"
+        result["provider_warnings"] = list(dict.fromkeys(provider_warnings))
     result["references"] = [url for url in (result.get("wikidata_url"), result.get("wikipedia_url"), result.get("emblem_commons_url"), result.get("emblem_license_url"), result.get("summary_source_url")) if isinstance(url, str) and url.startswith("https://")]
     stored = dict(result)
     stored["_cached_at"] = time.time()
