@@ -8,6 +8,25 @@ import empire_data, global_master, bulk_acquisition, server, global_data
 
 
 class Context1234Tests(unittest.TestCase):
+    def test_cliopatria_timeline_preserves_stale_snapshot_after_upstream_404(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder) / "empire"
+            directory.mkdir(parents=True)
+            cached = {"status": "live", "source": "Aligned Cliopatria v1.2",
+                      "segments": [{"start": 1900, "end": 1900, "name": "Last documented polity",
+                                    "area_sqkm": 100, "colour": "#112233"}]}
+            target = directory / "cliopatria-timeline.json"
+            target.write_text(json.dumps(cached), encoding="utf-8")
+            old = time.time() - 40 * 86400
+            import os
+            os.utime(target, (old, old))
+            def unavailable(_url):
+                raise RuntimeError("Historical metadata provider returned HTTP 404")
+            result = empire_data.load_cliopatria_timeline(Path(folder), unavailable)
+            self.assertEqual(result["status"], "stale")
+            self.assertEqual(result["segments"], cached["segments"])
+            self.assertEqual(json.loads(target.read_text(encoding="utf-8"))["segments"], cached["segments"])
+
     def test_latest_snapshot_is_not_extrapolated_to_2026(self):
         rows = [{"Year": 1900, "Name": "Documented polity", "AreaSqKM": 10, "Color": "#112233"}]
         segments = empire_data.dominant_segments(rows)
