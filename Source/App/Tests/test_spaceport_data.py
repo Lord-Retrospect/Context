@@ -146,6 +146,18 @@ class SpaceportLogoTests(unittest.TestCase):
             self.assertEqual(cached["status"], "cached")
             self.assertEqual(calls, ["query"])
 
+    def test_empty_wikidata_result_does_not_overwrite_cached_spaceports(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "spaceports-wikidata.json"
+            original = {"_cached_at": 0, "retrieved_at": "2026-12-01T00:00:00Z",
+                        "items": [{"qid": "Q123", "name": "Cached launch site", "lon": 1.0, "lat": 2.0}]}
+            path.write_text(json.dumps(original), encoding="utf-8")
+            result = load_wikidata_spaceports(data_dir=Path(folder),
+                requester=lambda: {"results": {"bindings": []}})
+            self.assertEqual(result["status"], "stale")
+            self.assertEqual(result["items"], original["items"])
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), original)
+
     def test_wikidata_stale_cache_is_used_when_endpoint_fails(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "spaceports-wikidata.json"
