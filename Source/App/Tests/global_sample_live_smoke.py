@@ -19,6 +19,7 @@ def main():
         "confidence": result.get("confidence"),
         "successful_regions": result.get("successful_regions"),
         "sample_feature_count": result.get("sample_feature_count"),
+        "viewport_feature_count": sum(int(region.get("features_returned_by_viewport_query") or 0) for region in result.get("regions") or []),
         "regions": result.get("regions"),
         "bulk_download_started": False,
         "full_world_data_requested": False,
