@@ -27,7 +27,7 @@ from typing import Any, Callable
 import global_data
 
 INDEX_URL = "https://download.geofabrik.de/index-v1-nogeom.json"
-USER_AGENT = "Context/1.2.3.2 (local open-data bulk acquisition; OSM attribution retained)"
+USER_AGENT = "Context/1.2.3.3 (local open-data bulk acquisition; OSM attribution retained)"
 CHUNK_BYTES = 1024 * 1024
 MAX_RESPONSE_BYTES = 8_000_000
 CATALOGUE_MAX_WORKERS = 4
@@ -223,6 +223,9 @@ def _site_relations(osmium, path: Path) -> dict[tuple[str, int], tuple[int, dict
     return members
 
 
+NON_ENERGY_CONTENTS = {"water", "drinking_water", "rainwater", "wastewater", "sewage", "slurry", "manure", "milk", "wine", "beer", "grain", "silage"}
+
+
 def _layer_for_tags(tags: dict[str, str]) -> set[str]:
     layers: set[str] = set()
     for category, key, value in global_data.TAG_REGISTER:
@@ -254,6 +257,10 @@ def _layer_for_tags(tags: dict[str, str]) -> set[str]:
             layers.add("ports-border-crossings")
         elif category == "Ports / Space":
             layers.add("ports-spaceports")
+    # Water, sewage and farm pipelines or tanks are not energy infrastructure.
+    carried = str(tags.get("substance") or tags.get("content") or "").strip().lower()
+    if carried in NON_ENERGY_CONTENTS:
+        layers -= {"energy-pipelines", "energy-storage-facilities"}
     return layers
 
 

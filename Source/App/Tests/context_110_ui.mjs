@@ -33,5 +33,5 @@ assert.ok(html.includes('id="empire-year" type="range" min="-3000" max="1991"')&
 assert.ok(html.includes('id="empire-map"')&&app.includes("https://vtiles.openhistoricalmap.org/maps/ohm_admin/{z}/{x}/{y}")&&app.includes("empireDateFilter"),"Empire must disclose when sourced historical boundaries are unavailable.");
 assert.ok(html.includes('id="global-data-preflight-run"')&&html.includes('id="global-data-preflight-status"'),"Data page must expose the global-data preflight controls and status.");
 assert.ok(app.includes("initGlobalDataPreflight()")&&app.includes("postJSON('/api/global-data/preflight'"),"Global-data preflight button must call the local metadata-only endpoint.");
-assert.ok(app.includes("initEmpireTimeline()")&&app.includes("loadEmpireSelection")&&app.includes("empireApplyHeraldry"),"Empire timeline, selection details and verified heraldry must be interactive.");
+assert.ok(app.includes("initEmpireTimeline()")&&app.includes("loadEmpireSelection")&&app.includes("applyEmpirePolityStyles"),"Empire timeline, selection details and verified heraldry must be interactive.");
 console.log("Context 1.2 UI page order, defaults, Empire timeline and global-data preflight checks passed.");

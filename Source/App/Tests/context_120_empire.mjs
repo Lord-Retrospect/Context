@@ -16,7 +16,7 @@ assert.ok(app.includes("osmId=Math.abs(Number(properties.osm_id))"),"Empire sele
 assert.ok(!app.includes("['==',['get','type'],'administrative'],empireOrSubordinate"),"Empire filtering must not discard registered relations solely because their tile type differs.");
 assert.ok(app.includes("['has','start_decdate']")&&app.includes("['<=',['to-number',['get','start_decdate'],999999],Number(year)]"),"Undated boundaries must not be presented as active in an arbitrary year.");
 assert.ok(app.includes("['>=',['to-number',['get','end_decdate'],-999999],Number(year)]"),"Dissolution dates must be respected by the timeline.");
-assert.ok(app.includes("empireApplyHeraldry(imageUrl,data.emblem_license_eligible)"),"Territory heraldry must be applied only after Commons licence verification.");
+assert.ok(app.includes("data.emblem_url&&data.emblem_license_eligible")&&!app.includes("empire-heraldry-pattern"),"Heraldry is shown only after Commons licence verification and is never a polygon fill.");
 assert.ok(app.includes("data.license_eligible===false"),"Boundary data licence exclusion must remain independent of emblem licence.");
 assert.ok(empire.includes("def verify_commons_emblem")&&empire.includes("_allowed_license(license_name)")&&empire.includes("emblem_license_eligible"),"Commons heraldry must be checked for reuse licence and attribution.");
 assert.ok(empire.includes("def fetch_wikipedia_summary")&&empire.includes("CC BY-SA 4.0")&&empire.includes("summary_source_license"),"Historical summaries must carry Wikipedia attribution/licence metadata.");

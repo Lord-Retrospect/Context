@@ -279,11 +279,16 @@ def load_spaceport_entity_logo(qid: str, data_dir: Path | None = None, fetcher=_
     path = directory / "spaceport-logos" / f"{qid}.json"
     try:
         cached = json.loads(path.read_text(encoding="utf-8"))
-        if time.time() - float(cached.get("_cached_at", 0)) < 30 * 86400:
+        ttl = 900 if cached.get("status") == "unavailable" else 30 * 86400
+        if time.time() - float(cached.get("_cached_at", 0)) < ttl:
             return {key: value for key, value in cached.items() if key != "_cached_at"}
     except (OSError, ValueError, TypeError):
         pass
-    result = fetcher(qid)
+    try:
+        result = fetcher(qid)
+    except Exception as exc:
+        # Remember failures briefly so a reload does not repeat the request at once.
+        result = {"status": "unavailable", "qid": qid, "error": f"{type(exc).__name__}: {str(exc)[:180]}"}
     stored = dict(result)
     stored["_cached_at"] = time.time()
     path.parent.mkdir(parents=True, exist_ok=True)

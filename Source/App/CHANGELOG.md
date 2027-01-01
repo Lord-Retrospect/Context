@@ -1,5 +1,16 @@
 # Context changelog
 
+## 1.2.3.3 (development build, not released)
+
+- Fix: selecting a supplemental polity no longer sets `fill-pattern` on a line layer.
+- Fix: `0xRRGGBB` polity colours are normalised, including viewport caches written by 1.2.3.2.
+- Fix: Offline Data Manager refresh for OurAirports and OWID raised an undefined-name error.
+- Fix: verified logos now reach Wikidata-only spaceport markers; operator is preferred over owner.
+- Fix: water, sewage and farm pipelines and tanks are no longer imported as energy infrastructure (new imports only; existing records are left in place).
+- Historical map: dated flag colours and capital markers, dominant-area timeline bar, footer slider, collapsible polity details.
+- Page dataset lists sharing the Offline Data Manager catalogue and acquisition queue; worldwide spaceport, airport and nuclear point datasets can be acquired individually.
+- Unchanged by design: the map does not query OpenStreetMap live for infrastructure.
+
 ## 1.2.3.2 (development validation candidate)
 
 - Download All Global Data with per-packet progress, pause and resume.

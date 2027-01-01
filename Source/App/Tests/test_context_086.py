@@ -16,9 +16,9 @@ class Context086AcceptanceTests(unittest.TestCase):
         cls.geocoding = (APP / "geocoding.py").read_text(encoding="utf-8")
 
     def test_release_identity(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "1.2.3.2")
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "1.2.3.3")
         self.assertIn("<title>Context — OSINT</title>", self.html)
-        self.assertIn('"version": "1.2.3.2"', self.server)
+        self.assertIn('"version": "1.2.3.3"', self.server)
         self.assertIn("ContextLocal/1.2", self.server)
         self.assertIn("title Context", self.start)
 
@@ -52,7 +52,7 @@ class Context086AcceptanceTests(unittest.TestCase):
         self.assertNotIn("https://nominatim.openstreetmap.org", self.js)
         self.assertIn('path == "/api/geocode/search"', self.server)
         self.assertIn('path == "/api/geocode/reverse"', self.server)
-        self.assertIn("Context/1.2.3.2", self.geocoding)
+        self.assertIn("Context/1.2.3.3", self.geocoding)
         self.assertIn("MIN_REQUEST_INTERVAL_SECONDS = 1.0", self.geocoding)
         self.assertIn("CACHE_PATH", self.geocoding)
         self.assertIn("state.circles=[];persistMapSettings();updateCircles()", self.js)

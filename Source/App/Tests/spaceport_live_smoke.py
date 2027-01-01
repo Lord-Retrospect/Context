@@ -35,7 +35,7 @@ def _check_location(name, bbox):
         try:
             body = urllib.parse.urlencode({"data": _location_query(*bbox)}).encode()
             request = urllib.request.Request(endpoint, data=body, headers={
-                "User-Agent": "Context/1.2.3.2 (OpenStreetMap spaceport coverage smoke)",
+                "User-Agent": "Context/1.2.3.3 (OpenStreetMap spaceport coverage smoke)",
                 "Content-Type": "application/x-www-form-urlencoded",
                 "Accept": "application/json",
             })

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Context 1.2.3.2 — local-first OSINT dashboard.
+"""Context 1.2.3.3 — local-first OSINT dashboard.
 
 Only Python's standard library is required. The server binds to loopback only.
 Public data sources are proxied with caching and explicit attribution metadata.
@@ -63,7 +63,7 @@ OWID_CO2_SOURCE_URL = "https://ourworldindata.org/grapher/co2"
 OWID_CO2_LOCK = threading.Lock()
 HOST = os.environ.get("CONTEXT_HOST", "127.0.0.1")
 PORT = int(os.environ.get("CONTEXT_PORT", "8787"))
-USER_AGENT = "ContextLocal/1.2.3.2 (personal research dashboard; local installation)"
+USER_AGENT = "ContextLocal/1.2.3.3 (personal research dashboard; local installation)"
 CACHE: dict[str, dict[str, Any]] = {}
 CACHE_LOCK = threading.RLock()
 # Avoid repeatedly hitting an unavailable optional CelesTrak group during one server run.
@@ -2252,6 +2252,66 @@ def load_infrastructure(layer: str, bbox: tuple[float, float, float, float]) -> 
                 del _INFRA_INFLIGHT[key]
 
 
+SUPPLEMENT_KEYS = ("spaceports-wikidata", "airports-ourairports", "energy-nuclear-wikidata")
+_SUPPLEMENT_LOCK = threading.Lock()
+
+
+def acquire_supplement(dataset_id: str) -> dict[str, Any]:
+    """Acquire one worldwide point dataset into the same SQLite store the master download uses."""
+    if not _SUPPLEMENT_LOCK.acquire(blocking=False):
+        return {"status": "busy", "error": "Another dataset is being acquired. Retry when it finishes."}
+    try:
+        worker = bulk_acquisition._worker
+        if worker and worker.is_alive():
+            return {"status": "busy", "error": "The full global acquisition is running and covers this dataset."}
+        _id, _name, layer, source, loader = next(item for item in global_supplements() if item[0] == dataset_id)
+        features = loader()
+        if not features:
+            return {"status": "error", "error": "The provider returned no records; existing data was kept."}
+        written = global_data.upsert_global_features(layer, {"type": "FeatureCollection", "features": features},
+                                                     source=source, data_dir=DATA_DIR, dataset_id=dataset_id)["written"]
+        bulk_acquisition._set_sync_state(DATA_DIR, dataset_id, source=source, status="complete", error=None,
+                                         record_count=written, last_success_at=utc_now())
+        return {"status": "ok", "dataset": dataset_id, "records": written}
+    finally:
+        _SUPPLEMENT_LOCK.release()
+
+
+# key: (pages, description, offline mode). "snapshot" is a downloadable local copy,
+# "bundle" ships only inside the explicit global acquisition, "viewport" caches what
+# is viewed, "live" has no offline archive.
+DATASET_INFO = {
+    "conflicts": (("overview", "events"), "Recent armed-conflict records (UCDP candidate snapshot).", "snapshot"),
+    "eonet": (("overview", "events"), "Open natural events reported by NASA EONET.", "snapshot"),
+    "orbital": (("overview",), "Orbital elements for stations, spacecraft and satellite groups.", "snapshot"),
+    "spaceports-wikidata": (("overview",), "Worldwide spaceports and launch sites (Wikidata).", "snapshot"),
+    "airports-ourairports": (("overview",), "Worldwide airports and airfields on the map (OurAirports).", "snapshot"),
+    "energy-nuclear-wikidata": (("overview",), "Nuclear power plants recorded in Wikidata. Not every plant is recorded.", "snapshot"),
+    "osm-infrastructure": (("overview",), "Energy, data centres, ports and border crossings from OpenStreetMap, as one global package.", "bundle"),
+    "ourairports": (("overview",), "Source airport list (CSV).", "snapshot"),
+    "commodities": (("commodities",), "Daily commodity price observations (EIA).", "snapshot"),
+    "owid-co2": (("statistics",), "CO2 per-capita series by country.", "snapshot"),
+    "empire": (("empire",), "Historical details and boundaries already viewed.", "viewport"),
+    "empire-tiles": (("empire",), "Historical map tiles, cached as viewed.", "viewport"),
+    "spaceport-logos": (("overview",), "Verified operator logos already looked up.", "viewport"),
+    "browser-map-tiles": (("overview",), "Basemap, terrain and overlay tiles, cached as viewed or by Sync Now.", "viewport"),
+    "browser-infrastructure": (("overview",), "Infrastructure tiles for areas already viewed.", "viewport"),
+    "live-feeds": (("overview", "events", "news", "finances"), "Weather and alerts, earthquakes, aircraft, news and currencies.", "live"),
+}
+
+
+def describe_datasets(datasets: list[dict[str, Any]], plan: dict[str, Any] | None) -> None:
+    for item in datasets:
+        pages, description, mode = DATASET_INFO.get(item["key"], ((), "", "viewport"))
+        item.update(pages=list(pages), description=description, offline=mode)
+        cached_bytes = item.get("bytes") if item.get("status") == "cached" else None
+        item["estimate_bytes"] = cached_bytes or None
+        item["estimate_basis"] = "size of the current local copy" if cached_bytes else "not published by the source"
+        if item["key"] == "osm-infrastructure" and plan:
+            item["estimate_bytes"] = plan.get("download_bytes")
+            item["estimate_basis"] = "compressed Geofabrik packets measured " + str(plan.get("created_at", ""))[:10]
+
+
 def global_supplements() -> list:
     """Small worldwide point datasets acquired alongside the regional extracts."""
     world = (-180.0, -90.0, 180.0, 90.0)
@@ -2415,7 +2475,7 @@ def append_local_log(level: str, message: Any, source: str = "server") -> None:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ContextLocal/1.2.3.2"
+    server_version = "ContextLocal/1.2.3.3"
 
     def log_message(self, fmt: str, *args):
         append_local_log("INFO", f"{self.address_string()} {fmt % args}", "http")
@@ -2477,6 +2537,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"status": "error", "error": str(exc)}, 400); return
                 except Exception as exc:
                     self.send_json({"status": "unavailable", "error": f"Wikidata polity lookup failed: {type(exc).__name__}: {str(exc)[:240]}", "qid": (qs.get("qid") or [None])[0], "year": (qs.get("year") or ["1991"])[0]}, 502); return
+            if path == "/api/empire/cliopatria-timeline":
+                self.send_json(empire_data.load_cliopatria_timeline(DATA_DIR)); return
+            if path == "/api/empire/polity-styles":
+                qids = (qs.get("qids") or [""])[0].split(",")
+                self.send_json(empire_data.load_polity_styles(qids, int((qs.get("year") or ["1991"])[0]), DATA_DIR)); return
             if path == "/api/empire/cliopatria":
                 try:
                     year = int((qs.get("year") or ["1991"])[0])
@@ -2490,7 +2555,10 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as exc:
                     self.send_json({"status": "unavailable", "error": f"Cliopatria fallback unavailable: {type(exc).__name__}: {str(exc)[:240]}"}, 502); return
             if path == "/api/offline-manager/refresh":
-                dataset = (query.get("dataset") or [""])[0]
+                dataset = (qs.get("dataset") or [""])[0]
+                if dataset in SUPPLEMENT_KEYS:
+                    result = acquire_supplement(dataset)
+                    self.send_json(result, 200 if result["status"] == "ok" else 409 if result["status"] == "busy" else 502); return
                 if dataset == "ourairports":
                     rows, retrieved, stale = _ourairports_rows(force=True)
                     size = OURAIRPORTS_CACHE_PATH.stat().st_size if OURAIRPORTS_CACHE_PATH.is_file() else 0
@@ -2538,7 +2606,8 @@ class Handler(BaseHTTPRequestHandler):
                     "action": None, "actions": ["/api/satellites?group=stations", "/api/satellites?group=starlink",
                     "/api/satellites?group=active", "/api/satellites?group=weather", "/api/satellites?group=communications",
                     "/api/satellites?group=navigation", "/api/satellites?group=military", "/api/satellites?group=science"],
-                    "status": "cached" if orbital_count else "not_cached",
+                    "status": "cached" if orbital_count >= 8 else "partial" if orbital_count else "not_cached",
+                    "cached_groups": sorted(p.stem for p in CELESTRAK_CACHE_DIR.glob("*.json")) if CELESTRAK_CACHE_DIR.is_dir() else [],
                     "bytes": orbital_bytes, "modified_at": datetime.fromtimestamp(orbital_latest, timezone.utc).isoformat() if orbital_latest else None,
                     "age_seconds": max(0, int(time.time() - orbital_latest)) if orbital_latest else None, "cached_files": orbital_count,
                 })
@@ -2573,8 +2642,17 @@ class Handler(BaseHTTPRequestHandler):
                         "age_seconds": max(0, int(time.time() - latest)) if latest else None})
                 datasets.append({"key": "empire-tiles", "label": "Historical Empire map tiles", "provider": "OpenHistoricalMap",
                     "action": None, "status": "viewport_cache", "bytes": 0, "modified_at": None, "age_seconds": None})
+                sync = {row["dataset_id"]: row for row in cache.get("sync_state", [])}
+                for key, label, _layer, source, _loader in global_supplements():
+                    row = sync.get(key) or {}
+                    done = row.get("status") == "complete"
+                    datasets.append({"key": key, "label": label, "provider": source,
+                        "action": "/api/offline-manager/refresh?dataset=" + key,
+                        "status": "cached" if done else "not_cached", "bytes": 0,
+                        "record_count": int(row.get("record_count") or 0), "modified_at": row.get("last_success_at")})
                 datasets.append({"key": "live-feeds", "label": "Weather, currencies, news and aircraft observations", "provider": "Source-specific live providers",
                     "action": None, "status": "live_only", "bytes": 0, "modified_at": None, "age_seconds": None})
+                describe_datasets(datasets, global_master.status(DATA_DIR).get("plan"))
                 self.send_json({"status": "ok", "retrieved_at": utc_now(), "datasets": datasets,
                                 "database": cache, "acquisition": acquisition,
                                 "notes": ["Live feeds are not complete offline archives.", "Refreshing a source creates or updates its supported local snapshot; it does not download a full historical archive.", "OpenStreetMap PBF acquisition remains a separate explicit size/disk preflight and confirmation."]}); return
@@ -2617,7 +2695,7 @@ class Handler(BaseHTTPRequestHandler):
                     lines = []
                 self.send_json({"status": "ok", "retrieved_at": utc_now(), "count": len(lines), "lines": lines}); return
             if path == "/api/health":
-                self.send_json({"status": "ok", "app": "Context", "version": "1.2.3.2", "time": utc_now()}); return
+                self.send_json({"status": "ok", "app": "Context", "version": "1.2.3.3", "time": utc_now()}); return
             if path == "/api/sources":
                 self.send_json({"status": "ok", "count": len(SOURCES), "items": SOURCES}); return
             if path == "/api/infrastructure-imports":
@@ -2856,7 +2934,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     print("=" * 58)
-    print(" CONTEXT 1.2.3.2 — LOCAL OSINT DASHBOARD")
+    print(" CONTEXT 1.2.3.3 — LOCAL OSINT DASHBOARD")
     print(f" Local address: http://{HOST}:{PORT}")
     print(" Stop with Ctrl+C. The server is bound to this computer only.")
     print("=" * 58)

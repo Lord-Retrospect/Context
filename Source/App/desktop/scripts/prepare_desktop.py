@@ -41,6 +41,8 @@ def copy_application_resources() -> None:
         RESOURCE_APP / "netutil.py",
         RESOURCE_APP / "global_master.py",
         RESOURCE_APP / "global-download.js",
+        RESOURCE_APP / "historic.mjs",
+        RESOURCE_APP / "page-datasets.mjs",
         RESOURCE_APP / "cacert.pem",
         RESOURCE_APP / "assets" / "cliopatria-manifest.json",
         RESOURCE_APP / "empire_data.py",
@@ -52,8 +54,8 @@ def copy_application_resources() -> None:
     if missing:
         raise RuntimeError(f"Desktop resource staging is incomplete: {missing}")
     version = (RESOURCE_APP / "VERSION.txt").read_text(encoding="utf-8").strip()
-    if version != "1.2.3.2":
-        raise RuntimeError(f"Expected Context 1.2.3.2 resources, found {version!r}")
+    if version != "1.2.3.3":
+        raise RuntimeError(f"Expected Context 1.2.3.3 resources, found {version!r}")
 
 
 def build_windows_icons() -> None:

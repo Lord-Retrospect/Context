@@ -33,7 +33,7 @@ assert.ok(rust.includes("desktop.log")&&rust.includes("context-server.log"),"Dia
 assert.ok(server.includes('os.environ.get("CONTEXT_APP_DIR"')&&server.includes('os.environ.get("CONTEXT_DATA_DIR"'),"Packaged server must separate read-only app resources from writable user data.");
 assert.ok(server.includes('os.environ.get("CONTEXT_PORT"')&&server.includes("CONTEXT_SHUTDOWN_TOKEN"),"Server must support a selected stable port and authenticated shutdown.");
 assert.ok(server.includes('path == "/api/shutdown"')&&server.includes("secrets.compare_digest"),"Server shutdown endpoint must require a local secret token.");
-assert.ok(server.includes('"version": "1.2.3.2"'),"Server health must report exact application version 1.2.3.2.");
+assert.ok(server.includes('"version": "1.2.3.3"'),"Server health must report exact application version 1.2.3.3.");
 assert.ok(app.includes("async function exportContextProfile()")&&app.includes("async function importContextProfile(file)"),"Browser-to-desktop profile migration must be available.");
 assert.ok(html.includes('id="export-context-profile"')&&html.includes('id="import-context-profile-file"'),"Profile migration controls must be visible.");
 assert.ok(prepare.includes("context-logo-outline.png"),"Desktop icons must be derived from the approved outline logo.");

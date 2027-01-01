@@ -16,7 +16,7 @@ DEFAULT_BASE_URL = "https://nominatim.openstreetmap.org"
 BASE_URL = os.environ.get("CONTEXT_NOMINATIM_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
 USER_AGENT = os.environ.get(
     "CONTEXT_NOMINATIM_USER_AGENT",
-    "Context/1.2.3.2 (+https://github.com/Lord-Retrospect/Context)",
+    "Context/1.2.3.3 (+https://github.com/Lord-Retrospect/Context)",
 )
 MIN_REQUEST_INTERVAL_SECONDS = 1.0
 CACHE_TTL_SECONDS = 30 * 24 * 60 * 60

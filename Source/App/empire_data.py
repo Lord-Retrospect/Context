@@ -541,6 +541,14 @@ def nearest_cliopatria_year(year: int, manifest_path: Path | None = None) -> int
     return min(years, key=lambda candidate: (abs(candidate - requested), abs(candidate), candidate))
 
 
+def _normalise_cached_colours(result: dict[str, Any]) -> dict[str, Any]:
+    """Caches written by 1.2.3.2 hold raw 0xRRGGBB values; fix on read, keep the file."""
+    for feature in result.get("geojson", {}).get("features", []):
+        properties = feature.get("properties") or {}
+        properties["Color"] = normalise_colour(properties.get("Color"))
+    return result
+
+
 def load_cliopatria_polities(
     year: int,
     bbox: tuple[float, float, float, float],
@@ -574,7 +582,7 @@ def load_cliopatria_polities(
         if cached.get("source_version") == "1.2" and isinstance(cached.get("geojson", {}).get("features"), list):
             if time.time() - cache_path.stat().st_mtime < 30 * 86400:
                 cached["status"] = "cached"
-                return cached
+                return _normalise_cached_colours(cached)
     except (OSError, ValueError, TypeError):
         cached = None
 
@@ -605,6 +613,7 @@ def load_cliopatria_polities(
             if str(properties.get("Type") or "").upper() != "POLITY":
                 continue
             properties.update({
+                "Color": normalise_colour(properties.get("Color")),
                 "snapshot_year": snapshot_year,
                 "requested_year": requested_year,
                 "snapshot_offset_years": snapshot_year - requested_year,
@@ -636,5 +645,189 @@ def load_cliopatria_polities(
         if isinstance(cached, dict):
             cached["status"] = "stale"
             cached["warning"] = "The live Cliopatria query was unavailable; a previously cached snapshot is being used."
-            return cached
+            return _normalise_cached_colours(cached)
         raise
+
+
+# --- 1.2.3.3: colour normalisation, dominant-polity timeline and polity styles ---
+
+FALLBACK_POLITY_COLOUR = "#9da984"  # documented neutral fallback; never black
+
+
+def normalise_colour(value: Any, fallback: str = FALLBACK_POLITY_COLOUR) -> str:
+    """Return a CSS colour MapLibre accepts. Invalid or missing input gives the fallback."""
+    if not isinstance(value, str):
+        return fallback
+    text = value.strip()
+    match = re.fullmatch(r"(?:#|0[xX])([0-9a-fA-F]{6}|[0-9a-fA-F]{8})", text)
+    if match:
+        return "#" + match.group(1).lower()
+    if re.fullmatch(r"#(?:[0-9a-fA-F]{3,4})", text):
+        return text.lower()
+    if re.fullmatch(r"(?:rgb|hsl)a?\([0-9.,%\s/+-]+\)", text):
+        return text
+    return fallback
+
+
+def dominant_segments(rows: list[dict[str, Any]], first: int = -3000, last: int = 1991) -> list[dict[str, Any]]:
+    """Largest documented area per published snapshot year (a dataset comparison only)."""
+    best: dict[int, dict[str, Any]] = {}
+    for row in rows:
+        try:
+            year, area = int(row["Year"]), float(row["AreaSqKM"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if year and (year not in best or area > float(best[year]["AreaSqKM"])):
+            best[year] = row
+    years = sorted(best)
+    segments = []
+    for index, year in enumerate(years):
+        following = years[index + 1] if index + 1 < len(years) else last + 1
+        start, end = max(year, first), min(following - 1, last)
+        if end < start:
+            continue
+        row = best[year]
+        segments.append({
+            "start": start, "end": end, "snapshot_year": year,
+            "name": str(row.get("Name") or "Unnamed polity"),
+            "area_sqkm": float(row["AreaSqKM"]),
+            "colour": normalise_colour(row.get("Color")),
+            # A long gap between published snapshots makes the interval approximate.
+            "approximate": following - year > 50,
+        })
+    return segments
+
+
+def load_cliopatria_timeline(data_dir: Path | None = None,
+                             requester: Callable[[str], dict[str, Any]] = _request_json) -> dict[str, Any]:
+    path = Path(data_dir or DATA_DIR).resolve() / "empire" / "cliopatria-timeline.json"
+    cached = None
+    try:
+        cached = json.loads(path.read_text(encoding="utf-8"))
+        if time.time() - path.stat().st_mtime < 30 * 86400:
+            return {**cached, "status": "cached"}
+    except (OSError, ValueError):
+        cached = None
+    try:
+        rows: list[dict[str, Any]] = []
+        for _page in range(60):
+            params = urllib.parse.urlencode({
+                "where": "Type = 'POLITY'", "outFields": "Year,Name,AreaSqKM,Color",
+                "returnGeometry": "false", "orderByFields": "OBJECTID",
+                "resultOffset": str(len(rows)), "resultRecordCount": "2000", "f": "json",
+            })
+            payload = requester(CLIOPATRIA_SERVICE_URL + "/query?" + params)
+            features = payload.get("features")
+            if not isinstance(features, list):
+                raise RuntimeError("Cliopatria returned no feature list.")
+            rows += [item.get("attributes") or {} for item in features]
+            if not features or not payload.get("exceededTransferLimit"):
+                break
+        else:
+            raise RuntimeError("Cliopatria timeline query exceeded its page limit; refusing a partial timeline.")
+        result = {"status": "live", "source": "Aligned Cliopatria v1.2", "license": CLIOPATRIA_LICENSE,
+                  "basis": "Largest documented polity area in each published snapshot.",
+                  "segments": dominant_segments(rows)}
+        if not result["segments"]:
+            raise RuntimeError("Cliopatria returned no usable polity areas.")
+        _atomic_json(path, result)
+        return result
+    except Exception:
+        if cached:
+            return {**cached, "status": "stale"}
+        raise
+
+
+def claim_at_year(claims: dict[str, Any], prop: str, year: int) -> Any:
+    """Value of the statement whose recorded start (and any end) covers the year.
+
+    A start date is required: an end-date-only or undated statement is not
+    treated as evidence for an earlier period.
+    """
+    best: tuple[int, int, Any] | None = None
+    for statement in claims.get(prop, []) or []:
+        if statement.get("rank") == "deprecated":
+            continue
+        qualifiers = statement.get("qualifiers") or {}
+        starts = [_year_from_time(q.get("datavalue", {}).get("value")) for q in qualifiers.get("P580") or []]
+        ends = [_year_from_time(q.get("datavalue", {}).get("value")) for q in qualifiers.get("P582") or []]
+        starts = [value for value in starts if value is not None]
+        ends = [value for value in ends if value is not None]
+        if not starts or min(starts) > year or (ends and max(ends) < year):
+            continue
+        value = (statement.get("mainsnak") or {}).get("datavalue", {}).get("value")
+        candidate = (1 if statement.get("rank") == "preferred" else 0, min(starts), value)
+        if value is not None and (best is None or candidate[:2] > best[:2]):
+            best = candidate
+    return best[2] if best else None
+
+
+def fetch_wikidata_claims(qids: list[str]) -> dict[str, Any]:
+    params = urllib.parse.urlencode({"action": "wbgetentities", "ids": "|".join(qids),
+                                     "props": "labels|claims", "languages": "en", "format": "json"})
+    return _request_json(WIKIDATA_API + "?" + params).get("entities") or {}
+
+
+def load_polity_styles(qids: list[str], year: int, data_dir: Path | None = None,
+                       claims_fetcher: Callable[[list[str]], dict[str, Any]] = fetch_wikidata_claims,
+                       commons_verifier: Callable[[str], dict[str, Any]] = verify_commons_emblem) -> dict[str, Any]:
+    """Date-qualified flag, emblem and capital for up to 40 polities in one view."""
+    wanted = list(dict.fromkeys(q for q in (_qid(item) for item in qids) if q))[:40]
+    year = int(year)
+    directory = Path(data_dir or DATA_DIR).resolve() / "empire" / "styles"
+
+    def read(name: str, ttl: int) -> Any:
+        target = directory / name
+        try:
+            if time.time() - target.stat().st_mtime < ttl:
+                return json.loads(target.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+        return None
+
+    def entities(ids: list[str]) -> dict[str, Any]:
+        found = {q: read(f"entity-{q}.json", 30 * 86400) for q in ids}
+        missing = [q for q, value in found.items() if value is None]
+        for index in range(0, len(missing), 40):
+            batch = claims_fetcher(missing[index:index + 40])
+            for q in missing[index:index + 40]:
+                item = batch.get(q) or {}
+                slim = {"labels": item.get("labels") or {},
+                        "claims": {p: (item.get("claims") or {}).get(p, []) for p in ("P41", "P94", "P36", "P625")}}
+                _atomic_json(directory / f"entity-{q}.json", slim)
+                found[q] = slim
+        return {q: value or {} for q, value in found.items()}
+
+    def image(filename: Any) -> dict[str, Any] | None:
+        if not isinstance(filename, str) or not filename:
+            return None
+        name = "commons-" + hashlib.sha256(filename.encode()).hexdigest()[:24] + ".json"
+        checked = read(name, 30 * 86400)
+        if checked is None:
+            try:
+                checked = commons_verifier(filename)
+                _atomic_json(directory / name, checked)
+            except Exception:
+                return None
+        if not checked.get("license_eligible"):
+            return None
+        return {key: checked.get(key) for key in ("emblem_url", "commons_url", "license", "license_url", "attribution")}
+
+    polities = entities(wanted)
+    capital_ids = {q: _qid(claim_at_year(polities[q].get("claims") or {}, "P36", year)) for q in wanted}
+    capitals = entities(list(dict.fromkeys(value for value in capital_ids.values() if value)))
+    result: dict[str, Any] = {}
+    for q in wanted:
+        claims = polities[q].get("claims") or {}
+        capital = None
+        capital_item = capitals.get(capital_ids[q]) if capital_ids[q] else None
+        if capital_item:
+            for statement in (capital_item.get("claims") or {}).get("P625", []):
+                point = (statement.get("mainsnak") or {}).get("datavalue", {}).get("value") or {}
+                if statement.get("rank") != "deprecated" and "longitude" in point and "latitude" in point:
+                    capital = {"qid": capital_ids[q], "name": _label(capital_item) or capital_ids[q],
+                               "lon": point["longitude"], "lat": point["latitude"]}
+                    break
+        result[q] = {"name": _label(polities[q]), "flag": image(claim_at_year(claims, "P41", year)),
+                     "emblem": image(claim_at_year(claims, "P94", year)), "capital": capital}
+    return {"status": "ok", "year": year, "polities": result}

@@ -1,3 +1,5 @@
+import {createAcquisitionQueue,renderPageDatasets} from './page-datasets.mjs';
+import {normaliseColour,dominantColour,timelineBlocks,FALLBACK_POLITY_COLOUR} from './historic.mjs';
 import * as maplibregl from './vendor/maplibre-gl.mjs';
 maplibregl.setWorkerUrl(new URL('./vendor/maplibre-gl-worker.mjs', import.meta.url).toString());
 'use strict';
@@ -56,10 +58,10 @@ async function exportContextProfile(){
    if(containsBinaryPayload(row.value)){skippedBinary++;continue;}
    try{rows.push(JSON.parse(JSON.stringify(row)));}catch{skippedBinary++;}
   }
-  const payload={schema:'context-profile-transfer',format_version:1,app_version:'1.2.3.2',exported_at:new Date().toISOString(),localStorage:localStorageEntries,indexedDb:{database:CACHE_DB,store:CACHE_STORE,rows},skipped_binary_records:skippedBinary};
+  const payload={schema:'context-profile-transfer',format_version:1,app_version:'1.2.3.3',exported_at:new Date().toISOString(),localStorage:localStorageEntries,indexedDb:{database:CACHE_DB,store:CACHE_STORE,rows},skipped_binary_records:skippedBinary};
   const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
   const url=URL.createObjectURL(blob),anchor=document.createElement('a');
-  anchor.href=url;anchor.download='Context-1.2.3.2-profile-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+  anchor.href=url;anchor.download='Context-1.2.3.3-profile-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
   document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   if(status)status.textContent='Exported '+Object.keys(localStorageEntries).length+' settings and '+rows.length+' JSON-compatible cache records. '+skippedBinary+' binary cache records were excluded (map tiles may be re-downloaded). Source profile was not changed.';
  }catch(error){if(status)status.textContent='Profile export failed: '+String(error?.message||error);}
@@ -70,7 +72,7 @@ async function importContextProfile(file){
  try{
   const payload=JSON.parse(await file.text());
   if(payload.schema!=='context-profile-transfer'||payload.format_version!==1)throw new Error('Unsupported profile transfer format.');
-  if(!['1.0','1.1','1.1.1','1.2','1.2.2','1.2.3','1.2.3.1','1.2.3.2'].includes(String(payload.app_version)))throw new Error('Only supported Context profile exports can be imported.');
+  if(!['1.0','1.1','1.1.1','1.2','1.2.2','1.2.3','1.2.3.1','1.2.3.2','1.2.3.3'].includes(String(payload.app_version)))throw new Error('Only supported Context profile exports can be imported.');
   const entries=Object.entries(payload.localStorage||{}).filter(([key,value])=>key.startsWith('context.')&&typeof value==='string');
   const rows=Array.isArray(payload.indexedDb?.rows)?payload.indexedDb.rows:[];
   const acceptedRows=rows.filter(row=>row&&typeof row.key==='string'&&!containsBinaryPayload(row.value));
@@ -1050,6 +1052,7 @@ function addInfrastructureLayers(key,fc,replace=true){
  if(!m.getLayer(clusterCountId))m.addLayer({id:clusterCountId,type:'symbol',source:sourceId,filter:['has','point_count'],layout:{'text-field':['to-string',['get','point_count']],'text-size':['interpolate',['linear'],['zoom'],2,10,10,12,16,14],'text-offset':[0,1.12],'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#f5f5f0','text-halo-color':'#080b08','text-halo-width':1.2}});
  const visibility=state.layerEnabled[key]?'visible':'none';for(const id of[lineId,pointId,fillId,clusterId,clusterCountId,`${sourceId}-cluster-icon`])if(m.getLayer(id))m.setLayoutProperty(id,'visibility',visibility);
  ensureInfraGlyph(key,color);
+ if(key==='ports-spaceports'&&state.layerEnabled[key])resolveSpaceportMarkerLogos(fc);
  const symbolId=`${sourceId}-symbol`;if(m.getLayer(symbolId))m.setLayoutProperty(symbolId,'visibility',visibility);
  ensureInfrastructureInteractionHandlers(m);
 }
@@ -1912,7 +1915,8 @@ function applySpaceportMapLogo(properties,logoUrl,qid){
    let changed=false;
    for(const feature of collection.features){
     const p=feature.properties||{};
-    if(targetId&&String(p.osm_id||'')===targetId&&(!targetType||String(p.osm_type||'')===targetType)){
+    const sameOsm=targetId&&String(p.osm_id||'')===targetId&&(!targetType||String(p.osm_type||'')===targetType),sameEntity=!targetId&&properties?.wikidata&&p.wikidata===properties.wikidata;
+    if(sameOsm||sameEntity){
      p.entity_logo_id=imageId;p.entity_logo_verified=true;p.entity_logo_qid=qid;changed=true;break;
     }
    }
@@ -1925,6 +1929,22 @@ function applySpaceportMapLogo(properties,logoUrl,qid){
  image.onerror=()=>console.warn('Verified spaceport logo image could not be loaded for map marker.');
  image.src=logoUrl;
 }
+// Restore logos after a reload without waiting for a click. Bounded to 25 spaceports per session;
+// the server caches both verified and unverified answers.
+const spaceportLogoResults=new Map();
+async function resolveSpaceportMarkerLogos(collection){
+ for(const feature of collection?.features||[]){
+  const p=feature.properties||{},ids=[p['operator:wikidata']||'',p['owner:wikidata']||'',p['controller:wikidata']||''];
+  if(p.entity_logo_id||!ids.some(Boolean))continue;
+  const key=ids.join('|');
+  if(!spaceportLogoResults.has(key)){
+   if(spaceportLogoResults.size>=25)continue;
+   spaceportLogoResults.set(key,getJSON('/api/spaceport/logos?operator_qid='+encodeURIComponent(ids[0])+'&owner_qid='+encodeURIComponent(ids[1])+'&controller_qid='+encodeURIComponent(ids[2])).catch(error=>{console.debug('Spaceport logo lookup unavailable',error);return null;}));
+  }
+  const result=await spaceportLogoResults.get(key),logo=[result?.operator,result?.owner,result?.controller].find(item=>item?.status==='verified'&&item.logo_url);
+  if(logo)applySpaceportMapLogo(p,logo.logo_url,logo.qid);
+ }
+}
 async function loadSpaceportLogos(popup,properties){
  const host=popup?.getElement?.()?.querySelector('.spaceport-logo-panel');if(!host)return;
  const ownerQid=properties?.['owner:wikidata']||'',operatorQid=properties?.['operator:wikidata']||'',controllerQid=properties?.['controller:wikidata']||'';
@@ -1933,9 +1953,9 @@ async function loadSpaceportLogos(popup,properties){
  try{
   const query='/api/spaceport/logos?owner_qid='+encodeURIComponent(ownerQid)+'&operator_qid='+encodeURIComponent(operatorQid)+'&controller_qid='+encodeURIComponent(controllerQid);
   const result=await getJSON(query);const element=popup?.getElement?.();const panel=element?.querySelector('.spaceport-logo-panel');if(!panel)return;panel.innerHTML='';
-  const labels={owner:'Controlling entity',operator:'Operating entity',controller:'Controller'};
+  const labels={operator:'Operating entity',owner:'Owner',controller:'Controlling entity'};
   const seen=new Set();
-  for(const key of ['owner','operator','controller']){
+  for(const key of ['operator','owner','controller']){
    const item=result?.[key];if(!item)continue;
    if(item.qid&&seen.has(item.qid))continue;if(item.qid)seen.add(item.qid);
    const block=document.createElement('div');block.className='spaceport-logo-item';
@@ -1952,7 +1972,7 @@ async function loadSpaceportLogos(popup,properties){
    panel.append(block);
   }
   if(!panel.childElementCount)panel.textContent='No verified controlling, operating or controller logo was found. The generic rocket marker remains.';
-  const markerLogo=[result?.owner,result?.operator,result?.controller].find(item=>item?.status==='verified'&&item.logo_url);
+  const markerLogo=[result?.operator,result?.owner,result?.controller].find(item=>item?.status==='verified'&&item.logo_url);
   if(markerLogo)applySpaceportMapLogo(properties,markerLogo.logo_url,markerLogo.qid);
  }catch(error){const panel=popup?.getElement?.()?.querySelector('.spaceport-logo-panel');if(panel)panel.textContent='Entity-logo verification unavailable: '+String(error?.message||error)+'. The generic rocket marker remains.';}
 }
@@ -3032,8 +3052,11 @@ async function initGlobalBulkAcquisition(){
 let offlineManagerInventory=null;
 function offlineManagerSize(bytes){const value=Number(bytes)||0;if(value<1024)return value+' B';const units=['KB','MB','GB','TB'];let amount=value/1024,index=0;while(amount>=1024&&index<units.length-1){amount/=1024;index++;}return amount.toFixed(amount>=100?0:amount>=10?1:2)+' '+units[index];}
 function offlineManagerAge(seconds){if(!Number.isFinite(Number(seconds)))return'update time unavailable';const n=Math.max(0,Number(seconds));if(n<60)return'updated less than a minute ago';if(n<3600)return Math.floor(n/60)+' minutes old';if(n<86400)return Math.floor(n/3600)+' hours old';return Math.floor(n/86400)+' days old';}
+let pageAcquisitionQueue=null;
+function acquisitionQueue(){return pageAcquisitionQueue||=createAcquisitionQueue(url=>getJSON(url),()=>renderSharedPageDatasets());}
+function renderSharedPageDatasets(){renderPageDatasets(offlineManagerInventory,acquisitionQueue(),{onAcquired:refreshOfflineManagerInventory,openManager:()=>$('open-offline-data-manager')?.click()});}
 function renderOfflineManager(inventory){
- offlineManagerInventory=inventory;const host=$('offline-manager-list');if(!host)return;host.replaceChildren();
+ offlineManagerInventory=inventory;renderSharedPageDatasets();const host=$('offline-manager-list');if(!host)return;host.replaceChildren();
  for(const item of inventory.datasets||[]){
   const row=document.createElement('div');row.className='offline-manager-row';
   const main=document.createElement('div');main.className='offline-manager-row-main';
@@ -3071,8 +3094,8 @@ async function refreshOfflineManagerSelected(){
  for(let index=0;index<tasks.length;index++){
   const task=tasks[index],detail=$('offline-manager-progress-detail'),stage=$('offline-manager-progress-stage');
   if(stage)stage.textContent='Refreshing '+task.item.label+' ('+(index+1)+'/'+tasks.length+')';
-  try{const result=await getJSON(task.url);if(result?.status==='unavailable'||result?.status==='error')failures++;}
-  catch(error){failures++;console.warn('Offline snapshot refresh failed:',task.url,error);}
+  const job=await acquisitionQueue().enqueue(task.url);
+  if(job.state!=='complete'){failures++;console.warn('Offline snapshot refresh failed:',task.url,job.error);}
   const completed=index+1,remaining=tasks.length-completed,elapsed=(performance.now()-started)/1000,eta=completed?elapsed/completed*remaining:NaN;
   const pct=Math.round(completed/tasks.length*100),bar=$('offline-manager-progress-bar'),label=$('offline-manager-progress-percent'),etaLabel=$('offline-manager-progress-eta');
   if(bar)bar.value=pct;if(label)label.textContent=pct+'%';
@@ -3150,7 +3173,8 @@ function updateEmpireMapYear(year){
  }
  const status=$('empire-map-status'),label=empireYearLabel(Number(year));
  if(status)status.textContent='Applying historical boundary filter for '+label+'…';
- loadEmpireCliopatriaFallback(Number(year),sequence);
+ clearEmpireCapitalMarkers();empireCliopatriaRequestSequence++;clearTimeout(empireFallbackTimer);
+ empireFallbackTimer=setTimeout(()=>loadEmpireCliopatriaFallback(Number(year),sequence),180);
  empireMap.once('idle',()=>{
   if(sequence!==empireFilterSequence||!empireMap)return;
   try{
@@ -3162,6 +3186,57 @@ function updateEmpireMapYear(year){
    }
   }catch(error){if(status)status.textContent='Historical filter applied for '+label+'; visible feature count unavailable.';console.debug('Empire visible-feature diagnostic unavailable',error);}
  });
+}
+let empireCapitalMarkers=[],empireFallbackTimer=null;
+const empireFlagColours=new Map();
+function clearEmpireCapitalMarkers(){empireCapitalMarkers.forEach(marker=>marker.remove());empireCapitalMarkers=[];}
+function flagColourFromImage(url){
+ if(!empireFlagColours.has(url))empireFlagColours.set(url,new Promise(resolve=>{
+  const image=new Image();image.crossOrigin='anonymous';image.referrerPolicy='no-referrer';
+  image.onload=()=>{try{const canvas=document.createElement('canvas');canvas.width=64;canvas.height=40;const context=canvas.getContext('2d',{willReadFrequently:true});context.drawImage(image,0,0,64,40);resolve(dominantColour(context.getImageData(0,0,64,40).data));}catch(error){console.warn('Flag colour could not be measured:',url,error);resolve(null);}};
+  image.onerror=()=>{empireFlagColours.delete(url);resolve(null);};
+  image.src=url;
+ }));
+ return empireFlagColours.get(url);
+}
+function addEmpireCapitalMarker(map,polity,name){
+ const button=document.createElement('button');button.type='button';button.className='empire-capital-marker';
+ const emblem=polity.emblem;button.title=polity.capital.name+' · capital of '+name+(emblem?'':' · no verified dated emblem');
+ button.setAttribute('aria-label',button.title);
+ if(emblem?.emblem_url){const image=document.createElement('img');image.src=emblem.emblem_url;image.alt='';image.referrerPolicy='no-referrer';image.onerror=()=>{image.remove();button.textContent='★';};button.append(image);}else button.textContent='★';
+ const body=document.createElement('div');body.className='empire-capital-popup';
+ for(const line of [polity.capital.name,'Capital of '+name,emblem?'Emblem: Wikimedia Commons · '+(emblem.license||'')+(emblem.attribution?' · '+emblem.attribution:''):'Generic marker: no verified emblem dated to this year.']){const row=document.createElement('div');row.textContent=line;body.append(row);}
+ button.addEventListener('click',event=>event.stopPropagation());
+ empireCapitalMarkers.push(new maplibregl.Marker({element:button}).setLngLat([polity.capital.lon,polity.capital.lat]).setPopup(new maplibregl.Popup({offset:18}).setDOMContent(body)).addTo(map));
+}
+async function applyEmpirePolityStyles(map,source,collection,year,request){
+ const features=collection.features||[];
+ const qids=[...new Set([...features].sort((a,b)=>Number(b.properties?.AreaSqKM||0)-Number(a.properties?.AreaSqKM||0)).map(feature=>String(feature.properties?.Wikidata||'')).filter(qid=>/^Q[1-9][0-9]*$/.test(qid)))].slice(0,40);
+ if(!qids.length)return;
+ try{
+  const data=await getJSON('/api/empire/polity-styles?year='+encodeURIComponent(year)+'&qids='+qids.join(','));
+  const colours=new Map();
+  await Promise.all(Object.entries(data.polities||{}).map(async([qid,polity])=>{if(polity.flag?.emblem_url){const colour=await flagColourFromImage(polity.flag.emblem_url);if(colour)colours.set(qid,colour);}}));
+  if(request!==empireCliopatriaRequestSequence||map!==empireMap)return;
+  for(const feature of features){const colour=colours.get(feature.properties?.Wikidata);feature.properties.display_color=colour||normaliseColour(feature.properties?.Color);feature.properties.colour_basis=colour?'dated flag':'dataset colour (no dated flag verified)';}
+  source.setData(collection);
+  clearEmpireCapitalMarkers();
+  for(const [qid,polity] of Object.entries(data.polities||{}))if(polity.capital)addEmpireCapitalMarker(map,polity,polity.name||features.find(feature=>feature.properties?.Wikidata===qid)?.properties?.Name||qid);
+  const note=$('empire-style-status');if(note)note.textContent=colours.size+' of '+qids.length+' linked polities coloured from a dated flag; others use the dataset colour (uncertain). '+empireCapitalMarkers.length+' dated capitals shown.';
+ }catch(error){if(request!==empireCliopatriaRequestSequence)return;const note=$('empire-style-status');if(note)note.textContent='Flag and capital lookup unavailable; dataset colours shown.';console.warn('Historical polity styles unavailable:',error);}
+}
+async function loadEmpireTimelineBar(){
+ const host=$('empire-dominance-bar'),slider=$('empire-year');if(!host||!slider||host.dataset.loaded)return;host.dataset.loaded='1';
+ try{
+  const data=await getJSON('/api/empire/cliopatria-timeline');
+  host.replaceChildren(...timelineBlocks(data.segments||[],Number(slider.min),Number(slider.max)).map(block=>{
+   const cell=document.createElement('span'),segment=block.segment,range=empireYearLabel(block.start)+' – '+empireYearLabel(block.end);
+   cell.style.flexGrow=String(block.width);
+   if(segment){cell.style.backgroundColor=normaliseColour(segment.colour);if(segment.approximate)cell.className='is-approximate';cell.title=segment.name+' · '+range+(segment.approximate?' · approximate':'')+' · largest area in the dataset';}
+   else{cell.className='is-gap';cell.title='No dataset evidence · '+range;}
+   return cell;
+  }));
+ }catch(error){delete host.dataset.loaded;host.title='Dominant-polity timeline unavailable';console.warn('Dominant-polity timeline unavailable:',error);}
 }
 async function loadEmpireCliopatriaFallback(year,sequence){
  const map=empireMap,source=map?.getSource('empire-cliopatria-boundaries');
@@ -3175,7 +3250,10 @@ async function loadEmpireCliopatriaFallback(year,sequence){
  try{
   const result=await getJSON('/api/empire/cliopatria?'+params.toString());
   if(request!==empireCliopatriaRequestSequence||sequence!==empireFilterSequence||map!==empireMap||Number($('empire-year')?.value||year)!==year)return;
-  source.setData(result.geojson||{type:'FeatureCollection',features:[]});
+  const collection=result.geojson||{type:'FeatureCollection',features:[]};
+  for(const feature of collection.features||[])feature.properties.display_color=normaliseColour(feature.properties?.Color);
+  source.setData(collection);
+  applyEmpirePolityStyles(map,source,collection,year,request);
   map.once('idle',()=>{
    if(request!==empireCliopatriaRequestSequence||sequence!==empireFilterSequence)return;
    const visible=map.queryRenderedFeatures({layers:['empire-cliopatria-fill']});
@@ -3200,8 +3278,7 @@ async function loadCliopatriaSelection(feature,requestedYear){
  const requestSequence=++empireSelectionSequence;
  empireSelectedFeature=feature;empireSelectedOsmId=null;empireSelectedName=sourceName;
  if(empireMap?.getLayer('empire-cliopatria-selected'))empireMap.setFilter('empire-cliopatria-selected',['==',['get','OBJECTID'],Number(properties.OBJECTID)]);
- if(empireMap?.getLayer('empire-boundary-selected')){empireMap.setFilter('empire-boundary-selected',['==',['get','osm_id'],-1]);empireMap.setPaintProperty('empire-boundary-selected','fill-pattern',null);}
- if(empireMap?.getLayer('empire-cliopatria-selected'))empireMap.setPaintProperty('empire-cliopatria-selected','fill-pattern',null);
+ if(empireMap?.getLayer('empire-boundary-selected')){empireMap.setFilter('empire-boundary-selected',['==',['get','osm_id'],-1]);}
  empireSetText('empire-selected-name',sourceName);
  empireSetText('empire-territory',sourceName+' · '+empireYearLabel(snapshot)+' snapshot · selected '+empireYearLabel(requested));
  ['empire-seat','empire-ruler','empire-government','empire-aliases','empire-vassals'].forEach(id=>empireSetText(id,'Not supplied for this period'));
@@ -3258,13 +3335,6 @@ function empireAddLinks(links){
  const host=$('empire-links');if(!host)return;host.innerHTML='';
  for(const url of links||[]){try{const parsed=new URL(url);if(!['https:'].includes(parsed.protocol))continue;const link=document.createElement('a');link.href=parsed.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=parsed.hostname==='www.openhistoricalmap.org'?'OpenHistoricalMap record':parsed.hostname==='www.wikidata.org'?'Wikidata record':parsed.hostname==='en.wikipedia.org'?'Wikipedia article':parsed.hostname;host.append(link);}catch{}}
 }
-function empireApplyHeraldry(url,licenseEligible){
- if(!empireMap||!url||!licenseEligible)return;
- const image=new Image();image.crossOrigin='anonymous';
- image.onload=()=>{try{if(!empireMap.hasImage('empire-heraldry-pattern'))empireMap.addImage('empire-heraldry-pattern',image,{pixelRatio:2});empireMap.setPaintProperty('empire-boundary-selected','fill-pattern','empire-heraldry-pattern');}catch(error){console.warn('Historical heraldry pattern unavailable:',error);}};
- image.onerror=()=>console.warn('Historical heraldry image could not be loaded; neutral territory shading retained.');
- image.src=url;
-}
 async function loadEmpireSelection(feature,year){
  const properties=feature.properties||{},osmId=Math.abs(Number(properties.osm_id)),selectedYear=Number(year);if(!Number.isSafeInteger(osmId)||osmId<=0||!Number.isInteger(selectedYear))return;
  clearTimeout(empireDetailsTimer);empireSelectedFeature=feature;empireSelectedOsmId=osmId;empireSelectedName=String(properties.name_en||properties.name||'Historical polity');
@@ -3273,7 +3343,7 @@ async function loadEmpireSelection(feature,year){
  empireSetText('empire-territory',empireSelectedName+' · '+(properties.start_date||'start date not recorded')+' – '+(properties.end_date||'end date not recorded')+(properties.border_type?' · '+properties.border_type:'')+(properties.disputed?' · disputed':''));
  empireSetText('empire-seat','Loading…');empireSetText('empire-ruler','Loading…');empireSetText('empire-government','Loading…');empireSetText('empire-aliases','Loading…');empireSetText('empire-vassals','Loading…');
  const detailsBox=$('empire-selected-details');if(detailsBox)detailsBox.textContent='Retrieving '+empireYearLabel(selectedYear)+' details for the selected OpenHistoricalMap relation…';
- if(empireMap&&empireMap.getLayer('empire-boundary-selected')){empireMap.setFilter('empire-boundary-selected',['all',empireDateFilter(selectedYear),['==',['abs',['to-number',['get','osm_id'],0]],osmId]]);empireMap.setPaintProperty('empire-boundary-selected','fill-pattern',null);empireMap.setPaintProperty('empire-boundary-selected','fill-color','#d9b85e');}
+ if(empireMap&&empireMap.getLayer('empire-boundary-selected')){empireMap.setFilter('empire-boundary-selected',['all',empireDateFilter(selectedYear),['==',['abs',['to-number',['get','osm_id'],0]],osmId]]);empireMap.setPaintProperty('empire-boundary-selected','fill-color','#d9b85e');}
  const status=$('empire-map-status');if(status)status.textContent='Loading '+empireYearLabel(selectedYear)+' historical metadata…';
  try{
   const query='/api/empire/details?osm_id='+encodeURIComponent(osmId)+'&year='+encodeURIComponent(selectedYear)+'&name='+encodeURIComponent(empireSelectedName);
@@ -3291,8 +3361,8 @@ async function loadEmpireSelection(feature,year){
   const source=$('empire-sources');if(source)source.textContent='Source: '+(data.source||'OpenHistoricalMap')+' · Boundary licence: '+(data.source_license||'not specified')+' · Heraldry: '+(data.emblem_license||data.emblem_status||'not verified')+(data.emblem_attribution?' · Heraldry credit: '+data.emblem_attribution:'')+' · Summary: '+(data.summary_source_license||'Wikidata description')+(data.summary_attribution?' · '+data.summary_attribution:'')+' · Status: '+(data.status||'partial');
   empireAddLinks(data.references||[]);
   const emblem=$('empire-emblem'),imageUrl=data.emblem_url||data.logo_url;
-  if(emblem){emblem.hidden=true;emblem.removeAttribute('src');if(imageUrl&&data.emblem_license_eligible){emblem.onload=()=>{emblem.hidden=false;};emblem.onerror=()=>{emblem.hidden=true;};emblem.src=imageUrl;empireApplyHeraldry(imageUrl,data.emblem_license_eligible);}}
-  if(data.license_eligible===false&&empireMap&&empireMap.getLayer('empire-boundary-selected')){empireMap.setFilter('empire-boundary-selected',['==',['abs',['to-number',['get','osm_id'],0]],0]);empireMap.setPaintProperty('empire-boundary-selected','fill-pattern',null);}
+  if(emblem){emblem.hidden=true;emblem.removeAttribute('src');if(imageUrl&&data.emblem_license_eligible){emblem.onload=()=>{emblem.hidden=false;};emblem.onerror=()=>{emblem.hidden=true;};emblem.src=imageUrl;}}
+  if(data.license_eligible===false&&empireMap&&empireMap.getLayer('empire-boundary-selected')){empireMap.setFilter('empire-boundary-selected',['==',['abs',['to-number',['get','osm_id'],0]],0]);}
   if(status)status.textContent=data.status==='excluded'?'Selected boundary excluded by feature licence.':('Selected: '+displayName+' · '+empireYearLabel(selectedYear)+' · '+(data.status==='ok'?'Wikidata linked':'OHM tags only'));
  }catch(error){
   if(requestSequence!==empireSelectionSequence)return;
@@ -3325,7 +3395,7 @@ function initEmpireMap(){
    empireMap.addLayer({id:'empire-boundary-selected',type:'fill',source:'empire-boundaries','source-layer':'boundaries',filter:['==',['get','osm_id'],-1],paint:{'fill-color':'#d9b85e','fill-opacity':0.48}});
    empireMap.addLayer({id:'empire-boundary-outline',type:'line',source:'empire-boundaries','source-layer':'boundaries',filter,paint:{'line-color':'#e0c16d','line-width':['interpolate',['linear'],['zoom'],1,0.8,5,1.7],'line-opacity':0.96}});
    empireMap.addSource('empire-cliopatria-boundaries',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-   empireMap.addLayer({id:'empire-cliopatria-fill',type:'fill',source:'empire-cliopatria-boundaries',paint:{'fill-color':['coalesce',['get','Color'],'#9da984'],'fill-opacity':0.3,'fill-outline-color':'#d9b85e'}},'empire-boundary-fill');
+   empireMap.addLayer({id:'empire-cliopatria-fill',type:'fill',source:'empire-cliopatria-boundaries',layout:{'fill-sort-key':['-',0,['to-number',['get','AreaSqKM'],0]]},paint:{'fill-color':['to-color',['get','display_color'],FALLBACK_POLITY_COLOUR],'fill-opacity':0.36,'fill-outline-color':'#d9b85e'}},'empire-boundary-fill');
    empireMap.addLayer({id:'empire-cliopatria-outline',type:'line',source:'empire-cliopatria-boundaries',paint:{'line-color':'#e0c16d','line-width':['interpolate',['linear'],['zoom'],1,0.8,5,1.7],'line-opacity':0.92,'line-dasharray':[2,2]}});
    empireMap.addLayer({id:'empire-cliopatria-selected',type:'line',source:'empire-cliopatria-boundaries',filter:['==',['get','OBJECTID'],-1],paint:{'line-color':'#fff0a0','line-width':3,'line-opacity':1}});
    empireMap.on('click','empire-boundary-fill',event=>{const feature=event.features?.[0];if(feature)loadEmpireSelection(feature,Number($('empire-year')?.value||1991));});
@@ -3350,7 +3420,13 @@ function initEmpireTimeline(){
  const slider=$('empire-year');if(!slider)return;
  const update=()=>{const year=Number(slider.value),label=empireYearLabel(year);empireSetText('empire-year-value',label);empireSetText('empire-date-label',label);updateEmpireMapYear(year);scheduleEmpireSelectionRefresh(year);};
  slider.addEventListener('input',update);update();
- document.querySelectorAll('[data-view="empire"]').forEach(button=>button.addEventListener('click',()=>{requestAnimationFrame(()=>{initEmpireMap();if(empireMap)empireMap.resize();});}));
+ document.querySelectorAll('[data-view="empire"]').forEach(button=>button.addEventListener('click',()=>{loadEmpireTimelineBar();requestAnimationFrame(()=>{initEmpireMap();if(empireMap)empireMap.resize();});}));
+ const panel=document.querySelector('.empire-details-panel'),toggle=$('empire-details-collapse');
+ if(panel&&toggle){
+  const apply=collapsed=>{panel.classList.toggle('is-collapsed',collapsed);panel.closest('.empire-workspace')?.classList.toggle('details-collapsed',collapsed);toggle.setAttribute('aria-expanded',String(!collapsed));toggle.setAttribute('aria-label',collapsed?'Expand polity details':'Collapse polity details');toggle.title=toggle.getAttribute('aria-label');toggle.textContent=collapsed?'›':'⌄';LOCAL.setItem('context.polityDetailsCollapsed',String(collapsed));requestAnimationFrame(()=>empireMap?.resize());};
+  apply(LOCAL.getItem('context.polityDetailsCollapsed')!=='false');
+  toggle.addEventListener('click',()=>apply(!panel.classList.contains('is-collapsed')));
+ }
 }
 initGlobalDataPreflight();
 initGlobalBulkAcquisition();
