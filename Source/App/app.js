@@ -3165,7 +3165,7 @@ function syncOfflineManagerSelectionControls(){
  }
  for(const id of ['offline-manager-select-all','offline-manager-select-all-not-local','offline-manager-clear-selection','offline-manager-refresh-selected']){const control=$(id);if(control)control.disabled=Boolean(window.__contextGlobalAcquisitionRunning)||control.id==='offline-manager-refresh-selected'&&!selected.some(item=>(item.actions||(item.action?[item.action]:[])).filter(Boolean).length);}
  const refreshButton=$('offline-manager-refresh-selected');
- if(refreshButton)refreshButton.disabled=!selected.some(item=>(item.actions||(item.action?[item.action]:[])).filter(Boolean).length);
+ if(refreshButton)refreshButton.disabled=Boolean(window.__contextGlobalAcquisitionRunning)||!selected.some(item=>(item.actions||(item.action?[item.action]:[])).filter(Boolean).length);
 }
 window.__contextSyncOfflineManagerSelection=syncOfflineManagerSelectionControls;
 function renderOfflineManager(inventory){
@@ -3210,7 +3210,7 @@ function renderOfflineManager(inventory){
  }
  syncOfflineManagerSelectionControls();
  const selectedRefreshable=(inventory.datasets||[]).filter(item=>offlineManagerSelection.has(item.key)&&(item.actions||(item.action?[item.action]:[])).filter(Boolean).length).length;
- const refresh=$('offline-manager-refresh-selected');if(refresh)refresh.disabled=!selectedRefreshable;
+ const refresh=$('offline-manager-refresh-selected');if(refresh)refresh.disabled=Boolean(window.__contextGlobalAcquisitionRunning)||!selectedRefreshable;
  const status=$('offline-manager-status'),totalBytes=(inventory.datasets||[]).reduce((sum,item)=>sum+(Number(item.bytes)||0),0),refreshable=(inventory.datasets||[]).filter(item=>(item.actions||(item.action?[item.action]:[])).filter(Boolean).length).length;
  if(status)status.textContent='Inventory updated '+new Date(inventory.retrieved_at||Date.now()).toLocaleString()+' · '+offlineManagerSize(totalBytes)+' measured cached payload across '+(inventory.datasets||[]).length+' datasets · '+refreshable+' datasets support source refresh. Live feeds are not full offline archives.';
 }
