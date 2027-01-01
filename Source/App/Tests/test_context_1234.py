@@ -174,6 +174,31 @@ class Context1234Tests(unittest.TestCase):
         self.assertEqual(saved["datasets"][0]["records"], 5)
         self.assertEqual(saved["total_bytes"], 0)
 
+    def test_cancel_pending_preserves_active_dataset_and_marks_unstarted_rows(self):
+        class ActiveWorker:
+            def is_alive(self): return True
+        with tempfile.TemporaryDirectory() as folder:
+            state_path = Path(folder) / global_master.STATE_NAME
+            state_path.write_text(json.dumps({"status": "running", "current": "Europe",
+                "datasets": [{"id": "europe", "status": "downloading"},
+                             {"id": "asia", "status": "pending"}]}), encoding="utf-8")
+            previous = global_master._worker
+            global_master._cancel_pending.clear()
+            global_master._worker = ActiveWorker()
+            try:
+                result = global_master.cancel_pending(Path(folder))
+                self.assertEqual(result["status"], "cancelling_pending")
+                self.assertEqual(json.loads(state_path.read_text(encoding="utf-8"))["datasets"][1]["status"], "pending")
+                global_master._worker = None
+                result = global_master.cancel_pending(Path(folder))
+                state = json.loads(state_path.read_text(encoding="utf-8"))
+            finally:
+                global_master._worker = previous
+                global_master._cancel_pending.clear()
+            self.assertEqual(result["status"], "cancelled")
+            self.assertEqual(state["datasets"][0]["status"], "downloading")
+            self.assertEqual(state["datasets"][1]["status"], "cancelled")
+
     def test_osm_selection_uses_shared_plan_and_marks_completed_packets_reused(self):
         class FakeThread:
             def __init__(self, **kwargs): self.kwargs = kwargs; self.started = False
