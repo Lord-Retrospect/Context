@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import empire_data
+import global_master
 
 
 def failing(message, calls):
@@ -16,6 +17,13 @@ def failing(message, calls):
 
 
 class TimelineResilienceTests(unittest.TestCase):
+    def test_global_infrastructure_preflight_covers_six_continents(self):
+        regions = global_master.SAMPLE_PREFLIGHT_REGIONS
+        self.assertEqual(len(regions), 6)
+        labels = " ".join(name for name, _ in regions)
+        for continent in ("Africa", "Asia", "Europe", "North America", "South America", "Oceania"):
+            self.assertIn(continent, labels)
+
     def test_no_cache_failures_are_structured_and_backed_off(self):
         for message, minimum in (("HTTP 404", 3000), ("HTTP 502", 1), ("HTTP 429", 1), ("timeout", 1)):
             with tempfile.TemporaryDirectory() as folder:
