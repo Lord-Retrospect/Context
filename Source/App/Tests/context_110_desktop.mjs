@@ -55,7 +55,7 @@ assert.ok(desktopWorkflow.includes("stable-port conflict")&&desktopWorkflow.incl
 assert.ok(desktopWorkflow.includes("--console")&&desktopWorkflow.includes("Context-1.3-Portable.zip")&&desktopWorkflow.includes("Launch and validate portable browser package"),"Windows workflow must build and launch-test the self-contained portable ZIP.");
 assert.ok(desktopWorkflow.includes("52628978362")&&desktopWorkflow.includes("18188884469"),"Upgrade test must use the recorded 1.2.1 baseline installer artifact.");
 assert.ok(desktopWorkflow.includes("context-upgrade-exe.txt")&&desktopWorkflow.includes("expectedExePath")&&desktopWorkflow.includes("version-independent Context shortcut"),"Windows upgrade test must verify the current version-independent executable path and shortcut target.");
-assert.match(rust,/version.*1\.2\.3\.4/,"Desktop server health check must require exact Context 1.3.");
+assert.match(rust,/version.*1\.3/,"Desktop server health check must require exact Context 1.3.");
 assert.ok(rust.includes('.title("Context")')&&!rust.includes('.title("Context 1.2.3")'),"The installed application window title must be Context without a version suffix.");
 assert.ok(rust.includes("std::process::exit(0)")&&rust.includes("api.prevent_close()")&&rust.includes("thread::spawn(move ||"),"Closing the main window must exit after owned-server shutdown without blocking the native close handler.");
 assert.ok(rust.includes("Desktop shutdown cleanup complete; exiting Context."),"Desktop shutdown must record cleanup completion before process exit.");
