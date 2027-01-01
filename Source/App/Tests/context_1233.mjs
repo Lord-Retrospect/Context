@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {normaliseColour,dominantColour,timelineBlocks,FALLBACK_POLITY_COLOUR} from '../historic.mjs';
-import {rowsForPage,stateOf,createAcquisitionQueue} from '../page-datasets.mjs';
+import {rowsForPage,stateOf,createAcquisitionQueue,formatDatasetSize} from '../page-datasets.mjs';
 
 assert.equal(normaliseColour('0x575757'),'#575757');
+assert.equal(formatDatasetSize(null),null);assert.equal(formatDatasetSize(undefined),null);assert.equal(formatDatasetSize(0),'0 B');
 assert.equal(normaliseColour('#FfF'),'#fff');
 for(const bad of [null,undefined,'','nonsense',12,{}])assert.equal(normaliseColour(bad),FALLBACK_POLITY_COLOUR);
 const pixels=[...Array(3).fill([200,0,0,255]),[0,0,200,255],...Array(9).fill([0,255,0,0])].flat();
@@ -33,4 +34,5 @@ assert.ok(!app.includes("'fill-pattern'"),'no fill-pattern writes on historical 
 assert.ok(app.includes("promoteId:{boundaries:'osm_id'}"),'OHM boundaries expose stable IDs for per-feature styling');
 assert.ok(app.includes("['feature-state','display_color']"),'OHM territories can use their dated flag colour');
 assert.ok(app.includes('applyEmpireVectorPolityStyles'),'visible OHM polities receive date-qualified styles');
+assert.ok(app.includes("await refreshOfflineManagerInventory();const picker=$('page-datasets-overview');if(picker)picker.open=true;await runCoreManualSync();"),'Sync Now refreshes the page dataset catalogue and opens its choices before normal sync.');
 console.log('Context 1.2.3.3 colour, timeline and acquisition checks passed.');

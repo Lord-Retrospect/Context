@@ -4,7 +4,8 @@ export const ORBITAL_GROUPS = {stations: 'Space Stations', active: 'Spacecraft a
   starlink: 'Satellites · Starlink', weather: 'Satellites · Weather', communications: 'Satellites · Communications',
   navigation: 'Satellites · Navigation', military: 'Satellites · Military', science: 'Satellites · Science'};
 
-const size = n => n === null || n === undefined || n === '' || !Number.isFinite(Number(n)) ? null : Number(n) === 0 ? '0 B' : Number(n) >= 1e9 ? (Number(n) / 1e9).toFixed(2) + ' GB' : Number(n) >= 1e6 ? (Number(n) / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(Number(n) / 1e3)) + ' KB';
+export const formatDatasetSize = n => n === null || n === undefined || n === '' || !Number.isFinite(Number(n)) ? null : Number(n) === 0 ? '0 B' : Number(n) >= 1e9 ? (Number(n) / 1e9).toFixed(2) + ' GB' : Number(n) >= 1e6 ? (Number(n) / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(Number(n) / 1e3)) + ' KB';
+const size = formatDatasetSize;
 const CACHED_STATES = new Set(['cached', 'complete']);
 
 // One row per separately refreshable dataset. OSM layer rows share the same global PBF packet set.

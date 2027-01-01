@@ -197,12 +197,24 @@ try:
             assert offline_inventory_response.status == 200
             offline_inventory = offline_inventory_response.json()
             offline_keys = {item["key"] for item in offline_inventory.get("datasets", [])}
-            assert {"osm-infrastructure", "ourairports", "commodities", "conflicts", "orbital", "empire", "spaceport-logos", "live-feeds"}.issubset(offline_keys), offline_keys
+            assert {"osm-infrastructure", "osm-data-centres", "osm-energy-substations", "osm-ports-border-crossings", "ourairports", "commodities", "conflicts", "orbital", "empire", "spaceport-logos", "weather", "weather-alerts", "earthquakes", "aircraft", "news", "currency"}.issubset(offline_keys), offline_keys
             page.locator('[data-view="sources"]').click()
             page.wait_for_function("document.querySelector('#offline-manager-status')?.textContent.includes('Inventory updated')", timeout=10000)
             assert page.locator("#offline-manager-list .offline-manager-row").count() >= 8
             assert page.locator("#offline-manager-refresh-selected").is_enabled()
             page.locator('[data-view="overview"]').click()
+            page.wait_for_selector("#page-datasets-overview", timeout=10000)
+            page.locator("#page-datasets-overview summary").click()
+            page.wait_for_function("document.querySelectorAll('#page-datasets-overview .page-dataset').length >= 25", timeout=10000)
+            page_rows = page.locator("#page-datasets-overview .page-dataset")
+            assert page_rows.filter(has_text="Conflict Records").locator("button", has_text="SELECT").count() == 1
+            assert page_rows.filter(has_text="Weather forecasts").locator("button", has_text="STREAMED LIVE").is_disabled()
+            assert page_rows.filter(has_text="Data Centres").locator("button", has_text="SELECT SHARED PACKAGE").count() == 1
+            assert page_rows.filter(has_text="Land border crossings").count() == 1
+            page_rows.filter(has_text="Data Centres").locator("button", has_text="SELECT SHARED PACKAGE").click()
+            assert "1 selected" in page.locator("#page-datasets-overview summary").inner_text()
+            assert page_rows.filter(has_text="Energy · Substations").locator("button", has_text="SELECTED").count() == 1
+            page.locator("#page-datasets-overview").get_by_role("button", name="CLEAR SELECTION").click()
         except Exception:
             diagnostic = page.evaluate("""() => { const m=window.__contextMap; const el=document.querySelector('#map-stage'); return {mapExists:!!m,styleLoaded:m?.isStyleLoaded?.()||false,loaded:m?.loaded?.()||false,style:m?.getStyle?.()?.name||null,styleLayers:m?.getStyle?.()?.layers?.length||0,container:el?{width:el.clientWidth,height:el.clientHeight}:null,iconDiagnostics:window.__contextIconDiagnostics||null}; }""")
             early_errors = page.evaluate("window.__contextEarlyErrors || []")
