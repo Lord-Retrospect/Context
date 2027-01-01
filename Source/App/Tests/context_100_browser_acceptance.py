@@ -201,7 +201,8 @@ try:
             offline_inventory = offline_inventory_response.json()
             offline_keys = {item["key"] for item in offline_inventory.get("datasets", [])}
             assert {"osm-infrastructure", "osm-data-centres", "osm-energy-substations", "osm-ports-border-crossings", "ourairports", "commodities", "conflicts", "orbital", "empire", "spaceport-logos", "weather", "weather-alerts", "earthquakes", "aircraft", "news", "currency"}.issubset(offline_keys), offline_keys
-            page.locator('[data-view="sources"]').click()
+            assert page.locator("#view-sources").evaluate("(el)=>el.parentElement===document.querySelector('#view-empire').parentElement"), "Application pages must remain sibling views; no page may be nested inside Empire."
+        page.locator('[data-view="sources"]').click()
             page.wait_for_function("document.querySelector('#offline-manager-status')?.textContent.includes('Inventory updated')", timeout=10000)
             assert page.locator("#offline-manager-list .offline-manager-row").count() >= 8
             assert page.locator("#offline-manager-refresh-selected").is_enabled()
