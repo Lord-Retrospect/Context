@@ -38,6 +38,8 @@ assert.match(app,/window\.__contextQueueSelectedSnapshots/,'snapshot refreshes s
 assert.match(download,/window\.__contextQueueSelectedSnapshots\(snapshotActions\)/,'Download Data runs selected snapshot refreshes');
 assert.match(download,/if\(ids\.length\)/,'global acquisition starts only when global datasets are selected');
 assert.match(server,/cancel-pending/,'backend exposes safe cancellation of pending global datasets');
+assert.match(server,/if \(!selected\)/,'server rejects empty acquisition selections');
+assert.match(server,/selected_osm = bool\(set\(selected\) & osm_keys\)/,'server derives OSM acquisition only from selected OSM categories');
 assert.match(master,/def cancel_pending/,'global acquisition can cancel pending datasets without aborting the active one');
 assert.match(app,/button\.title=polity\.capital\.name;[\s\S]*button\.setAttribute\('aria-label',polity\.capital\.name\)/,'capital hover text is only the capital name');
 assert.match(app,/empire-territory-tooltip/,'historical territory hover tooltip is present');
