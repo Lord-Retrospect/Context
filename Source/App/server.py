@@ -3048,10 +3048,12 @@ def main():
 
 
 SAMPLE_PREFLIGHT_REGIONS = [
-    ("Kampala, Uganda", (32.56, 0.30, 32.68, 0.42)),
-    ("Rotterdam, Netherlands", (4.40, 51.87, 4.52, 51.99)),
-    ("Houston, United States", (-95.42, 29.65, -95.30, 29.77)),
-    ("Cape Canaveral, United States", (-80.72, 28.35, -80.60, 28.47)),
+    ("Kampala, Uganda — Africa", (32.56, 0.30, 32.68, 0.42)),
+    ("Singapore — Asia", (103.78, 1.25, 103.90, 1.37)),
+    ("Rotterdam, Netherlands — Europe", (4.40, 51.87, 4.52, 51.99)),
+    ("Houston, United States — North America", (-95.42, 29.65, -95.30, 29.77)),
+    ("Santos, Brazil — South America", (-46.40, -24.00, -46.28, -23.88)),
+    ("Port Botany, Australia — Oceania", (151.18, -34.00, 151.30, -33.88)),
 ]
 
 def _sample_layer_for_tags(tags: dict[str, Any]) -> str | None:
