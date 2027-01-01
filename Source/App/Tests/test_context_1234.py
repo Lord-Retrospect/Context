@@ -4,7 +4,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import empire_data, global_master, bulk_acquisition, server
+import empire_data, global_master, bulk_acquisition, server, global_data
 
 
 class Context1234Tests(unittest.TestCase):
@@ -126,6 +126,21 @@ class Context1234Tests(unittest.TestCase):
         self.assertTrue(all(row["size_bytes"] <= 9_000_000_000 for row in chosen))
         self.assertFalse(any(parent != child and child.startswith(parent + "/")
                              for parent in chosen_ids for child in chosen_ids))
+
+    def test_global_sqlite_import_persists_features_and_returns_them_by_viewport(self):
+        with tempfile.TemporaryDirectory() as folder:
+            global_data.initialize_global_cache(Path(folder))
+            collection = {"type": "FeatureCollection", "features": [{
+                "type": "Feature", "geometry": {"type": "Point", "coordinates": [32.60, 0.36]},
+                "properties": {"osm_type": "node", "osm_id": 123, "layer": "ports-airports", "name": "Sample Airfield"}
+            }]}
+            result = global_data.upsert_global_features("ports-airports", collection, data_dir=Path(folder))
+            self.assertEqual(result["written"], 1)
+            inside = global_data.query_global_features("ports-airports", (32.5, 0.2, 32.7, 0.5), data_dir=Path(folder))
+            outside = global_data.query_global_features("ports-airports", (4.0, 51.0, 5.0, 52.0), data_dir=Path(folder))
+            self.assertEqual(inside["records"], 1)
+            self.assertEqual(inside["features"][0]["properties"]["name"], "Sample Airfield")
+            self.assertEqual(outside["records"], 0)
 
     def test_osm_tag_register_maps_required_global_infrastructure_layers(self):
         cases = [
