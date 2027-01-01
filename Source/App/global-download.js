@@ -21,13 +21,17 @@ function row(d){
 }
 
 function render(state){
-  const plan=state.plan,running=state.status==='running',selection=window.__contextOfflineSelection||{ids:[]};
+  const plan=state.plan,running=state.status==='running',selection=window.__contextOfflineSelection||{ids:[],snapshot_actions:[]};
+  const snapshotActions=selection.snapshot_actions||[];
+  const hasSelection=Boolean(selection.ids?.length||snapshotActions.length);
   window.__contextGlobalAcquisitionRunning=running;
-  $('gd-start').disabled=running||!selection.ids?.length;
+  $('gd-start').disabled=running||Boolean(window.__contextSnapshotQueueRunning)||!hasSelection;
   $('gd-start').textContent=running?'DOWNLOADING…':'DOWNLOAD DATA';
   $('gd-pause').hidden=!running;
-  if(plan&&selection.include_osm)$('gd-preflight').textContent=plan.packet_count+' non-overlapping Geofabrik packets remain to download for the shared whole-globe OSM package ('+(plan.selected_packet_count??plan.packet_count)+' selected; '+(plan.reused_packet_count||0)+' previously completed packets reused). Measured compressed download payload: '+size(plan.download_bytes)+'. Reused local packet payload: '+size(plan.reused_bytes||0)+'. Largest pending packet: '+size(plan.largest_packet_bytes)+'. Available disk: '+size(plan.available_disk_bytes)+'. Final database growth and temporary processing space: '+(plan.final_storage_bytes===null?'not measured':size(plan.final_storage_bytes))+' / '+(plan.temporary_bytes===null?'not measured':size(plan.temporary_bytes))+'. '+plan.storage_note+' '+plan.restrictions+(plan.unavailable.length?' Unavailable: '+plan.unavailable.map(x=>x.name).join(', ')+'.':'')+' Live only, not included: '+plan.live_only.join('; ')+'.';
-  else $('gd-preflight').textContent=selection.include_osm?'The shared global OSM package is selected. Click Download Data to measure pending packets, previously completed packets and available disk space; no download has started.':!selection.ids?.length?'Select downloadable categories in Offline Data Manager to calculate a preflight.':'No OSM packet bundle is selected. Only the independently selected worldwide datasets will be acquired; their providers do not publish a comparable compressed download-size estimate. No Geofabrik PBF packets will be downloaded.';
+  if(plan&&selection.include_osm)$('gd-preflight').textContent=plan.packet_count+' non-overlapping Geofabrik packets remain to download for the shared whole-globe OSM package ('+(plan.selected_packet_count??plan.packet_count)+' selected; '+(plan.reused_packet_count||0)+' previously completed packets reused). Measured compressed download payload: '+size(plan.download_bytes)+'. Reused local packet payload: '+size(plan.reused_bytes||0)+'. Largest pending packet: '+size(plan.largest_packet_bytes)+'. Available disk: '+size(plan.available_disk_bytes)+'. Final database growth and temporary processing space: '+(plan.final_storage_bytes===null?'not measured':size(plan.final_storage_bytes))+' / '+(plan.temporary_bytes===null?'not measured':size(plan.temporary_bytes))+'. '+plan.storage_note+' '+plan.restrictions+(plan.unavailable.length?' Unavailable: '+plan.unavailable.map(x=>x.name).join(', ')+'.':'')+' Live only, not included: '+plan.live_only.join('; ')+'.'+(snapshotActions.length?' Selected snapshot refreshes: '+snapshotActions.length+'; provider sizes are not published.':'');
+  else if(selection.include_osm)$('gd-preflight').textContent='The shared global OSM package is selected. Click Download Data to measure pending packets, previously completed packets and available disk space; no download has started.'+(snapshotActions.length?' '+snapshotActions.length+' additional snapshot refresh actions are selected.':'');
+  else if(snapshotActions.length)$('gd-preflight').textContent=snapshotActions.length+' independent snapshot refresh actions are selected. Their providers do not publish a comparable download-size estimate; the selected refreshes will run sequentially. No Geofabrik PBF packets will be downloaded.';
+  else $('gd-preflight').textContent='Select downloadable categories in Offline Data Manager to calculate a preflight.';
   if(!state.datasets?.length)return;
   state.datasets.forEach(row);
   const total=state.total_bytes||0,done=state.downloaded_bytes||0,speed=state.speed_bytes_per_s||0,c=state.counts||{};
@@ -42,29 +46,50 @@ async function poll(){
 }
 
 $('gd-start').addEventListener('click',async()=>{
-  const button=$('gd-start'),selection=window.__contextOfflineSelection||{ids:[]};
-  if(!selection.ids?.length){$('gd-summary').textContent='Select at least one downloadable category in Offline Data Manager first.';return;}
+  const button=$('gd-start'),selection=window.__contextOfflineSelection||{ids:[],snapshot_actions:[]};
+  const ids=selection.ids||[],snapshotActions=selection.snapshot_actions||[];
+  if(!ids.length&&!snapshotActions.length){$('gd-summary').textContent='Select at least one downloadable category in Offline Data Manager first.';return;}
   button.disabled=true;
   try{
-    const includeOsm=Boolean(selection.include_osm);
+    const includeOsm=Boolean(selection.include_osm),snapshotLabels=selection.snapshot_labels||[];
     let plan=null;
     if(includeOsm){
       $('gd-summary').textContent='Measuring the selected shared OSM packet set. No download has started.';
       plan=await json('/api/global-data/master/plan',{});
       render({status:'ready',plan,datasets:[]});
     }else{
-      $('gd-summary').textContent='Preparing the selected independent datasets. No OSM packet download will start.';
+      $('gd-summary').textContent='Preparing the selected independent datasets. No download has started.';
       render({status:'ready',plan:null,datasets:[]});
     }
-    const names=(selection.labels||[]).join(', ');
-    const prompt=includeOsm
-      ?'Selected categories: '+names+'.\\n\\nThe selected OSM categories share one physical global PBF packet set; all supported OSM categories in those packets will be imported together.\\n\\nDownload '+size(plan.download_bytes)+' in '+plan.packet_count+' pending packets? '+(plan.reused_packet_count||0)+' previously completed packets will be reused.\\nAvailable disk: '+size(plan.available_disk_bytes)+'. Final database and temporary space are not yet measured.'
-      :'Selected independent datasets: '+names+'.\\n\\nNo OSM packets will be downloaded. Source download sizes and final storage are not published or measured for these datasets.';
-    if(!window.confirm(prompt)){$('gd-summary').textContent='Nothing was downloaded.';return;}
-    await json('/api/global-data/master/start',{confirm:true,selected_datasets:selection.ids,include_osm:includeOsm});
-    await poll();
+    const parts=[];
+    if(ids.length)parts.push('Global acquisition categories: '+(selection.labels||[]).join(', ')+'.');
+    if(snapshotActions.length)parts.push('Snapshot refreshes: '+snapshotLabels.join(', ')+'. These will run sequentially before global packet acquisition.');
+    if(includeOsm)parts.push('The selected OSM categories share one physical global PBF packet set; all supported OSM categories in those packets will be imported together. Download '+size(plan.download_bytes)+' in '+plan.packet_count+' pending packets? '+(plan.reused_packet_count||0)+' previously completed packets will be reused. Available disk: '+size(plan.available_disk_bytes)+'. Final database and temporary space are not yet measured.');
+    else if(ids.length)parts.push('No OSM packets will be downloaded. Only the selected independent worldwide sources will be acquired.');
+    if(snapshotActions.length)parts.push('Snapshot providers do not publish a comparable compressed download-size estimate. Cancel Pending will let the active refresh finish and cancel refreshes that have not started.');
+    if(!window.confirm(parts.join('\n\n'))){$('gd-summary').textContent='Nothing was downloaded.';return;}
+    let snapshotResult=null;
+    if(snapshotActions.length){
+      $('gd-summary').textContent='Refreshing '+snapshotActions.length+' selected snapshot sources before global acquisition…';
+      if(typeof window.__contextQueueSelectedSnapshots!=='function')throw new Error('Snapshot refresh queue is unavailable.');
+      snapshotResult=await window.__contextQueueSelectedSnapshots(snapshotActions);
+      if(snapshotResult.cancelRequested||snapshotResult.cancelled){
+        $('gd-summary').textContent='Snapshot refresh queue cancelled: '+snapshotResult.completed+' completed or attempted, '+snapshotResult.failures+' failed, '+snapshotResult.cancelled+' cancelled. Global acquisition was not started.';
+        return;
+      }
+    }
+    if(ids.length){
+      $('gd-summary').textContent='Starting selected global datasets…'+(snapshotResult?' Snapshot refreshes: '+snapshotResult.completed+' processed, '+snapshotResult.failures+' failed.':'');
+      await json('/api/global-data/master/start',{confirm:true,selected_datasets:ids,include_osm:includeOsm});
+      await poll();
+    }else{
+      $('gd-summary').textContent='Snapshot refreshes processed: '+(snapshotResult?.completed||0)+' completed or attempted, '+(snapshotResult?.failures||0)+' failed or unavailable, '+(snapshotResult?.cancelled||0)+' cancelled. No global OSM packets were selected.';
+    }
   }catch(error){$('gd-summary').textContent='Could not start: '+error.message;}
-  finally{if($('gd-pause').hidden)button.disabled=!(window.__contextOfflineSelection?.ids?.length);}
+  finally{
+    const current=window.__contextOfflineSelection||{ids:[],snapshot_actions:[]};
+    button.disabled=Boolean(window.__contextGlobalAcquisitionRunning||window.__contextSnapshotQueueRunning)||!(current.ids?.length||(current.snapshot_actions||[]).length);
+  }
 });
 $('gd-pause').addEventListener('click',async()=>{await json('/api/global-data/pause',{});$('gd-summary').textContent='Pausing…';poll();});
 poll();
