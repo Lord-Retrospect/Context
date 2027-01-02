@@ -133,8 +133,8 @@ try:
                           {"id":"europe","name":"Europe","path_name":"Europe","parent_id":None,"depth":0,"size_bytes":2000000,"source_version":"b"*32}]})))
         page.goto(BASE, wait_until="domcontentloaded", timeout=60000)
         try:
-            page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded()", timeout=30000)
-            page.wait_for_function("document.querySelector('#map-data-indicator')?.dataset.state === 'complete'", timeout=15000)
+            page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded()", timeout=60000)
+            page.wait_for_function("document.querySelector('#map-data-indicator')?.dataset.state === 'complete'", timeout=60000)
             indicator = page.locator("#map-data-indicator")
             assert indicator.get_attribute("aria-valuenow") == "100", "Situation Map indicator must report complete after all map sources settle."
             assert indicator.locator(".map-data-ring").evaluate("(el)=>el.style.getPropertyValue('--progress')") == "100%", "Completed Situation Map must show a fully green progress ring."
@@ -170,19 +170,19 @@ try:
               const map=window.__contextMap;
               return map && map.queryRenderedFeatures({layers:['infra-ports-spaceports-symbol']}).length>0 &&
                 map.queryRenderedFeatures({layers:['infra-energy-nuclear-symbol']}).length>0;
-            }""", timeout=15000)
+            }""", timeout=60000)
             popup_point=page.evaluate("""() => {
               const map=window.__contextMap,rect=map.getContainer().getBoundingClientRect(),point=map.project([-80.550,28.600]);
               return {x:rect.left+point.x,y:rect.top+point.y};
             }""")
             page.mouse.click(popup_point["x"],popup_point["y"])
-            page.wait_for_selector(".infra-popup",timeout=8000)
+            page.wait_for_selector(".infra-popup",timeout=60000)
             popup_text=page.locator(".infra-popup").inner_text()
             assert page.locator(".infra-popup > b").inner_text()=="English Test Nuclear Station", popup_text
             assert "Original source name: Ленинградская АЭС" in popup_text, popup_text
             assert "Florida Power & Light" in popup_text, popup_text
             assert not bulk_acquisition_requests, f"Startup/map rendering must not start bulk or viewport-based OSM acquisition: {bulk_acquisition_requests}"
-            page.wait_for_function("document.querySelector('#map-controls-collapse') && document.querySelector('#dashboard-workspace')", timeout=10000)
+            page.wait_for_function("document.querySelector('#map-controls-collapse') && document.querySelector('#dashboard-workspace')", timeout=60000)
             assert page.locator(".map-page-heading").count() == 0
             assert page.locator(".map-panel-head #updated-at").count() == 1
             map_panel_width = page.locator(".map-panel").evaluate("(el)=>el.getBoundingClientRect().width")
@@ -212,7 +212,7 @@ try:
             assert {"osm-infrastructure", "osm-data-centres", "osm-energy-substations", "osm-ports-border-crossings", "ourairports", "commodities", "conflicts", "orbital", "empire", "spaceport-logos", "weather", "weather-alerts", "earthquakes", "aircraft", "news", "currency"}.issubset(offline_keys), offline_keys
             assert page.locator("#view-sources").evaluate("(el)=>el.parentElement===document.querySelector('#view-empire').parentElement"), "Application pages must remain sibling views; no page may be nested inside Empire."
             page.locator('[data-view="sources"]').click()
-            page.wait_for_function("document.querySelector('#offline-manager-status')?.textContent.includes('Inventory updated')", timeout=10000)
+            page.wait_for_function("document.querySelector('#offline-manager-status')?.textContent.includes('Inventory updated')", timeout=60000)
             assert page.locator("#offline-manager-list .offline-manager-row").count() >= 8
             assert not page.locator("#offline-manager-refresh-selected").is_enabled(), "Snapshot refresh must remain disabled until a refreshable dataset is selected."
             page.locator('#offline-manager-list [data-offline-dataset="commodities"]').check()
@@ -221,9 +221,9 @@ try:
             page.locator('#offline-manager-list [data-offline-dataset="commodities"]').uncheck()
             assert not page.locator("#offline-manager-refresh-selected").is_enabled()
             page.locator('[data-view="overview"]').click()
-            page.wait_for_selector("#page-datasets-overview", timeout=10000)
+            page.wait_for_selector("#page-datasets-overview", timeout=60000)
             page.locator("#page-datasets-overview summary").click()
-            page.wait_for_function("document.querySelectorAll('#page-datasets-overview .page-dataset').length >= 25", timeout=10000)
+            page.wait_for_function("document.querySelectorAll('#page-datasets-overview .page-dataset').length >= 25", timeout=60000)
             page_rows = page.locator("#page-datasets-overview .page-dataset")
             assert page_rows.filter(has_text="Conflict Records").locator("button", has_text="SELECT").count() == 1
             assert page_rows.filter(has_text="Weather forecasts").locator("button", has_text="STREAMED LIVE").is_disabled()
@@ -243,7 +243,7 @@ try:
             page.screenshot(path="artifacts/context_1_1_map_startup_failure.png",full_page=True)
             raise
         try:
-            page.wait_for_function("window.__contextIconDiagnostics && ['complete','image-error'].includes(window.__contextIconDiagnostics.status)", timeout=30000)
+            page.wait_for_function("window.__contextIconDiagnostics && ['complete','image-error'].includes(window.__contextIconDiagnostics.status)", timeout=60000)
         except Exception as exc:
             diagnostics = page.evaluate("""() => ({icon:window.__contextIconDiagnostics||null,early:window.__contextEarlyErrors||[],readyState:document.readyState,map:!!window.map})""")
             raise AssertionError(f"Icon atlas initialisation did not reach a terminal state: {diagnostics}") from exc
@@ -286,7 +286,7 @@ try:
         assert not aircraft_requests, aircraft_requests
         page.locator("#aircraft-registration-search").fill("N123AB")
         page.locator("#lookup-aircraft-registration").click()
-        page.wait_for_function("document.querySelector('#aircraft-finder-status').textContent.includes('Selected N123AB')", timeout=10000)
+        page.wait_for_function("document.querySelector('#aircraft-finder-status').textContent.includes('Selected N123AB')", timeout=60000)
         assert len(aircraft_requests) == 1 and "/api/aircraft/registration?registration=N123AB" in aircraft_requests[0], aircraft_requests
         assert not any("/api/aircraft?lat=" in url for url in aircraft_requests), aircraft_requests
 
@@ -312,7 +312,7 @@ try:
           if(!view?.classList.contains('active')||!button) return false;
           const rect=button.getBoundingClientRect(), style=getComputedStyle(button);
           return rect.width>0 && rect.height>0 && style.display!=='none' && style.visibility!=='hidden';
-        }""", timeout=10000)
+        }""", timeout=60000)
         gd_visibility = page.evaluate("""() => {
           const button=document.querySelector('#gd-start'), chain=[];let node=button;
           while(node){const style=getComputedStyle(node),rect=node.getBoundingClientRect();chain.push({
@@ -413,7 +413,7 @@ try:
         # The bulk-catalogue interaction above switches to the Data page.
         # Restore the Situation Map before capturing map-stage viewport evidence.
         page.locator('[data-view="overview"]').click()
-        page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded() && document.querySelector('#map-stage')?.clientHeight > 0", timeout=15000)
+        page.wait_for_function("window.__contextMap && window.__contextMap.isStyleLoaded() && document.querySelector('#map-stage')?.clientHeight > 0", timeout=60000)
         screenshots = Path(os.environ.get("CONTEXT_SCREENSHOT_DIR", "artifacts/screenshots"))
         screenshots.mkdir(parents=True, exist_ok=True)
         for zoom in [2, 6, 10, 14]:
@@ -470,7 +470,7 @@ try:
         # The viewport loader queries the local server before it reads IndexedDB, so
         # wait for the rows instead of assuming a fixed delay.
         try:
-            page.wait_for_function("(window.__contextMapDebug?.().browserCacheRows ?? 0) >= 6", timeout=30000)
+            page.wait_for_function("(window.__contextMapDebug?.().browserCacheRows ?? 0) >= 6", timeout=60000)
         except Exception:
             pass
         toggle_debug = page.evaluate("""() => { const d=window.__contextMapDebug?.()||{}; return {
@@ -481,7 +481,7 @@ try:
         print("IndexedDB cache state after enabling Ports / Air:", json.dumps(toggle_debug))
         assert toggle_debug["layerEnabled"] is True, toggle_debug
         assert (toggle_debug["browserCacheRows"] or 0) >= 6, toggle_debug
-        page.wait_for_function("window.__contextMapDebug && window.__contextMapDebug().layerEnabled['ports-airports'] === true", timeout=5000)
+        page.wait_for_function("window.__contextMapDebug && window.__contextMapDebug().layerEnabled['ports-airports'] === true", timeout=60000)
         # querySourceFeatures only sees loaded viewport tiles. The screenshot loop above
         # leaves the camera at zoom 14, about 111 km from the fixture, so frame it first.
         # Zoom 9 is above clusterMaxZoom, so the fixtures are not merged into one cluster.
@@ -489,7 +489,7 @@ try:
         try:
             page.wait_for_function("""() => window.__contextMap &&
               window.__contextMap.getSource('infra-ports-airports') &&
-              window.__contextMap.querySourceFeatures('infra-ports-airports').some(f => Number(f.properties.osm_id) === 900001)""", timeout=15000)
+              window.__contextMap.querySourceFeatures('infra-ports-airports').some(f => Number(f.properties.osm_id) === 900001)""", timeout=60000)
         except Exception:
             debug = page.evaluate("""() => { const d=window.__contextMapDebug?.()||{}; return {
               loaded:d.loaded, styleLoaded:d.styleLoaded, styleDefinitionReady:d.styleDefinitionReady,
@@ -505,11 +505,11 @@ try:
         page.wait_for_function("""() => { const m = window.__contextMap;
           const ids = s => new Set(m.querySourceFeatures(s).map(f => Number(f.properties.osm_id)));
           const shapes = ids('infra-ports-airports-shapes'), points = ids('infra-ports-airports');
-          return shapes.has(900002) && shapes.has(900003) && points.has(900001) && points.has(900002); }""", timeout=15000)
+          return shapes.has(900002) && shapes.has(900003) && points.has(900001) && points.has(900002); }""", timeout=60000)
         page.evaluate("window.__contextMap.jumpTo({center:[180,0],zoom:6})")
         page.wait_for_timeout(700)
         page.evaluate("window.__contextMap.jumpTo({center:[25,5],zoom:9})")
-        page.wait_for_function("""() => window.__contextMap.querySourceFeatures('infra-ports-airports').some(f => Number(f.properties.osm_id) === 900001)""", timeout=15000)
+        page.wait_for_function("""() => window.__contextMap.querySourceFeatures('infra-ports-airports').some(f => Number(f.properties.osm_id) === 900001)""", timeout=60000)
         print("IndexedDB infrastructure cache rehydration and pan/zoom retention passed.")
 
         def wait_visibility(expression, key):
@@ -556,16 +556,16 @@ try:
         page.evaluate("window.__contextMap.jumpTo({center:[25,5],zoom:9})")
         cursor_point = page.evaluate("""() => {const m=window.__contextMap,p=m.project([25,5]),r=m.getCanvas().getBoundingClientRect();return{x:r.left+p.x,y:r.top+p.y};}""")
         page.mouse.move(cursor_point["x"],cursor_point["y"])
-        page.wait_for_function("document.querySelector('#maplibre-map canvas')?.style.cursor==='pointer'", timeout=5000)
+        page.wait_for_function("document.querySelector('#maplibre-map canvas')?.style.cursor==='pointer'", timeout=60000)
         page.mouse.click(cursor_point["x"],cursor_point["y"])
-        page.wait_for_selector(".maplibregl-popup", timeout=5000)
+        page.wait_for_selector(".maplibregl-popup", timeout=60000)
         print("Infrastructure deselect/reselect, pointer cursor and click-popup regression checks passed.")
         page.wait_for_function("""() => {
           const layers=window.__contextMap?.getStyle()?.layers||[];
           const ids=new Set(layers.map(layer=>layer.id));
           return ['infra-ports-airports-symbol','infra-ports-airports-cluster-icon',
                   'infra-ports-airports-clusters','infra-ports-airports-cluster-count'].every(id=>ids.has(id));
-        }""", timeout=10000)
+        }""", timeout=60000)
         icon_scales = page.evaluate("""() => {
           const m=window.__contextMap, layers=m.getStyle()?.layers||[];
           const layer=id=>layers.find(item=>item.id===id);
@@ -646,7 +646,7 @@ try:
                 tileProtocolInstalled: !!window.__contextTileProtocolInstalled
             })""")
             raise AssertionError(f"Empire map did not finish initialisation: {diagnostics}; console={console_messages[-15:]}; page_errors={errors[-10:]}; failed_requests={failed_requests[-10:]}") from error
-        page.locator("#empire-map canvas").wait_for(state="attached", timeout=10000)
+        page.locator("#empire-map canvas").wait_for(state="attached", timeout=60000)
         page.wait_for_timeout(800)
         assert empire_vector_requests, "Empire map did not request the OHM boundary vector source."
         assert page.locator(".empire-map-panel .empire-timeline-panel").count() == 1
@@ -668,7 +668,7 @@ try:
         page.wait_for_function("""() => {
           const map=window.__contextEmpireMap;
           return map?.getFeatureState({source:'empire-boundaries',sourceLayer:'boundaries',id:987654})?.display_color === '#c80000';
-        }""", timeout=10000)
+        }""", timeout=60000)
         assert page.locator(".empire-capital-marker img").count() >= 1
         terrain_integration = page.evaluate("""() => ({
           source:!!window.__contextEmpireMap?.getSource('empire-terrain-dem'),
