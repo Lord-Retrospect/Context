@@ -304,7 +304,7 @@ try:
         # Context 1.2.3.4 exposes one whole-globe master acquisition action. The retired
         # regional selector remains in the DOM for compatibility but must not be visible.
         assert page.locator("#global-data-preflight-run").count() == 1
-        assert page.locator("#empire-year").get_attribute("value") == "1991"
+        assert page.locator("#empire-year").evaluate("(el)=>String(el.value)") == page.evaluate("String(new Date().getFullYear())"), "Empire timeline must open on the current calendar year"
         assert page.locator("#empire-year").get_attribute("min") == "-3000"
         page.locator('[data-view="sources"]').click()
         page.wait_for_function("""() => {
