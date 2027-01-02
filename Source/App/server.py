@@ -3590,7 +3590,7 @@ def run_global_data_sample_preflight() -> dict[str, Any]:
                 "osm_elements_returned": len(elements),
                 "features_converted": converted,
                 "features_stored": record_count,
-                "layer_counts": {layer: len(features) for layer, features in sorted(grouped.items())},
+                "layer_counts": {layer: len(grouped.get(layer, [])) for layer in sorted(global_data.GLOBAL_LAYER_KEYS)},
                 "features_returned_by_viewport_query": viewport_query_count,
                 "temporary_sqlite_bytes": db_delta,
                 "json_bytes_per_feature": round(len(raw) / record_count, 2) if record_count else None,

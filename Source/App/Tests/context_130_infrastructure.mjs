@@ -26,5 +26,6 @@ for(const tag of ["substance","content","product","commodity","resource","pipeli
 for(const tag of ["disused:man_made","abandoned:man_made","construction:man_made","proposed:man_made","planned:man_made"])assert.ok(server.includes('"'+tag+'"'),"Pipeline lifecycle coverage is missing "+tag+".");
 assert.ok(server.includes("representative_event_position")&&server.includes("_event_polygon_representative")&&server.includes("_event_line_midpoint"),"Terrestrial event marker coordinates must derive from source geometry rather than averaging all vertices.");
 assert.ok(globalData.includes('"energy-pipelines"'),"The persistent global cache register must retain the oil/gas pipeline layer.");
+assert.ok(server.includes('"layer_counts": {layer: len(grouped.get(layer, [])) for layer in sorted(global_data.GLOBAL_LAYER_KEYS)}'),"The six-continent preflight must report a count for every approved layer, including zero-count layers.");
 
 console.log(JSON.stringify({status:"passed",checks:25,coverage:"enabled-layer viewport acquisition, cache preservation, pipeline query/status/line selection, event position handling and shared zoom scales"}));
