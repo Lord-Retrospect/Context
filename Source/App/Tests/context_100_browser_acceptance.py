@@ -512,6 +512,16 @@ try:
         page.wait_for_function("""() => window.__contextMap.querySourceFeatures('infra-ports-airports').some(f => Number(f.properties.osm_id) === 900001)""", timeout=15000)
         print("IndexedDB infrastructure cache rehydration and pan/zoom retention passed.")
 
+        def wait_visibility(expression, key):
+            try:
+                page.wait_for_function(expression, arg=key, timeout=8000)
+            except Exception:
+                print("Layer visibility diagnostics:", key, json.dumps(page.evaluate("""(key) => {
+                  const m=window.__contextMap, d=window.__contextMapDebug?.()||{};
+                  return {enabled:d.layerEnabled?.[key], count:d.infrastructureCounts?.[key], styleLoaded:d.styleLoaded,
+                    layers:(m.getStyle().layers||[]).filter(l=>l.id.startsWith('infra-'+key)).map(l=>[l.id,m.getLayoutProperty(l.id,'visibility')||'default'])};
+                }""", key)), flush=True)
+                raise
         # Repeatedly verify visibility after data is already cached and rendered.
         for layer_key in ["ports-airports", "ports-seaports", "ports-border-crossings", "ports-spaceports", "energy-solar", "energy-pipelines"]:
             page.evaluate("""(key) => {
@@ -520,29 +530,29 @@ try:
               for(let node=input.parentElement;node;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;
               input.checked=true;input.dispatchEvent(new Event('change',{bubbles:true}));
             }""", layer_key)
-            page.wait_for_function("""(key) => {
+            wait_visibility("""(key) => {
               const m=window.__contextMap, prefix='infra-'+key;
               const layers=(m.getStyle().layers||[]).filter(layer=>layer.id.startsWith(prefix));
               return layers.length>0 && layers.some(layer=>m.getLayoutProperty(layer.id,'visibility')==='visible');
-            }""", arg=layer_key, timeout=8000)
+            }""", layer_key)
             page.evaluate("""(key) => {
               const input=document.querySelector('#map-layer-groups input[data-layer-key="'+key+'"]');
               input.checked=false;input.dispatchEvent(new Event('change',{bubbles:true}));
             }""", layer_key)
-            page.wait_for_function("""(key) => {
+            wait_visibility("""(key) => {
               const m=window.__contextMap, prefix='infra-'+key;
               const layers=(m.getStyle().layers||[]).filter(layer=>layer.id.startsWith(prefix));
               return layers.length>0 && layers.every(layer=>m.getLayoutProperty(layer.id,'visibility')==='none');
-            }""", arg=layer_key, timeout=8000)
+            }""", layer_key)
             page.evaluate("""(key) => {
               const input=document.querySelector('#map-layer-groups input[data-layer-key="'+key+'"]');
               input.checked=true;input.dispatchEvent(new Event('change',{bubbles:true}));
             }""", layer_key)
-            page.wait_for_function("""(key) => {
+            wait_visibility("""(key) => {
               const m=window.__contextMap, prefix='infra-'+key;
               const layers=(m.getStyle().layers||[]).filter(layer=>layer.id.startsWith(prefix));
               return layers.length>0 && layers.some(layer=>m.getLayoutProperty(layer.id,'visibility')==='visible');
-            }""", arg=layer_key, timeout=8000)
+            }""", layer_key)
         page.evaluate("window.__contextMap.jumpTo({center:[25,5],zoom:9})")
         cursor_point = page.evaluate("""() => {const m=window.__contextMap,p=m.project([25,5]),r=m.getCanvas().getBoundingClientRect();return{x:r.left+p.x,y:r.top+p.y};}""")
         page.mouse.move(cursor_point["x"],cursor_point["y"])
