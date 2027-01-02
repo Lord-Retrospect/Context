@@ -615,7 +615,7 @@ try:
             "id": 987654,
             "geometry": {"type": "Polygon", "coordinates": [[(0,0),(4096,0),(4096,4096),(0,4096),(0,0)]]},
             "properties": {"osm_id": 987654, "wikidata": "Q123", "border_type": "empire",
-                           "start_decdate": -3000, "end_decdate": 1991, "name": "Fixture Empire"}
+                           "start_decdate": -3000, "end_decdate": 3000, "name": "Fixture Empire"}
         }]}], default_options={"quantize_bounds": (0,0,4096,4096), "extents": 4096})
         # Keep the Empire test deterministic: supply a minimal valid
         # MapLibre style, then separately record its OHM boundary/terrain requests.
