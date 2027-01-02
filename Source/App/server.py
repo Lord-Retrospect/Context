@@ -3281,6 +3281,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self):
         path = urllib.parse.urlparse(self.path).path
         try:
+            if path.startswith("/api/global-data/packages/"):
+                ident = urllib.parse.unquote(path.rsplit("/", 1)[1])
+                acquisition = global_master.status(DATA_DIR)
+                if acquisition.get("status") in ("running", "stopping"):
+                    self.send_json({"status": "blocked", "error": "Stop the active acquisition before deleting an offline package."}, 409); return
+                result = global_data.delete_global_dataset(ident, DATA_DIR)
+                self.send_json(result); return
             if path.startswith("/api/domain-queries/"):
                 ident = int(path.rsplit("/", 1)[1])
                 with db_connect() as con:
@@ -3354,6 +3361,9 @@ class Handler(BaseHTTPRequestHandler):
                 empire_package.pause(); self.send_json({"status": "pausing"}); return
             if path == "/api/global-data/master/plan":
                 self.send_json(global_master.build_plan(DATA_DIR)); return
+            if path == "/api/global-data/master/stop":
+                result = global_master.stop(DATA_DIR)
+                self.send_json(result, 202 if result.get("stop_requested") else 200); return
             if path == "/api/global-data/master/cancel-pending":
                 result = global_master.cancel_pending(DATA_DIR)
                 self.send_json(result, 202 if result.get("status") == "cancelling_pending" else 200); return

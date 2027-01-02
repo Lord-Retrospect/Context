@@ -209,7 +209,7 @@
       <section class="panel global-download" id="global-download">
         <div class="panel-kicker">WHOLE GLOBE · OFFLINE</div>
         <p id="gd-preflight">Downloads supported whole-globe offline datasets. OpenStreetMap regional packets contain multiple infrastructure categories; Context extracts and stores those categories during import. The provider does not publish separate compressed packet sizes for each OSM category, so progress is reported against the actual downloadable packets.</p>
-        <button class="btn gold" id="gd-start" type="button">DOWNLOAD DATA</button> <button class="btn subtle small" id="gd-pause" type="button" hidden>PAUSE</button>
+        <button class="btn gold" id="gd-start" type="button">DOWNLOAD DATA</button> <button class="btn subtle small" id="gd-pause" type="button" hidden>PAUSE</button> <button class="btn subtle small" id="gd-stop" type="button" hidden>STOP</button>
         <p id="gd-summary" role="status" aria-live="polite">Not started.</p>
         <progress id="gd-overall" max="100" value="0"></progress>
         <h3>Acquisition packets</h3><p class="small-status">Each row represents a real source packet. OpenStreetMap packet rows cover all supported infrastructure categories in that region; independent worldwide datasets such as airports and spaceports appear as separate rows.</p><div class="gd-datasets" id="gd-datasets"></div>

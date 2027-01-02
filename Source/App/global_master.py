@@ -340,14 +340,10 @@ def start(data_dir: Path, confirm: bool, supplements: list[Supplement],
         if not largest_packet or any(item.get("size_bytes") is None for item in plan.get("extracts", [])):
             return {"status": "blocked", "code": "download_size_unknown",
                     "message": "At least one selected packet has no verified size. Measure the packet catalogue again before downloading."}
-        if free_bytes < required_bytes or plan.get("disk_space_assessment") != "sufficient":
-            return {"status": "blocked", "code": "insufficient_disk_space", "available_disk_bytes": free_bytes,
-                    "minimum_required_disk_bytes": required_bytes, "largest_packet_bytes": largest_packet,
-                    "message": "Insufficient free space for the largest packet, extraction/import working set and safety reserve. No download was started."}
         if free_bytes < required_bytes:
             return {"status": "blocked", "code": "insufficient_disk_space", "available_disk_bytes": free_bytes,
                     "minimum_required_disk_bytes": required_bytes, "largest_packet_bytes": largest_packet,
-                    "message": "The largest sequential PBF packet and processing headroom do not fit in available disk space."}
+                    "message": "Insufficient free space for the largest packet, extraction/import working set and safety reserve. No download was started."}
     with bulk._lock:
         if (bulk._worker and bulk._worker.is_alive()):
             return {"status": "busy", "message": "An acquisition is already running."}
