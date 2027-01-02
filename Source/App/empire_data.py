@@ -670,7 +670,7 @@ def cliopatria_available_years(manifest_path: Path | None = None) -> list[int]:
 def nearest_cliopatria_year(year: int, manifest_path: Path | None = None) -> int:
     """Choose the nearest published snapshot without implying year-by-year geometry."""
     requested = int(year)
-    if requested == 0 or not -3400 <= requested <= 2026:
+    if requested == 0 or not -3400 <= requested <= 2027:
         raise ValueError("The historical map timeline supports 3400 BCE through 2027 CE; the latest published Cliopatria snapshot is 2024 and year zero is not defined.")
     years = cliopatria_available_years(manifest_path)
     return min(years, key=lambda candidate: (abs(candidate - requested), abs(candidate), candidate))
