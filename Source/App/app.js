@@ -3810,7 +3810,7 @@ function initEmpireMap(){
    empireMap.addSource('empire-terrain-dem',{type:'raster-dem',tiles:['ctxcache://tile/https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'],tileSize:256,maxzoom:15,encoding:'terrarium',attribution:'Mapzen Terrain Tiles · SRTM / 3DEP / GMTED / ETOPO1'});
    empireMap.addLayer({id:'empire-terrain-layer',type:'hillshade',source:'empire-terrain-dem',paint:{'hillshade-exaggeration':0.55,'hillshade-shadow-color':'#171b16','hillshade-highlight-color':'#c9bd9c','hillshade-accent-color':'#8c967b'}});
    empireMap.addSource('empire-boundaries',{type:'vector',tiles:['https://vtiles.openhistoricalmap.org/maps/ohm_admin/{z}/{x}/{y}'],minzoom:0,maxzoom:20,promoteId:{boundaries:'osm_id'},attribution:'OpenHistoricalMap boundary polygons (CC0 unless otherwise noted)'});
-   const filter=empireDateFilter(Number($('empire-year')?.value||1991));
+   const filter=empireDateFilter(Number($('empire-year')?.value||new Date().getFullYear()));
    empireMap.addLayer({id:'empire-boundary-fill',type:'fill',source:'empire-boundaries','source-layer':'boundaries',filter,paint:{'fill-color':['to-color',['feature-state','display_color'],['at',['%',['abs',['to-number',['get','osm_id'],0]],12],['literal',EMPIRE_PALETTE]]],'fill-opacity':0.34,'fill-outline-color':'#d9b85e'}});
    empireMap.addLayer({id:'empire-boundary-selected',type:'fill',source:'empire-boundaries','source-layer':'boundaries',filter:['==',['get','osm_id'],-1],paint:{'fill-color':'#d9b85e','fill-opacity':0.48}});
    empireMap.addLayer({id:'empire-boundary-outline',type:'line',source:'empire-boundaries','source-layer':'boundaries',filter,paint:{'line-color':'#e0c16d','line-width':['interpolate',['linear'],['zoom'],1,0.8,5,1.7],'line-opacity':0.96}});
@@ -3818,8 +3818,8 @@ function initEmpireMap(){
    empireMap.addLayer({id:'empire-cliopatria-fill',type:'fill',source:'empire-cliopatria-boundaries',layout:{'fill-sort-key':['-',0,['to-number',['get','AreaSqKM'],0]]},paint:{'fill-color':['to-color',['get','display_color'],FALLBACK_POLITY_COLOUR],'fill-opacity':0.36,'fill-outline-color':'#d9b85e'}},'empire-boundary-fill');
    empireMap.addLayer({id:'empire-cliopatria-outline',type:'line',source:'empire-cliopatria-boundaries',paint:{'line-color':'#e0c16d','line-width':['interpolate',['linear'],['zoom'],1,0.8,5,1.7],'line-opacity':0.92,'line-dasharray':[2,2]}});
    empireMap.addLayer({id:'empire-cliopatria-selected',type:'line',source:'empire-cliopatria-boundaries',filter:['==',['get','OBJECTID'],-1],paint:{'line-color':'#fff0a0','line-width':3,'line-opacity':1}});
-   empireMap.on('click','empire-boundary-fill',event=>{const feature=event.features?.[0];if(feature)loadEmpireSelection(feature,Number($('empire-year')?.value||1991));});
-   empireMap.on('click','empire-cliopatria-fill',event=>{if(empireMap.queryRenderedFeatures(event.point,{layers:['empire-boundary-fill']}).length)return;const feature=event.features?.[0];if(feature)loadCliopatriaSelection(feature,Number($('empire-year')?.value||1991));});
+   empireMap.on('click','empire-boundary-fill',event=>{const feature=event.features?.[0];if(feature)loadEmpireSelection(feature,Number($('empire-year')?.value||new Date().getFullYear()));});
+   empireMap.on('click','empire-cliopatria-fill',event=>{if(empireMap.queryRenderedFeatures(event.point,{layers:['empire-boundary-fill']}).length)return;const feature=event.features?.[0];if(feature)loadCliopatriaSelection(feature,Number($('empire-year')?.value||new Date().getFullYear()));});
    empireMap.on('mouseenter','empire-boundary-fill',()=>{empireMap.getCanvas().style.cursor='pointer';});
    empireMap.on('mouseleave','empire-boundary-fill',()=>{empireMap.getCanvas().style.cursor='';});
    empireMap.on('mouseenter','empire-cliopatria-fill',()=>{empireMap.getCanvas().style.cursor='pointer';});
@@ -3842,7 +3842,7 @@ function initEmpireMap(){
    });
    empireMap.on('mouseout',()=>{territoryTooltip.hidden=true;});
    const status=$('empire-map-status');if(status)status.textContent=register.status==='loaded'?'Empire register loaded · '+register.count+' candidate boundaries · select a territory':'Empire register unavailable; using OHM tile classification · select a territory';
-   updateEmpireMapYear(Number($('empire-year')?.value||1991));
+   updateEmpireMapYear(Number($('empire-year')?.value||new Date().getFullYear()));
   });
   empireMap.on('error',event=>{
    const message=String(event?.error?.message||event?.message||'Map resource failed.');
