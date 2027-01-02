@@ -81,7 +81,7 @@ def run_regional_coverage_samples() -> dict:
         ("Russia / St Petersburg airports", "ports-airports", (29.5, 59.6, 30.6, 60.2), True),
         ("Russia / St Petersburg seaports", "ports-seaports", (29.7, 59.7, 30.7, 60.1), True),
         ("Russia / Moscow energy pipelines", "energy-pipelines", (37.1, 55.5, 37.9, 56.1), True),
-        ("Florida / Space Coast energy pipelines", "energy-pipelines", (-80.9, 28.3, -80.3, 28.8), True),
+        ("Texas / Houston oil and gas pipelines", "energy-pipelines", (-95.6, 29.6, -95.2, 29.9), True),
         ("Florida / Turkey Point nuclear plant", "energy-nuclear", (-80.5, 25.3, -80.1, 25.6), True),
         ("Russia / Leningrad nuclear plant", "energy-nuclear", (28.9, 59.7, 29.3, 60.1), True),
     ]
@@ -111,9 +111,17 @@ def run_regional_coverage_samples() -> dict:
             matched_names = [name for name in names if any(token.casefold() in name.casefold() for token in expected)]
             detail_fields = ("name", "name:en", "name:ru", "official_name:en", "operator", "operator:en", "owner", "owner:en", "wikidata", "wikipedia", "power", "plant:source", "generator:source", "ref", "description:en", "site", "brand")
             sample_details = [{key: props.get(key) for key in detail_fields if props.get(key)} for props in [(feature.get("properties") or {}) for feature in features[:6]]]
+            line_features = [feature for feature in features
+                             if (feature.get("geometry") or {}).get("type") in {"LineString", "MultiLineString"}]
+            status_counts = {}
+            for feature in features:
+                status = str((feature.get("properties") or {}).get("asset_status") or "unknown")
+                status_counts[status] = status_counts.get(status, 0) + 1
             row = {
                 "area": label, "layer": layer, "status": result.get("status"),
-                "count": len(features), "sample_names": names[:12], "sample_details": sample_details,
+                "count": len(features), "line_geometry_count": len(line_features) if layer == "energy-pipelines" else None,
+                "pipeline_status_counts": status_counts if layer == "energy-pipelines" else None,
+                "sample_names": names[:12], "sample_details": sample_details,
                 "expected_name_tokens": expected, "matched_expected_names": matched_names,
                 "expected_name_match": bool(matched_names) if expected else None,
                 "provider": result.get("provider"),
@@ -125,6 +133,8 @@ def run_regional_coverage_samples() -> dict:
             }
             if required and not features:
                 missing_required.append(label)
+            if layer == "energy-pipelines" and features and not line_features:
+                missing_required.append(label + " (no line geometry returned)")
             if required and expected and not matched_names:
                 missing_required.append(label + " (expected named asset not found)")
             if result.get("status") in {"unavailable", "split_required"}:
@@ -145,7 +155,7 @@ def run_regional_coverage_samples() -> dict:
         "status": "passed" if not missing_required else "partial",
         "samples": results,
         "required_samples_missing_or_unavailable": sorted(set(missing_required)),
-        "scope": "Bounded Florida and Russia layer-loader samples; not a complete global coverage proof.",
+        "scope": "Bounded Florida, Russia and Houston layer-loader samples; six-continent category counts are measured separately by the global sample preflight, and neither smoke is a complete global coverage proof.",
     }
 
 

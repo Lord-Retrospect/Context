@@ -6,9 +6,11 @@ const server=readFileSync(new URL("../server.py",import.meta.url),"utf8");
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 
 assert.ok(app.includes("const MVP_INFRASTRUCTURE_ENABLED=true"));
-assert.ok(app.includes("const GLOBAL_INFRASTRUCTURE_LOCAL_ONLY=true"));
-assert.ok(app.includes("return await loadLocalGlobalCacheViewport(requestedLayers)")&&app.includes("mode:'local-global-cache-only'"),"Viewport movement must read the local global cache without external acquisition.");
-assert.ok(app.includes("mode:'local-global-cache-only'")&&app.includes("No external geographic provider was contacted.")&&app.includes("existing browser tile cache"),"Manual infrastructure sync must restore existing browser cache records and remain local-only.");
+assert.ok(app.includes("const GLOBAL_INFRASTRUCTURE_LOCAL_ONLY=false"));
+assert.ok(app.includes("const localCacheResult=await loadLocalGlobalCacheViewport(requestedLayers)")&&app.includes("mode:'local-global-cache-only'"),"Viewport movement must restore SQLite and browser caches before bounded Overpass acquisition.");
+assert.ok(app.includes("No external geographic provider was contacted.")&&app.includes("existing browser tile cache")&&app.includes("const localCacheResult=await loadLocalGlobalCacheViewport(requestedLayers)"),"Previously acquired SQLite and browser cache records must be restored before any bounded refresh.");
+assert.ok(app.includes("filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key])")&&app.includes("if(!state.layerEnabled[key]){done++")&&app.includes("tasks.length>48"),"Only explicitly enabled infrastructure layers may be acquired, with a bounded viewport task limit.");
+assert.ok(app.includes("const GLOBAL_INFRASTRUCTURE_LOCAL_ONLY=false")&&app.includes("function infrastructureTilesForViewport()"),"Enabled-layer viewport acquisition must be active without enabling a full-world download.");
 assert.ok(app.includes("'comms-data-centres']);"),"Standalone Data Centres must remain part of the infrastructure cache registry.");
 assert.ok(app.indexOf("const INFRA_KEYS=")<app.indexOf("const state = {"),"Infrastructure keys must be initialised before saved layer state references them.");
 const positions=[
@@ -49,6 +51,6 @@ assert.ok(!server.includes('"comms-submarine-cables"'),"Submarine cable routes m
 assert.ok(!server.toLowerCase().includes("peeringdb"),"PeeringDB is excluded.");
 assert.ok(!server.includes('"power-lines"')&&!app.includes("'power-lines'"),"Transmission lines must not be acquired.");
 assert.ok(!server.includes("straightLine")&&!server.includes("straight_line"),"No synthetic straight-line infrastructure geometry may be generated.");
-assert.ok(html.includes("CONTEXT 1.2"),"Visible app identity must show exact Context 1.2 branding.");
+assert.ok(html.includes("CONTEXT 1.3"),"Visible app identity must show exact Context 1.2 branding.");
 assert.ok(html.includes('id="global-data-preflight-run"')&&html.includes('id="global-data-acquisition-start"')&&app.includes("startGlobalBulkAcquisition"),"The build must expose metadata preflight and explicitly confirmed bulk acquisition controls; preflight itself must not start a download.");
 console.log(JSON.stringify({status:"passed",checks:38,coverage:"static source, layer hierarchy, global-download guard and tag coverage assertions"}));

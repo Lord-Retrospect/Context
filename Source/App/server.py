@@ -277,6 +277,210 @@ def walk_coords(value: Any):
                 yield from walk_coords(v)
 
 
+def _event_ring_points(ring: Any) -> list[tuple[float, float]]:
+    """Validate and unwrap a GeoJSON ring so dateline-crossing polygons stay local."""
+    if not isinstance(ring, list):
+        return []
+    points: list[tuple[float, float]] = []
+    raw_first: tuple[float, float] | None = None
+    for index, pair in enumerate(ring):
+        if not isinstance(pair, (list, tuple)) or len(pair) < 2:
+            continue
+        try:
+            lon, lat = float(pair[0]), float(pair[1])
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(lon) or not math.isfinite(lat) or not (-180 <= lon <= 180 and -90 <= lat <= 90):
+            continue
+        if raw_first is None:
+            raw_first = (lon, lat)
+        elif index == len(ring) - 1 and abs(lon - raw_first[0]) < 1e-9 and abs(lat - raw_first[1]) < 1e-9:
+            points.append(points[0])
+            break
+        if points:
+            while lon - points[-1][0] > 180:
+                lon -= 360
+            while lon - points[-1][0] < -180:
+                lon += 360
+        points.append((lon, lat))
+    if len(points) >= 3 and points[-1] != points[0]:
+        points.append(points[0])
+    return points if len(points) >= 4 else []
+
+
+def _event_ring_area_centroid(ring: list[tuple[float, float]]) -> tuple[float, tuple[float, float] | None]:
+    if len(ring) < 4:
+        return 0.0, None
+    twice_area = cx_sum = cy_sum = 0.0
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+        cross = x1 * y2 - x2 * y1
+        twice_area += cross
+        cx_sum += (x1 + x2) * cross
+        cy_sum += (y1 + y2) * cross
+    if abs(twice_area) < 1e-12:
+        return 0.0, None
+    return abs(twice_area) / 2.0, (cx_sum / (3.0 * twice_area), cy_sum / (3.0 * twice_area))
+
+
+def _event_point_in_ring(point: tuple[float, float], ring: list[tuple[float, float]]) -> bool:
+    x, y = point
+    inside = False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+        if (y1 > y) != (y2 > y):
+            crossing = (x2 - x1) * (y - y1) / ((y2 - y1) or 1e-15) + x1
+            if x < crossing:
+                inside = not inside
+    return inside
+
+
+def _event_polygon_contains(point: tuple[float, float], rings: list[list[tuple[float, float]]]) -> bool:
+    if not rings or not _event_point_in_ring(point, rings[0]):
+        return False
+    outer_centre = sum(x for x, _ in rings[0]) / len(rings[0])
+    for hole in rings[1:]:
+        if not hole:
+            continue
+        hole_centre = sum(x for x, _ in hole) / len(hole)
+        shift = round((outer_centre - hole_centre) / 360.0) * 360.0
+        aligned_hole = [(x + shift, y) for x, y in hole]
+        if _event_point_in_ring(point, aligned_hole):
+            return False
+    return True
+
+
+def _event_polygon_representative(polygon: Any) -> tuple[float, tuple[float, float] | None]:
+    if not isinstance(polygon, list) or not polygon:
+        return 0.0, None
+    rings = [_event_ring_points(ring) for ring in polygon]
+    rings = [ring for ring in rings if ring]
+    if not rings:
+        return 0.0, None
+    outer_centre = sum(x for x, _ in rings[0]) / len(rings[0])
+    aligned_rings = [rings[0]]
+    for hole in rings[1:]:
+        hole_centre = sum(x for x, _ in hole) / len(hole)
+        shift = round((outer_centre - hole_centre) / 360.0) * 360.0
+        aligned_rings.append([(x + shift, y) for x, y in hole])
+    rings = aligned_rings
+    outer_area, outer_centroid = _event_ring_area_centroid(rings[0])
+    if outer_area <= 0 or outer_centroid is None:
+        return 0.0, None
+    net_area = outer_area
+    weighted_x, weighted_y = outer_area * outer_centroid[0], outer_area * outer_centroid[1]
+    for hole in rings[1:]:
+        area, centroid = _event_ring_area_centroid(hole)
+        if area and centroid:
+            net_area -= area
+            weighted_x -= area * centroid[0]
+            weighted_y -= area * centroid[1]
+    area = max(0.0, net_area)
+    centroid = (weighted_x / net_area, weighted_y / net_area) if net_area > 1e-12 else outer_centroid
+    if _event_polygon_contains(centroid, rings):
+        return area, centroid
+
+    # A concave polygon's area centroid can lie outside it. Find an interior
+    # point using horizontal scanlines between vertex latitudes instead.
+    latitudes = sorted({lat for ring in rings for _, lat in ring})
+    best_point = None
+    best_width = -1.0
+    for low, high in zip(latitudes, latitudes[1:]):
+        y = (low + high) / 2.0
+        intersections: list[float] = []
+        for ring in rings:
+            for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+                if (y1 <= y < y2) or (y2 <= y < y1):
+                    intersections.append(x1 + (y - y1) * (x2 - x1) / (y2 - y1))
+        intersections.sort()
+        for left, right in zip(intersections[::2], intersections[1::2]):
+            width = right - left
+            candidate = ((left + right) / 2.0, y)
+            if width > best_width and _event_polygon_contains(candidate, rings):
+                best_width, best_point = width, candidate
+    if best_point is not None:
+        return area, best_point
+    # Degenerate but valid rings: use an edge midpoint only if it remains inside.
+    for x1, y1 in rings[0][:-1]:
+        candidate = (x1, y1)
+        if _event_polygon_contains(candidate, rings):
+            return area, candidate
+    return area, None
+
+
+def _event_line_midpoint(line: Any) -> tuple[float, float] | None:
+    if not isinstance(line, list) or len(line) < 2:
+        return None
+    points: list[tuple[float, float]] = []
+    for pair in line:
+        if not isinstance(pair, (list, tuple)) or len(pair) < 2:
+            continue
+        try:
+            lon, lat = float(pair[0]), float(pair[1])
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(lon) or not math.isfinite(lat) or not (-180 <= lon <= 180 and -90 <= lat <= 90):
+            continue
+        if points:
+            while lon - points[-1][0] > 180:
+                lon -= 360
+            while lon - points[-1][0] < -180:
+                lon += 360
+        points.append((lon, lat))
+    if len(points) < 2:
+        return None
+    lengths = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(points, points[1:])]
+    total = sum(lengths)
+    if total <= 0:
+        return points[0]
+    target = total / 2.0
+    for (a, b), length in zip(zip(points, points[1:]), lengths):
+        if target <= length:
+            ratio = target / length if length else 0.0
+            return (a[0] + (b[0] - a[0]) * ratio, a[1] + (b[1] - a[1]) * ratio)
+        target -= length
+    return points[-1]
+
+
+def representative_event_position(geometry_type: str, coordinates: Any) -> tuple[float, float, str] | None:
+    """Return a representative point that belongs to the source geometry; never average polygon vertices."""
+    kind = str(geometry_type or "").lower()
+    point = None
+    method = kind.lower()
+    if kind == "point":
+        point = coordinates
+    elif kind == "multipoint":
+        point = next((value for value in coordinates or [] if isinstance(value, (list, tuple)) and len(value) >= 2), None)
+        method = "multipoint-first-observation"
+    elif kind == "polygon":
+        _, point = _event_polygon_representative(coordinates)
+        method = "polygon-interior-point"
+    elif kind == "multipolygon":
+        candidates = [_event_polygon_representative(polygon) for polygon in coordinates or []]
+        candidates = [item for item in candidates if item[0] > 0 and item[1] is not None]
+        if candidates:
+            _, point = max(candidates, key=lambda item: item[0])
+        method = "multipolygon-largest-component"
+    elif kind == "linestring":
+        point = _event_line_midpoint(coordinates)
+        method = "linestring-midpoint"
+    elif kind == "multilinestring":
+        lines = [line for line in coordinates or [] if isinstance(line, list)]
+        if lines:
+            point = max(lines, key=lambda line: sum(math.hypot(float(b[0]) - float(a[0]), float(b[1]) - float(a[1])) for a, b in zip(line, line[1:]) if len(a) >= 2 and len(b) >= 2))
+            point = _event_line_midpoint(point)
+        method = "multilinestring-longest-component-midpoint"
+    if not isinstance(point, (list, tuple)) or len(point) < 2:
+        return None
+    try:
+        lon, lat = float(point[0]), float(point[1])
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(lon) or not math.isfinite(lat) or not (-180 <= lon <= 180 and -90 <= lat <= 90):
+        return None
+    if kind in {"point", "multipoint"}:
+        return (lon, lat, method)
+    return ((lon + 180.0) % 360.0 - 180.0, lat, method)
+
+
 def load_natural_events() -> dict[str, Any]:
     data = fetch_json("https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=500")
     items = []
@@ -292,15 +496,17 @@ def load_natural_events() -> dict[str, Any]:
         pts = list(walk_coords(coords))
         if not pts:
             continue
-        lon = sum(p[0] for p in pts) / len(pts)
-        lat = sum(p[1] for p in pts) / len(pts)
+        representative = representative_event_position(geom_type, coords)
         cats = [c.get("title") for c in event.get("categories", []) if c.get("title")]
         src = [s.get("id") for s in event.get("sources", []) if s.get("id")]
-        if geom_type.lower() == "polygon" or geom_type.lower() == "multipolygon":
+        if geom_type.lower() in {"polygon", "multipolygon"}:
             polygon_count += 1
         else:
             point_count += 1
-        items.append({"id": event.get("id"), "title": event.get("title") or "Natural event", "category": ", ".join(cats) or "Natural event", "time": geometry.get("date"), "lat": lat, "lon": lon, "url": event.get("link"), "source_ids": src, "source": "NASA EONET", "kind": "natural-event", "geometry": {"type": geom_type, "coordinates": coords} if geom_type and coords is not None else None})
+        item = {"id": event.get("id"), "title": event.get("title") or "Natural event", "category": ", ".join(cats) or "Natural event", "time": geometry.get("date"), "url": event.get("link"), "source_ids": src, "source": "NASA EONET", "kind": "natural-event", "geometry": {"type": geom_type, "coordinates": coords} if geom_type and coords is not None else None}
+        if representative is not None:
+            item["lon"], item["lat"], item["position_method"] = representative
+        items.append(item)
     items.sort(key=lambda x: x.get("time") or "", reverse=True)
     return {"status": "live", "source": "NASA EONET", "source_url": "https://eonet.gsfc.nasa.gov/", "retrieved_at": utc_now(), "count": len(items), "point_count": point_count, "polygon_count": polygon_count, "items": items, "coverage": "Open EONET events across supported categories. Original Point and Polygon geometries are retained; event extents may be approximate."}
 
@@ -1830,7 +2036,22 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     elif layer == "energy-nuclear":
         selectors = f'nwr["power"="plant"]["plant:source"="nuclear"]({bbox_text});nwr["power"="generator"]["generator:source"="nuclear"]({bbox_text});'
     elif layer == "energy-pipelines":
-        selectors = f'nwr["man_made"="pipeline"]["substance"~"^(gas|natural_gas|oil|crude_oil|petroleum)$"]({bbox_text});nwr["man_made"="pipeline"]["content"~"^(gas|natural gas|oil|crude oil|petroleum)$"]({bbox_text});'
+        commodity = r"(^|;)(oil|crude[_ ]?oil|petroleum|gas|natural[_ ]?gas|refined[_ ]?products|fuel)(;|$)"
+        selectors = (
+            f'nwr["man_made"="pipeline"]["substance"~"{commodity}",i]({bbox_text});'
+            f'nwr["man_made"="pipeline"]["content"~"{commodity}",i]({bbox_text});'
+            f'nwr["man_made"="pipeline"]["product"~"{commodity}",i]({bbox_text});'
+            f'nwr["man_made"="pipeline"]["commodity"~"{commodity}",i]({bbox_text});'
+            f'nwr["man_made"="pipeline"]["resource"~"{commodity}",i]({bbox_text});'
+            f'nwr["man_made"="pipeline"]["pipeline"~"{commodity}",i]({bbox_text});'
+            f'nwr["man_made"="pipeline"]["pipeline:type"~"{commodity}",i]({bbox_text});'
+            f'nwr["man_made"="petroleum_pipeline"]({bbox_text});'
+            f'nwr["disused:man_made"="pipeline"]["substance"~"{commodity}",i]({bbox_text});'
+            f'nwr["abandoned:man_made"="pipeline"]["substance"~"{commodity}",i]({bbox_text});'
+            f'nwr["construction:man_made"="pipeline"]["substance"~"{commodity}",i]({bbox_text});'
+            f'nwr["proposed:man_made"="pipeline"]["substance"~"{commodity}",i]({bbox_text});'
+            f'nwr["planned:man_made"="pipeline"]["substance"~"{commodity}",i]({bbox_text});'
+        )
     elif layer == "energy-refineries":
         selectors = f'nwr["industrial"="refinery"]({bbox_text});nwr["landuse"="industrial"]["industrial"="refinery"]({bbox_text});nwr["man_made"="works"]["product"~"petroleum|oil"]({bbox_text});'
     elif layer == "energy-lng-terminals":
@@ -1901,20 +2122,23 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     features = []
     for element in elements:
         tags = element.get("tags") or {}
-        props = {k: tags.get(k) for k in ("name", "name:en", "name:ru", "name:local", "official_name:en", "operator", "operator:en", "operator:wikidata", "brand", "brand:en", "owner", "owner:en", "owner:wikidata", "owners", "controller", "controller:en", "controller:wikidata", "icao", "iata", "icao_code", "iata_code", "gps_code", "local_code", "ref:icao", "ref:iata", "consortium", "network", "users", "ref", "manufacturer", "design", "cable_design", "cable_type", "construction_company", "construction:company", "contractor", "voltage", "frequency", "cables", "usage", "services", "service", "substance", "content", "resource", "resource_type", "storage", "storage_resource", "commodity", "connection_basis", "connection_evidence", "location", "wikidata", "wikipedia", "wikimedia_commons", "image", "logo", "website", "route", "telecom", "communication", "communication:line", "telecom:medium", "submarine", "seamark:type", "seamark:harbour:category", "power", "generator:source", "plant:source", "industrial", "amenity", "aeroway", "railway", "highway", "man_made", "building", "internet_exchange", "status", "operational_status", "operational", "pipeline:status", "disused", "abandoned", "construction", "construction:state", "start", "end", "from", "to", "destination", "origin", "connects", "endpoints", "landing_points", "linked_facilities", "connected_facilities", "facility", "facilities", "capabilities", "launch_site", "launch_complex", "launch_complexes", "launchpad", "landing_facility", "landing_facilities", "reentry_facility", "disused:aeroway", "abandoned:aeroway", "construction:aeroway", "proposed:aeroway", "planned:aeroway", "training_facility", "training_facilities", "mission_control", "mission_control_centre", "production_site", "refinery", "storage_facility", "power_station", "length", "length_km", "capacity", "diameter", "pressure", "direction", "flow_direction", "fibre_pairs", "fiber_pairs", "technology", "country", "countries", "repairs", "repair", "repair_status", "repair_date", "outage", "outage_status", "services_carried", "commissioning_date", "commissioned", "opening_date", "closed", "rfs", "ready_for_service", "start_year", "pipeline_status", "feedstock", "feedstock_source", "source_of_supply", "product", "start_date", "end_date", "description", "description:en", "construction:company:en", "border_type", "crossing", "license") if tags.get(k)}
-        status = tags.get("operational_status") or tags.get("pipeline:status") or tags.get("status")
+        props = {k: tags.get(k) for k in ("name", "name:en", "name:ru", "name:local", "official_name:en", "operator", "operator:en", "operator:wikidata", "brand", "brand:en", "owner", "owner:en", "owner:wikidata", "owners", "controller", "controller:en", "controller:wikidata", "icao", "iata", "icao_code", "iata_code", "gps_code", "local_code", "ref:icao", "ref:iata", "consortium", "network", "users", "ref", "manufacturer", "design", "cable_design", "cable_type", "construction_company", "construction:company", "contractor", "voltage", "frequency", "cables", "usage", "services", "service", "substance", "content", "resource", "resource_type", "storage", "storage_resource", "commodity", "product", "pipeline", "pipeline:type", "pipeline:status", "pipeline_status", "operational_status", "operational", "disused:man_made", "abandoned:man_made", "construction:man_made", "proposed:man_made", "planned:man_made", "connection_basis", "connection_evidence", "location", "wikidata", "wikipedia", "wikimedia_commons", "image", "logo", "website", "route", "telecom", "communication", "communication:line", "telecom:medium", "submarine", "seamark:type", "seamark:harbour:category", "power", "generator:source", "plant:source", "industrial", "amenity", "aeroway", "railway", "highway", "man_made", "building", "internet_exchange", "status", "operational_status", "operational", "pipeline:status", "disused", "abandoned", "construction", "construction:state", "start", "end", "from", "to", "destination", "origin", "connects", "endpoints", "landing_points", "linked_facilities", "connected_facilities", "facility", "facilities", "capabilities", "launch_site", "launch_complex", "launch_complexes", "launchpad", "landing_facility", "landing_facilities", "reentry_facility", "disused:aeroway", "abandoned:aeroway", "construction:aeroway", "proposed:aeroway", "planned:aeroway", "training_facility", "training_facilities", "mission_control", "mission_control_centre", "production_site", "refinery", "storage_facility", "power_station", "length", "length_km", "capacity", "diameter", "pressure", "direction", "flow_direction", "fibre_pairs", "fiber_pairs", "technology", "country", "countries", "repairs", "repair", "repair_status", "repair_date", "outage", "outage_status", "services_carried", "commissioning_date", "commissioned", "opening_date", "closed", "rfs", "ready_for_service", "start_year", "pipeline_status", "feedstock", "feedstock_source", "source_of_supply", "product", "start_date", "end_date", "description", "description:en", "construction:company:en", "border_type", "crossing", "license") if tags.get(k)}
+        status = tags.get("operational_status") or tags.get("pipeline:status") or tags.get("pipeline_status") or tags.get("status")
         if not status:
-            if tags.get("construction") or tags.get("construction:state") or tags.get("construction:aeroway"):
+            operational = str(tags.get("operational") or "").strip().lower()
+            if tags.get("construction") or tags.get("construction:state") or tags.get("construction:aeroway") or tags.get("construction:man_made") == "pipeline":
                 status = "under_construction"
-            elif tags.get("planned:aeroway") == "spaceport":
-                status = "planned"
-            elif tags.get("proposed:aeroway") == "spaceport":
-                status = "proposed"
-            elif tags.get("disused") == "yes" or tags.get("disused:aeroway") == "spaceport":
+            elif tags.get("disused") == "yes" or tags.get("disused:aeroway") == "spaceport" or tags.get("disused:man_made") == "pipeline":
                 status = "disused"
-            elif tags.get("abandoned") == "yes" or tags.get("abandoned:aeroway") == "spaceport":
+            elif tags.get("abandoned") == "yes" or tags.get("abandoned:aeroway") == "spaceport" or tags.get("abandoned:man_made") == "pipeline":
                 status = "abandoned"
-            elif tags.get("operational") == "yes":
+            elif tags.get("proposed:man_made") == "pipeline" or tags.get("proposed:aeroway") == "spaceport":
+                status = "proposed"
+            elif tags.get("planned:man_made") == "pipeline" or tags.get("planned:aeroway") == "spaceport":
+                status = "planned"
+            elif operational in {"no", "false", "0", "inactive", "closed", "out_of_service", "not_in_service"}:
+                status = "out_of_service"
+            elif operational in {"yes", "true", "1", "active", "operational", "operating", "in_service"}:
                 status = "operational"
             else:
                 status = "unknown"
@@ -3231,8 +3455,16 @@ def _sample_layer_for_tags(tags: dict[str, Any]) -> str | None:
         return "energy-coal"
     if nonrenewable == "nuclear":
         return "energy-nuclear"
-    pipeline_substance = str(tags.get("substance") or tags.get("content") or "").lower()
-    if has("man_made", "pipeline") and pipeline_substance in ("gas", "natural_gas", "oil", "crude_oil", "petroleum", "fuel", "diesel", "petrol", "kerosene", "aviation_fuel", "hydrogen"):
+    pipeline_substances = [str(tags.get(key) or "").strip().lower() for key in
+        ("substance", "content", "product", "commodity", "resource", "pipeline", "pipeline:type")]
+    pipeline_lifecycle = any(has(key, "pipeline") for key in
+        ("disused:man_made", "abandoned:man_made", "construction:man_made", "proposed:man_made", "planned:man_made"))
+    pipeline_commodities = ("gas", "natural_gas", "natural gas", "oil", "crude_oil", "crude oil",
+                            "petroleum", "refined_products", "refined products", "fuel", "diesel",
+                            "petrol", "kerosene", "aviation_fuel", "aviation fuel", "hydrogen")
+    if (has("man_made", "pipeline") or pipeline_lifecycle or has("man_made", "petroleum_pipeline")) and (
+        any(value in pipeline_commodities for value in pipeline_substances) or has("man_made", "petroleum_pipeline")
+    ):
         return "energy-pipelines"
     if has("industrial", "refinery") or (has("man_made", "works") and str(tags.get("product", "")).lower() in ("petroleum", "oil")):
         return "energy-refineries"
@@ -3264,11 +3496,15 @@ def _build_global_sample_query(bbox: tuple[float, float, float, float]) -> bytes
         for key, value in pairs
         if key not in ("content", "substance", "product") and (key, value) not in broad_pairs
     ]
-    energy_resources = ("gas", "natural_gas", "oil", "crude_oil", "petroleum", "fuel", "diesel", "petrol", "kerosene", "aviation_fuel", "hydrogen", "LNG", "liquefied natural gas")
+    energy_resources = ("gas", "natural_gas", "natural gas", "oil", "crude_oil", "crude oil", "petroleum", "refined_products", "refined products", "fuel", "diesel", "petrol", "kerosene", "aviation_fuel", "aviation fuel", "hydrogen", "LNG", "liquefied natural gas")
     resource_pattern = "|".join(re.escape(value) for value in energy_resources)
+    for key in ("substance", "content", "product", "commodity", "resource", "pipeline", "pipeline:type"):
+        selectors.append(f'nwr["man_made"="pipeline"]["{key}"~"^({resource_pattern})$",i]({bbox_text});')
+    for lifecycle in ("disused", "abandoned", "construction", "proposed", "planned"):
+        for key in ("substance", "content"):
+            selectors.append(f'nwr["{lifecycle}:man_made"="pipeline"]["{key}"~"^({resource_pattern})$"]({bbox_text});')
     selectors.extend((
-        f'nwr["man_made"="pipeline"]["substance"~"^({resource_pattern})$"]({bbox_text});',
-        f'nwr["man_made"="pipeline"]["content"~"^({resource_pattern})$"]({bbox_text});',
+        f'nwr["man_made"="petroleum_pipeline"]({bbox_text});',
         f'nwr["man_made"="storage_tank"]["content"~"^({resource_pattern})$"]({bbox_text});',
         f'nwr["building"="storage_tank"]["content"~"^({resource_pattern})$"]({bbox_text});',
         f'nwr["industrial"="storage"]["content"~"^({resource_pattern})$"]({bbox_text});',
@@ -3348,6 +3584,7 @@ def run_global_data_sample_preflight() -> dict[str, Any]:
                 "osm_elements_returned": len(elements),
                 "features_converted": converted,
                 "features_stored": record_count,
+                "layer_counts": {layer: len(features) for layer, features in sorted(grouped.items())},
                 "features_returned_by_viewport_query": viewport_query_count,
                 "temporary_sqlite_bytes": db_delta,
                 "json_bytes_per_feature": round(len(raw) / record_count, 2) if record_count else None,

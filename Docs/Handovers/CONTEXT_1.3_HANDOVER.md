@@ -56,3 +56,16 @@ Offline Data Manager size estimation (register item 5), unless the ZIPs arrive f
     for f in Tests/*.mjs; do node $f; done
 Delete the `Source/App/data` folder that tests create; do not commit it.
 Workflows are branch-filtered; none targets `context-1.3-dev`.
+
+
+## Update 5 (2027-01-02); current Build 1.3 continuation
+
+- Confirmed development branch: `context-1.3-dev`; the existing 1.2.3.4-derived implementation is retained.
+- New user amendment: diagnose all map layers; oil/gas pipelines must be visible as actual line geometry, green only when explicitly operational, orange when out of service/damaged/decommissioned/under construction, neutral when status is unknown, and show record details only on selection. Terrestrial event markers must be geographically faithful; the large West African cluster is specifically under investigation.
+- Source diagnosis: `GLOBAL_INFRASTRUCTURE_LOCAL_ONLY=true` had disabled new viewport acquisition entirely, so enabled layers could only show existing cached records. The current correction restores cache-first, bounded viewport acquisition for explicitly enabled layers. Disabled layers are not reacquired, and no implicit full-world download is introduced.
+- Pipeline source correction: expand Overpass selectors across `substance`, `content`, `product`, `commodity`, `resource`, `pipeline`, `pipeline:type` and lifecycle tags; normalize operational status; preserve line geometry and click-only details.
+- Event correction: EONET previously averaged every geometry vertex to create one marker. Polygon/multipolygon markers now use a geometry-derived interior point; Point events retain their source coordinates; original geometry remains available. Tests cover concave polygons, holes, multipolygons, dateline crossing and lines.
+- Continued earlier 1.3 work: optional unknown nationality; import merge preserving existing identities, provenance and newer verified positions; distinct IDs for historical formation dates; vessel/formation cross-navigation; naval source update-frequency disclosure; Empire capital date and boundary-snapshot warnings.
+- Validation added: Python tests for all global cache-layer loader paths, pipeline selectors/status/line geometry, event geometry, naval imports and Empire package; Node checks for layer activation, cache preservation, pipeline rendering/click, shared icon zoom and existing map regressions. Six-continent preflight now reports layer counts. Bounded infrastructure and Empire live smoke checks are included in the validation workflow.
+- An intermediate Actions run failed because the regression tests had been committed before their implementation files. Its Python log showed missing event-position helpers and the old pipeline selector/status behaviour. These are the precise failures being corrected; no passing result is claimed for that run.
+- **Next:** commit the consolidated source/test/docs patch to this branch; inspect Actions logs; correct and rerun failures; verify Windows build, ZIP/installer, launch/health, checksum and artefacts. User browser testing remains pending. No release/merge/publication is approved.

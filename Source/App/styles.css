@@ -831,6 +831,12 @@
 .naval-detail-card dl>div,.naval-map-popup dl>div{display:contents}
 .naval-detail-card dt,.naval-map-popup dt{color:var(--text-muted,#aaa);font-size:.75rem}
 .naval-detail-card dd,.naval-map-popup dd{margin:0;font-size:.78rem;overflow-wrap:anywhere}
+.naval-related-record{display:grid;gap:4px;padding:6px 0;border-bottom:1px solid var(--line,rgba(255,255,255,.08))}
+.naval-related-record button,.naval-detail-card li button,.naval-map-popup button{justify-self:start;border:1px solid var(--line,rgba(255,255,255,.18));border-radius:6px;padding:6px 9px;background:var(--panel-2,rgba(255,255,255,.04));color:inherit;text-align:left;cursor:pointer}
+.naval-related-record button:hover,.naval-detail-card li button:hover,.naval-map-popup button:hover{border-color:var(--gold,#c9a85a)}
+.naval-related-record span{font-size:.74rem;color:var(--text-muted,#aaa);overflow-wrap:anywhere}
+.naval-detail-card ul{display:grid;gap:6px;padding-left:20px}
+.naval-map-popup button{margin-top:10px}
 .naval-source-register{display:grid;gap:8px;margin-top:10px}
 .naval-source-row{display:grid;gap:3px;padding:8px 0;border-bottom:1px solid var(--line,rgba(255,255,255,.1))}
 .naval-source-row b{font-size:.8rem}.naval-source-row span{font-size:.75rem;color:var(--text-muted,#aaa)}

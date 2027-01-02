@@ -11,6 +11,20 @@ class TerrestrialEventPositionTests(unittest.TestCase):
     def test_point_geometry_keeps_source_coordinates(self):
         self.assertEqual(server.representative_event_position("Point", [32.58, 0.35]), (32.58, 0.35, "point"))
 
+    def test_point_at_antimeridian_retains_exact_source_longitude(self):
+        self.assertEqual(server.representative_event_position("Point", [180.0, 0.0]), (180.0, 0.0, "point"))
+
+    def test_dateline_polygon_hole_is_excluded_from_representative_point(self):
+        polygon = [
+            [[179, -10], [-179, -10], [-179, 10], [179, 10], [179, -10]],
+            [[179.5, -2], [-179.5, -2], [-179.5, 2], [179.5, 2], [179.5, -2]],
+        ]
+        position = server.representative_event_position("Polygon", polygon)
+        self.assertIsNotNone(position)
+        lon, lat, _ = position
+        rings = [server._event_ring_points(ring) for ring in polygon]
+        self.assertTrue(server._event_polygon_contains((lon + (360 if lon < 0 else 0), lat), rings))
+
     def test_concave_polygon_marker_is_inside_geometry(self):
         polygon = [[
             [0, 0], [4, 0], [4, 1], [1, 1], [1, 4], [0, 4], [0, 0]
@@ -19,7 +33,8 @@ class TerrestrialEventPositionTests(unittest.TestCase):
         self.assertIsNotNone(position)
         lon, lat, method = position
         self.assertEqual(method, "polygon-interior-point")
-        self.assertTrue(0 <= lon <= 1 and 0 <= lat <= 4 or 0 <= lon <= 4 and 0 <= lat <= 1)
+        rings = [server._event_ring_points(ring) for ring in polygon]
+        self.assertTrue(server._event_polygon_contains((lon, lat), rings))
 
     def test_polygon_with_hole_does_not_place_marker_inside_hole(self):
         polygon = [
@@ -40,7 +55,8 @@ class TerrestrialEventPositionTests(unittest.TestCase):
         self.assertIsNotNone(position)
         lon, lat, method = position
         self.assertEqual(method, "multipolygon-largest-component")
-        self.assertTrue(20 <= lon <= 24 and -2 <= lat <= 2)
+        largest = [server._event_ring_points(ring) for ring in multipolygon[1]]
+        self.assertTrue(server._event_polygon_contains((lon, lat), largest))
 
     def test_dateline_polygon_keeps_representative_near_dateline(self):
         polygon = [[
@@ -51,6 +67,10 @@ class TerrestrialEventPositionTests(unittest.TestCase):
         lon, lat, _ = position
         self.assertGreater(abs(lon), 179)
         self.assertAlmostEqual(lat, 0, places=5)
+        rings = [server._event_ring_points(ring) for ring in polygon]
+        centre = sum(x for x, _ in rings[0]) / len(rings[0])
+        adjusted = min((lon + 360 * shift for shift in (-1, 0, 1)), key=lambda value: abs(value - centre))
+        self.assertTrue(server._event_polygon_contains((adjusted, lat), rings))
 
     def test_line_string_uses_path_midpoint_not_vertex_average(self):
         line = [[0, 0], [1, 0], [100, 0]]

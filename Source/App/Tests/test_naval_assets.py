@@ -50,6 +50,73 @@ class NavalAssetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "own source provenance"):
             naval_assets._validate_vessel(record)
 
+    def test_unknown_nationality_is_allowed_without_inventing_a_flag(self):
+        record = {"id": "unknown-nationality", "name": "Unclassified Vessel", "hull_number": "U-1",
+                  "country_code": None, "category_key": "special-purpose-naval-vessels",
+                  "icon_key": "training-vessel",
+                  "sources": [{"name": "Official record", "url": "https://www.navy.example/record"}]}
+        naval_assets._validate_vessel(record)
+        self.assertIsNone(record["country_code"])
+
+    def test_import_preserves_existing_position_and_merges_provenance(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            def vessel(observed, source_name="Navy"):
+                return {"id": "merge-ship", "name": "Merge Ship", "hull_number": "M-1",
+                        "country_code": "GB", "category_key": "surface-combatants",
+                        "icon_key": "destroyer",
+                        "sources": [{"name": source_name, "url": "https://www.navy.example/" + source_name.lower().replace(" ", "-")}],
+                        "position": {"latitude": 1.0, "longitude": 2.0,
+                                     "observed_at": observed, "position_kind": "historical",
+                                     "source_name": "NOAA AccessAIS",
+                                     "sources": [{"name": "NOAA AccessAIS", "url": "https://coast.noaa.gov/accessais/"}]}}
+            old_time = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+            newer_time = (datetime.now(timezone.utc) - timedelta(days=20)).isoformat()
+            older_time = (datetime.now(timezone.utc) - timedelta(days=25)).isoformat()
+            naval_assets.import_bundle(data, {"vessels": [vessel(old_time)]})
+            naval_assets.import_bundle(data, {"vessels": [vessel(newer_time, "NVR")]})
+            current = next(item for item in naval_assets.catalogue(data)["vessels"] if item["id"] == "merge-ship")
+            self.assertEqual(current["position"]["observed_at"], newer_time)
+            self.assertEqual({item["name"] for item in current["sources"]}, {"Navy", "NVR"})
+            naval_assets.import_bundle(data, {"vessels": [vessel(older_time, "Old register")]})
+            current = next(item for item in naval_assets.catalogue(data)["vessels"] if item["id"] == "merge-ship")
+            self.assertEqual(current["position"]["observed_at"], newer_time)
+            self.assertIn("Old register", {item["name"] for item in current["sources"]})
+
+    def test_importing_builtin_vessel_preserves_verified_identity_and_history(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            record = {"id": "usn-ddg-90", "name": "USS Chafee", "hull_number": "DDG-90",
+                      "country_code": None, "category_key": "surface-combatants",
+                      "icon_key": "destroyer", "vessel_class": None, "mmsi": "123456789",
+                      "sources": [{"name": "Additional official record",
+                                   "url": "https://www.navy.example/ddg-90"}]}
+            naval_assets.import_bundle(data, {"vessels": [record]})
+            vessel = next(item for item in naval_assets.catalogue(data)["vessels"] if item["id"] == "usn-ddg-90")
+            self.assertEqual(vessel["country_code"], "US")
+            self.assertEqual(vessel["vessel_class"], "Arleigh Burke-class")
+            self.assertIn("usn-csg-9-2015", vessel["formation_memberships"])
+            self.assertEqual(vessel["mmsi"], "123456789")
+            self.assertIn("Additional official record", {item["name"] for item in vessel["sources"]})
+
+    def test_distinct_historical_formation_dates_cannot_overwrite_each_other(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            vessel = {"id": "history-ship", "name": "History Ship", "hull_number": "H-1",
+                      "country_code": "GB", "category_key": "surface-combatants",
+                      "icon_key": "destroyer", "formation_memberships": ["history-formation"],
+                      "sources": [{"name": "Navy", "url": "https://www.navy.example/history"}]}
+            def formation(date):
+                return {"id": "history-formation", "name": "Historical Formation",
+                        "formation_type": "Carrier Strike Group", "country_code": "GB",
+                        "flagship_id": None, "members": ["history-ship"], "observed_on": date,
+                        "sources": [{"name": "Navy", "url": "https://www.navy.example/history"}]}
+            naval_assets.import_bundle(data, {"vessels": [vessel], "formations": [formation("2015-11-14")]})
+            with self.assertRaisesRegex(ValueError, "distinct IDs for distinct dates"):
+                naval_assets.import_bundle(data, {"vessels": [vessel], "formations": [formation("2016-11-14")]})
+            current = next(item for item in naval_assets.catalogue(data)["formations"] if item["id"] == "history-formation")
+            self.assertEqual(current["observed_on"], "2015-11-14")
+
     def test_mmsi_is_validated_when_supplied(self):
         record = {"id": "test-ship", "name": "Test Ship", "hull_number": "T-1",
                   "country_code": "GB", "category_key": "surface-combatants",
@@ -128,6 +195,7 @@ class NavalAssetTests(unittest.TestCase):
         self.assertIn("U.S. coastal waters", source["coverage"])
         self.assertIn("no live feed", source["limitation"])
         self.assertIn("user email", source["method"])
+        self.assertTrue(all(item.get("update_frequency") for item in naval_assets.SOURCE_REGISTER))
 
     def test_excluded_commercial_sources_are_not_in_the_approved_register(self):
         names = " ".join(item["name"] for item in naval_assets.SOURCE_REGISTER)

@@ -1036,3 +1036,50 @@ Preserve existing data and functionality.
 Deliver a complete Build 1.3 development/validation candidate with versioned artefacts, checksums, test evidence and updated project documentation.
 
 **No protected-branch merge, publication, deployment or final-release designation without explicit approval.**
+
+---
+
+## 10. Additional user amendment — map-layer validity, pipelines and terrestrial event positions (2027-01-02)
+
+This amendment extends the Build 1.3 mandate without replacing earlier requirements.
+
+### 10.1 Full map-layer diagnosis
+
+- Inspect and test every enabled/available Situation Map layer, not only Conflict Records.
+- Verify its source query, provider response handling, geometry conversion, cache persistence, visibility, clustering, zoom behaviour, icon mapping, selection interaction and provenance.
+- Distinguish a layer that is enabled but has no cached data from a layer whose provider query, geometry or renderer is broken.
+- Run fixture-backed coverage for every approved global infrastructure layer and bounded live regional samples. The six-continent global preflight must report per-layer feature counts where records are found.
+- Do not infer global completeness from a successful sample. Report missing coverage and provider limitations.
+
+### 10.2 Oil and gas pipeline layer
+
+- Retrieve pipelines using documented OpenStreetMap tags across `substance`, `content`, `product`, `commodity`, `resource`, `pipeline` and `pipeline:type`, including supported lifecycle-tagged pipelines.
+- Preserve actual LineString/MultiLineString geometry. Do not replace line geometry with point markers or polygon centroids.
+- Green is reserved for explicitly documented operational status.
+- Orange indicates documented out-of-service, damaged, disused, abandoned, decommissioned or under-construction status.
+- Unknown or insufficiently documented status is neutral grey; never assume an asset is operational.
+- Pipeline detail/provenance appears only when the user selects a line. Do not add permanent line labels or information clutter.
+- Keep status, commodity, name, operator, source, licence and available source attributes in the selected record.
+
+### 10.3 Terrestrial event geographic integrity
+
+- Preserve original source coordinates for Point events.
+- Do not calculate polygon or multipolygon marker positions by averaging all vertices.
+- Derive a representative point inside the source geometry, respecting concavity, holes, multipolygon components and antimeridian-crossing geometries.
+- Preserve and render the original source geometry; the representative point is only for marker placement and clustering.
+- Add live EONET diagnostics that report positioning methods, unpositioned geometry-only events and densest geographic cells, to investigate the reported large West African cluster.
+- If a source geometry cannot yield a defensible point, do not place a fabricated marker at (0,0) or another fallback coordinate.
+
+### 10.4 Cross-layer zoom and icon reconciliation
+
+- Terrestrial events, aircraft, orbital objects, naval assets and all infrastructure layers must use the same configured individual-icon zoom scale.
+- Cluster icon size must use the common cluster scale.
+- Preserve the existing class-specific icon art and class zoom behaviour; reconcile proportions rather than replacing icons or simplifying classifications.
+- Validate at multiple zoom levels in Chromium and in the Windows candidate.
+
+### 10.5 Acquisition limits and user control
+
+- Restore bounded viewport acquisition for explicitly enabled layers, after restoring existing persistent caches.
+- Disabled infrastructure layers must not be reacquired automatically.
+- Keep the existing per-run tile/request ceiling and provider backoff.
+- No implicit full-world infrastructure download. Global bulk acquisition remains subject to the existing preflight, size estimate, explicit user approval and disk-space safeguards.

@@ -70,26 +70,31 @@ SOURCE_REGISTER = [
      "coverage": "United States Navy vessel identity, hull numbers, classifications, home ports and documented status.",
      "licence": "U.S. Government public record; verify record-specific restrictions and attribution.",
      "method": "Public individual records and visible official listings. No undocumented bulk endpoint is assumed.",
+     "update_frequency": "As published by the U.S. Navy; no fixed automated refresh schedule verified.",
      "limitation": "United States only; not a global naval register."},
     {"id": "noaa-accessais", "name": "NOAA AccessAIS / MarineCadastre", "url": "https://coast.noaa.gov/accessais/",
      "coverage": "U.S. coastal waters, including Hawaii, Alaska, Puerto Rico and Guam; AccessAIS broadcast-point coverage for calendar years 2015–2026 as of 2027-01-02.",
      "licence": "CC0 1.0 Universal; NOAA AccessAIS states that its content is dedicated to the public domain.",
-     "method": "Prefer public static bulk files and public metadata. Custom AccessAIS orders require a user email and are not invoked by Context; no API key dependency.",
+     "method": "Public static bulk files and metadata may be used for manual normalization; Context does not currently download or parse raw CSV/GeoParquet. Custom AccessAIS orders require a user email and are not invoked by Context; no API key dependency.",
+     "update_frequency": "Source-controlled historical catalogue releases; not a live feed; no automatic refresh schedule assumed.",
      "limitation": "U.S. coverage only; point observations, not complete tracks; no live feed or satellite AIS. Alaska availability ends in March 2021. Some military/government vessels may not broadcast or may be absent."},
     {"id": "dvids-public-affairs", "name": "U.S. Navy / DVIDS public-affairs archive", "url": "https://www.dvidshub.net/",
      "coverage": "Dated official public-affairs reports and named formation associations.",
      "licence": "Record-specific U.S. Government public-affairs material; verify reuse terms for each record.",
      "method": "Public article records; no bulk export assumed.",
+     "update_frequency": "As articles are published; historical archive, not a scheduled vessel feed.",
      "limitation": "Not a comprehensive vessel register; does not establish current service status or operational position."},
     {"id": "national-registers", "name": "Official national naval registers and publications", "url": None,
      "coverage": "Country-specific, dependent on public official publication.",
      "licence": "Must be verified individually before redistribution.",
      "method": "Public records and documented static downloads only.",
+     "update_frequency": "Varies by country and register; no common schedule.",
      "limitation": "No universal structured global source."},
     {"id": "copernicus-sentinel-1", "name": "Copernicus Sentinel-1", "url": "https://dataspace.copernicus.eu/browser/",
      "coverage": "Potential historical imagery observations.",
      "licence": "Verify dataset and processing terms per product.",
      "method": "Future research only; no automated military vessel identification in this build.",
+     "update_frequency": "Mission-dependent product releases; no Context ingestion in this build.",
      "limitation": "Not implemented as a vessel identification or tracking feed."},
 ]
 EXCLUDED_SOURCES = ["AISHub", "Global Fishing Watch API", "AISstream", "paid maritime tracking providers", "commercial vessel databases"]
@@ -178,7 +183,7 @@ def _source_valid(source: dict[str, Any]) -> bool:
 
 
 def _validate_vessel(record: dict[str, Any]) -> None:
-    required = ("id", "name", "hull_number", "country_code", "category_key", "icon_key")
+    required = ("id", "name", "hull_number", "category_key", "icon_key")
     missing = [key for key in required if not str(record.get(key) or "").strip()]
     if missing:
         raise ValueError("Vessel record missing required fields: " + ", ".join(missing))
@@ -186,8 +191,10 @@ def _validate_vessel(record: dict[str, Any]) -> None:
         raise ValueError("Unknown naval category: " + str(record["category_key"]))
     if record["icon_key"] not in ICON_BY_KEY.values():
         raise ValueError("Unknown supplied naval icon key: " + str(record["icon_key"]))
-    if len(str(record["country_code"])) != 2 or not str(record["country_code"]).isalpha():
-        raise ValueError("Country code must be a two-letter ISO code.")
+    country_code = str(record.get("country_code") or "").strip().upper()
+    if country_code and (len(country_code) != 2 or not country_code.isalpha()):
+        raise ValueError("Country code must be a two-letter ISO code when nationality is documented.")
+    record["country_code"] = country_code or None
     mmsi = str(record.get("mmsi") or "").strip()
     if mmsi and (len(mmsi) != 9 or not mmsi.isdigit()):
         raise ValueError("MMSI must be a nine-digit identifier when supplied.")
@@ -216,9 +223,13 @@ def _validate_vessel(record: dict[str, Any]) -> None:
 
 
 def _validate_formation(formation: dict[str, Any], vessel_ids: set[str]) -> None:
-    for key in ("id", "name", "formation_type", "country_code", "observed_on"):
+    for key in ("id", "name", "formation_type", "observed_on"):
         if not str(formation.get(key) or "").strip():
             raise ValueError("Formation missing required field: " + key)
+    country_code = str(formation.get("country_code") or "").strip().upper()
+    if country_code and (len(country_code) != 2 or not country_code.isalpha()):
+        raise ValueError("Formation country code must be a two-letter ISO code when nationality is documented.")
+    formation["country_code"] = country_code or None
     members = formation.get("members")
     if not isinstance(members, list) or not members or any(member not in vessel_ids for member in members):
         raise ValueError("Formation members must reference included, verified vessel records.")
@@ -258,13 +269,55 @@ def import_bundle(data_dir: Path, payload: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(item, dict):
             raise ValueError("Each vessel record must be an object.")
         _validate_vessel(item)
-        vessel_map[str(item["id"])] = item
+        vessel_id = str(item["id"])
+        existing = vessel_map.get(vessel_id) or next((value for value in BUILTIN_VESSELS if value["id"] == vessel_id), {})
+        merged = {**existing, **item}
+        for field in ("country_code", "mmsi", "vessel_class", "operator", "service_status", "commissioning_date",
+                      "home_port", "naval_base", "fleet_assignment", "operational_command", "confidence", "last_verified_at"):
+            if not item.get(field) and existing.get(field):
+                merged[field] = existing[field]
+        old_position, new_position = existing.get("position"), item.get("position")
+        old_time = _parse_time(old_position.get("observed_at")) if isinstance(old_position, dict) else None
+        new_time = _parse_time(new_position.get("observed_at")) if isinstance(new_position, dict) else None
+        if old_position and (not new_position or (old_time and new_time and old_time > new_time)):
+            merged["position"] = old_position
+        merged["formation_memberships"] = list(dict.fromkeys(
+            (existing.get("formation_memberships") or []) + (item.get("formation_memberships") or [])
+        ))
+        sources, seen_sources = [], set()
+        for source in (existing.get("sources") or []) + (item.get("sources") or []):
+            identity = (source.get("name"), source.get("url")) if isinstance(source, dict) else (None, None)
+            if identity not in seen_sources:
+                seen_sources.add(identity)
+                sources.append(source)
+        merged["sources"] = sources
+        verified_dates = [str(value) for value in (existing.get("last_verified_at"), item.get("last_verified_at")) if value]
+        if verified_dates:
+            merged["last_verified_at"] = max(verified_dates)
+        vessel_map[vessel_id] = merged
     combined_ids = {item["id"] for item in BUILTIN_VESSELS} | set(vessel_map)
     for item in new_formations:
         if not isinstance(item, dict):
             raise ValueError("Each formation record must be an object.")
         _validate_formation(item, combined_ids)
-        formation_map[str(item["id"])] = item
+        formation_id = str(item["id"])
+        existing = formation_map.get(formation_id, {})
+        if existing and existing.get("observed_on") != item.get("observed_on"):
+            raise ValueError("Historical formation observations must use distinct IDs for distinct dates; existing record retained.")
+        if formation_id in {value["id"] for value in BUILTIN_FORMATIONS} and not existing:
+            raise ValueError("Built-in formation identifiers are reserved; import a separately sourced historical observation.")
+        merged = {**existing, **item}
+        if not item.get("country_code") and existing.get("country_code"):
+            merged["country_code"] = existing["country_code"]
+        merged["member_roles"] = {**(existing.get("member_roles") or {}), **(item.get("member_roles") or {})}
+        sources, seen_sources = [], set()
+        for source in (existing.get("sources") or []) + (item.get("sources") or []):
+            identity = (source.get("name"), source.get("url")) if isinstance(source, dict) else (None, None)
+            if identity not in seen_sources:
+                seen_sources.add(identity)
+                sources.append(source)
+        merged["sources"] = sources
+        formation_map[formation_id] = merged
     all_formations = {item["id"]: item for item in BUILTIN_FORMATIONS}
     all_formations.update(formation_map)
     all_vessels = {item["id"]: item for item in BUILTIN_VESSELS}

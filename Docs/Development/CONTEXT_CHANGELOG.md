@@ -7,8 +7,18 @@
 - Added: 39 icons cut from owner-supplied sheets (tools/extract_naval_icons.py, assets/icons/naval).
 - Changed: spaceport marker uses the supplied art; entity logo is a badge, controller only.
 - Added: Estimate Size in Offline Data Manager with deduplicated selected total (size_estimates.py).
-- Added: Empire offline package, stage 1: boundaries and polity index (empire_package.py). Incomplete by design until other components exist.
+- Expanded: Empire offline package to one indivisible dataset containing boundaries, polity index, offline briefs, date-qualified capitals and licence-verified heraldry; unavailable components remain explicit and provider byte totals/ETA are not invented.
 - Added: Tests/test_context_130.py and 1.3 mandate, register and handover.
+
+- Fixed: NASA EONET polygon and multipolygon markers use an interior representative point rather than an arithmetic mean of all vertices; original event geometry remains available (server.py).
+- Fixed: pipeline acquisition recognises additional oil/gas commodity and lifecycle tags; operational, out-of-service/construction and unknown states are normalised; actual line geometries are selected for detail popups (server.py, app.js).
+- Changed: infrastructure refresh restores SQLite and IndexedDB cache records before bounded viewport acquisition, and only explicitly enabled layers are queued; full-world acquisition remains a separately preflighted, approved operation (app.js).
+- Added: six-continent global sample reports per-layer feature counts; infrastructure live smoke reports pipeline line geometry and status counts.
+- Added: naval imports tolerate undocumented nationality, preserve existing identity/newer positions/provenance and prevent historical formation observations from overwriting each other; tracker navigation links vessel and formation records (naval_assets.py, app.js).
+- Added: naval source register records update frequency and explicit limitations; importer UI states that HTTPS provenance fields do not independently certify source truth and that raw CSV/GeoParquet ingestion is not supported.
+- Fixed: Empire capital records without validity dates are not treated as active; selected-year boundary snapshot availability and provider warnings are exposed in the details panel.
+- Added: regression coverage for every approved infrastructure cache layer, pipeline query/status/line geometry, concave and dateline event geometries, multipolygons, naval import merges and Empire boundary/capital handling.
+- Changed: shared icon-size and cluster-size expressions are asserted across terrestrial, aircraft, orbital, naval and infrastructure markers.
 
 This is an evidence-limited chronology. Earlier releases are not to be
 invented; complete history is to be reconciled against the user's

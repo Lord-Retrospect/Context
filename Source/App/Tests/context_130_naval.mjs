@@ -21,9 +21,15 @@ assert.ok(app.includes("icon-size':mapIconSizeExpression()")&&app.includes("icon
 assert.ok(app.includes('ensureCountryFlagIcon(feature.properties.country_code)')&&app.includes("ctx-naval-strike-group"),'Individual vessels must reuse national flag badges and the supplied strike-group cluster icon.');
 assert.ok(app.includes('function navalFlagEmoji')&&app.includes('Country and national flag')&&app.includes('Operational command')&&app.includes('Conflicting-source warnings'),'Vessel information panels must expose the required identification, assignment and provenance fields, including national flags.');
 assert.ok(model.includes('"member_roles"')&&model.includes('"last_verified_at"')&&model.includes('"confidence"'),'Formation roles and source-verification confidence must be recorded, not inferred.');
+assert.ok(model.includes('when nationality is documented')&&model.includes('record["country_code"] = country_code or None'),'Unknown nationality must remain valid and must not be converted into an invented flag.');
+assert.ok(model.includes('old_position, new_position')&&model.includes('distinct IDs for distinct dates'),'Repeated imports must preserve the newest verified position, merge provenance and keep historical formation observations distinct.');
+assert.ok(app.includes('openNavalVesselRecord')&&app.includes('openNavalFormationRecord')&&app.includes('data-naval-open-vessel')&&app.includes('data-naval-open-formation'),'Map popups and tracker records must navigate between individual vessels and documented formations.');
+assert.ok(model.includes('"update_frequency"')&&app.includes('Update frequency:')&&app.includes('Coverage:')&&app.includes('Licence:')&&app.includes('Retrieval:'),'The naval source register must display coverage, licence, retrieval method, update frequency and limitations.');
+assert.ok(html.includes('does not independently certify the truth of source records')&&html.includes('raw CSV and GeoParquet ingestion is not yet supported'),'The importer must disclose its actual JSON-only scope and must not claim that HTTPS URLs certify record truth.');
+
 assert.ok(live.includes('method = "HEAD"')&&live.includes('Range')&&live.includes('no dataset files downloaded'),'Naval source smoke must check public endpoint availability without downloading datasets or requiring credentials.');
 assert.ok(app.includes('spread<=48')&&app.includes('timeCoherent'),'Formation clusters must be geographically coherent and use temporally coherent observations.');
 assert.ok(app.includes('isNavalMembershipValidAt')&&model.includes('def _formation_applies'),'Historical formation membership must not be treated as current outside its documented period.');
 assert.ok(manifest['strike-group']&&Object.values(manifest).length>=39,'Supplied naval and strike-group icon package must be available.');
 assert.ok(css.includes('.naval-tracker-grid')&&css.includes('.empire-package-panel'),'Responsive tracker and package status styling must exist.');
-console.log(JSON.stringify({status:'passed',checks:15,navalClasses:37,iconManifestEntries:Object.keys(manifest).length}));
+console.log(JSON.stringify({status:'passed',checks:20,navalClasses:37,iconManifestEntries:Object.keys(manifest).length}));

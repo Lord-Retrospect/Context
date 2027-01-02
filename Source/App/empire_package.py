@@ -591,6 +591,8 @@ def polity_details(data_dir: Path, qid: str, year: int) -> dict[str, Any] | None
     active_capitals = []
     for capital in capital_record.get("records", []) or []:
         start, end = capital.get("valid_from"), capital.get("valid_to")
+        if start is None and end is None:
+            continue
         if (start is None or int(start) <= int(year)) and (end is None or int(end) >= int(year)):
             active_capitals.append(capital)
     assets = []
@@ -615,6 +617,9 @@ def polity_details(data_dir: Path, qid: str, year: int) -> dict[str, Any] | None
     summary = brief.get("extract") or entity_description or "No offline English polity brief is available."
     wiki_url = item.get("wikipedia") or brief.get("source_url")
     warnings = []
+    boundary_snapshot_available = int(year) in [int(value) for value in (item.get("years") or [])]
+    if not boundary_snapshot_available:
+        warnings.append("No boundary snapshot for this polity in the selected year; only stored general metadata is shown.")
     if brief.get("status") != "available":
         warnings.append(brief.get("reason") or "The offline polity brief is unavailable.")
     if not active_capitals:
@@ -627,6 +632,7 @@ def polity_details(data_dir: Path, qid: str, year: int) -> dict[str, Any] | None
     return {
         "status": "cached" if not warnings else "partial",
         "qid": normalized, "year": int(year), "name": item.get("name") or normalized,
+        "boundary_snapshot_available": boundary_snapshot_available, "boundary_snapshot_years": item.get("years") or [],
         "name_language": "en" if item.get("name") else "unavailable",
         "description": entity_description, "aliases": list(dict.fromkeys(aliases))[:30],
         "administrative_seat": active_capitals[0].get("name") if active_capitals else None,

@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import server
+
 from global_data import (
     TAG_REGISTER,
     build_preflight,
@@ -115,6 +117,26 @@ class GlobalDataPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(ValueError):
                 query_global_features("power-lines", (-180, -90, 180, 90), data_dir=Path(folder))
+
+    def test_pipeline_tag_register_covers_alternative_commodity_and_lifecycle_fields(self):
+        tags = {(key, value) for _, key, value in TAG_REGISTER}
+        for pair in (("product", "oil"), ("commodity", "natural_gas"), ("resource", "diesel"),
+                     ("pipeline:type", "gas"), ("construction:man_made", "pipeline"),
+                     ("disused:man_made", "pipeline"), ("abandoned:man_made", "pipeline")):
+            self.assertIn(pair, tags)
+
+    def test_pipeline_sample_classification_accepts_alternative_oil_and_gas_tags(self):
+        fixtures = [
+            {"man_made": "pipeline", "product": "oil"},
+            {"man_made": "pipeline", "commodity": "natural_gas"},
+            {"man_made": "pipeline", "pipeline:type": "gas"},
+            {"construction:man_made": "pipeline", "substance": "oil"},
+            {"disused:man_made": "pipeline", "content": "crude oil"},
+            {"man_made": "petroleum_pipeline"},
+        ]
+        for tags in fixtures:
+            with self.subTest(tags=tags):
+                self.assertEqual(server._sample_layer_for_tags(tags), "energy-pipelines")
 
     def test_tag_register_has_spaceport_and_approved_core_categories(self):
         tags = {(key, value) for _, key, value in TAG_REGISTER}

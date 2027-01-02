@@ -32,6 +32,52 @@ def timeline():
     return {"segments": len(result["segments"])}
 
 
+def eonet_event_positions():
+    result = server.load_natural_events()
+    items = result.get("items") or []
+    methods, cells = {}, {}
+    positioned = 0
+    unpositioned = 0
+    for item in items:
+        geometry = item.get("geometry") or {}
+        geometry_type = str(geometry.get("type") or "")
+        coordinates = geometry.get("coordinates")
+        if "lat" not in item or "lon" not in item:
+            unpositioned += 1
+            continue
+        lat, lon = float(item["lat"]), float(item["lon"])
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise AssertionError("NASA EONET returned an out-of-range map position.")
+        positioned += 1
+        method = str(item.get("position_method") or "unspecified")
+        methods[method] = methods.get(method, 0) + 1
+        cell = (int(lat // 2), int(lon // 2))
+        cells.setdefault(cell, []).append(str(item.get("title") or item.get("id") or "Untitled event"))
+        def inside_polygon(polygon):
+            rings = [server._event_ring_points(ring) for ring in polygon or []]
+            rings = [ring for ring in rings if ring]
+            if not rings:
+                return False
+            centre = sum(x for x, _ in rings[0]) / len(rings[0])
+            adjusted = min((lon + 360 * shift for shift in (-1, 0, 1)), key=lambda value: abs(value - centre))
+            return server._event_polygon_contains((adjusted, lat), rings)
+        if geometry_type.lower() == "polygon" and not inside_polygon(coordinates):
+            raise AssertionError("A polygon event marker fell outside its source geometry.")
+        elif geometry_type.lower() == "multipolygon" and not any(inside_polygon(polygon) for polygon in coordinates or []):
+            raise AssertionError("A MultiPolygon event marker fell outside all source components.")
+    top_cells = sorted(cells.items(), key=lambda row: len(row[1]), reverse=True)[:10]
+    return {
+        "event_count": len(items), "positioned_event_count": positioned, "unpositioned_geometry_only_count": unpositioned,
+        "position_methods": methods,
+        "densest_two_degree_cells": [
+            {"latitude_band": [lat * 2, lat * 2 + 2], "longitude_band": [lon * 2, lon * 2 + 2],
+             "count": len(titles), "sample_titles": titles[:5]}
+            for (lat, lon), titles in top_cells
+        ],
+        "position_policy": "Point events retain source coordinates; polygon and multipolygon markers use an interior point of the source geometry; original geometry is preserved.",
+    }
+
+
 def snapshot(year):
     def run():
         data = Path(tempfile.mkdtemp())
@@ -41,6 +87,7 @@ def snapshot(year):
     return run
 
 
+check("eonet_event_positions", eonet_event_positions)
 check("cliopatria_timeline", timeline)
 check("package_snapshot_1000", snapshot(1000))
 check("package_snapshot_2024", snapshot(2024))

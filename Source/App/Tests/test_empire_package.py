@@ -136,6 +136,38 @@ class EmpirePackageTests(unittest.TestCase):
             self.assertEqual(result["emblem_license"], "CC BY-SA 4.0")
             self.assertIn("offline Empire package was used", result["provider_warning"])
 
+    def test_polity_details_do_not_treat_undated_capital_as_current(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            undated_entities = {
+                "Q1": {"labels": {"en": {"value": "Fixture polity"}}, "sitelinks": {},
+                       "claims": {"P36": [{"mainsnak": {"datavalue": {"value": {"id": "Q2"}}}}]}},
+                "Q2": {"labels": {"en": {"value": "Undated capital"}}, "claims": {}},
+            }
+            empire_package.acquire(
+                data, [2024], lambda url: {"features": [FEATURE]},
+                claims_fetcher=lambda qids: {qid: undated_entities[qid] for qid in qids if qid in undated_entities},
+                summary_fetcher=summary_fetcher,
+                commons_verifier=commons_verifier,
+                asset_downloader=asset_downloader,
+            )
+            result = empire_package.polity_details(data, "Q1", 2024)
+            self.assertIsNone(result["administrative_seat"])
+            self.assertTrue(any("No capital record with date coverage" in warning
+                                for warning in result["provider_warnings"]))
+
+    def test_polity_details_distinguish_boundary_snapshot_year_from_general_metadata(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            empire_package.acquire(data, [2024], lambda url: {"features": [FEATURE]}, **metadata_kwargs())
+            current = empire_package.polity_details(data, "Q1", 2024)
+            historical = empire_package.polity_details(data, "Q1", 1200)
+            self.assertTrue(current["boundary_snapshot_available"])
+            self.assertFalse(historical["boundary_snapshot_available"])
+            self.assertIn(2024, current["boundary_snapshot_years"])
+            self.assertTrue(any("No boundary snapshot" in warning for warning in historical["provider_warnings"]))
+
+
     def test_missing_briefs_and_unlicensed_heraldry_are_explicit_gaps(self):
         with tempfile.TemporaryDirectory() as folder:
             data = Path(folder)

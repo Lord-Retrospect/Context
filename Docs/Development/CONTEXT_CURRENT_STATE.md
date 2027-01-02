@@ -1,4 +1,39 @@
-# Current state — Context 1.2.3.1 corrective development
+# Current state — Context 1.3 development (2027-01-02)
+
+## Current checkpoint
+
+**Application:** Context 1.3 (unreleased validation candidate; not a release).  
+**Repository:** `Lord-Retrospect/Context`.  
+**Development branch:** `context-1.3-dev`.  
+**Baseline:** 1.3 work continues from the existing 1.2.3.4-derived branch; the original source history and accepted implementation are retained.  
+**Implementation commit:** To be recorded after the consolidated Build 1.3 patch is committed.  
+**Validation:** Pending the next GitHub Actions run. An earlier intermediate run failed because newly added regression tests were pushed before their implementation; its failures are being addressed in the consolidated patch and must not be treated as a final validation result.  
+**User acceptance:** Pending.  
+**Release approval:** Not granted.
+
+### Current Build 1.3 implementation scope
+
+- Preserve the existing Estimate Size and preflight behaviour: no request-body downloads for estimates, no fabricated zero sizes, shared URLs counted once, cached bytes and available disk shown, and extraction/import growth disclosed as unknown when providers do not publish a reliable figure.
+- Keep Empire as one indivisible offline package. Completeness requires boundaries, polity index, briefs, date-qualified capitals and licence-verified heraldry. Undated capital records are not treated as current; missing boundary years are explicitly disclosed.
+- Preserve naval source provenance and historical positioning. Unknown nationality is valid without a flag. Imports merge provenance and retain newer verified positions; different historical formation dates require distinct identifiers. Vessel and formation records navigate between one another.
+- Restore bounded viewport acquisition for explicitly enabled infrastructure layers. Restore existing SQLite and browser caches first; disabled layers are skipped; each tile remains geographically bounded; no implicit full-world acquisition is introduced.
+- Expand oil/gas pipeline source-tag recognition and lifecycle handling. Render actual line geometries; show green only for explicitly operational assets, orange for explicitly inactive/damaged/under-construction assets and neutral grey for unknown status. Details appear on selection.
+- Replace vertex-averaged terrestrial event markers with geometry-derived representative points. Point observations retain source coordinates; polygon/multipolygon markers must lie inside the source geometry; original geometry remains available for rendering.
+- Reconcile icon zoom across terrestrial, aircraft, orbital, naval and infrastructure layers using the shared individual and cluster scale expressions.
+
+### Validation plan
+
+1. Python compile and full unittest discovery, including new infrastructure, event geometry, naval import and Empire package tests.
+2. Node regression suite, including 1.3 layer acquisition, line rendering/click, shared icon zoom and existing 1.2.3.1/1.2.3.4 regressions.
+3. Chromium browser acceptance and visual map checks at multiple zoom levels.
+4. Bounded live-provider checks: NASA EONET, six-continent OpenStreetMap sample with per-layer counts, regional infrastructure/pipeline samples, naval source availability, Empire timeline/boundary/terrain checks.
+5. Windows desktop build, launch/health, archive integrity, checksum and preservation checks.
+6. Record all workflow run IDs, artefact locations, checksums and untested requirements. User testing remains separate from automated validation.
+
+**Important limitations:** A successful live sample does not prove complete global coverage. Unknown pipeline status is not classified as operational. Provider outages, missing tags, and absent local cache records remain visible as data limitations. Raw CSV/GeoParquet naval ingestion is not part of this build; normalized JSON import is supported. No full-world infrastructure or Empire acquisition is initiated by validation.
+
+---
+
 
 ## Current: Context 1.3 in progress (2027-01-01)
 Branch `context-1.3-dev`. Early stage, not a candidate. See `Docs/Handovers/CONTEXT_1.3_HANDOVER.md` and `CONTEXT_1.3_CORRECTION_REGISTER.md`. The sections below are historical.
