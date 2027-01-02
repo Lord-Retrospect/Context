@@ -268,7 +268,9 @@ def _layer_for_tags(tags: dict[str, str]) -> set[str]:
                              ("disused:man_made", "abandoned:man_made", "construction:man_made",
                               "proposed:man_made", "planned:man_made"))
     if (tags.get("man_made") == "pipeline" or pipeline_lifecycle or tags.get("man_made") == "petroleum_pipeline"):
-        if commodities and not commodities.intersection(energy_commodities) and tags.get("man_made") != "petroleum_pipeline":
+        if tags.get("man_made") == "petroleum_pipeline" or not commodities or commodities.intersection(energy_commodities):
+            layers.add("energy-pipelines")
+        else:
             layers.discard("energy-pipelines")
     # Water, sewage and farm pipelines or tanks are not energy infrastructure.
     non_energy = {part.strip().lower() for key in ("substance", "content") for part in str(tags.get(key) or "").split(";") if part.strip()}

@@ -1498,7 +1498,7 @@ async function loadLocalGlobalCacheViewport(requestedLayers){
  // Rehydrate previously acquired geographic tile records from the existing
  // IndexedDB profile. The SQLite global database may intentionally be empty
  // until a separately approved global acquisition is performed.
- const browserRows=await getCacheRowsSnapshot();
+ const browserRows=await cacheAll();cacheRowsSnapshot=browserRows;cacheRowsSnapshotAt=Date.now();
  const stats={},truncated=[],emptyLayers=[],retainedLegacy=[];
  let records=0,loaded=0,browserCacheFeatures=0,sqliteFeatures=0;
  for(const key of active){
@@ -1533,7 +1533,7 @@ async function runInfrastructurePrefetchOnce(requestedLayers){
  if(GLOBAL_INFRASTRUCTURE_LOCAL_ONLY)return localCacheResult;
  if(!MVP_INFRASTRUCTURE_ENABLED)return{total:0,checked:0,success:0,failed:[],failedCurrent:[],tiles:0,categories:0,retained:0,cooldown:0,deferred:true};
  const active=[...new Set((requestedLayers||[]).filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key]))];
- const tiles=infrastructureTilesForViewport(),records=await cacheAll(),recordMap=new Map(records.filter(x=>String(x.key||'').startsWith('infra:')).map(x=>[x.key,x]));
+ const tiles=infrastructureTilesForViewport(),records=cacheRowsSnapshot||await cacheAll(),recordMap=new Map(records.filter(x=>String(x.key||'').startsWith('infra:')).map(x=>[x.key,x]));
  const startedAt=Date.now();LOCAL.setItem('context.cacheLastAttempt',String(startedAt));
  const stats={},history={},retryState=safeParse('context.cacheSyncRetryState',{}),tasks=[];
  for(const key of active){

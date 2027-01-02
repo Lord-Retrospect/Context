@@ -507,3 +507,12 @@ For a future installer-based distribution, implement a prerequisite detection an
 - Terrestrial events: the existing geometry-derived positioning is retained; terrestrial cluster radius is tightened to 28 px while orbital clustering remains at 48 px. The live EONET smoke report now checks Point/MultiPoint source coordinates, polygon/multipolygon containment, and reports repeated exact coordinates plus densest 2-degree cells.
 - Previous Actions evidence: run `53245579279` at commit `c8fff555b3b2be8b1b888d42fd260d82163d3c62` failed in Node regressions. Python: 197 tests passed; Python compilation and JavaScript syntax passed. Browser and live-provider steps were skipped after Node failure; dependent Windows desktop job was skipped. This is not a passing build.
 - Current status: source/test/documentation changes prepared; the consolidated commit and subsequent Actions run are still required. Browser visuals, live provider coverage, Windows package lifecycle, ZIP/checksum and user acceptance remain unverified.
+
+
+## Context 1.3 validation correction — 2 January 2027
+
+- Commit `ef482d57272373c77b3002bb01e80569f0844cb3` pushed to `context-1.3-dev`.
+- Actions run `53248555634` (Linux job `164900236677`): Python syntax compilation passed; JavaScript syntax validation passed; Python suite ran 203 tests with 202 passed and one failed. Failure: `test_pipeline_lifecycle_status_is_normalized_for_map_colour` did not classify a lifecycle-only `construction:man_made=pipeline` feature into the energy-pipeline layer. Node, browser and live-provider checks were not reached; Windows job skipped.
+- Earlier Actions run `53246928463` on `ac9916c64512184c46e618a1b852c903404a8e3a`: Python and Node regression stages passed; Chromium browser acceptance failed while waiting for seeded IndexedDB infrastructure cache features. The diagnostics showed the layer enabled but no browser cache rows in the stale in-memory snapshot.
+- Corrections now prepared: lifecycle-only energy pipeline tags explicitly add the pipeline layer when energy commodity is documented or unknown, while explicit non-energy contents are filtered; browser cache restoration now performs a fresh IndexedDB read for each enabled-layer refresh and reuses that snapshot for the following bounded refresh. Browser acceptance now asserts the six seeded cache rows are visible.
+- These corrections are not yet validated. The next source commit must be followed by a fresh Actions run. No live-provider results are claimed from runs that stopped before the live step.

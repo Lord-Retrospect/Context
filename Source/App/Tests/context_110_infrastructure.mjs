@@ -9,6 +9,7 @@ const bulk=readFileSync(new URL("../bulk_acquisition.py",import.meta.url),"utf8"
 assert.ok(app.includes("const MVP_INFRASTRUCTURE_ENABLED=true"));
 assert.ok(app.includes("const GLOBAL_INFRASTRUCTURE_LOCAL_ONLY=false"));
 assert.ok(app.includes("const localCacheResult=await loadLocalGlobalCacheViewport(requestedLayers)")&&app.includes("mode:'local-global-cache-only'"),"Viewport movement must restore SQLite and browser caches before bounded Overpass acquisition.");
+assert.ok(app.includes("const browserRows=await cacheAll();cacheRowsSnapshot=browserRows;cacheRowsSnapshotAt=Date.now();")&&app.includes("records=cacheRowsSnapshot||await cacheAll()"),"Each enabled-layer refresh must use a fresh IndexedDB snapshot and reuse it for the bounded acquisition pass.");
 assert.ok(app.includes("No external geographic provider was contacted.")&&app.includes("existing browser tile cache")&&app.includes("const localCacheResult=await loadLocalGlobalCacheViewport(requestedLayers)"),"Previously acquired SQLite and browser cache records must be restored before any bounded refresh.");
 assert.ok(app.includes("filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key])")&&app.includes("if(!state.layerEnabled[key]){done++")&&app.includes("tasks.length>48"),"Only explicitly enabled infrastructure layers may be acquired, with a bounded viewport task limit.");
 assert.ok(app.includes("const GLOBAL_INFRASTRUCTURE_LOCAL_ONLY=false")&&app.includes("function infrastructureTilesForViewport()"),"Enabled-layer viewport acquisition must be active.");

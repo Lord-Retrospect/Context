@@ -247,7 +247,7 @@ try:
             atlas_response = page.request.get(BASE + "/assets/context-map-icons.png")
             raise AssertionError(f"Approved icon atlas failed in browser: diagnostics={icon_diagnostics}, HTTP={atlas_response.status}, content-type={atlas_response.headers.get('content-type')}")
 
-        assert page.title() == "Context — OSINT"
+        assert page.title() == "Context 1.3 — OSINT"
         assert page.locator("#infrastructure-import-panel").count() == 0
         assert page.locator("#infrastructure-diagnostics-results").count() == 0
         for key in ["ports-airports", "ports-seaports", "ports-border-crossings", "energy-solar", "comms-data-centres"]:
@@ -469,6 +469,8 @@ try:
           cacheDetail:document.querySelector('#cache-detail')?.textContent
         }; }""")
         print("IndexedDB cache state after enabling Ports / Air:", json.dumps(toggle_debug))
+        assert toggle_debug["layerEnabled"] is True, toggle_debug
+        assert (toggle_debug["browserCacheRows"] or 0) >= 6, toggle_debug
         page.wait_for_function("window.__contextMapDebug && window.__contextMapDebug().layerEnabled['ports-airports'] === true", timeout=5000)
         # querySourceFeatures only sees loaded viewport tiles. The screenshot loop above
         # leaves the camera at zoom 14, about 111 km from the fixture, so frame it first.

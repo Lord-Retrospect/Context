@@ -81,3 +81,12 @@ Workflows are branch-filtered; none targets `context-1.3-dev`.
 - Corrected stale 1.2.3.4 assertions in `context_1231_regressions.mjs`; backward-compatible profile import of 1.2.3.4 remains allowed.
 - Last known Actions evidence before this correction: run 53245579279 failed at Node regression; Python 197/197 and syntax steps passed, but browser/live and Windows dependent jobs were skipped. Do not call this build validated.
 - Next: commit all prepared blobs to `context-1.3-dev`, inspect the resulting diff, allow the branch-filtered validation and Windows workflows to complete, fix/retest any failures, verify artifacts/ZIP/checksum, then produce the Version 2 review. User testing remains pending; no release or protected merge is approved.
+
+
+## Update 7 (2027-01-02); latest validation findings and corrections
+
+- Consolidated source/test/docs commit `ef482d57272373c77b3002bb01e80569f0844cb3` is on `context-1.3-dev`.
+- Actions run `53248555634`: syntax checks passed; Python suite 202/203. The sole failure was the lifecycle-only fixture `construction:man_made=pipeline`; the layer classifier now explicitly adds a pipeline feature for lifecycle-tagged records when commodity is energy-bearing or unknown. Explicit water/sewage-only content is still excluded.
+- Actions run `53246928463`: Python and Node tests passed; Chromium acceptance failed on IndexedDB cache restoration. The app previously reused an in-memory cache snapshot for up to five seconds even when the browser test seeded IndexedDB directly. Enabled-layer cache reads now force a fresh read and reuse it for the subsequent refresh; browser test asserts at least six seeded infrastructure rows.
+- The event cluster change is a presentation correction only. The live EONET density report is still required to determine whether the West African grouping is source-driven or caused by representative positions.
+- Latest corrections are prepared but not yet committed/validated. Next: commit to the same branch, run Actions, diagnose/retest Python and Node, verify Chromium, live provider checks, Windows build/installer/portable ZIP, checksums and artefacts. No user acceptance, protected merge or release approval.

@@ -223,3 +223,10 @@ Preserve all accepted existing functionality.
 - Extended live EONET validation to audit source Point/MultiPoint coordinates, polygon containment, repeated exact positions and densest geographic cells.
 - Corrected inherited 1.2.3.4 identity assertions in the 1.3 Node regression test while preserving backward-compatible profile import.
 - Validation status at edit time: pending new GitHub Actions run. Prior run 53245579279 failed in Node regression after 197 Python tests passed; browser/live and Windows stages did not run. This iteration is not yet a validated candidate.
+
+
+### 1.3 correction iteration 2 — validation findings (2 January 2027)
+
+- Actions run 53248555634 passed Python compilation and JavaScript syntax, but the Python suite reported 202 passed / 1 failed of 203. The failing case exposed lifecycle-only pipeline tags that did not create an energy-pipeline layer feature; corrected by explicitly adding lifecycle-tagged energy/unknown pipelines and retaining non-energy filtering.
+- Actions run 53246928463 passed Python and Node tests but Chromium acceptance failed on a stale in-memory IndexedDB cache snapshot after the test seeded legacy cache rows. The cache loader now reads a fresh IndexedDB snapshot and reuses it through the subsequent bounded refresh; browser acceptance checks the seeded rows.
+- New validation commit and repeat Actions run pending. No passing Build 1.3 Version 2 candidate is claimed.
