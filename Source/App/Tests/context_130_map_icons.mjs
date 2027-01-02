@@ -15,7 +15,7 @@ assert.ok(rust.includes('1.3'));
 assert.ok(cargo.includes('version = "1.3.0"'));
 assert.equal(tauri.version,'1.3.0');
 assert.ok(app.includes('function mapIconSizeExpression()'));
-assert.equal(app.split("'icon-size':mapIconSizeExpression()").length-1,6,'all event, asset, and infrastructure individual markers use the common zoom scale');
+assert.equal(app.split("'icon-size':mapIconSizeExpression()").length-1,7,'all event, asset, naval, and infrastructure individual markers use the common zoom scale');
 assert.ok(app.includes("'icon-size':['*',mapIconSizeExpression(),.48]"),'flag badge scales proportionally with its base icon');
 assert.ok(app.includes("'icon-size':['*',mapIconSizeExpression(),.42]"),'spaceport controller badge scales proportionally with its base icon');
 assert.ok(app.includes('function mapClusterIconSizeExpression()'),'cluster zoom scale remains separately controlled');
