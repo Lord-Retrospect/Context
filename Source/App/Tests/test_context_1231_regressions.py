@@ -15,7 +15,7 @@ class Context1231IdentityTests(unittest.TestCase):
         self.assertIn("ContextLocal/1.3.1", source)
         self.assertIn('server_version = "ContextLocal/1.3.1"', source)
         self.assertIn('"version": "1.3.1"', source)
-        self.assertIn("CONTEXT 1.3 — LOCAL OSINT DASHBOARD", source)
+        self.assertIn("CONTEXT 1.3.1 — LOCAL OSINT DASHBOARD", source)
 
     def test_windows_launcher_checks_full_version(self):
         source = (APP / "START.bat").read_text(encoding="utf-8")
