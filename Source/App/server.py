@@ -982,26 +982,30 @@ def load_operational_energy_counters() -> dict[str, Any]:
         row["_year"] = str(year)
         return row, fields
 
-    def number(value: Any) -> float | None:
+    def require_unit(url: str, unit: str) -> None:
+        # CSV headers carry no units; the publisher states them in the companion metadata.
+        meta = json.loads(fetch_bytes(url.replace(".csv?", ".metadata.json?", 1), timeout=40,
+                                      accept="application/json", max_bytes=2_000_000))
+        found = {str(column.get("unit") or "").casefold() for column in (meta.get("columns") or {}).values()}
+        if found != {unit}:
+            raise ValueError(f"Source metadata units {sorted(found)} are not the expected {unit}.")
+
+    def number(row: dict[str, str], name: str) -> float:
         try:
-            parsed = float(str(value).replace(",", "").strip())
-            return parsed if parsed == parsed and abs(parsed) != float("inf") else None
+            parsed = float(str(row.get(name)).replace(",", "").strip())
         except (TypeError, ValueError):
-            return None
+            parsed = float("nan")
+        if parsed != parsed or abs(parsed) == float("inf"):
+            raise ValueError(f"The latest World observation for {name!r} is missing or blank.")
+        return parsed
 
     try:
-        row, fields = latest_world(urls["generation"])
-        renewable_terms = ("hydro", "wind", "solar", "bioenergy", "other renewables", "geothermal", "tidal")
-        nonrenewable_terms = ("coal", "gas", "oil", "nuclear")
-        def sum_columns(terms: tuple[str, ...]) -> float:
-            matches = [name for name in fields if "twh" in name.casefold() and any(term in name.casefold() for term in terms)]
-            values = [number(row.get(name)) for name in matches]
-            if not matches or any(value is None for value in values):
-                raise ValueError("The generation CSV did not expose all required TWh source columns: " + ", ".join(matches))
-            return sum(value for value in values if value is not None)
-        for key, terms, label in (("renewable_generation_kwh", renewable_terms, "Renewable electricity generation"),
-                                  ("nonrenewable_generation_kwh", nonrenewable_terms, "Non-renewable electricity generation")):
-            value = sum_columns(terms)
+        require_unit(urls["generation"], "terawatt-hours")
+        row, _fields = latest_world(urls["generation"])
+        for key, columns, label in (
+                ("renewable_generation_kwh", ("Hydropower", "Wind", "Solar", "Bioenergy", "Other renewables"), "Renewable electricity generation"),
+                ("nonrenewable_generation_kwh", ("Coal", "Gas", "Oil", "Nuclear"), "Non-renewable electricity generation")):
+            value = sum(number(row, name) for name in columns)
             result["items"][key] = {"value": int(round(value * 1_000_000_000)), "unit": "kWh",
                                     "year": int(row["_year"]), "label": label,
                                     "source": "Our World in Data electricity-mix dataset; Ember and other credited original providers",
@@ -1010,35 +1014,22 @@ def load_operational_energy_counters() -> dict[str, Any]:
         result["errors"]["generation"] = f"{type(exc).__name__}: {str(exc)[:240]}"
 
     try:
-        row, fields = latest_world(urls["demand"])
-        candidates = [name for name in fields if "twh" in name.casefold() and any(term in name.casefold() for term in ("demand", "consumption"))]
-        if not candidates:
-            candidates = [name for name in fields if "twh" in name.casefold()]
-        if len(candidates) != 1:
-            raise ValueError("The demand CSV did not expose one unambiguous TWh demand/consumption column.")
-        value = number(row.get(candidates[0]))
-        if value is None:
-            raise ValueError("The latest World demand observation is blank.")
-        result["items"]["electricity_consumption_kwh"] = {"value": int(round(value * 1_000_000_000)), "unit": "kWh",
+        require_unit(urls["demand"], "terawatt-hours")
+        row, _fields = latest_world(urls["demand"])
+        result["items"]["electricity_consumption_kwh"] = {"value": int(round(number(row, "Electricity demand") * 1_000_000_000)), "unit": "kWh",
             "year": int(row["_year"]), "label": "Electricity consumption", "source": "Our World in Data electricity demand series",
             "source_url": urls["demand"], "source_unit": "TWh", "source_note": "Annual electricity demand proxy; not a real-time meter reading."}
     except Exception as exc:
         result["errors"]["electricity_consumption_kwh"] = f"{type(exc).__name__}: {str(exc)[:240]}"
 
     try:
-        row, fields = latest_world(urls["oil"])
-        candidates = [name for name in fields if any(term in name.casefold() for term in ("barrel", "bbl"))]
-        if len(candidates) != 1:
-            raise ValueError("Oil reserve unit is not unambiguously stated in the downloaded CSV header; refusing to infer a barrels conversion.")
-        value = number(row.get(candidates[0]))
-        if value is None:
-            raise ValueError("The latest World oil-reserve observation is blank.")
-        header = candidates[0].casefold()
-        multiplier = 1_000_000_000 if "billion" in header else 1_000_000 if "million" in header else 1_000 if "thousand" in header else 1
-        result["items"]["oil_reserves_barrels"] = {"value": int(round(value * multiplier)), "unit": "barrels",
+        require_unit(urls["oil"], "cubic meters")
+        row, _fields = latest_world(urls["oil"])
+        result["items"]["oil_reserves_barrels"] = {"value": int(round(number(row, "Oil") * 6.28981077)), "unit": "barrels",
             "year": int(row["_year"]), "label": "Estimated remaining proven oil reserves",
             "source": "Our World in Data; U.S. Energy Information Administration source data",
-            "source_url": urls["oil"], "source_note": "Published reserve observation; not a live inventory."}
+            "source_url": urls["oil"], "source_unit": "m³",
+            "source_note": "Published reserve observation converted from cubic metres; not a live inventory."}
     except Exception as exc:
         result["errors"]["oil_reserves_barrels"] = f"{type(exc).__name__}: {str(exc)[:240]}"
 

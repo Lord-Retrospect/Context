@@ -270,18 +270,17 @@ def delete_global_dataset(dataset_id: str, data_dir: Path | None = None) -> dict
         row = db.execute("SELECT record_count,download_bytes FROM global_sync_state WHERE dataset_id=?", (ident,)).fetchone()
         if row is None:
             raise KeyError("The requested offline package is not recorded as acquired.")
-        owned = [value[0] for value in db.execute(
-            "SELECT feature_id FROM global_feature_datasets WHERE dataset_id=?", (ident,)).fetchall()]
+        # A regional package can own far more features than SQLite accepts as bound
+        # parameters, so the ownership list stays inside the database.
+        db.execute("CREATE TEMP TABLE doomed (feature_id TEXT PRIMARY KEY)")
+        db.execute("INSERT OR IGNORE INTO doomed SELECT feature_id FROM global_feature_datasets WHERE dataset_id=?", (ident,))
         db.execute("DELETE FROM global_feature_datasets WHERE dataset_id=?", (ident,))
         db.execute("DELETE FROM global_feature_dataset_seen WHERE dataset_id=?", (ident,))
-        removed = 0
-        if owned:
-            placeholders = ",".join("?" for _ in owned)
-            cur = db.execute(
-                f"DELETE FROM global_features WHERE feature_id IN ({placeholders}) AND NOT EXISTS "
-                "(SELECT 1 FROM global_feature_datasets d WHERE d.feature_id=global_features.feature_id)",
-                owned)
-            removed = max(0, int(cur.rowcount))
+        cur = db.execute(
+            "DELETE FROM global_features WHERE feature_id IN (SELECT feature_id FROM doomed) AND NOT EXISTS "
+            "(SELECT 1 FROM global_feature_datasets d WHERE d.feature_id=global_features.feature_id)")
+        removed = max(0, int(cur.rowcount))
+        db.execute("DROP TABLE doomed")
         db.execute("DELETE FROM global_sync_state WHERE dataset_id=?", (ident,))
         db.commit()
         db.execute("PRAGMA wal_checkpoint(TRUNCATE)")

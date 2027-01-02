@@ -4045,11 +4045,22 @@ function initEmpirePackageManager(){
 }
 initEmpirePackageManager();
 initNavalTracker();
+// Most of the stylesheet uses pixel sizes, so scale elements rather than a root font size.
+// Map containers and their ancestors stay unscaled: CSS zoom would shift MapLibre click positions.
+const UNSCALED_MAPS='#maplibre-map,#empire-map,.maplibregl-map';
+function scaleInterface(node,scale){
+ if(!node)return;
+ for(const child of node.children){
+  if(child.matches(UNSCALED_MAPS+',.sidebar-logo,.sidebar-collapse'))continue;
+  if(child.querySelector(UNSCALED_MAPS)){child.style.zoom='';scaleInterface(child,scale);}
+  else child.style.zoom=scale===1?'':String(scale);
+ }
+}
 function initInterfaceZoom(){
  const control=$('ui-zoom-control'),button=$('ui-zoom-toggle'),popover=$('ui-zoom-popover'),slider=$('ui-zoom-slider'),label=$('ui-zoom-value');
  if(!control||!button||!popover||!slider||button.dataset.bound==='1')return;
  button.dataset.bound='1';
- const apply=(raw,persist=true)=>{const value=Math.max(80,Math.min(125,Math.round(Number(raw)/5)*5));document.documentElement.style.setProperty('--interface-scale',String(value/100));document.documentElement.dataset.interfaceZoom=String(value);slider.value=String(value);if(label)label.textContent=value+'%';if(persist)LOCAL.setItem('context.interfaceZoom',String(value));};
+ const apply=(raw,persist=true)=>{const value=Math.max(80,Math.min(125,Math.round(Number(raw)/5)*5));for(const root of document.querySelectorAll('.sidebar,.main-area'))scaleInterface(root,value/100);document.documentElement.dataset.interfaceZoom=String(value);slider.value=String(value);if(label)label.textContent=value+'%';if(persist)LOCAL.setItem('context.interfaceZoom',String(value));};
  const open=()=>{popover.hidden=false;};
  const close=()=>{if(!control.contains(document.activeElement))popover.hidden=true;};
  button.addEventListener('mouseenter',open);button.addEventListener('focus',open);button.addEventListener('click',()=>popover.hidden=!popover.hidden);
@@ -4106,7 +4117,7 @@ function renderOperationalCounterOptions(){
 function setOperationalCounterValue(id,value,foot,title=''){document.querySelectorAll('[data-counter-value]').forEach(node=>{if(node.dataset.counterValue===id)node.textContent=value;});document.querySelectorAll('[data-counter-foot]').forEach(node=>{if(node.dataset.counterFoot===id){node.textContent=foot||'';node.title=title||foot||'';}});}
 function compactOperationalValue(value,unit){const n=Number(value);if(!Number.isFinite(n))return'Unavailable';return new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2}).format(n)+' '+unit;}
 async function refreshOperationalCounters(force=false){
- if(operationalCounterRefreshPromise)return operationalCounterRefreshPromise;
+ if(operationalCounterRefreshPromise){return force?operationalCounterRefreshPromise.then(()=>refreshOperationalCounters(true)):operationalCounterRefreshPromise;}
  if(!force&&Date.now()-operationalCounterLastRefresh<5000)return;
  operationalCounterLastRefresh=Date.now();
  operationalCounterRefreshPromise=(async()=>{
@@ -4120,7 +4131,7 @@ async function refreshOperationalCounters(force=false){
     else if(item.kind==='naval'){if(!navalCatalogueCache)await loadNavalCatalogue();const n=navalCatalogueCache?.vessels?.length;setOperationalCounterValue(id,n===undefined?'Unavailable':fmt(n),'Catalogue records · not live vessel positions');}
     else if(item.kind==='stations'){if(!state.loaded.satellites)await loadSpaceStations();const n=(state.feeds.satellite||[]).filter(x=>classifyOrbitalObject(x)==='stations').length;setOperationalCounterValue(id,fmt(n),'CelesTrak station catalogue · orbital elements');}
     else if(item.kind==='satellites'){if(!state.loaded.satelliteVisual){setOperationalCounterValue(id,'Not loaded','Satellite catalogues are loaded when the Orbital Objects layer is requested.');}else{const n=(state.feeds.satellite||[]).filter(x=>classifyOrbitalObject(x)!=='stations').length;setOperationalCounterValue(id,fmt(n),'Loaded satellite catalogues · groups may be partial');}}
-    else if(item.kind==='energy'){const data=energy?.items?.[id];setOperationalCounterValue(id,data?compactOperationalValue(data.value,data.unit):'Unavailable',data?'Global annual observation · '+data.year:energy?.errors?.[id]||'No verified source value is currently available',data?.source_note||data?.source||'');}
+    else if(item.kind==='energy'){const key=id.replace(/-/g,'_'),data=energy?.items?.[key],reason=energy?.errors?.[key]||(id.includes('generation')?energy?.errors?.generation:'')||energy?.errors?.energy;setOperationalCounterValue(id,data?compactOperationalValue(data.value,data.unit):'Unavailable',data?'Global annual observation · '+data.year:reason||'No verified source value is currently available',data?.source_note||data?.source||'');}
     else if(item.kind==='feed'){const key={earthquakes:'earthquake','natural-events':'natural-event','weather-alerts':'weather-alert',aircraft:'aircraft'}[id],rows=state.feeds[key]||[];setOperationalCounterValue(id,state.loaded[key]===false?'Loading':fmt(rows.length),rows.length?'Loaded records · '+key:'No loaded records or source unavailable');}
     else if(item.kind==='orbital-all'){setOperationalCounterValue(id,fmt((state.feeds.satellite||[]).length),state.loaded.satelliteVisual?'Loaded orbital objects':'Orbital catalogues not loaded');}
     else if(item.kind==='layer'){const n=cache?.records_by_layer?.[item.layer];setOperationalCounterValue(id,n===undefined?'Not cached':fmt(n),'Local cached records only · '+item.layer+' · does not imply global source completeness');}

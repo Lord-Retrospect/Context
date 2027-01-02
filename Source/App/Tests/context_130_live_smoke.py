@@ -107,6 +107,16 @@ check("cliopatria_timeline", timeline)
 check("package_snapshot_1000", snapshot(1000))
 check("package_snapshot_2024", snapshot(2024))
 
+
+def energy_counters():
+    data = server.load_operational_energy_counters()
+    if len(data["items"]) != 4:
+        raise AssertionError(f"Energy counters incomplete: {data['errors']}")
+    return {key: [item["value"], item["unit"], item["year"]] for key, item in data["items"].items()}
+
+
+check("operational_energy_counters", energy_counters)
+
 for key in ("ourairports", "owid-co2", "conflicts", "commodities", "orbital"):
     # "unavailable" is a valid answer; only an exception is a failure of this check.
     check("size_" + key, lambda: {k: v for k, v in server.estimate_dataset_size(key).items() if k != "sources"})
