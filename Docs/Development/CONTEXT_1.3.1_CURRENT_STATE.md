@@ -16,3 +16,9 @@ See CONTEXT_1.3.1_MANDATE.md and CONTEXT_1.3.1_CORRECTION_REGISTER.md. Prioritie
 
 ## Initial implementation checkpoint
 The development branch has been created. Initial source changes are prepared for review: ownership-preserving package deletion, global acquisition stop state, fresh disk-space recheck, Stop/Delete UI controls, dynamic Empire current-year default, approved Context-logo Map Controls toggle and Data sidebar label. These changes are not validated until committed source is tested through GitHub Actions. User acceptance remains pending.
+
+## Review checkpoint (2027-01-02, supersedes "not validated" above)
+- Source commit `fe91538` passed Linux and Windows jobs in Actions run 53313308431.
+- Fixed: energy/oil counters, interface zoom, deletion of large packages, counter refresh race.
+- Open: items 131-14, 131-15, 131-20 and 131-21 in the correction register; naval positions.
+- Next action: decide on the open items, then user acceptance testing.

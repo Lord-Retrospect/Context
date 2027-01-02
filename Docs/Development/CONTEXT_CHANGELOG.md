@@ -1,5 +1,7 @@
 ## 1.3.1 development (2027-01-02, in progress; not a release)
 
+- 2027-01-02 review: fixed energy/oil counters, interface zoom, large package deletion and counter refresh race; added browser and live checks.
+
 - Approved 1.3.1 mandate and correction register established on a version-specific development branch.
 - Initial implementation: fresh disk-space recheck before global OSM acquisition; explicit safe-stop API and UI; ownership-aware deletion of acquired SQLite dataset packages; current-year Empire default; approved Context logo replaces Map Controls collapse chevron; sidebar label restored to Data.
 - Validation, remaining features and package build pending. No release approval.
