@@ -66,8 +66,8 @@ def copy_application_resources() -> None:
     if missing_naval_icons:
         raise RuntimeError(f"Desktop resource staging is missing supplied naval icons: {missing_naval_icons}")
     version = (RESOURCE_APP / "VERSION.txt").read_text(encoding="utf-8").strip()
-    if version != "1.3":
-        raise RuntimeError(f"Expected Context 1.3 resources, found {version!r}")
+    if version != "1.3.1":
+        raise RuntimeError(f"Expected Context 1.3.1 resources, found {version!r}")
 
 
 def build_windows_icons() -> None:
