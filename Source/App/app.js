@@ -2443,7 +2443,7 @@ async function loadAircraftRegistration(registration){
    if(cachedPayload){mergeItems(cachedItems,Number(cachedRecord.savedAt)||now);return finish(cachedPayload,{cacheReused:true,providerErrors:['Context local daily aircraft request budget exhausted; serving cached registration data.'],successfulQueries:0});}
    throw new Error('Context local rolling 24-hour aircraft request budget is exhausted; next credit '+(budget.nextReleaseAt?new Date(budget.nextReleaseAt).toUTCString():'not scheduled')+'.');
   }
-  budget=reserveAircraftRequestBudget(1,now,budget.cursor);if(!budget.allowed)throw new Error('Context local rolling 24-hour aircraft request budget is exhausted.');
+  budget=reserveAircraftRequestBudget(1,now,budget.cursor);renderAircraftBudgetIndicator();if(!budget.allowed)throw new Error('Context local rolling 24-hour aircraft request budget is exhausted.');
   try{
    const result=await getJSON('/api/aircraft/registration?registration='+encodeURIComponent(registration));
    const items=Array.isArray(result.items)?result.items:[];
@@ -2556,6 +2556,25 @@ async function loadSatellites(force=false){
 window.__contextAircraftPreviewState=()=>state.map.previewCircle?{...state.map.previewCircle}:null;
 window.__contextClusterGroupKey=(item)=>mapClusterGroupKey(item,markerKind(item));
 window.__contextIconTest={markerKind,approvedIconId,ensureMapIcon,terrestrialEventLayer,temperatureExtremeKind,mapClusterGroupKey};
+function renderAircraftBudgetIndicator(){
+ const host=$('aircraft-budget-indicator');if(!host)return;
+ const budget=readAircraftRequestBudget(Date.now()),remaining=$('aircraft-budget-remaining'),reset=$('aircraft-budget-reset');
+ if(remaining)remaining.textContent=String(budget.remaining);
+ if(reset){
+  if(!budget.nextReleaseAt)reset.textContent='RESET —';
+  else{
+   const seconds=Math.max(0,Math.ceil((budget.nextReleaseAt-Date.now())/1000));
+   const hours=Math.floor(seconds/3600),minutes=Math.floor((seconds%3600)/60),secs=seconds%60;
+   reset.textContent='NEXT +'+[hours,minutes,secs].map(value=>String(value).padStart(2,'0')).join(':');
+  }
+ }
+ host.title='Context local rolling 24-hour aircraft request budget: '+budget.remaining+' of 400 requests remaining. '+(budget.nextReleaseAt?'Next request credit returns in '+Math.max(0,Math.ceil((budget.nextReleaseAt-Date.now())/1000))+' seconds.':'No used request credit is currently awaiting reset.');
+ host.dataset.remaining=String(budget.remaining);
+}
+function initAircraftBudgetIndicator(){
+ const host=$('aircraft-budget-indicator');if(!host||host.dataset.bound==='1')return;
+ host.dataset.bound='1';renderAircraftBudgetIndicator();setInterval(renderAircraftBudgetIndicator,1000);
+}
 function readAircraftRequestBudget(now=Date.now()){
  const dailyLimit=400,stored=safeParse('context.aircraftRequestBudget',{});let timestamps=Array.isArray(stored.timestamps)?stored.timestamps.map(Number).filter(value=>Number.isFinite(value)&&value>now-86400000):[];
  if(!Array.isArray(stored.timestamps)&&Number(stored.requests)>0){timestamps=Array(Math.min(dailyLimit,Math.max(0,Number(stored.requests)||0))).fill(now);LOCAL.setItem('context.aircraftRequestBudget',JSON.stringify({timestamps,cursor:Number(stored.cursor)||0}));}
@@ -4096,3 +4115,4 @@ function initMapControlsCollapse(){
 }
 initMapControlsCollapse();
 initOperationalCounterManager();
+initAircraftBudgetIndicator();
