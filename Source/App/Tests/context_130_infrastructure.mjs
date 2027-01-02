@@ -9,7 +9,7 @@ assert.ok(app.includes("const GLOBAL_INFRASTRUCTURE_LOCAL_ONLY=false"),"Explicit
 assert.ok(app.includes("const localCacheResult=await loadLocalGlobalCacheViewport(requestedLayers)"),"Existing SQLite and browser cache records must be restored before a viewport refresh.");
 assert.ok(app.includes("filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key])"),"Only enabled layers may be queued for acquisition.");
 assert.ok(app.includes("if(!state.layerEnabled[key]){done++")&&app.includes("tasks.length>48"),"Disabled layers must be skipped and per-run viewport work must remain bounded.");
-assert.ok(app.includes("function infrastructureTilesForViewport()")&&app.includes("const lonStep=18,latStep=12"),"Acquisition must remain viewport-tile based, not a full-world download.");
+assert.ok(app.includes("function infrastructureTilesForViewport()")&&app.includes("function infrastructureDetailLevel")&&app.includes("lonStep=detail.lonStep,latStep=detail.latStep")&&app.includes("if(detail.id==='global')"),"Acquisition must use cache-only global overview, regional viewport tiles and smaller local viewport tiles.");
 assert.ok(app.includes("function mapIconSizeExpression()")&&app.includes("function mapClusterIconSizeExpression()"),"Individual and cluster icons must share the configured zoom scale.");
 for(const marker of ["context-event-symbol","context-asset-symbol","naval-assets-symbol","source+'-symbol'"])assert.ok(app.includes(marker),"Missing shared-scale marker path: "+marker);
 assert.ok(app.includes("'icon-size':mapIconSizeExpression()")&&app.includes("'icon-size':mapClusterIconSizeExpression()"),"Infrastructure, terrestrial, naval and orbital markers must use the reconciled shared scale.");
