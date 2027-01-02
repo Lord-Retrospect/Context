@@ -132,7 +132,6 @@ class GlobalDataPreflightTests(unittest.TestCase):
             "energy-coal": {"plant:source": "coal"},
             "energy-nuclear": {"plant:source": "nuclear"},
             "energy-pipelines": {"man_made": "pipeline", "substance": "oil"},
-            {"man_made": "pipeline", "product": "oil;gas"},
             "energy-refineries": {"industrial": "refinery"},
             "energy-substations": {"power": "substation"},
             "energy-lng-terminals": {"industrial": "lng_terminal"},
@@ -157,6 +156,7 @@ class GlobalDataPreflightTests(unittest.TestCase):
     def test_pipeline_sample_classification_accepts_alternative_oil_and_gas_tags(self):
         fixtures = [
             {"man_made": "pipeline", "product": "oil"},
+            {"man_made": "pipeline", "product": "oil;gas"},
             {"man_made": "pipeline", "commodity": "natural_gas"},
             {"man_made": "pipeline", "pipeline:type": "gas"},
             {"construction:man_made": "pipeline", "substance": "oil"},
