@@ -949,6 +949,104 @@ def load_wb_indicators(country: str) -> dict[str, Any]:
     }
 
 
+def load_operational_energy_counters() -> dict[str, Any]:
+    """Return latest published global electricity and oil-reserve observations from OWID CSVs."""
+    base = "https://ourworldindata.org/grapher/"
+    common = "v=1&csvType=full&useColumnShortNames=false"
+    urls = {
+        "generation": base + "electricity-mix.csv?" + common + "&frequency=annual&metric=by_source&source=total",
+        "demand": base + "electricity-mix.csv?" + common + "&frequency=annual&metric=demand&source=total",
+        "oil": base + "fossil-fuels.csv?" + common + "&fuel=oil&metric=reserves&per_capita=total",
+    }
+    result: dict[str, Any] = {"status": "partial", "source": "Our World in Data; Ember, Energy Institute and U.S. EIA source datasets",
+                              "source_url": "https://ourworldindata.org/grapher/electricity-mix",
+                              "retrieved_at": utc_now(), "items": {}, "errors": {}}
+
+    def latest_world(url: str) -> tuple[dict[str, str], list[str]]:
+        raw = fetch_bytes(url, timeout=40, accept="text/csv", max_bytes=30_000_000)
+        reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig", errors="replace")))
+        fields = list(reader.fieldnames or [])
+        candidates = []
+        for row in reader:
+            entity = str(row.get("Entity") or row.get("entity") or "").strip().casefold()
+            if entity not in {"world", "global"}:
+                continue
+            try:
+                year = int(float(row.get("Year") or row.get("year") or ""))
+            except (TypeError, ValueError):
+                continue
+            candidates.append((year, row))
+        if not candidates:
+            raise ValueError("The source CSV did not contain a World aggregate with a valid year.")
+        year, row = max(candidates, key=lambda pair: pair[0])
+        row["_year"] = str(year)
+        return row, fields
+
+    def number(value: Any) -> float | None:
+        try:
+            parsed = float(str(value).replace(",", "").strip())
+            return parsed if parsed == parsed and abs(parsed) != float("inf") else None
+        except (TypeError, ValueError):
+            return None
+
+    try:
+        row, fields = latest_world(urls["generation"])
+        renewable_terms = ("hydro", "wind", "solar", "bioenergy", "other renewables", "geothermal", "tidal")
+        nonrenewable_terms = ("coal", "gas", "oil", "nuclear")
+        def sum_columns(terms: tuple[str, ...]) -> float:
+            matches = [name for name in fields if "twh" in name.casefold() and any(term in name.casefold() for term in terms)]
+            values = [number(row.get(name)) for name in matches]
+            if not matches or any(value is None for value in values):
+                raise ValueError("The generation CSV did not expose all required TWh source columns: " + ", ".join(matches))
+            return sum(value for value in values if value is not None)
+        for key, terms, label in (("renewable_generation_kwh", renewable_terms, "Renewable electricity generation"),
+                                  ("nonrenewable_generation_kwh", nonrenewable_terms, "Non-renewable electricity generation")):
+            value = sum_columns(terms)
+            result["items"][key] = {"value": int(round(value * 1_000_000_000)), "unit": "kWh",
+                                    "year": int(row["_year"]), "label": label,
+                                    "source": "Our World in Data electricity-mix dataset; Ember and other credited original providers",
+                                    "source_url": urls["generation"], "source_unit": "TWh"}
+    except Exception as exc:
+        result["errors"]["generation"] = f"{type(exc).__name__}: {str(exc)[:240]}"
+
+    try:
+        row, fields = latest_world(urls["demand"])
+        candidates = [name for name in fields if "twh" in name.casefold() and any(term in name.casefold() for term in ("demand", "consumption"))]
+        if not candidates:
+            candidates = [name for name in fields if "twh" in name.casefold()]
+        if len(candidates) != 1:
+            raise ValueError("The demand CSV did not expose one unambiguous TWh demand/consumption column.")
+        value = number(row.get(candidates[0]))
+        if value is None:
+            raise ValueError("The latest World demand observation is blank.")
+        result["items"]["electricity_consumption_kwh"] = {"value": int(round(value * 1_000_000_000)), "unit": "kWh",
+            "year": int(row["_year"]), "label": "Electricity consumption", "source": "Our World in Data electricity demand series",
+            "source_url": urls["demand"], "source_unit": "TWh", "source_note": "Annual electricity demand proxy; not a real-time meter reading."}
+    except Exception as exc:
+        result["errors"]["electricity_consumption_kwh"] = f"{type(exc).__name__}: {str(exc)[:240]}"
+
+    try:
+        row, fields = latest_world(urls["oil"])
+        candidates = [name for name in fields if any(term in name.casefold() for term in ("barrel", "bbl"))]
+        if len(candidates) != 1:
+            raise ValueError("Oil reserve unit is not unambiguously stated in the downloaded CSV header; refusing to infer a barrels conversion.")
+        value = number(row.get(candidates[0]))
+        if value is None:
+            raise ValueError("The latest World oil-reserve observation is blank.")
+        header = candidates[0].casefold()
+        multiplier = 1_000_000_000 if "billion" in header else 1_000_000 if "million" in header else 1_000 if "thousand" in header else 1
+        result["items"]["oil_reserves_barrels"] = {"value": int(round(value * multiplier)), "unit": "barrels",
+            "year": int(row["_year"]), "label": "Estimated remaining proven oil reserves",
+            "source": "Our World in Data; U.S. Energy Information Administration source data",
+            "source_url": urls["oil"], "source_note": "Published reserve observation; not a live inventory."}
+    except Exception as exc:
+        result["errors"]["oil_reserves_barrels"] = f"{type(exc).__name__}: {str(exc)[:240]}"
+
+    result["status"] = "live" if len(result["items"]) == 4 else "partial" if result["items"] else "unavailable"
+    result["coverage_note"] = "Global annual series. Observation years and source update dates are shown; annual statistics are not real-time."
+    return result
+
+
 def load_weather(lat: float, lon: float) -> dict[str, Any]:
     if not (-90 <= lat <= 90 and -180 <= lon <= 180):
         raise ValueError("Coordinates outside valid range.")
@@ -3177,6 +3275,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(cached("weather-alerts", 300, load_weather_alerts)); return
             if path == "/api/countries":
                 self.send_json(cached("wb-countries", 86400, load_worldbank_countries)); return
+            if path == "/api/operational-counters/energy":
+                self.send_json(cached("operational-energy-counters", 86400, load_operational_energy_counters)); return
             if path == "/api/indicators":
                 code = (qs.get("country") or ["WLD"])[0].upper()
                 self.send_json(cached(f"wb-{code}", 21600, lambda: load_wb_indicators(code))); return

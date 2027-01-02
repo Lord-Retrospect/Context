@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import global_data
 import global_master
+import server
 
 
 class Context131StorageTests(unittest.TestCase):
@@ -75,6 +76,30 @@ class Context131StorageTests(unittest.TestCase):
             global_master.bulk._cancel.clear()
             global_master._stop_requested.clear()
             global_master._cancel_pending.clear()
+
+
+    def test_energy_counter_parser_converts_published_global_series_to_kwh(self):
+        generation = ("Entity,Code,Year,Coal - TWh,Gas - TWh,Oil - TWh,Nuclear - TWh,Hydro - TWh,Wind - TWh,"
+                      "Solar - TWh,Bioenergy - TWh,Other renewables - TWh\n"
+                      "World,,2025,200,150,10,40,100,20,10,5,1\n")
+        demand = "Entity,Code,Year,Electricity demand - TWh\nWorld,,2025,500\n"
+        oil = "Entity,Code,Year,Oil reserves - billion barrels\nWorld,,2024,1.5\n"
+        def fake_fetch(url, **kwargs):
+            if "metric=by_source" in url:
+                return generation.encode()
+            if "metric=demand" in url:
+                return demand.encode()
+            if "fossil-fuels.csv" in url:
+                return oil.encode()
+            raise AssertionError("Unexpected source URL: " + url)
+        with patch.object(server, "fetch_bytes", side_effect=fake_fetch):
+            result = server.load_operational_energy_counters()
+        self.assertEqual(result["status"], "live")
+        self.assertEqual(result["items"]["renewable_generation_kwh"]["value"], 136_000_000_000)
+        self.assertEqual(result["items"]["nonrenewable_generation_kwh"]["value"], 400_000_000_000)
+        self.assertEqual(result["items"]["electricity_consumption_kwh"]["value"], 500_000_000_000)
+        self.assertEqual(result["items"]["oil_reserves_barrels"]["value"], 1_500_000_000)
+        self.assertEqual(result["items"]["oil_reserves_barrels"]["year"], 2024)
 
 
 if __name__ == "__main__":

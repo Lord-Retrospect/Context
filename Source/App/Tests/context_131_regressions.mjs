@@ -19,4 +19,18 @@ assert.match(data,/def delete_global_dataset/);
 assert.match(data,/NOT EXISTS \(SELECT 1 FROM global_feature_datasets/);
 assert.match(html,/map-controls-collapse[^>]*><img src="\/assets\/context-logo-outline\.png"/);
 assert.match(css,/\.map-controls-collapse img/);
+
+assert.match(html,/id="operational-counter-add"/);
+assert.match(html,/id="operational-counter-search"/);
+assert.match(app,/OPERATIONAL_COUNTER_DEFAULTS=\['conflict-records','naval-assets','space-stations','satellites','renewable-generation-kwh','nonrenewable-generation-kwh','electricity-consumption-kwh','oil-reserves-barrels'\]/);
+assert.match(html,/id="events-group-filter"/);
+assert.match(app,/group==='conflicts'/);
+assert.match(html,/id="ui-zoom-slider"/);
+assert.match(app,/context\.interfaceZoom/);
+assert.match(server,/api\/global-data\/master\/stop/);
+assert.match(server,/api\/global-data\/packages/);
+assert.match(server,/api\/operational-counters\/energy/);
+assert.match(server,/def load_operational_energy_counters\(/);
+console.log(JSON.stringify({status:'passed',checks:24,coverage:'1.3.1 version, Empire, storage safeguards, counters, Events groups, UI zoom and logo control'}));
+
 console.log(JSON.stringify({status:'passed',checks:12,coverage:'version identity, current-year Empire default, disk preflight, stop, safe package deletion and Context-logo collapse control'}));

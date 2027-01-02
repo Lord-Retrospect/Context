@@ -2204,18 +2204,18 @@ async function loadCoreFeeds() {
     }
   }));
   state.loaded.core = true;$('updated-at').textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
-  renderEventStream(); renderMap();
+  renderEventStream(); renderMap();void refreshOperationalCounters(true);
   if (status && !status.dataset.userSelection) status.textContent = warnings.length?'Event feeds refreshed with source limitations: '+warnings.join(' · '):'Event feeds refreshed. Select a record for details.';
   return {status:warnings.length?'warning':'complete',detail:summaries.join(' · ')};
 }
 async function loadConflicts(force = false) {
   if (state.loaded.conflicts && !force) return {status:'complete',detail:'UCDP candidate snapshot already loaded in this session.'};
-  $('metric-conflicts').textContent = '…';
+  if($('metric-conflicts'))$('metric-conflicts').textContent = '…';
   try {
     const d = await getJSON('/api/conflicts');
     if(d?.status==='unavailable'||d?.status==='error')throw new Error(d.error||'UCDP provider unavailable.');
     normalise('conflict-event', d); trackNewConflictRecords(state.feeds['conflict-event']); state.loaded.conflicts = true;
-    $('metric-conflicts').textContent = fmt(d.count);renderEventStream(); renderMap();
+    if($('metric-conflicts'))$('metric-conflicts').textContent = fmt(d.count);renderEventStream(); renderMap();
     if ($('map-center-detail')) $('map-center-detail').textContent = d.coverage || 'UCDP candidate records loaded.';
     const stale=d.cache==='stale'||d.status==='stale'||d.status==='partial';
     return {status:stale?'warning':'complete',detail:'UCDP '+(d.cache||d.status||'loaded')+' · '+fmt(d.count||0)+' candidate records'+(stale?' · stale/partial source data':'')};
@@ -4010,6 +4010,83 @@ function initInterfaceZoom(){
  apply(LOCAL.getItem('context.interfaceZoom')||100,false);
 }
 initInterfaceZoom();
+const OPERATIONAL_COUNTER_DEFAULTS=['conflict-records','naval-assets','space-stations','satellites','renewable-generation-kwh','nonrenewable-generation-kwh','electricity-consumption-kwh','oil-reserves-barrels'];
+const OPERATIONAL_COUNTER_DATASETS=[
+ {id:'conflict-records',label:'Conflict Records',group:'Events',kind:'conflict'},
+ {id:'naval-assets',label:'Naval Warfare Assets',group:'Naval',kind:'naval'},
+ {id:'space-stations',label:'Space Stations',group:'Orbital Objects',kind:'stations'},
+ {id:'satellites',label:'Satellites',group:'Orbital Objects',kind:'satellites'},
+ {id:'renewable-generation-kwh',label:'Renewable electricity generated (kWh)',group:'Energy Statistics',kind:'energy'},
+ {id:'nonrenewable-generation-kwh',label:'Non-renewable electricity generated (kWh)',group:'Energy Statistics',kind:'energy'},
+ {id:'electricity-consumption-kwh',label:'Electricity consumption (kWh)',group:'Energy Statistics',kind:'energy'},
+ {id:'oil-reserves-barrels',label:'Estimated remaining proven oil reserves (barrels)',group:'Energy Statistics',kind:'energy'},
+ {id:'earthquakes',label:'Earthquakes',group:'Terrestrial Events',kind:'feed'},
+ {id:'natural-events',label:'Other terrestrial events',group:'Terrestrial Events',kind:'feed'},
+ {id:'weather-alerts',label:'Weather Alerts',group:'Weather',kind:'feed'},
+ {id:'aircraft',label:'Aircraft observations',group:'Aerospace',kind:'feed'},
+ {id:'orbital-objects',label:'All orbital objects',group:'Orbital Objects',kind:'orbital-all'},
+ ...[
+  ['comms-data-centres','Data Centres'],['energy-solar','Solar generation sites'],['energy-wind','Wind generation sites'],['energy-hydro','Hydro generation sites'],['energy-bioenergy','Bioenergy generation sites'],['energy-geothermal','Geothermal generation sites'],['energy-oil','Oil generation sites'],['energy-gas','Gas generation sites'],['energy-coal','Coal generation sites'],['energy-nuclear','Nuclear generation sites'],['energy-pipelines','Oil and gas pipelines'],['energy-refineries','Refineries'],['energy-substations','Substations'],['energy-lng-terminals','LNG terminals'],['energy-storage-facilities','Energy storage facilities'],['ports-airports','Airports and airfields'],['ports-seaports','Seaports and major harbours'],['ports-border-crossings','Land border crossings'],['ports-spaceports','Spaceports']
+ ].map(([id,label])=>({id:'layer:'+id,label,group:'Map Layers',kind:'layer',layer:id})),
+ ...[
+  ['SP.POP.TOTL','Population','Demographics'],['NY.GDP.MKTP.CD','GDP','Economy'],['NY.GDP.PCAP.CD','GDP per capita','Economy'],['NY.GDP.MKTP.KD.ZG','GDP growth','Economy'],['FP.CPI.TOTL.ZG','Inflation','Economy'],['SL.UEM.TOTL.ZS','Unemployment','Economy'],['SP.DYN.LE00.IN','Life expectancy','Health'],['SH.DYN.MORT','Under-five mortality','Health'],['SH.XPD.CHEX.GD.ZS','Health expenditure','Health'],['EG.FEC.RNEW.ZS','Renewable energy consumption share','Energy'],['EG.ELC.ACCS.ZS','Access to electricity','Energy'],['EN.ATM.CO2E.PC','CO₂ emissions per capita','Environment'],['AG.LND.FRST.ZS','Forest area','Environment'],['ER.H2O.FWAG.ZS','Agricultural freshwater withdrawals','Water'],['IT.NET.USER.ZS','Internet use','Connectivity'],['SE.ADT.LITR.ZS','Adult literacy','Education'],['SP.URB.TOTL.IN.ZS','Urban population','Demographics'],['SP.DYN.TFRT.IN','Fertility rate','Demographics'],['NV.AGR.TOTL.ZS','Agriculture value added share','Agriculture'],['NV.AGR.TOTL.CD','Agriculture value added','Agriculture'],['AG.PRD.FOOD.XD','Food production index','Agriculture'],['AG.LND.ARBL.ZS','Arable land','Agriculture'],['AG.YLD.CREL.KG','Cereal yield','Agriculture'],['AG.LND.AGRI.ZS','Agricultural land','Agriculture'],['NE.EXP.GNFS.ZS','Exports of goods and services','Trade'],['NE.IMP.GNFS.ZS','Imports of goods and services','Trade'],['GC.DOD.TOTL.GD.ZS','Government debt','Public Finance'],['SH.STA.MMRT','Maternal mortality','Health'],['SH.MED.PHYS.ZS','Physicians','Health'],['EG.USE.COMM.KT.OE','Total energy use','Energy'],['EG.USE.PCAP.KG.OE','Energy use per capita','Energy'],['EG.ELC.RNEW.ZS','Renewable electricity output share','Energy']
+ ].map(([code,label,group])=>({id:'wdi:'+code,label,group:'Statistics · '+group,kind:'wdi',code}))
+];
+let operationalCounterConfig=null,operationalCounterEditIndex=null,operationalCounterLastRefresh=0,operationalCounterRefreshPromise=null;
+function operationalCounterConfigLoad(){if(operationalCounterConfig)return operationalCounterConfig;const saved=safeParse('context.operationalCounters',null);operationalCounterConfig=Array.isArray(saved)?saved.filter(id=>OPERATIONAL_COUNTER_DATASETS.some(item=>item.id===id)).slice(0,16):OPERATIONAL_COUNTER_DEFAULTS.slice();if(!operationalCounterConfig.length)operationalCounterConfig=OPERATIONAL_COUNTER_DEFAULTS.slice();return operationalCounterConfig;}
+function saveOperationalCounterConfig(){LOCAL.setItem('context.operationalCounters',JSON.stringify(operationalCounterConfig));}
+function renderOperationalCounters(){
+ const host=$('dashboard-metrics');if(!host)return;const config=operationalCounterConfigLoad();host.querySelectorAll('.metric-chip').forEach(node=>node.remove());
+ config.forEach((id,index)=>{const item=OPERATIONAL_COUNTER_DATASETS.find(candidate=>candidate.id===id);if(!item)return;
+  const card=document.createElement('article');card.className='metric-chip';card.dataset.metricId=id;card.dataset.sortId=id;card.dataset.counterId=id;
+  const drag=document.createElement('button');drag.className='metric-drag-handle';drag.type='button';drag.textContent='⠿';drag.title='Drag to reorder';drag.setAttribute('aria-label','Drag '+item.label+' counter');
+  const main=document.createElement('div');main.className='counter-main';const label=document.createElement('span');label.textContent=item.label.toUpperCase();const value=document.createElement('b');value.dataset.counterValue=id;value.textContent='—';const foot=document.createElement('small');foot.dataset.counterFoot=id;foot.textContent='Waiting for data';main.append(label,value,foot);
+  const actions=document.createElement('div');actions.className='counter-actions';const edit=document.createElement('button');edit.type='button';edit.textContent='EDIT';edit.setAttribute('aria-label','Edit '+item.label);edit.addEventListener('click',()=>openOperationalCounterEditor(index));const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.title='Remove counter';remove.setAttribute('aria-label','Remove '+item.label);remove.addEventListener('click',()=>{operationalCounterConfig.splice(index,1);saveOperationalCounterConfig();renderOperationalCounters();});actions.append(edit,remove);card.append(drag,main,actions);host.append(card);
+ });
+ const add=$('operational-counter-add');if(add)add.disabled=config.length>=16;
+ void refreshOperationalCounters(true);
+}
+function openOperationalCounterEditor(index=null){operationalCounterEditIndex=index;const panel=$('operational-counter-editor'),title=$('operational-counter-editor-title'),search=$('operational-counter-search');if(!panel||!search)return;panel.hidden=false;if(title)title.textContent=index===null?'ADD OPERATIONAL COUNTER':'CHANGE COUNTER DATASET';search.value='';renderOperationalCounterOptions();search.focus();}
+function renderOperationalCounterOptions(){
+ const host=$('operational-counter-options'),search=$('operational-counter-search');if(!host||!search)return;host.replaceChildren();const query=search.value.trim().toLowerCase(),config=operationalCounterConfigLoad();
+ const options=OPERATIONAL_COUNTER_DATASETS.filter(item=>(operationalCounterEditIndex!==null||!config.includes(item.id))&&(!query||(item.label+' '+item.group+' '+item.id).toLowerCase().includes(query)));
+ if(!options.length){const empty=document.createElement('div');empty.className='small-status';empty.textContent='No matching datasets.';host.append(empty);return;}
+ for(const item of options){const button=document.createElement('button');button.type='button';button.className='counter-option';button.setAttribute('role','option');const label=document.createElement('b');label.textContent=item.label;const group=document.createElement('small');group.textContent=item.group;button.append(label,group);button.addEventListener('click',()=>{if(operationalCounterEditIndex===null)operationalCounterConfig.push(item.id);else operationalCounterConfig[operationalCounterEditIndex]=item.id;saveOperationalCounterConfig();$('operational-counter-editor').hidden=true;renderOperationalCounters();});host.append(button);}
+}
+function setOperationalCounterValue(id,value,foot,title=''){document.querySelectorAll('[data-counter-value]').forEach(node=>{if(node.dataset.counterValue===id)node.textContent=value;});document.querySelectorAll('[data-counter-foot]').forEach(node=>{if(node.dataset.counterFoot===id){node.textContent=foot||'';node.title=title||foot||'';}});}
+function compactOperationalValue(value,unit){const n=Number(value);if(!Number.isFinite(n))return'Unavailable';return new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2}).format(n)+' '+unit;}
+async function refreshOperationalCounters(force=false){
+ if(operationalCounterRefreshPromise)return operationalCounterRefreshPromise;
+ if(!force&&Date.now()-operationalCounterLastRefresh<5000)return;
+ operationalCounterLastRefresh=Date.now();
+ operationalCounterRefreshPromise=(async()=>{
+  const ids=operationalCounterConfigLoad(),needed=new Set(ids),hasEnergy=[...needed].some(id=>OPERATIONAL_COUNTER_DATASETS.find(item=>item.id===id)?.kind==='energy'),hasLayer=[...needed].some(id=>id.startsWith('layer:'));
+  let energy=null,cache=null;
+  if(hasEnergy){try{energy=await getJSON('/api/operational-counters/energy');}catch(error){energy={items:{},errors:{energy:error.message}};}}
+  if(hasLayer){try{cache=(await getJSON('/api/global-data/status')).cache;}catch{}}
+  for(const id of ids){const item=OPERATIONAL_COUNTER_DATASETS.find(candidate=>candidate.id===id);if(!item)continue;
+   try{
+    if(item.kind==='conflict'){const rows=state.feeds['conflict-event']||[];setOperationalCounterValue(id,fmt(rows.length),state.loaded.conflicts?'UCDP candidate records':'Conflict dataset loading');}
+    else if(item.kind==='naval'){if(!navalCatalogueCache)await loadNavalCatalogue();const n=navalCatalogueCache?.vessels?.length;setOperationalCounterValue(id,n===undefined?'Unavailable':fmt(n),'Catalogue records · not live vessel positions');}
+    else if(item.kind==='stations'){if(!state.loaded.satellites)await loadSpaceStations();const n=(state.feeds.satellite||[]).filter(x=>classifyOrbitalObject(x)==='stations').length;setOperationalCounterValue(id,fmt(n),'CelesTrak station catalogue · orbital elements');}
+    else if(item.kind==='satellites'){if(!state.loaded.satelliteVisual){setOperationalCounterValue(id,'Not loaded','Satellite catalogues are loaded when the Orbital Objects layer is requested.');}else{const n=(state.feeds.satellite||[]).filter(x=>classifyOrbitalObject(x)!=='stations').length;setOperationalCounterValue(id,fmt(n),'Loaded satellite catalogues · groups may be partial');}}
+    else if(item.kind==='energy'){const data=energy?.items?.[id];setOperationalCounterValue(id,data?compactOperationalValue(data.value,data.unit):'Unavailable',data?'Global annual observation · '+data.year:energy?.errors?.[id]||'No verified source value is currently available',data?.source_note||data?.source||'');}
+    else if(item.kind==='feed'){const key={earthquakes:'earthquake','natural-events':'natural-event','weather-alerts':'weather-alert',aircraft:'aircraft'}[id],rows=state.feeds[key]||[];setOperationalCounterValue(id,state.loaded[key]===false?'Loading':fmt(rows.length),rows.length?'Loaded records · '+key:'No loaded records or source unavailable');}
+    else if(item.kind==='orbital-all'){setOperationalCounterValue(id,fmt((state.feeds.satellite||[]).length),state.loaded.satelliteVisual?'Loaded orbital objects':'Orbital catalogues not loaded');}
+    else if(item.kind==='layer'){const n=cache?.records_by_layer?.[item.layer];setOperationalCounterValue(id,n===undefined?'Not cached':fmt(n),'Local cached records only · '+item.layer+' · does not imply global source completeness');}
+    else if(item.kind==='wdi'){const data=state.worldMetrics?.WLD?.metrics?.find(metric=>metric.id===item.code);setOperationalCounterValue(id,data?.latest?fmt(data.latest.value)+' '+(data.unit||''):'Not loaded',data?.latest?'World Bank / registered Statistics series · '+data.latest.year:'Open Statistics and load World data to populate this counter');}
+   }catch(error){setOperationalCounterValue(id,'Unavailable',String(error?.message||error));}
+  }
+ })().finally(()=>{operationalCounterRefreshPromise=null;});
+ return operationalCounterRefreshPromise;
+}
+function initOperationalCounterManager(){
+ const host=$('dashboard-metrics');if(!host||host.dataset.counterManagerBound==='1')return;host.dataset.counterManagerBound='1';
+ $('operational-counter-add')?.addEventListener('click',()=>openOperationalCounterEditor(null));
+ $('operational-counter-cancel')?.addEventListener('click',()=>{$('operational-counter-editor').hidden=true;});
+ $('operational-counter-search')?.addEventListener('input',renderOperationalCounterOptions);
+ renderOperationalCounters();
+}
 function initMapControlsCollapse(){
  const panel=document.querySelector('.map-controls-panel'),button=$('map-controls-collapse');if(!panel||!button||button.dataset.bound==='1')return;
  button.dataset.bound='1';
@@ -4018,3 +4095,4 @@ function initMapControlsCollapse(){
  button.addEventListener('click',()=>apply(!panel.classList.contains('is-collapsed')));
 }
 initMapControlsCollapse();
+initOperationalCounterManager();
