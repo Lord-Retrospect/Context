@@ -36,4 +36,4 @@ assert.ok(app.includes("['feature-state','display_color']"),'OHM territories can
 assert.ok(app.includes("removeFeatureState({source:'empire-boundaries',sourceLayer:'boundaries'})")&&!app.includes("removeFeatureState({source:'empire-boundaries',sourceLayer:'boundaries'},'display_color')"),'MapLibre clears source-layer feature state without an invalid key-only target.');
 assert.ok(app.includes('applyEmpireVectorPolityStyles'),'visible OHM polities receive date-qualified styles');
 assert.ok(app.includes("await refreshOfflineManagerInventory();const picker=$('page-datasets-overview');if(picker)picker.open=true;await runCoreManualSync();"),'Sync Now refreshes the page dataset catalogue and opens its choices before normal sync.');
-console.log('Context 1.2.3.4 colour, timeline and acquisition checks passed.');
+console.log('Context 1.3 colour, timeline and acquisition checks passed.');
