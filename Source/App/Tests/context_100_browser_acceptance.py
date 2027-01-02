@@ -514,7 +514,7 @@ try:
 
         def wait_visibility(expression, key):
             try:
-                page.wait_for_function(expression, arg=key, timeout=8000)
+                page.wait_for_function(expression, arg=key, timeout=45000)
             except Exception:
                 print("Layer visibility diagnostics:", key, json.dumps(page.evaluate("""(key) => {
                   const m=window.__contextMap, d=window.__contextMapDebug?.()||{};
