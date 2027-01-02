@@ -27,12 +27,12 @@ from typing import Any, Callable
 import global_data
 
 INDEX_URL = "https://download.geofabrik.de/index-v1-nogeom.json"
-USER_AGENT = "Context/1.2.3.4 (local open-data bulk acquisition; OSM attribution retained)"
+USER_AGENT = "Context/1.3 (local open-data bulk acquisition; OSM attribution retained)"
 CHUNK_BYTES = 1024 * 1024
 MAX_RESPONSE_BYTES = 8_000_000
 CATALOGUE_MAX_WORKERS = 4
 MAX_SELECTED_EXTRACTS = 50
-MAX_SELECTED_PBF_BYTES = 9_000_000_000
+MAX_PBF_PACKET_BYTES = 9_000_000_000
 CATALOGUE_RETRY_ATTEMPTS = 3
 CATALOGUE_RETRY_BASE_SECONDS = 0.5
 STATE_NAME = "bulk-acquisition-state.json"
@@ -192,7 +192,7 @@ def list_extracts(index_fetcher: Callable[[str], dict[str, Any]] = _request_json
         "database_and_processing_space": "not_measured",
         "temporary_processing_bytes": None, "final_database_bytes": None,
         "required_free_disk_bytes": None, "maximum_selected_extracts": MAX_SELECTED_EXTRACTS,
-        "maximum_selected_download_bytes": MAX_SELECTED_PBF_BYTES,
+        "maximum_packet_bytes": MAX_PBF_PACKET_BYTES,
         "download_started": False,
     }
 
@@ -257,9 +257,22 @@ def _layer_for_tags(tags: dict[str, str]) -> set[str]:
             layers.add("ports-border-crossings")
         elif category == "Ports / Space":
             layers.add("ports-spaceports")
+    # Energy pipelines may be identified by multiple source-specific commodity fields.
+    pipeline_fields = ("substance", "content", "product", "commodity", "resource", "pipeline", "pipeline:type")
+    commodities = {part.strip().lower() for key in pipeline_fields for part in str(tags.get(key) or "").split(";") if part.strip()}
+    energy_commodities = {"gas", "natural_gas", "natural gas", "oil", "crude_oil", "crude oil", "petroleum",
+                          "petroleum_products", "petroleum products", "refined_products", "refined products",
+                          "fuel", "diesel", "petrol", "gasoline", "kerosene", "aviation_fuel", "aviation fuel",
+                          "hydrogen", "lpg", "ngl", "condensate"}
+    pipeline_lifecycle = any(tags.get(key) == "pipeline" for key in
+                             ("disused:man_made", "abandoned:man_made", "construction:man_made",
+                              "proposed:man_made", "planned:man_made"))
+    if (tags.get("man_made") == "pipeline" or pipeline_lifecycle or tags.get("man_made") == "petroleum_pipeline"):
+        if commodities and not commodities.intersection(energy_commodities) and tags.get("man_made") != "petroleum_pipeline":
+            layers.discard("energy-pipelines")
     # Water, sewage and farm pipelines or tanks are not energy infrastructure.
-    carried = str(tags.get("substance") or tags.get("content") or "").strip().lower()
-    if carried in NON_ENERGY_CONTENTS:
+    non_energy = {part.strip().lower() for key in ("substance", "content") for part in str(tags.get(key) or "").split(";") if part.strip()}
+    if non_energy and non_energy.issubset(NON_ENERGY_CONTENTS) and not commodities.intersection(energy_commodities):
         layers -= {"energy-pipelines", "energy-storage-facilities"}
     return layers
 
@@ -290,11 +303,31 @@ def _feature_from_object(obj: Any, factory: Any) -> tuple[str, dict[str, Any], s
         raise BadGeometry(f"{getattr(obj, 'id', 'unknown')}: {str(exc)[:160]}") from exc
     if not isinstance(geometry, dict) or not geometry.get("coordinates"):
         raise BadGeometry(f"{getattr(obj, 'id', 'unknown')}: no usable geometry")
+    raw_status = next((str(tags.get(key) or "").strip().lower() for key in
+                       ("operational_status", "pipeline:status", "pipeline_status", "status", "operational")
+                       if tags.get(key) not in (None, "")), "")
+    construction_value = str(tags.get("construction") or tags.get("construction:state") or "").strip().lower()
+    if (construction_value and construction_value not in {"no", "false", "0"}) or tags.get("construction:man_made") == "pipeline":
+        pipeline_status = "under construction"
+    elif tags.get("abandoned") == "yes" or tags.get("abandoned:man_made") == "pipeline":
+        pipeline_status = "abandoned"
+    elif tags.get("disused") == "yes" or tags.get("disused:man_made") == "pipeline":
+        pipeline_status = "disused"
+    elif tags.get("proposed:man_made") == "pipeline" or tags.get("planned:man_made") == "pipeline":
+        pipeline_status = "planned"
+    elif raw_status in {"operational", "operating", "active", "in_service", "in service", "functional", "open", "yes", "true", "1"}:
+        pipeline_status = "operational"
+    elif raw_status in {"damaged", "out_of_service", "out of service", "not_in_service", "temporarily_inactive", "decommissioned", "inactive", "offline", "closed", "no", "false", "0"}:
+        pipeline_status = "out of service"
+    else:
+        pipeline_status = raw_status
     properties = {
+        **tags,
         "osm_type": osm_type,
         "osm_id": osm_id,
         "name": tags.get("name") or tags.get("name:en") or "",
         "tags": tags,
+        "asset_status": pipeline_status,
         "source": "Geofabrik / OpenStreetMap",
     }
     return geometry, properties, osm_type
@@ -486,6 +519,10 @@ def _run_worker(data_dir: Path, extracts: list[dict[str, Any]], total_bytes: int
             extract_id = extract["id"]
             active_extract_id = extract_id
             destination = data_dir / STAGING_DIR / f"{extract_id.replace('/', '_')}.osm.pbf"
+            free_bytes = shutil.disk_usage(data_dir).free
+            required_free_bytes = int(extract["size_bytes"]) * 3 + 5 * 1024**3
+            if free_bytes < required_free_bytes:
+                raise OSError(f"Insufficient disk space before downloading {extract_id}: {free_bytes} bytes free; {required_free_bytes} bytes required for this packet and processing headroom.")
             state["current_extract"] = extract["name"]
             partial_path = destination.with_suffix(destination.suffix + ".part")
             initial_bytes = partial_path.stat().st_size if partial_path.exists() else 0
@@ -617,15 +654,21 @@ def start_acquisition(region_ids: list[str], confirm: bool, data_dir: Path | Non
         selected = [item for item in selected if item["id"] not in skipped]
         if not selected:
             return {"status": "complete", "download_started": False, "message": "All selected extracts already match their latest verified source checksum.", "skipped_current": skipped}
+        oversized = [{"id": item["id"], "size_bytes": int(item["size_bytes"])}
+                     for item in selected if int(item["size_bytes"]) > MAX_PBF_PACKET_BYTES]
+        if oversized:
+            return {"status": "blocked", "code": "extract_exceeds_packet_limit", "download_started": False,
+                    "oversized_extracts": oversized, "maximum_packet_bytes": MAX_PBF_PACKET_BYTES,
+                    "message": "Select smaller non-overlapping child extracts; each packet must remain within the processing ceiling."}
         total_bytes = sum(int(item["size_bytes"]) for item in selected)
-        if total_bytes > MAX_SELECTED_PBF_BYTES:
-            return {"status": "blocked", "code": "selection_exceeds_limit", "download_started": False,
-                    "download_bytes": total_bytes, "maximum_download_bytes": MAX_SELECTED_PBF_BYTES}
+        largest_packet_bytes = max(int(item["size_bytes"]) for item in selected)
         free_bytes = shutil.disk_usage(directory).free
-        safety_headroom = max(5 * 1024**3, int(total_bytes * 0.10))
-        if free_bytes < total_bytes + safety_headroom:
+        safety_headroom = 2 * largest_packet_bytes + 5 * 1024**3
+        minimum_required_bytes = largest_packet_bytes + safety_headroom
+        if free_bytes < minimum_required_bytes:
             return {"status": "blocked", "code": "insufficient_disk_space", "download_started": False,
-                    "download_bytes": total_bytes, "available_disk_bytes": free_bytes,
+                    "download_bytes": total_bytes, "largest_packet_bytes": largest_packet_bytes,
+                    "available_disk_bytes": free_bytes, "minimum_required_disk_bytes": minimum_required_bytes,
                     "minimum_download_headroom_bytes": safety_headroom,
                     "database_and_processing_space": "not_measured"}
         _cancel.clear()
@@ -633,8 +676,8 @@ def start_acquisition(region_ids: list[str], confirm: bool, data_dir: Path | Non
                                    name="ContextBulkAcquisition", daemon=True)
         _worker.start()
         return {"status": "started", "download_started": True, "selected_extracts": [x["id"] for x in selected],
-                "skipped_current": skipped, "download_bytes": total_bytes, "available_disk_bytes": free_bytes,
-                "maximum_download_bytes": MAX_SELECTED_PBF_BYTES,
+                "skipped_current": skipped, "download_bytes": total_bytes, "largest_packet_bytes": largest_packet_bytes, "available_disk_bytes": free_bytes, "minimum_required_disk_bytes": minimum_required_bytes,
+                "maximum_packet_bytes": MAX_PBF_PACKET_BYTES,
                 "database_and_processing_space": "not_measured",
                 "warning": "The measured PBF payload does not include temporary location-index or final SQLite database growth."}
 

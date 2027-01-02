@@ -212,3 +212,14 @@ Preserve all accepted existing functionality.
 - One successful Geofabrik catalogue check measured nine top-level extracts at 91,003,218,609 bytes (about 91.0 GB / 84.75 GiB). The final repeat in run 52655091995 was unavailable due intermittent provider access; remeasure before acquisition.
 - No regional or full-world PBF was downloaded or imported. Sparse index and final SQLite/RTree growth remain unmeasured. The bulk manager does not yet cover every Context source.
 - **User acceptance:** pending. No protected merge, publication, deployment or final release is authorised.
+
+
+## Context 1.3 — correction iteration 2 (2 January 2027)
+
+- Removed the arbitrary cumulative 9 GB limit from selected Geofabrik regional acquisition. Retained the 9 GB per-packet processing ceiling, 50-extract batch cap, measured sizes, explicit confirmation, non-overlap checks, disk preflight, sequential imports and resumability.
+- Disk preflight now requires three times the largest sequential packet plus 5 GiB processing headroom rather than the cumulative network payload, and is rechecked before each packet. Final database/index growth remains explicitly unmeasured.
+- Corrected bulk OSM pipeline imports to expose flattened source tags and normalized lifecycle/operational status to map rendering and selection details.
+- Tightened terrestrial event cluster radius to 28 px to reduce misleading offshore cluster centroids; orbital cluster radius remains unchanged.
+- Extended live EONET validation to audit source Point/MultiPoint coordinates, polygon containment, repeated exact positions and densest geographic cells.
+- Corrected inherited 1.2.3.4 identity assertions in the 1.3 Node regression test while preserving backward-compatible profile import.
+- Validation status at edit time: pending new GitHub Actions run. Prior run 53245579279 failed in Node regression after 197 Python tests passed; browser/live and Windows stages did not run. This iteration is not yet a validated candidate.

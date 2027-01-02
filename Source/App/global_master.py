@@ -36,7 +36,7 @@ def _leaf(extract_id: str) -> str:
 
 
 def select_extracts(extracts: list[dict[str, Any]], size_of: Callable[[str], int | None],
-                    ceiling: int = bulk.MAX_SELECTED_PBF_BYTES) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+                    ceiling: int = bulk.MAX_PBF_PACKET_BYTES) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Walk the hierarchy from the top, descending only where an extract exceeds the ceiling."""
     by_id = {item["id"]: item for item in extracts if _leaf(item["id"]) not in COMPOSITE_EXTRACTS}
     children: dict[str | None, list[dict[str, Any]]] = {}
@@ -60,7 +60,7 @@ def select_extracts(extracts: list[dict[str, Any]], size_of: Callable[[str], int
                 following += [kid for kid in kids if not (_leaf(kid["id"]) == "great-britain" and "united-kingdom" in leaves)]
             else:
                 unavailable.append({**item, "size_bytes": size, "reason": "Size could not be measured." if size is None
-                                    else "Larger than the 9 GB limit and the provider offers no smaller parts."})
+                                    else "Larger than the per-packet 9 GB processing ceiling and the provider offers no smaller parts."})
         level = following
     return sorted(chosen, key=lambda row: row["id"]), unavailable
 
@@ -77,13 +77,18 @@ def build_plan(data_dir: Path, catalog_fetcher: Callable[[], dict[str, Any]] | N
     pending = [item for item in chosen if item["id"] not in completed]
     total = sum(item["size_bytes"] for item in pending)
     reused_bytes = sum(item["size_bytes"] for item in reused)
+    largest_packet_bytes = max((item["size_bytes"] for item in pending), default=0)
+    available_disk_bytes = shutil.disk_usage(directory).free
+    minimum_required_disk_bytes = (largest_packet_bytes * 3 + 5 * 1024 ** 3) if pending else 0
     plan = {
         "status": "ready", "created_at": bulk._now(), "extracts": chosen, "unavailable": unavailable,
         "packet_count": len(pending), "selected_packet_count": len(chosen),
         "reused_packet_count": len(reused), "reused_bytes": reused_bytes,
         "download_bytes": total,
-        "largest_packet_bytes": max((item["size_bytes"] for item in pending), default=0),
-        "available_disk_bytes": shutil.disk_usage(directory).free,
+        "largest_packet_bytes": largest_packet_bytes,
+        "available_disk_bytes": available_disk_bytes,
+        "minimum_required_disk_bytes": minimum_required_disk_bytes,
+        "disk_space_assessment": "sufficient" if available_disk_bytes >= minimum_required_disk_bytes else "insufficient",
         "final_storage_bytes": None, "temporary_bytes": None,
         "storage_note": "Final database and temporary index sizes are not yet measured. Downloaded files are deleted "
                         "after import. Keep several times the largest packet free; each packet is checked before it starts.",
@@ -302,6 +307,14 @@ def start(data_dir: Path, confirm: bool, supplements: list[Supplement],
                 "final_storage_bytes": None, "temporary_bytes": None,
                 "storage_note": "No OSM packet was selected; provider-specific final storage is not measured.",
                 "restrictions": "Only selected independent public datasets will be acquired.", "live_only": LIVE_ONLY}
+    if include_osm and plan.get("packet_count", 0):
+        free_bytes = shutil.disk_usage(directory).free
+        largest_packet = int(plan.get("largest_packet_bytes") or 0)
+        required_bytes = int(plan.get("minimum_required_disk_bytes") or (largest_packet * 3 + 5 * 1024 ** 3))
+        if free_bytes < required_bytes:
+            return {"status": "blocked", "code": "insufficient_disk_space", "available_disk_bytes": free_bytes,
+                    "minimum_required_disk_bytes": required_bytes, "largest_packet_bytes": largest_packet,
+                    "message": "The largest sequential PBF packet and processing headroom do not fit in available disk space."}
     with bulk._lock:
         if (bulk._worker and bulk._worker.is_alive()):
             return {"status": "busy", "message": "An acquisition is already running."}

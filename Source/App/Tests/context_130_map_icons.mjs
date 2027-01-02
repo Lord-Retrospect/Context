@@ -19,4 +19,6 @@ assert.equal(app.split("'icon-size':mapIconSizeExpression()").length-1,7,'all ev
 assert.ok(app.includes("'icon-size':['*',mapIconSizeExpression(),.48]"),'flag badge scales proportionally with its base icon');
 assert.ok(app.includes("'icon-size':['*',mapIconSizeExpression(),.42]"),'spaceport controller badge scales proportionally with its base icon');
 assert.ok(app.includes('function mapClusterIconSizeExpression()'),'cluster zoom scale remains separately controlled');
+assert.ok(app.includes("addCompositeClusterSource('context-event-cluster-composite',EVENT_COMPOSITE_GROUPS,'#d8c16b',10,28)"),'Terrestrial event clustering uses a tighter radius to reduce misleading offshore centroids.');
+assert.ok(app.includes('clusterRadius:group.event?28:48'),'Terrestrial clusters use the tighter radius; orbital clustering retains its previous radius.');
 console.log('Context 1.3 version identity and reconciled map icon scaling passed.');

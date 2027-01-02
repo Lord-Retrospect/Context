@@ -1083,3 +1083,34 @@ This amendment extends the Build 1.3 mandate without replacing earlier requireme
 - Disabled infrastructure layers must not be reacquired automatically.
 - Keep the existing per-run tile/request ceiling and provider backoff.
 - No implicit full-world infrastructure download. Global bulk acquisition remains subject to the existing preflight, size estimate, explicit user approval and disk-space safeguards.
+
+
+---
+
+# AMENDMENT – 2 JANUARY 2027: GLOBAL ACQUISITION, PIPELINE STATUS AND EVENT CLUSTERING
+
+This amendment is part of the Build 1.3 mandate.
+
+## A. Global infrastructure acquisition availability
+
+- Enable user-initiated acquisition of selected global infrastructure extracts through the existing Geofabrik/OSM workflow.
+- Remove the arbitrary **cumulative 9 GB selection ceiling**. A selection may exceed 9 GB when its individual packets are within the processing limit and disk preflight passes.
+- Retain the **9 GB per-packet processing ceiling**; the whole-globe planner must descend the Geofabrik hierarchy into smaller non-overlapping child extracts when a parent packet exceeds that ceiling.
+- Retain published-size measurement, source checksum revalidation, explicit user confirmation, the 50-extract selection batch limit, parent/child overlap rejection, sequential processing, pause/resume, cache preservation and disk-space checks.
+- Disk preflight must account for three times the largest sequential packet plus 5 GiB processing headroom, not require the entire cumulative network payload to coexist on disk. Recheck before each packet. Final SQLite/index growth remains unmeasured and must be disclosed.
+- Enabling the capability does not authorise this development session or application startup to begin a global download. No bulk acquisition may start without the user's explicit in-app confirmation.
+
+## B. Pipeline importer and map status
+
+- Preserve OSM tags both in the nested provenance object and as top-level feature properties used by map detail and style expressions.
+- Normalize documented pipeline lifecycle/operational status into `asset_status`.
+- Explicitly operational pipelines render green; out-of-service, damaged, disused, abandoned, proposed, planned or under-construction pipelines render orange; undocumented status remains neutral.
+- Preserve actual LineString/MultiLineString geometry. Pipeline details remain selection-triggered, not permanent line labels.
+- Do not infer operational status from the mere existence of a pipeline record.
+
+## C. Terrestrial event clusters
+
+- Keep source-faithful event positions: Point/MultiPoint use source coordinates; Polygon/MultiPolygon markers must be interior to their source geometry; line representatives must be derived from their source path.
+- Preserve original event geometry and position-method provenance.
+- Tighten terrestrial event cluster radius to reduce misleading offshore centroids for geographically broad clusters. Orbital clustering retains its existing radius.
+- Live validation must report densest geographic cells and repeated exact coordinates so unusually concentrated event positions can be investigated against the source records.

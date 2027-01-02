@@ -4,13 +4,15 @@ import { readFileSync } from "node:fs";
 const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
 const server=readFileSync(new URL("../server.py",import.meta.url),"utf8");
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+const bulk=readFileSync(new URL("../bulk_acquisition.py",import.meta.url),"utf8");
 
 assert.ok(app.includes("const MVP_INFRASTRUCTURE_ENABLED=true"));
 assert.ok(app.includes("const GLOBAL_INFRASTRUCTURE_LOCAL_ONLY=false"));
 assert.ok(app.includes("const localCacheResult=await loadLocalGlobalCacheViewport(requestedLayers)")&&app.includes("mode:'local-global-cache-only'"),"Viewport movement must restore SQLite and browser caches before bounded Overpass acquisition.");
 assert.ok(app.includes("No external geographic provider was contacted.")&&app.includes("existing browser tile cache")&&app.includes("const localCacheResult=await loadLocalGlobalCacheViewport(requestedLayers)"),"Previously acquired SQLite and browser cache records must be restored before any bounded refresh.");
 assert.ok(app.includes("filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key])")&&app.includes("if(!state.layerEnabled[key]){done++")&&app.includes("tasks.length>48"),"Only explicitly enabled infrastructure layers may be acquired, with a bounded viewport task limit.");
-assert.ok(app.includes("const GLOBAL_INFRASTRUCTURE_LOCAL_ONLY=false")&&app.includes("function infrastructureTilesForViewport()"),"Enabled-layer viewport acquisition must be active without enabling a full-world download.");
+assert.ok(app.includes("const GLOBAL_INFRASTRUCTURE_LOCAL_ONLY=false")&&app.includes("function infrastructureTilesForViewport()"),"Enabled-layer viewport acquisition must be active.");
+assert.ok(!app.includes("GLOBAL_DATA_MAX_SELECTED_BYTES")&&!bulk.includes("MAX_SELECTED_PBF_BYTES"),"Global regional acquisition must not retain the arbitrary cumulative 9 GB selection cap.");
 assert.ok(app.includes("'comms-data-centres']);"),"Standalone Data Centres must remain part of the infrastructure cache registry.");
 assert.ok(app.indexOf("const INFRA_KEYS=")<app.indexOf("const state = {"),"Infrastructure keys must be initialised before saved layer state references them.");
 const positions=[

@@ -1,4 +1,5 @@
 import hashlib
+import json
 import tempfile
 import time
 import threading
@@ -107,11 +108,33 @@ class BulkAcquisitionTests(unittest.TestCase):
         self.assertFalse(result["download_started"])
         self.assertEqual(result["measured_extracts"][0]["size_bytes"], 120)
 
-    def test_selected_payload_cannot_exceed_nine_gigabytes(self):
+    def test_cumulative_payload_over_nine_gigabytes_is_allowed_when_disk_space_is_sufficient(self):
+        catalog = {"extracts": [
+            {"id": "north-america/us/florida", "size_bytes": 5_000_000_000, "source_version": "c" * 32},
+            {"id": "europe/germany", "size_bytes": 5_000_000_000, "source_version": "d" * 32},
+        ]}
+        class DeferredThread:
+            def __init__(self, *args, **kwargs): pass
+            def start(self): pass
+        with tempfile.TemporaryDirectory() as folder, \
+             patch.object(bulk_acquisition.shutil, "disk_usage", return_value=SimpleNamespace(free=21_000_000_000)), \
+             patch.object(bulk_acquisition.threading, "Thread", DeferredThread), \
+             patch.object(bulk_acquisition, "_worker", None):
+            result = bulk_acquisition.start_acquisition(
+                ["north-america/us/florida", "europe/germany"], True, Path(folder), catalog_fetcher=lambda: catalog
+            )
+        self.assertEqual(result["status"], "started")
+        self.assertTrue(result["download_started"])
+        self.assertEqual(result["download_bytes"], 10_000_000_000)
+        self.assertEqual(result["largest_packet_bytes"], 5_000_000_000)
+
+    def test_single_extract_above_processing_packet_ceiling_is_rejected(self):
         catalog = {"extracts": [{"id": "north-america/us/florida", "size_bytes": 9_000_000_001, "source_version": "c" * 32}]}
         with tempfile.TemporaryDirectory() as folder:
-            result = bulk_acquisition.start_acquisition(["north-america/us/florida"], True, Path(folder), catalog_fetcher=lambda: catalog)
-        self.assertEqual(result["code"], "selection_exceeds_limit")
+            result = bulk_acquisition.start_acquisition(
+                ["north-america/us/florida"], True, Path(folder), catalog_fetcher=lambda: catalog
+            )
+        self.assertEqual(result["code"], "extract_exceeds_packet_limit")
         self.assertFalse(result["download_started"])
 
     def test_download_is_blocked_when_payload_plus_headroom_exceeds_free_disk(self):
@@ -212,6 +235,60 @@ class BulkAcquisitionTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join(timeout=2)
+
+    def test_energy_pipeline_import_exposes_flattened_status_and_source_tags(self):
+        class Tag:
+            def __init__(self, key, value): self.k, self.v = key, value
+        class Node:
+            def __init__(self, lon, lat): self.lon, self.lat = lon, lat
+            def valid(self): return True
+        class Way:
+            id = 99
+            tags = [Tag("man_made", "pipeline"), Tag("substance", "oil"),
+                    Tag("operational_status", "operational"), Tag("name", "Test oil pipeline")]
+            nodes = [Node(1, 2), Node(3, 4)]
+            def is_node(self): return False
+            def is_way(self): return True
+            def is_closed(self): return False
+        class Factory:
+            def create_linestring(self, _obj):
+                return json.dumps({"type": "LineString", "coordinates": [[1, 2], [3, 4]]})
+        parsed = bulk_acquisition._feature_from_object(Way(), Factory())
+        self.assertIsNotNone(parsed)
+        geometry, properties, _ = parsed
+        self.assertEqual(geometry["type"], "LineString")
+        self.assertEqual(properties["asset_status"], "operational")
+        self.assertEqual(properties["operational_status"], "operational")
+        self.assertEqual(properties["substance"], "oil")
+        self.assertEqual(properties["tags"]["substance"], "oil")
+
+    def test_pipeline_lifecycle_status_is_normalized_for_map_colour(self):
+        fixtures = [
+            ({"man_made": "pipeline", "substance": "oil", "construction": "minor"}, "under construction"),
+            ({"man_made": "pipeline", "substance": "gas", "disused": "yes"}, "disused"),
+            ({"man_made": "pipeline", "substance": "oil", "abandoned": "yes"}, "abandoned"),
+            ({"construction:man_made": "pipeline", "substance": "oil"}, "under construction"),
+            ({"man_made": "pipeline", "substance": "gas", "status": "active"}, "operational"),
+        ]
+        class Tag:
+            def __init__(self, key, value): self.k, self.v = key, value
+        class Node:
+            def valid(self): return True
+        class Way:
+            id = 100
+            def __init__(self, tags): self.tags = [Tag(k, v) for k, v in tags.items()]
+            def is_node(self): return False
+            def is_way(self): return True
+            def is_closed(self): return False
+            nodes = [Node(), Node()]
+        class Factory:
+            def create_linestring(self, _obj):
+                return json.dumps({"type": "LineString", "coordinates": [[1, 2], [3, 4]]})
+        for tags, expected in fixtures:
+            with self.subTest(tags=tags):
+                parsed = bulk_acquisition._feature_from_object(Way(tags), Factory())
+                self.assertIsNotNone(parsed)
+                self.assertEqual(parsed[1]["asset_status"], expected)
 
     def test_spaceport_launch_site_tag_variants_are_classified(self):
         for tags in (

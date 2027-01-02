@@ -495,3 +495,15 @@ For a future installer-based distribution, implement a prerequisite detection an
 - The portable package must not imply that it installs Python automatically unless that behaviour is actually implemented and validated.
 
 **Status:** documented requirement; not implemented or validated. Applies to future installer/portable packaging work and must not be represented as a feature of Context 1.0.
+
+
+## Context 1.3 continuation — acquisition and map-layer corrections (2 January 2027)
+
+- Repository: `Lord-Retrospect/Context`; development branch: `context-1.3-dev`; source-of-truth remains GitHub.
+- Checkpoint before this amendment: `ac9916c64512184c46e618a1b852c903404a8e3a`. The branch advanced after `c8fff555` with related 1.3 browser-title, version-regression and icon-count test corrections; these were retained and incorporated into the updated baseline. Changes described here are being committed as a focused follow-up on the same branch.
+- Corrected the inherited Node version regression: the 1.3 regression file still asserted 1.2.3.4 in its app identity, profile filename and output text. The legacy 1.2.3.4 profile-import compatibility entry is intentionally retained.
+- Global regional acquisition: removed the cumulative 9 GB selected-payload limit from the UI and direct Geofabrik acquisition path. Retained a 9 GB per-packet processing ceiling, hierarchy descent to smaller extracts, maximum 50 selected extracts per batch, non-overlap, fresh size measurement, explicit confirmation, and three-times-largest-packet plus 5 GiB disk headroom. Disk checks now use the three times the largest sequential packet plus 5 GiB headroom rather than cumulative network bytes. No global download was started.
+- Pipeline bulk importer: source tags are now available both flattened and nested; normalized `asset_status` is provided for the line renderer. Lifecycle and operational states are mapped to the existing green/orange/neutral style expression. Unknown resource/status information is not invented.
+- Terrestrial events: the existing geometry-derived positioning is retained; terrestrial cluster radius is tightened to 28 px while orbital clustering remains at 48 px. The live EONET smoke report now checks Point/MultiPoint source coordinates, polygon/multipolygon containment, and reports repeated exact coordinates plus densest 2-degree cells.
+- Previous Actions evidence: run `53245579279` at commit `c8fff555b3b2be8b1b888d42fd260d82163d3c62` failed in Node regressions. Python: 197 tests passed; Python compilation and JavaScript syntax passed. Browser and live-provider steps were skipped after Node failure; dependent Windows desktop job was skipped. This is not a passing build.
+- Current status: source/test/documentation changes prepared; the consolidated commit and subsequent Actions run are still required. Browser visuals, live provider coverage, Windows package lifecycle, ZIP/checksum and user acceptance remain unverified.
