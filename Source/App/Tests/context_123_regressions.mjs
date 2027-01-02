@@ -13,12 +13,12 @@ const prepare = readFileSync(new URL("../desktop/scripts/prepare_desktop.py", im
 const tauri = readFileSync(new URL("../desktop/src-tauri/tauri.conf.json", import.meta.url), "utf8");
 const cargo = readFileSync(new URL("../desktop/src-tauri/Cargo.toml", import.meta.url), "utf8");
 
-assert.equal(version, "1.3", "The exact application version must be 1.3.");
-assert.ok(server.includes('"version": "1.3"'), "The health endpoint must report the exact version.");
-assert.ok(launcher.includes("$h.version -eq '1.3'"), "Portable launcher must open the browser only after the 1.3 health check.");
-assert.ok(prepare.includes('version != "1.3"'), "Desktop resource staging must reject stale application resources.");
-assert.ok(tauri.includes('"version": "1.3.0"') && cargo.includes('version = "1.3.0"'), "Tauri and Cargo metadata must retain valid SemVer 1.3.0; the app-facing version is 1.3.");
-assert.ok(desktop.includes('"version": \\"1.3\\"') || desktop.includes('1.3'), "Desktop runtime health checks must target 1.3.");
+assert.equal(version, "1.3.1", "The exact application version must be 1.3.1.");
+assert.ok(server.includes('"version": "1.3.1"'), "The health endpoint must report the exact version.");
+assert.ok(launcher.includes("$h.version -eq '1.3.1'"), "Portable launcher must open the browser only after the 1.3.1 health check.");
+assert.ok(prepare.includes('version != "1.3.1"'), "Desktop resource staging must reject stale application resources.");
+assert.ok(tauri.includes('"version": "1.3.1"') && cargo.includes('version = "1.3.1"'), "Tauri and Cargo metadata must retain valid SemVer 1.3.1.");
+assert.ok(desktop.includes('"version": \\"1.3\\"') || desktop.includes('1.3.1'), "Desktop runtime health checks must target 1.3.");
 
 assert.ok(app.includes("for(const key of INFRA_KEYS)refreshInfrastructureVisibility(key)"), "Every infrastructure checkbox change must apply visibility to already-created layers.");
 assert.ok(app.includes("if(state.layerEnabled[key])addInfrastructureLayers(key,merged)"), "Late infrastructure responses must not re-render a deselected layer.");
