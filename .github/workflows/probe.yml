@@ -13,13 +13,9 @@ jobs:
         run: |
           python - <<'P'
           import json, server
-          print("RESULT", json.dumps(server.load_operational_energy_counters()))
           b="https://ourworldindata.org/grapher/"
-          for u in ["electricity-mix.csv?v=1&csvType=full&useColumnShortNames=false&frequency=annual&metric=by_source&source=total","electricity-mix.csv?v=1&csvType=full&useColumnShortNames=false&frequency=annual&metric=demand&source=total","fossil-fuels.csv?v=1&csvType=full&useColumnShortNames=false&fuel=oil&metric=reserves&per_capita=total","oil-proved-reserves.csv?v=1&csvType=full&useColumnShortNames=false","electricity-demand.csv?v=1&csvType=full&useColumnShortNames=false","electricity-prod-source-stacked.csv?v=1&csvType=full&useColumnShortNames=false"]:
-              try:
-                  lines=server.fetch_bytes(b+u, timeout=60, accept="text/csv", max_bytes=30_000_000).decode("utf-8-sig").splitlines()
-                  w=[l for l in lines if l.startswith("World,")]
-                  print("CSV", u.split("?")[0], "|", lines[0][:600], "|", w[-1][:400] if w else None)
-              except Exception as e:
-                  print("CSV", u.split("?")[0], "ERR", e)
+          for u in ["fossil-fuels.metadata.json?fuel=oil&metric=reserves&per_capita=total","oil-proved-reserves.metadata.json","electricity-mix.metadata.json?frequency=annual&metric=by_source&source=total"]:
+              m=json.loads(server.fetch_bytes(b+u, timeout=60, accept="application/json"))
+              for k,c in m.get("columns",{}).items():
+                  print("META", u.split("?")[0], "|", k, "| unit=", c.get("unit"), "| short=", c.get("shortUnit"), "|", str(c.get("descriptionShort"))[:160], "| updated", c.get("lastUpdated"))
           P
