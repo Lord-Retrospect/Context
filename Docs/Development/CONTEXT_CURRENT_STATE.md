@@ -6,8 +6,8 @@
 **Repository:** `Lord-Retrospect/Context`.  
 **Development branch:** `context-1.3-dev`.  
 **Baseline:** 1.3 work continues from the existing 1.2.3.4-derived branch; the original source history and accepted implementation are retained.  
-**Implementation commit:** To be recorded after the consolidated Build 1.3 patch is committed.  
-**Validation:** Pending the next GitHub Actions run. An earlier intermediate run failed because newly added regression tests were pushed before their implementation; its failures are being addressed in the consolidated patch and must not be treated as a final validation result.  
+**Latest validated source commit:** `4adeaac` (Actions run 53256001344).  
+**Validation:** Linux and Windows jobs passed; some live-provider checks failed. See `CONTEXT_1.3_VALIDATION_REPORT.md`.  
 **User acceptance:** Pending.  
 **Release approval:** Not granted.
 

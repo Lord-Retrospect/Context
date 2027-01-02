@@ -1,6 +1,8 @@
 # Context --- Consolidated Changelog
 
 ## 1.3 development (2027-01-01, unreleased)
+
+- 2027-01-02 review: fixed invalid map zoom expressions that stopped flag, formation and badge layers being created; restored the on-screen 9 GB per-packet block; updated stale tests and stabilised browser acceptance.
 - Fixed: polity-details chevron overlapping the Empire map zoom controls (app.js, styles.css).
 - Changed: Cliopatria timeline failures return stale or structured unavailable responses with backoff, not 502 (empire_data.py, app.js). Upstream 404 cause still open.
 - Fixed: Cliopatria timeline detail queries batched to keep URLs under 2,000 characters.

@@ -90,3 +90,11 @@ Workflows are branch-filtered; none targets `context-1.3-dev`.
 - Actions run `53246928463`: Python and Node tests passed; Chromium acceptance failed on IndexedDB cache restoration. The app previously reused an in-memory cache snapshot for up to five seconds even when the browser test seeded IndexedDB directly. Enabled-layer cache reads now force a fresh read and reuse it for the subsequent refresh; browser test asserts at least six seeded infrastructure rows.
 - The event cluster change is a presentation correction only. The live EONET density report is still required to determine whether the West African grouping is source-driven or caused by representative positions.
 - Latest corrections are prepared but not yet committed/validated. Next: commit to the same branch, run Actions, diagnose/retest Python and Node, verify Chromium, live provider checks, Windows build/installer/portable ZIP, checksums and artefacts. No user acceptance, protected merge or release approval.
+
+
+## Update 8 (2027-01-02): review and full validation run; supersedes earlier "pending" statements
+
+- `4adeaac` passed Linux and Windows jobs in Actions run 53256001344. Some live-provider checks failed (non-blocking step).
+- Evidence, fixes and remaining gaps: `Docs/Development/CONTEXT_1.3_VALIDATION_REPORT.md`.
+- Next actions, in order: (1) rerun live pipeline/seaport samples; (2) decide on naval data sourcing/import; (3) fold the two extra Empire entries in the Offline Data Manager into one; (4) run a full Empire acquisition; (5) user acceptance testing.
+- Release, merge and deployment remain unapproved.
