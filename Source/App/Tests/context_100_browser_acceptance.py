@@ -247,7 +247,7 @@ try:
             atlas_response = page.request.get(BASE + "/assets/context-map-icons.png")
             raise AssertionError(f"Approved icon atlas failed in browser: diagnostics={icon_diagnostics}, HTTP={atlas_response.status}, content-type={atlas_response.headers.get('content-type')}")
 
-        assert page.title() == "Context — OSINT"
+        assert page.title() == "Context 1.3 — OSINT"
         assert page.locator("#infrastructure-import-panel").count() == 0
         assert page.locator("#infrastructure-diagnostics-results").count() == 0
         for key in ["ports-airports", "ports-seaports", "ports-border-crossings", "energy-solar", "comms-data-centres"]:
