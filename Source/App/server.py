@@ -2036,7 +2036,7 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
     elif layer == "energy-nuclear":
         selectors = f'nwr["power"="plant"]["plant:source"="nuclear"]({bbox_text});nwr["power"="generator"]["generator:source"="nuclear"]({bbox_text});'
     elif layer == "energy-pipelines":
-        commodity = r"(^|;)(oil|crude[_ ]?oil|petroleum|gas|natural[_ ]?gas|refined[_ ]?products|fuel)(;|$)"
+        commodity = r"(^|;)(oil|crude[_ ]?oil|petroleum|petroleum[_ ]?products|gas|natural[_ ]?gas|refined[_ ]?products|fuel|diesel|petrol|gasoline|kerosene|aviation[_ ]?fuel|hydrogen|lpg|ngl|condensate)(;|$)"
         selectors = (
             f'nwr["man_made"="pipeline"]["substance"~"{commodity}",i]({bbox_text});'
             f'nwr["man_made"="pipeline"]["content"~"{commodity}",i]({bbox_text});'
@@ -2051,6 +2051,11 @@ def _load_infrastructure_uncached(layer: str, bbox: tuple[float, float, float, f
             f'nwr["construction:man_made"="pipeline"]["substance"~"{commodity}",i]({bbox_text});'
             f'nwr["proposed:man_made"="pipeline"]["substance"~"{commodity}",i]({bbox_text});'
             f'nwr["planned:man_made"="pipeline"]["substance"~"{commodity}",i]({bbox_text});'
+            f'nwr["disused:man_made"="pipeline"]["content"~"{commodity}",i]({bbox_text});'
+            f'nwr["abandoned:man_made"="pipeline"]["content"~"{commodity}",i]({bbox_text});'
+            f'nwr["construction:man_made"="pipeline"]["content"~"{commodity}",i]({bbox_text});'
+            f'nwr["proposed:man_made"="pipeline"]["content"~"{commodity}",i]({bbox_text});'
+            f'nwr["planned:man_made"="pipeline"]["content"~"{commodity}",i]({bbox_text});'
         )
     elif layer == "energy-refineries":
         selectors = f'nwr["industrial"="refinery"]({bbox_text});nwr["landuse"="industrial"]["industrial"="refinery"]({bbox_text});nwr["man_made"="works"]["product"~"petroleum|oil"]({bbox_text});'
@@ -3455,8 +3460,9 @@ def _sample_layer_for_tags(tags: dict[str, Any]) -> str | None:
         return "energy-coal"
     if nonrenewable == "nuclear":
         return "energy-nuclear"
-    pipeline_substances = [str(tags.get(key) or "").strip().lower() for key in
-        ("substance", "content", "product", "commodity", "resource", "pipeline", "pipeline:type")]
+    pipeline_substances = [part.strip().lower() for key in
+        ("substance", "content", "product", "commodity", "resource", "pipeline", "pipeline:type")
+        for part in str(tags.get(key) or "").split(";") if part.strip()]
     pipeline_lifecycle = any(has(key, "pipeline") for key in
         ("disused:man_made", "abandoned:man_made", "construction:man_made", "proposed:man_made", "planned:man_made"))
     pipeline_commodities = ("gas", "natural_gas", "natural gas", "oil", "crude_oil", "crude oil",
@@ -3499,7 +3505,7 @@ def _build_global_sample_query(bbox: tuple[float, float, float, float]) -> bytes
     energy_resources = ("gas", "natural_gas", "natural gas", "oil", "crude_oil", "crude oil", "petroleum", "refined_products", "refined products", "fuel", "diesel", "petrol", "kerosene", "aviation_fuel", "aviation fuel", "hydrogen", "LNG", "liquefied natural gas")
     resource_pattern = "|".join(re.escape(value) for value in energy_resources)
     for key in ("substance", "content", "product", "commodity", "resource", "pipeline", "pipeline:type"):
-        selectors.append(f'nwr["man_made"="pipeline"]["{key}"~"^({resource_pattern})$",i]({bbox_text});')
+        selectors.append(f'nwr["man_made"="pipeline"]["{key}"~"(^|;)({resource_pattern})(;|$)",i]({bbox_text});')
     for lifecycle in ("disused", "abandoned", "construction", "proposed", "planned"):
         for key in ("substance", "content"):
             selectors.append(f'nwr["{lifecycle}:man_made"="pipeline"]["{key}"~"^({resource_pattern})$"]({bbox_text});')

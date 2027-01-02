@@ -108,7 +108,7 @@ class Context086AcceptanceTests(unittest.TestCase):
         self.assertIn('"id":"space-station"', self.js)
         self.assertIn('"id":"satellite-unknown"', self.js)
 
-    def test_global_data_preflight_is_separate_from_bulk_acquisition_and_cache_preserved(self):
+    def test_global_preflight_is_separate_from_bounded_enabled_layer_refresh_and_cache_preserved(self):
         self.assertIn("const MVP_INFRASTRUCTURE_ENABLED=true", self.js)
         self.assertIn("function initGlobalDataPreflight", self.js)
         self.assertIn("/api/global-data/preflight", self.js)
@@ -116,8 +116,15 @@ class Context086AcceptanceTests(unittest.TestCase):
         self.assertIn("GLOBAL_INFRASTRUCTURE_LOCAL_ONLY", self.js)
         self.assertIn("no global feature dataset was downloaded", self.js)
         self.assertIn("function scheduleInfrastructurePrefetch", self.js)
-        local_reader = self.js[self.js.index("async function runInfrastructurePrefetchOnce"):self.js.index("async function runInfrastructurePrefetchOnce")+220]
-        self.assertIn("if(GLOBAL_INFRASTRUCTURE_LOCAL_ONLY)return await loadLocalGlobalCacheViewport(requestedLayers)", local_reader)
+        local_reader_start = self.js.index("async function runInfrastructurePrefetchOnce")
+        local_reader_end = self.js.index("async function runInfrastructurePrefetch(", local_reader_start)
+        local_reader = self.js[local_reader_start:local_reader_end]
+        self.assertIn("const localCacheResult=await loadLocalGlobalCacheViewport(requestedLayers)", local_reader)
+        self.assertIn("if(GLOBAL_INFRASTRUCTURE_LOCAL_ONLY)return localCacheResult", local_reader)
+        self.assertIn("filter(key=>INFRA_KEYS.has(key)&&state.layerEnabled[key])", local_reader)
+        self.assertIn("tasks.length>48", local_reader)
+        self.assertIn("function infrastructureTilesForViewport()", self.js)
+        self.assertIn("const GLOBAL_INFRASTRUCTURE_LOCAL_ONLY=false", self.js)
         self.assertNotIn("indexedDB.deleteDatabase", self.js)
         self.assertNotIn("localStorage.clear(", self.js)
         self.assertNotIn("LOCAL.clear(", self.js)

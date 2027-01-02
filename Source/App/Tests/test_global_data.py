@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import global_data
 import server
 
 from global_data import (
@@ -117,6 +118,34 @@ class GlobalDataPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(ValueError):
                 query_global_features("power-lines", (-180, -90, 180, 90), data_dir=Path(folder))
+
+    def test_global_sample_classifier_covers_every_approved_layer(self):
+        fixtures = {
+            "comms-data-centres": {"industrial": "data_centre"},
+            "energy-solar": {"plant:source": "solar"},
+            "energy-wind": {"generator:source": "wind"},
+            "energy-hydro": {"plant:source": "hydro"},
+            "energy-bioenergy": {"plant:source": "biomass"},
+            "energy-geothermal": {"plant:source": "geothermal"},
+            "energy-oil": {"plant:source": "oil"},
+            "energy-gas": {"plant:source": "gas"},
+            "energy-coal": {"plant:source": "coal"},
+            "energy-nuclear": {"plant:source": "nuclear"},
+            "energy-pipelines": {"man_made": "pipeline", "substance": "oil"},
+            {"man_made": "pipeline", "product": "oil;gas"},
+            "energy-refineries": {"industrial": "refinery"},
+            "energy-substations": {"power": "substation"},
+            "energy-lng-terminals": {"industrial": "lng_terminal"},
+            "energy-storage-facilities": {"industrial": "tank_farm"},
+            "ports-airports": {"aeroway": "aerodrome"},
+            "ports-seaports": {"industrial": "port"},
+            "ports-border-crossings": {"barrier": "border_control"},
+            "ports-spaceports": {"aeroway": "spaceport"},
+        }
+        self.assertEqual(set(fixtures), set(global_data.GLOBAL_LAYER_KEYS))
+        for expected_layer, tags in fixtures.items():
+            with self.subTest(layer=expected_layer):
+                self.assertEqual(server._sample_layer_for_tags(tags), expected_layer)
 
     def test_pipeline_tag_register_covers_alternative_commodity_and_lifecycle_fields(self):
         tags = {(key, value) for _, key, value in TAG_REGISTER}
