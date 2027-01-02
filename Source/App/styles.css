@@ -852,3 +852,6 @@
 
 /* 1.3.1: approved Context logo disclosure control. */
 .map-controls-collapse img{display:block;width:20px;height:20px;object-fit:contain;pointer-events:none}.map-controls-panel.is-collapsed .map-controls-collapse img{width:28px;height:28px}
+
+/* 1.3.1 interface zoom: scales UI typography without changing MapLibre geographic or icon zoom. */
+:root{--interface-scale:1}.main-area,.sidebar{font-size:calc(14px * var(--interface-scale,1))}.ui-zoom-control{position:relative;display:flex;align-items:center}.ui-zoom-toggle{display:grid;place-items:center;padding:0;border:0;background:transparent;border-radius:6px}.ui-zoom-toggle:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}.ui-zoom-toggle .header-logo{cursor:pointer}.ui-zoom-popover{position:absolute;right:0;top:calc(100% + 8px);z-index:200;display:grid;gap:10px;width:220px;padding:13px;background:#10150f;border:1px solid var(--line2);border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.5)}.ui-zoom-popover[hidden]{display:none}.ui-zoom-popover label{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.1em}.ui-zoom-popover strong{color:var(--green2);font-variant-numeric:tabular-nums}.ui-zoom-popover input{width:100%;accent-color:var(--gold)}

@@ -3995,6 +3995,21 @@ function initEmpirePackageManager(){
 }
 initEmpirePackageManager();
 initNavalTracker();
+function initInterfaceZoom(){
+ const control=$('ui-zoom-control'),button=$('ui-zoom-toggle'),popover=$('ui-zoom-popover'),slider=$('ui-zoom-slider'),label=$('ui-zoom-value');
+ if(!control||!button||!popover||!slider||button.dataset.bound==='1')return;
+ button.dataset.bound='1';
+ const apply=(raw,persist=true)=>{const value=Math.max(80,Math.min(125,Math.round(Number(raw)/5)*5));document.documentElement.style.setProperty('--interface-scale',String(value/100));document.documentElement.dataset.interfaceZoom=String(value);slider.value=String(value);if(label)label.textContent=value+'%';if(persist)LOCAL.setItem('context.interfaceZoom',String(value));};
+ const open=()=>{popover.hidden=false;};
+ const close=()=>{if(!control.contains(document.activeElement))popover.hidden=true;};
+ button.addEventListener('mouseenter',open);button.addEventListener('focus',open);button.addEventListener('click',()=>popover.hidden=!popover.hidden);
+ control.addEventListener('mouseleave',()=>{if(!control.contains(document.activeElement))popover.hidden=true;});
+ control.addEventListener('focusout',event=>{if(!control.contains(event.relatedTarget))popover.hidden=true;});
+ slider.addEventListener('input',()=>apply(slider.value));
+ $('ui-zoom-reset')?.addEventListener('click',()=>apply(100));
+ apply(LOCAL.getItem('context.interfaceZoom')||100,false);
+}
+initInterfaceZoom();
 function initMapControlsCollapse(){
  const panel=document.querySelector('.map-controls-panel'),button=$('map-controls-collapse');if(!panel||!button||button.dataset.bound==='1')return;
  button.dataset.bound='1';
