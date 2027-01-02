@@ -282,7 +282,7 @@ def load_empire_details(
     if int(osm_id) <= 0:
         raise ValueError("A positive OpenHistoricalMap relation ID is required")
     year = int(year)
-    if not -3000 <= year <= 2026:
+    if not -3000 <= year <= 2027:
         raise ValueError("Historical year must be between 3000 BCE and 2026 CE")
     directory = Path(data_dir or DATA_DIR).resolve()
     cache_path = directory / "empire" / f"{int(osm_id)}-{year}.json"
@@ -504,7 +504,7 @@ def load_wikidata_polity_details(
     if not normalized_qid:
         raise ValueError("A valid Wikidata QID is required")
     year = int(year)
-    if not -3000 <= year <= 2026:
+    if not -3000 <= year <= 2027:
         raise ValueError("Historical year must be between 3000 BCE and 2026 CE")
     directory = Path(data_dir or DATA_DIR).resolve()
     cache_path = directory / "empire" / f"wikidata-{normalized_qid}-{year}.json"
@@ -671,7 +671,7 @@ def nearest_cliopatria_year(year: int, manifest_path: Path | None = None) -> int
     """Choose the nearest published snapshot without implying year-by-year geometry."""
     requested = int(year)
     if requested == 0 or not -3400 <= requested <= 2026:
-        raise ValueError("The historical map timeline supports 3400 BCE through 2026 CE; the latest published Cliopatria snapshot is 2024 and year zero is not defined.")
+        raise ValueError("The historical map timeline supports 3400 BCE through 2027 CE; the latest published Cliopatria snapshot is 2024 and year zero is not defined.")
     years = cliopatria_available_years(manifest_path)
     return min(years, key=lambda candidate: (abs(candidate - requested), abs(candidate), candidate))
 
@@ -848,7 +848,7 @@ def normalise_colour(value: Any, fallback: str = FALLBACK_POLITY_COLOUR) -> str:
     return fallback
 
 
-def dominant_segments(rows: list[dict[str, Any]], first: int = -3000, last: int = 2026) -> list[dict[str, Any]]:
+def dominant_segments(rows: list[dict[str, Any]], first: int = -3000, last: int = 2027) -> list[dict[str, Any]]:
     """Largest documented area per published snapshot year (a dataset comparison only)."""
     best: dict[int, dict[str, Any]] = {}
     for row in rows:
