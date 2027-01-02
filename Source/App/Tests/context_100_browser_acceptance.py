@@ -36,6 +36,11 @@ for layer_index, (layer, (longitude, latitude)) in enumerate(fixture_layers.item
         layer, {"type": "FeatureCollection", "features": features}, data_dir=Path(TEST_DATA.name)
     )
 
+# The server supplements spaceports from live Wikidata, which puts real launch
+# pads (e.g. SLC-40) on top of the Florida fixtures. Seed a fresh, empty cache.
+Path(TEST_DATA.name, "spaceports-wikidata.json").write_text(
+    json.dumps({"_cached_at": time.time(), "items": []}), encoding="utf-8")
+
 PORT = 18789
 BASE = f"http://127.0.0.1:{PORT}"
 env = os.environ.copy()
