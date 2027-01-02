@@ -258,6 +258,41 @@ def global_cache_status(data_dir: Path | None = None) -> dict[str, Any]:
         has_rtree = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='global_features_rtree'").fetchone() is not None
     return {"database_path": str(path), "database_bytes": path.stat().st_size, "record_count": total, "records_by_layer": per_layer, "sync_state": sync, "schema_version": 2, "spatial_index": "rtree" if has_rtree else "bbox-btree", "bulk_download_started": False}
 
+def delete_global_dataset(dataset_id: str, data_dir: Path | None = None) -> dict[str, Any]:
+    """Remove one acquired package without deleting features still owned by another dataset."""
+    ident = str(dataset_id or "").strip()
+    if not ident or len(ident) > 240:
+        raise ValueError("A valid dataset identifier is required.")
+    path = _db_path(data_dir)
+    initialize_global_cache(data_dir)
+    before = path.stat().st_size if path.exists() else 0
+    with sqlite3.connect(path) as db:
+        row = db.execute("SELECT record_count,download_bytes FROM global_sync_state WHERE dataset_id=?", (ident,)).fetchone()
+        if row is None:
+            raise KeyError("The requested offline package is not recorded as acquired.")
+        owned = [value[0] for value in db.execute(
+            "SELECT feature_id FROM global_feature_datasets WHERE dataset_id=?", (ident,)).fetchall()]
+        db.execute("DELETE FROM global_feature_datasets WHERE dataset_id=?", (ident,))
+        db.execute("DELETE FROM global_feature_dataset_seen WHERE dataset_id=?", (ident,))
+        removed = 0
+        if owned:
+            placeholders = ",".join("?" for _ in owned)
+            cur = db.execute(
+                f"DELETE FROM global_features WHERE feature_id IN ({placeholders}) AND NOT EXISTS "
+                "(SELECT 1 FROM global_feature_datasets d WHERE d.feature_id=global_features.feature_id)",
+                owned)
+            removed = max(0, int(cur.rowcount))
+        db.execute("DELETE FROM global_sync_state WHERE dataset_id=?", (ident,))
+        db.commit()
+        db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    with sqlite3.connect(path) as db:
+        db.execute("VACUUM")
+    after = path.stat().st_size if path.exists() else 0
+    return {"status": "deleted", "dataset_id": ident, "removed_features": removed,
+            "database_bytes_before": before, "database_bytes_after": after,
+            "database_bytes_reclaimed": max(0, before-after), "source_download_bytes": int(row[1] or 0)}
+
+
 # OSM tags in scope for the approved 1.2 infrastructure register.
 # Tag counts are used only for discovery/sizing bounds, never as feature data.
 TAG_REGISTER: tuple[tuple[str, str, str], ...] = (

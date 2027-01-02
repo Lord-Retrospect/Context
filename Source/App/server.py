@@ -3135,7 +3135,7 @@ class Handler(BaseHTTPRequestHandler):
                     lines = []
                 self.send_json({"status": "ok", "retrieved_at": utc_now(), "count": len(lines), "lines": lines}); return
             if path == "/api/health":
-                self.send_json({"status": "ok", "app": "Context", "version": "1.3", "time": utc_now()}); return
+                self.send_json({"status": "ok", "app": "Context", "version": "1.3.1", "time": utc_now()}); return
             if path == "/api/sources":
                 self.send_json({"status": "ok", "count": len(SOURCES), "items": SOURCES}); return
             if path == "/api/infrastructure-imports":

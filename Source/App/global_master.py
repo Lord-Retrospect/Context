@@ -27,6 +27,7 @@ LIVE_ONLY = ["Earthquakes and natural events", "Weather and alerts", "Aircraft",
              "Basemap, terrain and historical boundary tiles (cached only as viewed)"]
 _worker: threading.Thread | None = None
 _cancel_pending = threading.Event()
+_stop_requested = threading.Event()
 
 Supplement = tuple[str, str, str, str, Callable[[], list[dict[str, Any]]]]  # id, name, layer, source, loader
 
@@ -116,6 +117,24 @@ def status(data_dir: Path) -> dict[str, Any]:
         state["error"] = "Context closed during acquisition. Press the button to resume."
     state["plan"] = _load(directory / PLAN_NAME) if state.get("include_osm", True) else None
     return state
+
+
+def stop(data_dir: Path) -> dict[str, Any]:
+    """Stop the active global acquisition at its next safe transfer/import boundary."""
+    directory = Path(data_dir).resolve()
+    state = _load(directory / STATE_NAME) or {"status": "not_started", "datasets": []}
+    if not (_worker and _worker.is_alive()):
+        return {"status": state.get("status", "idle"), "stop_requested": False,
+                "message": "No active global acquisition is running."}
+    _stop_requested.set()
+    _cancel_pending.set()
+    bulk._cancel.set()
+    state.update(status="stopping", stop_requested=True,
+                 error="Stop requested. The active operation is stopping safely; completed packages are retained.")
+    bulk._write_state_file(directory / STATE_NAME, state)
+    return {"status": "stopping", "stop_requested": True, "current": state.get("current")}
+
+
 def cancel_pending(data_dir: Path) -> dict[str, Any]:
     """Finish the active dataset, then cancel all datasets that have not started."""
     _cancel_pending.set()
@@ -261,7 +280,11 @@ def _run(directory: Path, state: dict[str, Any], plan: dict[str, Any], supplemen
         if cancelled:
             state["error"] = "Pending datasets were cancelled after the active dataset finished."
     except InterruptedError:
-        state.update(status="paused", current=None)
+        stopped = _stop_requested.is_set()
+        state.update(status="stopped" if stopped else "paused", current=None,
+                     stop_requested=stopped,
+                     error="Stopped safely. Completed packages are retained; pending work can be resumed." if stopped
+                     else "Paused safely. Completed packages are retained; pending work can be resumed.")
     except Exception as exc:
         error = f"{type(exc).__name__}: {str(exc)[:300]}"
         cancelled = False
@@ -285,6 +308,7 @@ def start(data_dir: Path, confirm: bool, supplements: list[Supplement],
         return {"status": "blocked", "code": "confirmation_required"}
     directory.mkdir(parents=True, exist_ok=True)
     _cancel_pending.clear()
+    _stop_requested.clear()
     if selected_datasets is None:
         selected_supplements = list(supplements)
         include_osm = True
@@ -308,9 +332,18 @@ def start(data_dir: Path, confirm: bool, supplements: list[Supplement],
                 "storage_note": "No OSM packet was selected; provider-specific final storage is not measured.",
                 "restrictions": "Only selected independent public datasets will be acquired.", "live_only": LIVE_ONLY}
     if include_osm and plan.get("packet_count", 0):
+        # Re-measure immediately before confirmation; disk may have changed since planning.
         free_bytes = shutil.disk_usage(directory).free
         largest_packet = int(plan.get("largest_packet_bytes") or 0)
-        required_bytes = int(plan.get("minimum_required_disk_bytes") or (largest_packet * 3 + 5 * 1024 ** 3))
+        required_bytes = max(int(plan.get("minimum_required_disk_bytes") or 0),
+                             largest_packet * 3 + 5 * 1024 ** 3)
+        if not largest_packet or any(item.get("size_bytes") is None for item in plan.get("extracts", [])):
+            return {"status": "blocked", "code": "download_size_unknown",
+                    "message": "At least one selected packet has no verified size. Measure the packet catalogue again before downloading."}
+        if free_bytes < required_bytes or plan.get("disk_space_assessment") != "sufficient":
+            return {"status": "blocked", "code": "insufficient_disk_space", "available_disk_bytes": free_bytes,
+                    "minimum_required_disk_bytes": required_bytes, "largest_packet_bytes": largest_packet,
+                    "message": "Insufficient free space for the largest packet, extraction/import working set and safety reserve. No download was started."}
         if free_bytes < required_bytes:
             return {"status": "blocked", "code": "insufficient_disk_space", "available_disk_bytes": free_bytes,
                     "minimum_required_disk_bytes": required_bytes, "largest_packet_bytes": largest_packet,

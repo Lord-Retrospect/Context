@@ -1,3 +1,26 @@
+# Context 1.3.1 handover — read first
+
+**Branch:** `context-1.3.1-dev`  
+**Base branch/commit:** `context-1.3-dev` @ `f85d866cd0bcc888e51b3f36898ec1de16bfcefa`  
+**Target:** 1.3.1 development candidate; not a release.  
+**User approval:** Implementation and candidate build authorised on 2 January 2027.  
+**Release controls:** Do not merge to main, publish, deploy or designate a final release without explicit approval.
+
+Read first:
+1. `Docs/Development/CONTEXT_1.3.1_MANDATE.md`
+2. `Docs/Development/CONTEXT_1.3.1_CORRECTION_REGISTER.md`
+3. `Docs/Development/CONTEXT_1.3.1_CURRENT_STATE.md`
+4. `Docs/Development/CONTEXT_1.3_VALIDATION_REPORT.md`
+5. `Docs/Development/CONTEXT_CURRENT_STATE.md`
+6. `Docs/Development/CONTEXT_CHANGELOG.md`
+
+Continue the 1.3 architecture and preserve approved icon assets, layer classifications, cache, naval provenance and configured-record icon zoom expressions. Use connected GitHub and the version-specific Actions workflows as the development/build/test/artefact path. Never invent tests, live-provider results or artefacts. User acceptance is pending.
+
+## Current implementation checkpoint
+Initial source batch: fresh disk preflight; global acquisition Stop; safe per-package deletion preserving features shared by other datasets; dynamic Empire current year; exact approved Context-logo Map Controls collapse control; sidebar Data label. Further work remains: packet selector and three-level offline catalogue, cache-aware progressive map loading, eight configurable counters, Events grouping and removal of map Event Reports, aircraft quota display, interface zoom, complete layer diagnostics and cross-layer icon zoom validation.
+
+---
+
 # Context 1.2.3.4 work-in-progress handover (read this first)
 
 - Branch: `context-1.2.3.4-dev`, created from `context-1.2.3.3-dev` at `e16fa87`.

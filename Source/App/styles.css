@@ -669,12 +669,12 @@
 .map-controls-panel{position:absolute;top:12px;right:12px;z-index:35;width:min(370px,calc(100% - 24px));max-width:370px;max-height:calc(100% - 24px);overflow:hidden;background:rgba(10,14,9,.96);border:1px solid rgba(200,166,75,.65);box-shadow:0 12px 34px rgba(0,0,0,.55);backdrop-filter:blur(8px)}
 .map-controls-panel>.panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-bottom:1px solid var(--line)}
 .map-controls-panel>.panel-head .panel-heading-inline{margin:0;min-width:0}
-.map-controls-collapse{display:flex;align-items:center;justify-content:center;flex:none;width:30px;height:28px;padding:0;border:1px solid var(--line2);border-radius:5px;background:#151b12;color:var(--gold2);font-size:18px;line-height:1;text-align:center;cursor:pointer}
+.map-controls-collapse{display:flex;align-items:center;justify-content:center;flex:none;width:30px;height:28px;padding:3px;border:1px solid var(--line2);border-radius:5px;background:#151b12;cursor:pointer}.map-controls-collapse img{display:block;width:21px;height:21px;object-fit:contain}
 .map-controls-panel>.map-control-body{max-height:calc(76vh - 72px);overflow:auto;padding:10px 12px}
 .map-controls-panel.is-collapsed{width:42px;min-width:42px;height:42px;max-height:42px;padding:0;border-radius:7px}
 .map-controls-panel.is-collapsed>.panel-head{height:40px;padding:2px;justify-content:center;border:0}
 .map-controls-panel.is-collapsed .panel-heading-inline,.map-controls-panel.is-collapsed .map-control-body{display:none!important}
-.map-controls-panel.is-collapsed .map-controls-collapse{width:36px;height:36px;font-size:20px;transform:rotate(-90deg)}
+.map-controls-panel.is-collapsed .map-controls-collapse{width:36px;height:36px;transform:none}.map-controls-panel.is-collapsed .map-controls-collapse img{width:28px;height:28px}
 .map-controls-panel .layer-setting-name{cursor:pointer}
 @media(max-width:760px){.map-stage-large{height:72vh;min-height:480px}.map-controls-panel{width:min(340px,calc(100% - 16px));top:8px;right:8px}.map-controls-panel>.map-control-body{max-height:calc(72vh - 65px)}.map-head-left{gap:8px;flex-wrap:wrap}}
 
@@ -725,7 +725,7 @@
 
 .bulk-acquisition-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.global-data-acquisition-filter{flex:1 1 260px;min-width:180px;max-width:520px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:9px 11px}.global-extract-option[hidden]{display:none}
 
-.global-download{padding:15px;margin-bottom:14px}.global-download progress{width:100%;height:10px;accent-color:var(--gold)}.global-download p{font-size:11px;color:var(--muted);line-height:1.5}#gd-start{font-size:12px;padding:13px 20px}.gd-datasets{max-height:420px;overflow:auto}.gd-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:8px;border-bottom:1px solid var(--line);font-size:11px;color:var(--muted)}.gd-row progress,.gd-row small{grid-column:1/-1}.gd-row progress{height:7px;accent-color:var(--dim)}.gd-downloading,.gd-processing{color:var(--gold2)}.gd-downloading progress,.gd-processing progress{accent-color:var(--gold)}.gd-complete{color:var(--green2)}.gd-complete progress{accent-color:var(--green)}.gd-failed,.gd-unavailable{color:var(--red)}
+.global-download{padding:15px;margin-bottom:14px}.global-download progress{width:100%;height:10px;accent-color:var(--gold)}.global-download p{font-size:11px;color:var(--muted);line-height:1.5}#gd-start{font-size:12px;padding:13px 20px}.gd-datasets{max-height:420px;overflow:auto}.gd-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:8px;border-bottom:1px solid var(--line);font-size:11px;color:var(--muted)}.gd-row progress,.gd-row small,.gd-row .gd-delete-package{grid-column:1/-1}.gd-delete-package{justify-self:end;font-size:9px;padding:5px 8px}.gd-row progress{height:7px;accent-color:var(--dim)}.gd-downloading,.gd-processing{color:var(--gold2)}.gd-downloading progress,.gd-processing progress{accent-color:var(--gold)}.gd-complete{color:var(--green2)}.gd-complete progress{accent-color:var(--green)}.gd-failed,.gd-unavailable{color:var(--red)}
 
 /* 1.2.3.3: hide the retired regional bulk-acquisition interface; whole-globe master action is primary. */
 .global-data-preflight-panel[hidden],#open-bulk-acquisition[hidden]{display:none!important}

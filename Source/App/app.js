@@ -3373,6 +3373,7 @@ async function refreshOfflineManagerSelected(taskOverride=null){
 window.__contextQueueSelectedSnapshots=async tasks=>refreshOfflineManagerSelected(tasks);
 window.__contextSnapshotQueueCancelRequested=()=>snapshotQueueCancelRequested;
 window.__contextResetSnapshotQueueCancel=()=>{snapshotQueueCancelRequested=false;};
+window.__contextStopSnapshotQueue=()=>{snapshotQueueCancelRequested=true;acquisitionQueue().cancelPending();};
 function initOfflineDataManager(){
  $('offline-manager-refresh')?.addEventListener('click',refreshOfflineManagerInventory);
  $('offline-manager-estimate')?.addEventListener('click',estimateOfflineSizes);
@@ -3395,6 +3396,12 @@ function initOfflineDataManager(){
   const pageSelection=window.__contextPageDatasetSelection;
   if(pageSelection){pageSelection.delete('bundle:osm-infrastructure');for(const item of offlineManagerInventory?.datasets||[])for(const url of (item.actions||(item.action?[item.action]:[])).filter(Boolean))pageSelection.delete(url);}
   renderOfflineManager(offlineManagerInventory);
+ });
+ $('offline-manager-stop')?.addEventListener('click',async()=>{
+  const snapshotWasRunning=Boolean(window.__contextSnapshotQueueRunning);
+  if(snapshotWasRunning){window.__contextStopSnapshotQueue?.();$('offline-manager-status').textContent='Stop requested for snapshot queue. The active provider request will finish or time out; queued requests are cancelled.';}
+  try{const result=await postJSON('/api/global-data/master/stop',{});if(result.stop_requested)$('offline-manager-status').textContent='Global acquisition stop requested. Completed packages will be retained.';else if(!snapshotWasRunning)$('offline-manager-status').textContent=result.message||'No active acquisition to stop.';}
+  catch(error){$('offline-manager-status').textContent='Stop request failed: '+error.message;}
  });
  $('offline-manager-cancel-pending')?.addEventListener('click',async()=>{
   const snapshotWasRunning=Boolean(window.__contextSnapshotQueueRunning);
@@ -3832,6 +3839,8 @@ function initEmpireMap(){
 }
 function initEmpireTimeline(){
  const slider=$('empire-year');if(!slider)return;
+ const currentYear=new Date().getFullYear();slider.max=String(currentYear);slider.value=String(currentYear);
+ const currentLabel=$('empire-current-year-label');if(currentLabel)currentLabel.textContent=currentYear+' CE';
  const update=()=>{const year=Number(slider.value),label=empireYearLabel(year);empireSetText('empire-year-value',label);empireSetText('empire-date-label',label);updateEmpireMapYear(year);scheduleEmpireSelectionRefresh(year);};
  slider.addEventListener('input',update);update();
  document.querySelectorAll('[data-view="empire"]').forEach(button=>button.addEventListener('click',()=>{loadEmpireTimelineBar();requestAnimationFrame(()=>{initEmpireMap();if(empireMap)empireMap.resize();});}));
