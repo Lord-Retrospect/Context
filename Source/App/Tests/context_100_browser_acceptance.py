@@ -462,7 +462,12 @@ try:
           input.checked = true;
           input.dispatchEvent(new Event('change', {bubbles: true}));
         }""")
-        page.wait_for_timeout(600)
+        # The viewport loader queries the local server before it reads IndexedDB, so
+        # wait for the rows instead of assuming a fixed delay.
+        try:
+            page.wait_for_function("(window.__contextMapDebug?.().browserCacheRows ?? 0) >= 6", timeout=30000)
+        except Exception:
+            pass
         toggle_debug = page.evaluate("""() => { const d=window.__contextMapDebug?.()||{}; return {
           layerEnabled:d.layerEnabled?.['ports-airports'], loaded:d.loaded, styleLoaded:d.styleLoaded,
           styleDefinitionReady:d.styleDefinitionReady, browserCacheRows:d.browserCacheRows,
