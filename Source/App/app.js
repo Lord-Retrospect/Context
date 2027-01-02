@@ -1567,7 +1567,7 @@ async function loadLocalGlobalCacheViewport(requestedLayers){
 async function runInfrastructurePrefetchOnce(requestedLayers){
  const localCacheResult=await loadLocalGlobalCacheViewport(requestedLayers);
  const detail=updateMapAcquisitionLevel();
- if(GLOBAL_INFRASTRUCTURE_LOCAL_ONLY)return{...localCacheResult,detail_level:detail.id};
+ if(GLOBAL_INFRASTRUCTURE_LOCAL_ONLY)return localCacheResult;
  if(!MVP_INFRASTRUCTURE_ENABLED)return{total:0,checked:0,success:0,failed:[],failedCurrent:[],tiles:0,categories:0,retained:0,cooldown:0,deferred:true,detail_level:detail.id};
  if(detail.id==='global'){
   await updateCacheStatus();
