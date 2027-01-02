@@ -7,13 +7,13 @@ const rust=fs.readFileSync(new URL('../desktop/src-tauri/src/main.rs',import.met
 const cargo=fs.readFileSync(new URL('../desktop/src-tauri/Cargo.toml',import.meta.url),'utf8');
 const tauri=JSON.parse(fs.readFileSync(new URL('../desktop/src-tauri/tauri.conf.json',import.meta.url),'utf8'));
 const version=fs.readFileSync(new URL('../VERSION.txt',import.meta.url),'utf8').trim();
-assert.equal(version,'1.3');
-assert.ok(html.includes('<title>Context 1.3 — OSINT</title>'));
+assert.equal(version,'1.3.1');
+assert.ok(html.includes('<title>Context 1.3.1 — OSINT</title>'));
 assert.ok(html.includes('CONTEXT 1.3'));
-assert.ok(server.includes('"version": "1.3"'));
-assert.ok(rust.includes('1.3'));
-assert.ok(cargo.includes('version = "1.3.0"'));
-assert.equal(tauri.version,'1.3.0');
+assert.ok(server.includes('"version": "1.3.1"'));
+assert.ok(rust.includes('1.3.1'));
+assert.ok(cargo.includes('version = "1.3.1"'));
+assert.equal(tauri.version,'1.3.1');
 assert.ok(app.includes('function mapIconSizeExpression()'));
 assert.equal(app.split("'icon-size':mapIconSizeExpression()").length-1,7,'all event, asset, naval, and infrastructure individual markers use the common zoom scale');
 assert.ok(app.includes("'icon-size':scaleZoomCurve(mapIconSizeExpression(),.48)"),'flag badge scales proportionally with its base icon');
@@ -21,4 +21,4 @@ assert.ok(app.includes("'icon-size':scaleZoomCurve(mapIconSizeExpression(),.42)"
 assert.ok(app.includes('function mapClusterIconSizeExpression()'),'cluster zoom scale remains separately controlled');
 assert.ok(app.includes("addCompositeClusterSource('context-event-cluster-composite',EVENT_COMPOSITE_GROUPS,'#d8c16b',10,28)"),'Terrestrial event clustering uses a tighter radius to reduce misleading offshore centroids.');
 assert.ok(app.includes('clusterRadius:group.event?28:48'),'Terrestrial clusters use the tighter radius; orbital clustering retains its previous radius.');
-console.log('Context 1.3 version identity and reconciled map icon scaling passed.');
+console.log('Context 1.3.1 version identity and reconciled map icon scaling passed.');
