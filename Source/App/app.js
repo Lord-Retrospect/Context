@@ -3030,7 +3030,7 @@ function updateGlobalAcquisitionSelection(){
  const measure=$('global-data-measure-selected');
  if(measure)measure.disabled=!rows.length||!unknown||overlaps.length>0||rows.length>GLOBAL_DATA_MAX_SELECTED_EXTRACTS;
  const confirm=$('global-data-acquisition-confirm')?.checked===true,start=$('global-data-acquisition-start');
- if(start)start.disabled=!confirm||!rows.length||unknown>0||overlaps.length>0||!diskSufficient||rows.length>GLOBAL_DATA_MAX_SELECTED_EXTRACTS;
+ if(start)start.disabled=!confirm||!rows.length||unknown>0||overlaps.length>0||!diskSufficient||largestPacketBytes>9000000000||rows.length>GLOBAL_DATA_MAX_SELECTED_EXTRACTS;
 }
 async function loadGlobalExtractCatalog(){
  const host=$('global-data-acquisition-catalog'),status=$('global-data-acquisition-status'),button=$('global-data-catalog-refresh');

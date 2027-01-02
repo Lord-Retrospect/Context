@@ -13,12 +13,12 @@ const prepare = readFileSync(new URL("../desktop/scripts/prepare_desktop.py", im
 const tauri = readFileSync(new URL("../desktop/src-tauri/tauri.conf.json", import.meta.url), "utf8");
 const cargo = readFileSync(new URL("../desktop/src-tauri/Cargo.toml", import.meta.url), "utf8");
 
-assert.equal(version, "1.2.3.4", "The exact application version must be 1.2.3.4.");
-assert.ok(server.includes('"version": "1.2.3.4"'), "The health endpoint must report the exact version.");
-assert.ok(launcher.includes("$h.version -eq '1.2.3.4'"), "Portable launcher must open the browser only after the 1.2.3.4 health check.");
-assert.ok(prepare.includes('version != "1.2.3.4"'), "Desktop resource staging must reject stale application resources.");
-assert.ok(tauri.includes('"version": "1.2.3+4"') && cargo.includes('version = "1.2.3+4"'), "Tauri and Cargo metadata must retain valid SemVer 1.2.3; the app-facing version is 1.2.3.4.");
-assert.ok(desktop.includes('"version": \\"1.2.3.4\\"') || desktop.includes('1.2.3.4'), "Desktop runtime health checks must target 1.2.3.4.");
+assert.equal(version, "1.3", "The exact application version must be 1.3.");
+assert.ok(server.includes('"version": "1.3"'), "The health endpoint must report the exact version.");
+assert.ok(launcher.includes("$h.version -eq '1.3'"), "Portable launcher must open the browser only after the 1.3 health check.");
+assert.ok(prepare.includes('version != "1.3"'), "Desktop resource staging must reject stale application resources.");
+assert.ok(tauri.includes('"version": "1.3.0"') && cargo.includes('version = "1.3.0"'), "Tauri and Cargo metadata must retain valid SemVer 1.3.0; the app-facing version is 1.3.");
+assert.ok(desktop.includes('"version": \\"1.3\\"') || desktop.includes('1.3'), "Desktop runtime health checks must target 1.3.");
 
 assert.ok(app.includes("for(const key of INFRA_KEYS)refreshInfrastructureVisibility(key)"), "Every infrastructure checkbox change must apply visibility to already-created layers.");
 assert.ok(app.includes("if(state.layerEnabled[key])addInfrastructureLayers(key,merged)"), "Late infrastructure responses must not re-render a deselected layer.");
@@ -57,8 +57,8 @@ assert.ok(css.includes(".map-controls-panel.is-collapsed") && css.includes("posi
 assert.ok(css.includes(".map-stage-large{height:min(76vh,900px)"), "The Situation Map must allocate most of the available vertical workspace to the map.");
 
 assert.ok(server.includes('path == "/api/offline-manager/status"'), "The server must expose the unified offline cache inventory.");
-assert.ok(bulk.includes("MAX_SELECTED_PBF_BYTES = 9_000_000_000") && bulk.includes("if total_bytes > MAX_SELECTED_PBF_BYTES") && server.includes("bulk_acquisition.start_acquisition"), "The server must route confirmed acquisition through the bulk engine that enforces the 9 GB compressed-PBF limit.");
+assert.ok(bulk.includes("MAX_PBF_PACKET_BYTES = 9_000_000_000") && bulk.includes("> MAX_PBF_PACKET_BYTES]") && server.includes("bulk_acquisition.start_acquisition"), "The server must route confirmed acquisition through the bulk engine that enforces the 9 GB per-packet PBF limit.");
 assert.ok(app.includes("Download size '+globalDataBytesLabel(totalBytes)") && app.includes("Remaining '+globalDataBytesLabel(remainingBytes)"), "Bulk acquisition progress must show total and remaining download size.");
 assert.ok(app.includes("9000000000"), "The browser must prevent starting an acquisition above the 9 GiB limit.");
 
-console.log(JSON.stringify({status:"passed",checks:31,coverage:"1.2.3.4 version identity, portable startup gate, infrastructure visibility/interactions/scaling, Empire register/date filtering, map-first layout, redundant headings, offline manager and 9 GiB acquisition cap"}));
+console.log(JSON.stringify({status:"passed",checks:31,coverage:"1.3 version identity, portable startup gate, infrastructure visibility/interactions/scaling, Empire register/date filtering, map-first layout, redundant headings, offline manager and 9 GiB acquisition cap"}));

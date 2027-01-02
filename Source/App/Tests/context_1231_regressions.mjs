@@ -67,7 +67,7 @@ assert.doesNotMatch(bulk, /MAX_SELECTED_PBF_BYTES/);
 assert.match(bulk, /MAX_PBF_PACKET_BYTES = 9_000_000_000/);
 assert.match(bulk, /required_free_bytes = int\(extract\["size_bytes"\]\) \* 3 \+ 5 \* 1024\*\*3/);
 assert.match(globalMaster, /minimum_required_disk_bytes/);
-assert.match(app, /minimumDiskBytes=largestPacketBytes\*3\+5\*1024\*\*3/);
+assert.match(app, /minimumDiskBytes=largestPacketBytes\?largestPacketBytes\*3\+5\*1024\*\*3:0/);
 assert.match(app, /Completed /);
 assert.match(app, /const outcome=failed\?'failed':warning\?'warning':'complete'/);
 assert.match(app, /setCoreSyncStage\(current,outcome,detail\)/);
