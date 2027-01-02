@@ -123,6 +123,11 @@ try:
         }
         page.route("https://tiles.openfreemap.org/styles/**",
                    lambda route: (style_routes.append(route.request.url), route.fulfill(status=200, content_type="application/json", body=json.dumps(fixture_style))))
+        # Browser acceptance uses the deterministic SQLite fixtures above; live Overpass endpoints are tested separately.
+        page.route("**/api/infrastructure?**", lambda route: route.fulfill(
+            status=200, content_type="application/json",
+            body=json.dumps({"geojson":{"type":"FeatureCollection","features":[]},"cache":"fixture","provider":"browser fixture","source_bytes":0,"geojson_bytes":0})
+        ))
         page.route("**/api/global-data/acquisition", lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=json.dumps({"status":"not_started","download_started":False,"download_active":False})))
