@@ -337,7 +337,7 @@ def start(data_dir: Path, confirm: bool, supplements: list[Supplement],
         largest_packet = int(plan.get("largest_packet_bytes") or 0)
         required_bytes = max(int(plan.get("minimum_required_disk_bytes") or 0),
                              largest_packet * 3 + 5 * 1024 ** 3)
-        if not largest_packet or any(item.get("size_bytes") is None for item in plan.get("extracts", [])):
+        if not largest_packet or any(item.get("size_bytes") is None for item in plan.get("extracts", [])) or any(item.get("size_bytes") is None for item in plan.get("unavailable", [])):
             return {"status": "blocked", "code": "download_size_unknown",
                     "message": "At least one selected packet has no verified size. Measure the packet catalogue again before downloading."}
         if free_bytes < required_bytes:

@@ -57,6 +57,36 @@ class Context131StorageTests(unittest.TestCase):
             self.assertEqual(result["code"], "insufficient_disk_space")
             self.assertFalse(result.get("download_started", False))
 
+    def test_global_start_blocks_when_any_required_packet_size_is_unknown(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            global_data._atomic_json(directory / global_master.PLAN_NAME, {
+                "status": "ready", "packet_count": 1, "selected_packet_count": 1,
+                "extracts": [{"id": "europe/test", "name": "Measured", "size_bytes": 1000, "url": "https://example.test/measured.pbf"}],
+                "unavailable": [{"id": "europe/unknown", "name": "Unknown size", "size_bytes": None, "reason": "Size could not be measured."}],
+                "largest_packet_bytes": 1000, "minimum_required_disk_bytes": 10000,
+                "disk_space_assessment": "sufficient", "download_bytes": 1000
+            })
+            with patch.object(global_master.shutil, "disk_usage", return_value=SimpleNamespace(free=10 ** 12)), \
+                 patch.object(global_master, "_completed", return_value={}):
+                result = global_master.start(directory, True, [], selected_datasets=["osm-energy"], include_osm=True)
+            self.assertEqual(result["status"], "blocked")
+            self.assertEqual(result["code"], "download_size_unknown")
+
+    def test_offline_inventory_classifies_three_acquisition_levels(self):
+        datasets = [
+            {"key": "conflicts"}, {"key": "osm-energy-pipelines"},
+            {"key": "browser-infrastructure"}, {"key": "empire-tiles"}
+        ]
+        server.describe_datasets(datasets, None)
+        levels = {item["key"]: item["acquisition_level"] for item in datasets}
+        self.assertEqual(levels, {
+            "conflicts": "global",
+            "osm-energy-pipelines": "regional",
+            "browser-infrastructure": "local",
+            "empire-tiles": "local",
+        })
+
     def test_stop_requests_active_worker_and_retains_state(self):
         class ActiveWorker:
             def is_alive(self):
