@@ -112,7 +112,7 @@ fn health_check(port: u16) -> bool {
     response.contains("\"app\": \"Context\"")
         && response.contains("\"version\": \"1.3.1\"")
         || response.contains("\"app\":\"Context\"")
-            && response.contains("\"version\":\"1.3\"")
+            && response.contains("\"version\":\"1.3.1\"")
 }
 
 fn wait_for_health(port: u16, timeout: Duration) -> bool {
