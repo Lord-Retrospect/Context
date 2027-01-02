@@ -165,7 +165,7 @@ try:
             assert infrastructure_render["ports-spaceports"]["ring"] == "#009B68", infrastructure_render
             assert infrastructure_render["comms-data-centres"]["ring"] == "#1f9a9a", infrastructure_render
             assert infrastructure_render["energy-nuclear"]["ring"] == "#f0a808", infrastructure_render
-            page.evaluate("window.__contextMap.jumpTo({zoom:9})")
+            page.evaluate("window.__contextMap.jumpTo({center:[-80.200,28.600],zoom:9})")
             page.wait_for_function("""() => {
               const map=window.__contextMap;
               return map && map.queryRenderedFeatures({layers:['infra-ports-spaceports-symbol']}).length>0 &&
