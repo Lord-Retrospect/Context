@@ -17,7 +17,7 @@ import global_data
 fixture_layers = {
     "ports-spaceports": (-80.650, 28.600),
     "comms-data-centres": (-80.600, 28.600),
-    "energy-nuclear": (-80.550, 28.600),
+    "energy-nuclear": (-80.200, 28.600),
 }
 for layer_index, (layer, (longitude, latitude)) in enumerate(fixture_layers.items()):
     features = []
@@ -172,7 +172,7 @@ try:
                 map.queryRenderedFeatures({layers:['infra-energy-nuclear-symbol']}).length>0;
             }""", timeout=60000)
             popup_point=page.evaluate("""() => {
-              const map=window.__contextMap,rect=map.getContainer().getBoundingClientRect(),point=map.project([-80.550,28.600]);
+              const map=window.__contextMap,rect=map.getContainer().getBoundingClientRect(),point=map.project([-80.200,28.600]);
               return {x:rect.left+point.x,y:rect.top+point.y};
             }""")
             page.mouse.click(popup_point["x"],popup_point["y"])
