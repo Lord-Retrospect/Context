@@ -861,3 +861,6 @@
 
 /* 1.3.1 aircraft request allowance sits immediately before the query action */
 .aircraft-budget-indicator{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:5px;row-gap:1px;padding:3px 7px;border:1px solid var(--line2);border-radius:5px;background:rgba(9,13,9,.88);white-space:nowrap;min-width:116px}.aircraft-budget-indicator>b{grid-row:1/3;color:var(--green2);font:700 15px Consolas,monospace}.aircraft-budget-indicator>small{font-size:7px;line-height:1.2;letter-spacing:.07em;color:var(--muted)}#aircraft-budget-reset{color:var(--gold2)}@media(max-width:900px){.aircraft-budget-indicator{min-width:104px;padding:3px 5px}.aircraft-budget-indicator>b{font-size:13px}}
+
+/* 1.3.1 three-tier geographic acquisition indicator */
+.map-detail-level{display:inline-flex;align-items:center;min-height:25px;padding:3px 8px;border:1px solid var(--line2);border-radius:4px;background:rgba(8,12,9,.88);color:var(--gold2);font:700 9px/1.2 Consolas,monospace;letter-spacing:.055em;white-space:nowrap}.map-detail-level[data-level="regional"]{color:#9bc6b0}.map-detail-level[data-level="local"]{color:#d6e6a0}@media(max-width:900px){.map-detail-level{font-size:8px;padding:2px 5px}}
