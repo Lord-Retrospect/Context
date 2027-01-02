@@ -23,7 +23,7 @@ SOURCES = [
 def check(source: dict) -> dict:
     started = time.monotonic()
     method = "HEAD"
-    request = Request(source["url"], headers={"User-Agent": "Context/1.3 public-source availability check"}, method=method)
+    request = Request(source["url"], headers={"User-Agent": "Context/1.3.1 public-source availability check"}, method=method)
     try:
         try:
             response = urlopen(request, timeout=20)
@@ -31,7 +31,7 @@ def check(source: dict) -> dict:
             if exc.code not in (403, 405, 501):
                 raise
             method = "GET-range"
-            request = Request(source["url"], headers={"User-Agent": "Context/1.3 public-source availability check",
+            request = Request(source["url"], headers={"User-Agent": "Context/1.3.1 public-source availability check",
                                                       "Range": "bytes=0-0"})
             response = urlopen(request, timeout=20)
         with response:
@@ -51,7 +51,7 @@ def check(source: dict) -> dict:
 
 def main() -> int:
     results = [check(source) for source in SOURCES]
-    report = {"version": "1.3", "status": "passed" if all(item["available"] for item in results) else "warning",
+    report = {"version": "1.3.1", "status": "passed" if all(item["available"] for item in results) else "warning",
               "scope": "HTTP availability only; no dataset files downloaded; no accounts, keys or paid services used.",
               "sources": results}
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
