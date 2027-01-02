@@ -249,7 +249,7 @@ fn main() {
             }
 
             let version = fs::read_to_string(app_dir.join("VERSION.txt"))?;
-            if version.trim() != "1.3" {
+            if version.trim() != "1.3.1" {
                 let message = format!(
                     "The packaged application version is not Context 1.3 (found '{}').",
                     version.trim()

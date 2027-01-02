@@ -849,3 +849,6 @@
 .offline-manager-estimate-header{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(110px,.65fr) minmax(130px,.8fr);align-items:center;gap:12px;margin-top:12px}.offline-manager-estimate-header button{grid-column:3;justify-self:end}
 
 @media(max-width:760px){.offline-manager-estimate-header{grid-template-columns:minmax(0,1fr)}.offline-manager-estimate-header span{display:none}.offline-manager-estimate-header button{grid-column:1}}
+
+/* 1.3.1: approved Context logo disclosure control. */
+.map-controls-collapse img{display:block;width:20px;height:20px;object-fit:contain;pointer-events:none}.map-controls-panel.is-collapsed .map-controls-collapse img{width:28px;height:28px}

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#000000">
-  <title>Context 1.3 — OSINT</title>
+  <title>Context 1.3.1 — OSINT</title>
   <link rel="icon" type="image/png" href="/assets/context-logo-outline.png">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
   <link rel="stylesheet" href="styles.css">
@@ -29,7 +29,7 @@
       <button class="nav-item" data-view="empire"><span class="nav-glyph" aria-hidden="true">⌛</span><span class="nav-text">Empire</span></button>
       <button class="nav-item" data-view="events"><span class="nav-glyph" aria-hidden="true">📅</span><span class="nav-text">Events</span></button>
       <button class="nav-item" data-view="news"><span class="nav-glyph" aria-hidden="true">📣</span><span class="nav-text">News</span></button>
-      <button class="nav-item" data-view="sources"><span class="nav-glyph" aria-hidden="true">💡</span><span class="nav-text">Offline Data</span></button>
+      <button class="nav-item" data-view="sources"><span class="nav-glyph" aria-hidden="true">💡</span><span class="nav-text">Data</span></button>
     </nav>
     <div class="sidebar-bottom">
       <div class="local-status"><i class="status-led"></i><div><b>LOCAL INSTANCE</b><span>No account · No subscription</span></div></div>
@@ -62,7 +62,7 @@
           <div id="maplibre-map" aria-label="Interactive global map"></div>
           <div class="map-loading" id="map-loading">Loading map styles…</div><div class="map-data-indicator" id="map-data-indicator" hidden role="progressbar" aria-live="polite" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="map-data-ring" aria-hidden="true"></span><span class="map-data-label">Map data loading</span></div><section class="map-selection-panel" id="map-selection-panel" aria-live="polite" hidden><div class="panel-kicker">SELECTED OBJECT</div><div id="map-center-detail" class="map-center-detail">Select an aircraft or orbital object on the map or in a catalogue to inspect it and manage pins.</div></section>
           <section class="panel map-controls-panel" data-panel-id="map-controls">
-          <div class="panel-head"><div class="panel-heading-inline"><span class="panel-kicker">MAP CONFIGURATION</span></div><button class="map-controls-collapse" id="map-controls-collapse" type="button" aria-label="Collapse map configuration" aria-expanded="true" title="Collapse map configuration">⌄</button></div>
+          <div class="panel-head"><div class="panel-heading-inline"><span class="panel-kicker">MAP CONFIGURATION</span></div><button class="map-controls-collapse" id="map-controls-collapse" type="button" aria-label="Collapse map configuration" aria-expanded="true" title="Collapse map configuration"><img src="/assets/context-logo-outline.png" alt="" aria-hidden="true"></button></div>
           <div id="map-control-popover" class="map-control-popover map-control-body">
             
             <div class="map-control-selects map-control-selects-070"><label>MAP STYLE<select id="map-style"><option value="liberty">Standard</option><option value="dark">Dark</option><option value="positron">Light</option><option value="bright">Bright</option><option value="fiord">Field (Fiord)</option><option value="satellite">Satellite Imagery</option></select></label><label>MAP ORIENTATION<select id="map-orientation"><option value="default">Flat</option><option value="globe">Globe Projection</option></select></label><label>MAP OVERLAY<select id="map-overlay"><option value="terrain">Terrain shading</option><option value="none">No overlay</option><option value="bathymetry">Depth / Elevation (GEBCO)</option></select></label><label>LABEL LANGUAGE<select id="map-language"><option value="local" selected>Native/local name</option><option value="en">English</option><option value="ar">Arabic</option><option value="fr">French</option><option value="es">Spanish</option><option value="de">German</option><option value="ru">Russian</option><option value="zh">Chinese</option><option value="ja">Japanese</option></select></label></div>
@@ -160,10 +160,10 @@
       <section class="empire-workspace">
         <div class="panel empire-map-panel"><div class="panel-head"><div><div class="panel-kicker">STANDARD MAP · TERRAIN SHADING</div><h2>Historical world map</h2></div><span class="small-status" id="empire-map-status">Map not initialised</span></div><div id="empire-map" class="empire-map-canvas" aria-label="Historical world map with dated administrative boundaries"></div><div class="map-data-indicator" id="empire-map-data-indicator" hidden role="progressbar" aria-live="polite" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="map-data-ring" aria-hidden="true"></span><span class="map-data-label">Historical map loading</span></div><div class="attribution-note">Boundary data: OpenHistoricalMap contributors (CC0 unless otherwise noted). Terrain reference is modern and may be anachronistic.</div>
       <section class="panel empire-timeline-panel">
-        <div class="empire-timeline-head"><label for="empire-year">HISTORICAL YEAR</label><strong id="empire-year-value">1991</strong></div>
+        <div class="empire-timeline-head"><label for="empire-year">HISTORICAL YEAR</label><strong id="empire-year-value">2027</strong></div>
         <div class="empire-dominance-bar" id="empire-dominance-bar" aria-label="Largest polity by documented area in each period"></div>
-        <input id="empire-year" type="range" min="-3000" max="2026" step="1" value="1991" aria-label="Select historical year from 3000 BCE through 2026 CE">
-        <div class="empire-timeline-range"><span>3000 BCE · technical lower bound</span><span>2026 CE</span></div><div class="small-status">Timeline reference: NATO founded in 1949. The lower bound is a navigation limit, not a claim of complete source coverage.</div>
+        <input id="empire-year" type="range" min="-3000" max="2027" step="1" value="2027" aria-label="Select historical year from 3000 BCE through 2027 CE">
+        <div class="empire-timeline-range"><span>3000 BCE · technical lower bound</span><span>2027 CE</span></div><div class="small-status">Timeline reference: NATO founded in 1949. The lower bound is a navigation limit, not a claim of complete source coverage.</div>
         <div class="small-status" id="empire-source-status" role="status">OpenHistoricalMap boundary polygons · CC0 by default unless an individual feature specifies another licence. Only boundaries with a recorded start date and an end date after the selected year (or no recorded end date) are shown; missing end dates are uncertain.</div>
         <div class="small-status" id="empire-style-status" role="status">Colour bar: largest polity by area in the Cliopatria dataset, not a claim of political dominance. Coverage is incomplete.</div>
       </section>

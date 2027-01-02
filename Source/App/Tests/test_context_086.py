@@ -16,9 +16,9 @@ class Context086AcceptanceTests(unittest.TestCase):
         cls.geocoding = (APP / "geocoding.py").read_text(encoding="utf-8")
 
     def test_release_identity(self):
-        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "1.3")
-        self.assertIn("<title>Context 1.3 — OSINT</title>", self.html)
-        self.assertIn('"version": "1.3"', self.server)
+        self.assertEqual((APP / "VERSION.txt").read_text(encoding="utf-8").strip(), "1.3.1")
+        self.assertIn("<title>Context 1.3.1 — OSINT</title>", self.html)
+        self.assertIn('"version": "1.3.1"', self.server)
         self.assertIn("ContextLocal/1.3", self.server)
         self.assertIn("title Context", self.start)
 
