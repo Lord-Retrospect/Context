@@ -3329,6 +3329,14 @@ window.__contextSyncOfflineManagerSelection=syncOfflineManagerSelectionControls;
 function renderOfflineManager(inventory){
  offlineManagerInventory=inventory;renderSharedPageDatasets();
  const host=$('offline-manager-list');if(!host)return;host.replaceChildren();
+ const levelGroups=[
+  {id:'global',title:'LEVEL 1 · GLOBAL OVERVIEW',description:'Worldwide snapshots and lightweight global datasets. Live-only feeds remain streamed and are not presented as complete offline archives.'},
+  {id:'regional',title:'LEVEL 2 · REGIONAL / CONTINENTAL',description:'Geofabrik / OpenStreetMap regional and country extracts. Shared OSM layers use one physical packet set; sizes are not additive.'},
+  {id:'local',title:'LEVEL 3 · LOCAL / HIGH DETAIL',description:'Viewport-specific infrastructure, map tiles and local detail cached as viewed; this is not a complete global archive.'}
+ ];
+ const grouped=new Map(levelGroups.map(level=>[level.id,(inventory.datasets||[]).filter(item=>(item.acquisition_level||'global')===level.id)]));
+ const levelHosts=new Map();
+ for(const level of levelGroups){const items=grouped.get(level.id)||[];if(!items.length)continue;const section=document.createElement('section');section.className='offline-manager-level';section.dataset.level=level.id;const heading=document.createElement('h3');heading.textContent=level.title;const description=document.createElement('p');description.textContent=level.description;section.append(heading,description);host.append(section);levelHosts.set(level.id,section);}
  for(const item of inventory.datasets||[]){
   const row=document.createElement('div');row.className='offline-manager-row';
   const main=document.createElement('div');main.className='offline-manager-row-main';
@@ -3364,7 +3372,7 @@ function renderOfflineManager(inventory){
    ?(item.estimate_scope==='shared'?'Shared remaining packet set: '+offlineManagerSize(item.estimate_bytes):item.status==='cached'?'':'Estimated packet size: '+offlineManagerSize(item.estimate_bytes))
    :item.estimate_basis&&item.estimate_basis!=='not published by the source'?'Packet estimate: '+item.estimate_basis:item.offline==='live'||item.status==='live_only'?'Live only; no offline archive':item.offline==='viewport'?'Viewport cache only; no complete offline archive':'';
   small.textContent=[offlineManagerSelectable(item)&&item.offline!=='bundle'?estimateLabel(item):null,item.local_record_count!==undefined?fmt(item.local_record_count)+' local records':item.record_count!==undefined?fmt(item.record_count)+' records':item.cached_files!==undefined?fmt(item.cached_files)+' cached files':null,estimateText,item.modified_at?offlineManagerAge(item.age_seconds):null].filter(Boolean).join(' · ');
-  size.append(small);row.append(main,status,size);host.append(row);
+  size.append(small);row.append(main,status,size);(levelHosts.get(item.acquisition_level||'global')||host).append(row);
  }
  syncOfflineManagerSelectionControls();
  const selectedRefreshable=(inventory.datasets||[]).filter(item=>offlineManagerSelection.has(item.key)&&(item.actions||(item.action?[item.action]:[])).filter(Boolean).length).length;

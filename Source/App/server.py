@@ -2735,6 +2735,19 @@ def describe_datasets(datasets: list[dict[str, Any]], plan: dict[str, Any] | Non
     for item in datasets:
         pages, description, mode = DATASET_INFO.get(item["key"], ((), "", "viewport"))
         item.update(pages=list(pages), description=description, offline=mode)
+        key = str(item.get("key") or "")
+        if key.startswith("osm-"):
+            level = "regional"
+        elif mode == "viewport" or key in {"browser-map-tiles", "browser-infrastructure", "empire-tiles", "spaceport-logos"}:
+            level = "local"
+        else:
+            level = "global"
+        item["acquisition_level"] = level
+        item["acquisition_level_label"] = {
+            "global": "Level 1 · Global overview",
+            "regional": "Level 2 · Regional / continental",
+            "local": "Level 3 · Local / high detail",
+        }[level]
         layer = DATASET_LAYER.get(item["key"])
         if layer:
             local_records = int(records_by_layer.get(layer) or 0)
