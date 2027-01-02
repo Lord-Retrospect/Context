@@ -3440,6 +3440,19 @@ def _sample_layer_for_tags(tags: dict[str, Any]) -> str | None:
         ("telecom", "data_centre"), ("telecom", "data_center"),
     )):
         return "comms-data-centres"
+    pipeline_substances = [part.strip().lower() for key in
+        ("substance", "content", "product", "commodity", "resource", "pipeline", "pipeline:type")
+        for part in str(tags.get(key) or "").split(";") if part.strip()]
+    pipeline_lifecycle = any(has(key, "pipeline") for key in
+        ("disused:man_made", "abandoned:man_made", "construction:man_made", "proposed:man_made", "planned:man_made"))
+    pipeline_commodities = ("gas", "natural_gas", "natural gas", "oil", "crude_oil", "crude oil",
+                            "petroleum", "petroleum_products", "petroleum products", "refined_products", "refined products",
+                            "fuel", "diesel", "petrol", "gasoline", "kerosene", "aviation_fuel", "aviation fuel",
+                            "hydrogen", "lpg", "ngl", "condensate")
+    if (has("man_made", "pipeline") or pipeline_lifecycle or has("man_made", "petroleum_pipeline")) and (
+        any(value in pipeline_commodities for value in pipeline_substances) or has("man_made", "petroleum_pipeline")
+    ):
+        return "energy-pipelines"
     renewable = str(tags.get("plant:source") or tags.get("generator:source") or tags.get("resource") or "").lower()
     if renewable in ("solar", "photovoltaic"):
         return "energy-solar"
@@ -3460,18 +3473,7 @@ def _sample_layer_for_tags(tags: dict[str, Any]) -> str | None:
         return "energy-coal"
     if nonrenewable == "nuclear":
         return "energy-nuclear"
-    pipeline_substances = [part.strip().lower() for key in
-        ("substance", "content", "product", "commodity", "resource", "pipeline", "pipeline:type")
-        for part in str(tags.get(key) or "").split(";") if part.strip()]
-    pipeline_lifecycle = any(has(key, "pipeline") for key in
-        ("disused:man_made", "abandoned:man_made", "construction:man_made", "proposed:man_made", "planned:man_made"))
-    pipeline_commodities = ("gas", "natural_gas", "natural gas", "oil", "crude_oil", "crude oil",
-                            "petroleum", "refined_products", "refined products", "fuel", "diesel",
-                            "petrol", "kerosene", "aviation_fuel", "aviation fuel", "hydrogen")
-    if (has("man_made", "pipeline") or pipeline_lifecycle or has("man_made", "petroleum_pipeline")) and (
-        any(value in pipeline_commodities for value in pipeline_substances) or has("man_made", "petroleum_pipeline")
-    ):
-        return "energy-pipelines"
+
     if has("industrial", "refinery") or (has("man_made", "works") and str(tags.get("product", "")).lower() in ("petroleum", "oil")):
         return "energy-refineries"
     if has("power", "substation"):

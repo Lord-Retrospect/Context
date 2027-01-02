@@ -8,7 +8,7 @@ const html=read("index.html"),app=read("app.js"),css=read("styles.css");
 const navKeys=['data-view="overview"','data-view="research"','data-view="commodities"','data-view="finances"','data-view="statistics"','data-view="empire"','data-view="events"','data-view="news"','data-view="sources"'];
 const navPositions=navKeys.map(key=>html.indexOf(key));
 assert.ok(navPositions.every((value,index)=>value>=0&&(index===0||value>navPositions[index-1])),"Primary navigation must include Empire in the established page sequence.");
-assert.ok(html.includes('<title>Context — OSINT</title>'),"Browser/window title must be Context without a version suffix.");
+assert.ok(html.includes('<title>Context 1.3 — OSINT</title>'),"Browser/window title must include the exact user-facing Context 1.3 version.");
 assert.ok(!html.includes('<h2>Global Activity Map</h2>') && html.includes('INTERACTIVE GEOGRAPHIC VIEW'),"The map must retain Interactive Geographic View and remove the redundant Global Activity Map label.");
 assert.ok(html.includes('id="updated-at"') && html.includes('id="map-controls-collapse"'),"The map header must retain its update timestamp and Map Configuration collapse control.");
 assert.ok(html.includes('id="offline-data-manager"') && html.includes('id="offline-manager-refresh-selected"'),"The unified Offline Data Manager must be available on the Data page.");
@@ -34,4 +34,4 @@ assert.ok(html.includes('id="empire-map"')&&app.includes("https://vtiles.openhis
 assert.ok(html.includes('id="global-data-preflight-run"')&&html.includes('id="global-data-preflight-status"'),"Data page must expose the global-data preflight controls and status.");
 assert.ok(app.includes("initGlobalDataPreflight()")&&app.includes("postJSON('/api/global-data/preflight'"),"Global-data preflight button must call the local metadata-only endpoint.");
 assert.ok(app.includes("initEmpireTimeline()")&&app.includes("loadEmpireSelection")&&app.includes("applyEmpirePolityStyles"),"Empire timeline, selection details and verified heraldry must be interactive.");
-console.log("Context 1.2 UI page order, defaults, Empire timeline and global-data preflight checks passed.");
+console.log("Context 1.3 UI page order, defaults, Empire timeline and global-data preflight checks passed.");

@@ -157,6 +157,7 @@ class GlobalDataPreflightTests(unittest.TestCase):
         fixtures = [
             {"man_made": "pipeline", "product": "oil"},
             {"man_made": "pipeline", "product": "oil;gas"},
+            {"man_made": "pipeline", "resource": "oil"},
             {"man_made": "pipeline", "commodity": "natural_gas"},
             {"man_made": "pipeline", "pipeline:type": "gas"},
             {"construction:man_made": "pipeline", "substance": "oil"},
