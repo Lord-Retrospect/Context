@@ -33,7 +33,7 @@ assert.match(app, /Aircraft positions \(manual query only\)/);
 assert.match(app, /app_version:'1\.3'/);
 assert.ok(app.includes("anchor.download='Context-1.3-profile-"));
 assert.doesNotMatch(app, /Context-1\.2\.2-profile-/);
-assert.match(app, /'1\.2\.3\.4'\]\.includes/);
+assert.match(app, /'1\.2\.3\.4','1\.3'\]\.includes/);
 assert.match(app, /startsWith\('maptile:'\)/);
 assert.match(app, /if\(!globalExtractCatalog\)await loadGlobalExtractCatalog\(\)/);
 assert.match(app, /setCoreSyncStage/);
